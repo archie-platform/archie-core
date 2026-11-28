@@ -72,3 +72,25 @@ func TestScriptedInstallationServesAsAConnector(t *testing.T) {
 		t.Fatalf("invoke = %q, err = %v", got, err)
 	}
 }
+
+// TestInstallationRunsTheScriptedVersion guards the launch path: a new
+// installation takes its version's manifest, or it would launch as a binary
+// with no path, which is how the first pod check found the scripted path
+// unreachable.
+func TestInstallationRunsTheScriptedVersion(t *testing.T) {
+	v := store.Version{ID: uuid.New(), Version: "1.0.0", Manifest: []byte(scriptedManifest)}
+	if got := withVersion(store.Installed{}, v, false); string(got.Manifest) != scriptedManifest {
+		t.Fatalf("installation manifest = %q, want the version's", got.Manifest)
+	}
+}
+
+// TestReadyCountsAScriptedInstallationAsAlive guards readiness: a scripted
+// installation has no extension process, so it must not be reported as one
+// that exited, or a pod with one never becomes ready after a restart.
+func TestReadyCountsAScriptedInstallationAsAlive(t *testing.T) {
+	id := uuid.New().String()
+	m := &Module{host: NewHost(slog.Default()), running: map[string]*Connector{id: {client: &scriptedClient{}}}}
+	if err := m.Ready(t.Context()); err != nil {
+		t.Fatalf("Ready = %v, want nil", err)
+	}
+}

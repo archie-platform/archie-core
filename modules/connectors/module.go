@@ -470,7 +470,7 @@ func (m *Module) Ready(context.Context) error {
 		problems = append(problems, m.label(id)+": "+reason)
 	}
 	for _, id := range slices.Concat(slices.Collect(maps.Keys(m.running)), slices.Collect(maps.Keys(m.engines)), slices.Collect(maps.Keys(m.guards))) {
-		if !m.host.Alive(id) {
+		if !m.inProcess(id) && !m.host.Alive(id) {
 			problems = append(problems, m.label(id)+": process exited")
 		}
 	}
@@ -781,6 +781,18 @@ func (m *Module) release(id string) {
 	if s != nil {
 		s.Close()
 	}
+}
+
+// inProcess reports whether the installation runs a package script inside this
+// process, so there is no extension process whose exit could be reported. The
+// caller holds m.mu.
+func (m *Module) inProcess(id string) bool {
+	c, ok := m.running[id]
+	if !ok {
+		return false
+	}
+	_, scripted := c.client.(*scriptedClient)
+	return scripted
 }
 
 // releaseAs stops whatever ran as a's installation and records what it is
