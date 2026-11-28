@@ -127,3 +127,40 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- printf "%s:%s" .Values.frontend.image.repository .Values.frontend.image.tag }}
 {{- end }}
 {{- end }}
+
+{{/*
+OpenShell sandbox gateway name, selector labels, ServiceAccount, and image.
+Uses its own selector labels so archie's Service and NetworkPolicy never select
+gateway pods.
+*/}}
+{{- define "archie.openshellFullname" -}}
+{{- printf "%s-openshell-gateway" (include "archie.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "archie.openshellSelectorLabels" -}}
+app.kubernetes.io/name: {{ printf "%s-openshell-gateway" (include "archie.name" .) | trunc 63 | trimSuffix "-" }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+
+{{- define "archie.openshellLabels" -}}
+helm.sh/chart: {{ include "archie.chart" . }}
+{{ include "archie.openshellSelectorLabels" . }}
+app.kubernetes.io/component: openshell-gateway
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end }}
+
+{{- define "archie.openshellServiceAccountName" -}}
+{{- if .Values.openshellGateway.serviceAccount.create }}
+{{- default (include "archie.openshellFullname" .) .Values.openshellGateway.serviceAccount.name }}
+{{- else }}
+{{- default "default" .Values.openshellGateway.serviceAccount.name }}
+{{- end }}
+{{- end }}
+
+{{- define "archie.openshellImage" -}}
+{{- if .Values.openshellGateway.image.digest }}
+{{- printf "%s@%s" .Values.openshellGateway.image.repository .Values.openshellGateway.image.digest }}
+{{- else }}
+{{- printf "%s:%s" .Values.openshellGateway.image.repository .Values.openshellGateway.image.tag }}
+{{- end }}
+{{- end }}

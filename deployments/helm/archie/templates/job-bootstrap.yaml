@@ -12,6 +12,9 @@ metadata:
 spec:
   backoffLimit: {{ .Values.bootstrap.backoffLimit }}
   activeDeadlineSeconds: {{ .Values.bootstrap.activeDeadlineSeconds }}
+  {{- if not (kindIs "invalid" .Values.bootstrap.ttlSecondsAfterFinished) }}
+  ttlSecondsAfterFinished: {{ .Values.bootstrap.ttlSecondsAfterFinished }}
+  {{- end }}
   template:
     metadata:
       labels:
@@ -46,6 +49,14 @@ spec:
           env:
             - name: HOME
               value: "/tmp"
+            - name: TMPDIR
+              value: "/tmp"
+            - name: XDG_CACHE_HOME
+              value: "/tmp/.cache"
+            - name: XDG_CONFIG_HOME
+              value: "/tmp/.config"
+            - name: XDG_DATA_HOME
+              value: "/tmp/.local/share"
             - name: ARCHIE_DATABASE_URL_FILE
               value: /run/secrets/archie/{{ .Values.secrets.keys.databaseUrl }}
             - name: ARCHIE_BOOTSTRAP_OWNER_PASSWORD_FILE
@@ -82,14 +93,14 @@ spec:
         - name: runtime-secrets
           secret:
             secretName: {{ .Values.secrets.existingSecret }}
-            defaultMode: 0400
+            defaultMode: 292 # 0444: read-only in pod-private tmpfs for arbitrary UID/GID when fsGroup is omitted
             items:
               - key: {{ .Values.secrets.keys.databaseUrl }}
                 path: {{ .Values.secrets.keys.databaseUrl }}
         - name: bootstrap-secrets
           secret:
             secretName: {{ .Values.bootstrap.owner.passwordSecretName }}
-            defaultMode: 0400
+            defaultMode: 292 # 0444: read-only in pod-private tmpfs for arbitrary UID/GID when fsGroup is omitted
             items:
               - key: {{ .Values.bootstrap.owner.passwordSecretKey }}
                 path: {{ .Values.bootstrap.owner.passwordSecretKey }}
@@ -100,7 +111,7 @@ spec:
           {{- if .Values.caBundle.existingSecret }}
           secret:
             secretName: {{ .Values.caBundle.existingSecret }}
-            defaultMode: 0444
+            defaultMode: 292 # 0444
           {{- else }}
           configMap:
             name: {{ .Values.caBundle.existingConfigMap }}

@@ -1,0 +1,249 @@
+{{- if .Values.openshellGateway.enabled }}
+{{- if .Values.openshellGateway.serviceAccount.create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "archie.openshellServiceAccountName" . }}
+  labels:
+    {{- include "archie.openshellLabels" . | nindent 4 }}
+  {{- with .Values.openshellGateway.serviceAccount.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+automountServiceAccountToken: {{ .Values.openshellGateway.serviceAccount.automountServiceAccountToken }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "archie.openshellFullname" . }}
+  labels:
+    {{- include "archie.openshellLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.openshellGateway.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "archie.openshellSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.openshellGateway.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "archie.openshellLabels" . | nindent 8 }}
+        {{- with .Values.openshellGateway.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "archie.openshellServiceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.openshellGateway.serviceAccount.automountServiceAccountToken }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (include "archie.compactYaml" .Values.openshellGateway.podSecurityContext) }}
+      securityContext:
+        {{- . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: openshell-gateway
+          image: {{ include "archie.openshellImage" . }}
+          imagePullPolicy: {{ .Values.openshellGateway.image.pullPolicy }}
+          args:
+            - "--bind-address"
+            - "0.0.0.0"
+            - "--port"
+            - {{ .Values.openshellGateway.service.port | quote }}
+            {{- if gt (int .Values.openshellGateway.healthPort) 0 }}
+            - "--health-port"
+            - {{ .Values.openshellGateway.healthPort | quote }}
+            {{- end }}
+            - "--name"
+            - {{ .Values.openshellGateway.config.name | quote }}
+            - "--compute-driver"
+            - {{ .Values.openshellGateway.config.computeDriver | quote }}
+            - "--log-level"
+            - {{ .Values.openshellGateway.config.logLevel | quote }}
+            {{- if .Values.openshellGateway.config.existingConfigMap }}
+            - "--config"
+            - "/etc/openshell/gateway.toml"
+            {{- end }}
+            {{- if .Values.openshellGateway.config.disableTls }}
+            - "--disable-tls"
+            {{- else if .Values.openshellGateway.config.tls.existingSecret }}
+            - "--tls-cert"
+            - {{ printf "%s/%s" .Values.openshellGateway.config.tls.mountPath .Values.openshellGateway.config.tls.certKey | quote }}
+            - "--tls-key"
+            - {{ printf "%s/%s" .Values.openshellGateway.config.tls.mountPath .Values.openshellGateway.config.tls.keyKey | quote }}
+            {{- if .Values.openshellGateway.config.tls.clientCaKey }}
+            - "--tls-client-ca"
+            - {{ printf "%s/%s" .Values.openshellGateway.config.tls.mountPath .Values.openshellGateway.config.tls.clientCaKey | quote }}
+            {{- end }}
+            {{- end }}
+            {{- range .Values.openshellGateway.config.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+          {{- with (include "archie.compactYaml" .Values.openshellGateway.securityContext) }}
+          securityContext:
+            {{- . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: grpc
+              containerPort: {{ .Values.openshellGateway.service.port }}
+              protocol: TCP
+            {{- if gt (int .Values.openshellGateway.healthPort) 0 }}
+            - name: health
+              containerPort: {{ .Values.openshellGateway.healthPort }}
+              protocol: TCP
+            {{- end }}
+          env:
+            - name: HOME
+              value: "/tmp"
+            - name: TMPDIR
+              value: "/tmp"
+            - name: XDG_CACHE_HOME
+              value: "/tmp/.cache"
+            - name: XDG_CONFIG_HOME
+              value: "/tmp/.config"
+            - name: XDG_STATE_HOME
+              value: {{ .Values.openshellGateway.stateDir | quote }}
+            {{- if .Values.caBundle.enabled }}
+            - name: SSL_CERT_FILE
+              value: {{ .Values.caBundle.mountPath | quote }}
+            {{- end }}
+            {{- with .Values.openshellGateway.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- if gt (int .Values.openshellGateway.healthPort) 0 }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: {{ .Values.openshellGateway.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.openshellGateway.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.openshellGateway.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.openshellGateway.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: {{ .Values.openshellGateway.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.openshellGateway.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.openshellGateway.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.openshellGateway.probes.readiness.failureThreshold }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.openshellGateway.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: state
+              mountPath: {{ .Values.openshellGateway.stateDir }}
+            {{- if .Values.openshellGateway.config.existingConfigMap }}
+            # Mount gateway.toml via subPath so the file is regular rather than a symlink.
+            - name: gateway-config
+              mountPath: /etc/openshell/gateway.toml
+              subPath: {{ .Values.openshellGateway.config.configKey }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.openshellGateway.config.tls.existingSecret }}
+            - name: gateway-tls
+              mountPath: {{ .Values.openshellGateway.config.tls.mountPath }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.caBundle.enabled }}
+            - name: ca-bundle
+              mountPath: {{ .Values.caBundle.mountPath }}
+              subPath: {{ .Values.caBundle.key }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: state
+          emptyDir: {}
+        {{- if .Values.openshellGateway.config.existingConfigMap }}
+        - name: gateway-config
+          configMap:
+            name: {{ .Values.openshellGateway.config.existingConfigMap }}
+        {{- end }}
+        {{- if .Values.openshellGateway.config.tls.existingSecret }}
+        - name: gateway-tls
+          secret:
+            secretName: {{ .Values.openshellGateway.config.tls.existingSecret }}
+            defaultMode: 292 # 0444: read-only in pod-private tmpfs for arbitrary UID/GID when fsGroup is omitted
+        {{- end }}
+        {{- if .Values.caBundle.enabled }}
+        - name: ca-bundle
+          {{- if .Values.caBundle.existingSecret }}
+          secret:
+            secretName: {{ .Values.caBundle.existingSecret }}
+            defaultMode: 292 # 0444
+          {{- else }}
+          configMap:
+            name: {{ .Values.caBundle.existingConfigMap }}
+          {{- end }}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "archie.openshellFullname" . }}
+  labels:
+    {{- include "archie.openshellLabels" . | nindent 4 }}
+  {{- with .Values.openshellGateway.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.openshellGateway.service.type }}
+  ports:
+    - name: grpc
+      port: {{ .Values.openshellGateway.service.port }}
+      targetPort: grpc
+      protocol: TCP
+  selector:
+    {{- include "archie.openshellSelectorLabels" . | nindent 4 }}
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "archie.openshellFullname" . }}
+  labels:
+    {{- include "archie.openshellLabels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "archie.openshellSelectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.openshellGateway.service.port }}
+      from:
+        - podSelector:
+            matchLabels:
+              {{- include "archie.selectorLabels" . | nindent 14 }}
+  egress:
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+      {{- if or .Values.networkPolicy.egress.dns.namespaceSelector .Values.networkPolicy.egress.dns.podSelector }}
+      to:
+        - {{- if .Values.networkPolicy.egress.dns.namespaceSelector }}
+          namespaceSelector:
+            {{- toYaml .Values.networkPolicy.egress.dns.namespaceSelector | nindent 12 }}
+          {{- end }}
+          {{- if .Values.networkPolicy.egress.dns.podSelector }}
+          podSelector:
+            {{- toYaml .Values.networkPolicy.egress.dns.podSelector | nindent 12 }}
+          {{- end }}
+      {{- end }}
+{{- end }}
+{{- end }}

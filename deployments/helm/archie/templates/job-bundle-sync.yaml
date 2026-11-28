@@ -18,6 +18,9 @@ metadata:
 spec:
   backoffLimit: {{ .Values.bundleSync.backoffLimit }}
   activeDeadlineSeconds: {{ .Values.bundleSync.activeDeadlineSeconds }}
+  {{- if not (kindIs "invalid" .Values.bundleSync.ttlSecondsAfterFinished) }}
+  ttlSecondsAfterFinished: {{ .Values.bundleSync.ttlSecondsAfterFinished }}
+  {{- end }}
   template:
     metadata:
       labels:
@@ -64,6 +67,14 @@ spec:
           env:
             - name: HOME
               value: "/tmp"
+            - name: TMPDIR
+              value: "/tmp"
+            - name: XDG_CACHE_HOME
+              value: "/tmp/.cache"
+            - name: XDG_CONFIG_HOME
+              value: "/tmp/.config"
+            - name: XDG_DATA_HOME
+              value: "/tmp/.local/share"
             # Uses only the DML runtime role (archie_app), never owner_url.
             - name: ARCHIE_DATABASE_URL_FILE
               value: /run/secrets/archie/{{ .Values.secrets.keys.databaseUrl }}
@@ -107,7 +118,7 @@ spec:
         - name: runtime-secrets
           secret:
             secretName: {{ .Values.secrets.existingSecret }}
-            defaultMode: 0400
+            defaultMode: 292 # 0444: read-only in pod-private tmpfs for arbitrary UID/GID when fsGroup is omitted
             items:
               - key: {{ .Values.secrets.keys.databaseUrl }}
                 path: {{ .Values.secrets.keys.databaseUrl }}
@@ -118,7 +129,7 @@ spec:
           {{- if .Values.caBundle.existingSecret }}
           secret:
             secretName: {{ .Values.caBundle.existingSecret }}
-            defaultMode: 0444
+            defaultMode: 292 # 0444
           {{- else }}
           configMap:
             name: {{ .Values.caBundle.existingConfigMap }}

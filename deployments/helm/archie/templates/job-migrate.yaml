@@ -1,4 +1,21 @@
 {{- if .Values.migrate.enabled -}}
+{{- if .Values.serviceAccount.create }}
+# Hook-scoped ServiceAccount created ahead of the pre-install migration Job so a
+# fresh install does not block waiting for the release ServiceAccount.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "archie.fullname" . }}-migrate
+  labels:
+    {{- include "archie.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": {{ .Values.migrate.hookDeletePolicy | quote }}
+automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+---
+{{- end }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -12,6 +29,9 @@ metadata:
 spec:
   backoffLimit: {{ .Values.migrate.backoffLimit }}
   activeDeadlineSeconds: {{ .Values.migrate.activeDeadlineSeconds }}
+  {{- if not (kindIs "invalid" .Values.migrate.ttlSecondsAfterFinished) }}
+  ttlSecondsAfterFinished: {{ .Values.migrate.ttlSecondsAfterFinished }}
+  {{- end }}
   template:
     metadata:
       labels:
@@ -19,7 +39,7 @@ spec:
         app.kubernetes.io/component: migrate
     spec:
       restartPolicy: OnFailure
-      serviceAccountName: {{ include "archie.serviceAccountName" . }}
+      serviceAccountName: {{ if .Values.serviceAccount.create }}{{ include "archie.fullname" . }}-migrate{{ else }}{{ include "archie.serviceAccountName" . }}{{ end }}
       automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -44,6 +64,14 @@ spec:
           env:
             - name: HOME
               value: "/tmp"
+            - name: TMPDIR
+              value: "/tmp"
+            - name: XDG_CACHE_HOME
+              value: "/tmp/.cache"
+            - name: XDG_CONFIG_HOME
+              value: "/tmp/.config"
+            - name: XDG_DATA_HOME
+              value: "/tmp/.local/share"
             - name: ARCHIE_DATABASE_URL_FILE
               value: /run/secrets/archie-migrate/{{ .Values.secrets.keys.databaseUrl }}
             - name: ARCHIE_DATABASE_OWNER_URL_FILE
@@ -70,7 +98,7 @@ spec:
         - name: migrate-secrets
           secret:
             secretName: {{ include "archie.migrateSecretName" . }}
-            defaultMode: 0400
+            defaultMode: 292 # 0444: read-only in pod-private tmpfs for arbitrary UID/GID when fsGroup is omitted
             items:
               - key: {{ .Values.secrets.keys.databaseUrl }}
                 path: {{ .Values.secrets.keys.databaseUrl }}
@@ -83,7 +111,7 @@ spec:
           {{- if .Values.caBundle.existingSecret }}
           secret:
             secretName: {{ .Values.caBundle.existingSecret }}
-            defaultMode: 0444
+            defaultMode: 292 # 0444
           {{- else }}
           configMap:
             name: {{ .Values.caBundle.existingConfigMap }}

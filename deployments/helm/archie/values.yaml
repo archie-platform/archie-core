@@ -26,11 +26,11 @@ terminationGracePeriodSeconds: 45
 podAnnotations: {}
 podLabels: {}
 
+# OpenShift restricted-v2 SCC and Kubernetes restricted PSS compatible by default:
+# omit fixed runAsUser, runAsGroup, and fsGroup so OpenShift allocates namespace IDs
+# while vanilla Kubernetes uses the container image's non-root numeric UID (65532:0).
 podSecurityContext:
   runAsNonRoot: true
-  runAsUser: 65532
-  runAsGroup: 65532
-  fsGroup: 65532
   fsGroupChangePolicy: OnRootMismatch
   seccompProfile:
     type: RuntimeDefault
@@ -39,7 +39,6 @@ securityContext:
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
   runAsNonRoot: true
-  runAsUser: 65532
   capabilities:
     drop:
       - ALL
@@ -59,7 +58,7 @@ config:
     authSecret: ""
     authSecretKey: "config.json"
   extensions:
-    # Kubernetes restricted PSS forbids CLONE_NEWUSER namespaces; require remote gRPC+mTLS extensions.
+    # Disable local subprocess execution so no binary beyond archie runs inside the pod (R60).
     requireRemote: true
     tls:
       # Secret holding ca.crt, tls.crt, and tls.key for mTLS client authentication to extensions.
@@ -136,6 +135,7 @@ migrate:
   hookDeletePolicy: "before-hook-creation,hook-succeeded"
   backoffLimit: 3
   activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: 300
   resources:
     requests:
       cpu: "100m"
@@ -150,6 +150,7 @@ bootstrap:
   hookDeletePolicy: "before-hook-creation,hook-succeeded"
   backoffLimit: 2
   activeDeadlineSeconds: 180
+  ttlSecondsAfterFinished: 300
   publicUrl: ""
   trustedProxies: []
   owner:
@@ -178,6 +179,7 @@ bundleSync:
   hookDeletePolicy: "before-hook-creation,hook-succeeded"
   backoffLimit: 2
   activeDeadlineSeconds: 180
+  ttlSecondsAfterFinished: 300
   # ConfigMap holding bundle.yaml (and optional bindings.yaml).
   existingConfigMap: ""
   bundleKey: "bundle.yaml"
@@ -224,8 +226,6 @@ frontend:
     pullPolicy: IfNotPresent
   podSecurityContext:
     runAsNonRoot: true
-    runAsUser: 101
-    runAsGroup: 101
     seccompProfile:
       type: RuntimeDefault
   securityContext:
@@ -249,6 +249,76 @@ frontend:
     targetCPUUtilizationPercentage: 70
   service:
     port: 8080
+
+# NVIDIA OpenShell sandbox gateway, deployed as its own service in the manifest
+# alongside archie (ARCHITECTURE 2.6, SPEC R60 / acceptance 14).
+openshellGateway:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/nvidia/openshell/gateway
+    tag: "0.1.8"
+    digest: ""
+    pullPolicy: IfNotPresent
+  serviceAccount:
+    create: true
+    name: ""
+    annotations: {}
+    automountServiceAccountToken: false
+  podAnnotations: {}
+  podLabels: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    capabilities:
+      drop:
+        - ALL
+  config:
+    name: "openshell"
+    computeDriver: "kubernetes"
+    logLevel: "info"
+    disableTls: false
+    # Optional ConfigMap holding gateway.toml, mounted read-only as a subPath file.
+    existingConfigMap: ""
+    configKey: "gateway.toml"
+    tls:
+      # Secret holding tls.crt, tls.key, and optional ca.crt for gateway mTLS.
+      existingSecret: ""
+      mountPath: "/etc/openshell/tls"
+      certKey: "tls.crt"
+      keyKey: "tls.key"
+      clientCaKey: ""
+    extraArgs: []
+  extraEnv: []
+  service:
+    type: ClusterIP
+    port: 8080
+    annotations: {}
+  healthPort: 8081
+  stateDir: "/var/lib/openshell"
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "1000m"
+      memory: "512Mi"
+  probes:
+    liveness:
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    readiness:
+      initialDelaySeconds: 2
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
 
 ingress:
   # External edge ingress admitting webhook intake (/hooks/ and /webhooks/) only.
@@ -286,9 +356,11 @@ networkPolicy:
   egress:
     dns:
       namespaceSelector:
-        kubernetes.io/metadata.name: kube-system
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
       podSelector:
-        k8s-app: kube-dns
+        matchLabels:
+          k8s-app: kube-dns
     postgres:
       port: 5432
       cidrs: []
@@ -316,6 +388,7 @@ podDisruptionBudget:
   enabled: false
   maxUnavailable: 1
   minAvailable: null
+  unhealthyPodEvictionPolicy: AlwaysAllow
 
 externalSecret:
   enabled: false

@@ -1,5 +1,7 @@
-# OpenShift restricted-v2 SCC overlay: let OpenShift allocate namespace UIDs
-# and GID 0 rather than pinning UID/GID 65532.
+# OpenShift restricted-v2 SCC overlay.
+# values.yaml already conforms to restricted-v2 by default (no fixed runAsUser,
+# runAsGroup, or fsGroup). Keep this overlay to explicitly clear numeric IDs when
+# layering over custom site values.
 # Example:
 #   helm upgrade --install archie deployments/helm/archie \
 #     -f deployments/helm/archie/values-prod.yaml \
@@ -28,5 +30,14 @@ frontend:
     runAsNonRoot: true
     runAsUser: null
     runAsGroup: null
+    seccompProfile:
+      type: RuntimeDefault
+
+openshellGateway:
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: null
+    runAsGroup: null
+    fsGroup: null
     seccompProfile:
       type: RuntimeDefault

@@ -60,7 +60,7 @@ Extension execution differs between Kubernetes and Docker Compose because Kubern
 
 | Control | Kubernetes (`deployments/helm/archie`) | Hardened Compose (`deployments/archie/compose.enterprise.yml`) |
 | --- | --- | --- |
-| User and root filesystem | `runAsNonRoot: true`, UID/GID `65532`, read-only root filesystem, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]` | `user: "65532:65532"`, `read_only: true`, `tmpfs: /tmp`, `cap_drop: [ALL]`, `no-new-privileges:true` |
+| User and root filesystem | `runAsNonRoot: true`, arbitrary UID in group `0` (no fixed `runAsUser`/`runAsGroup`/`fsGroup`), read-only root filesystem, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]` | `user: "65532:65532"`, `read_only: true`, `tmpfs: /tmp`, `cap_drop: [ALL]`, `no-new-privileges:true` |
 | Seccomp profile | `seccompProfile.type: RuntimeDefault` | `deployments/archie/seccomp.json` (Docker default plus `clone` for namespaces) |
 | Extension runtime | `RemoteGRPCRuntime` over mTLS or Unix socket (`require_remote = true`) | `LocalNamespaceRuntime` (`CLONE_NEWUSER` and `CLONE_NEWNET`) |
 | Egress proxy and PKI | `HTTPS_PROXY`, `NO_PROXY`, and `SSL_CERT_FILE` propagated to runtime and `NetworkPolicy` | `HTTPS_PROXY`, `NO_PROXY`, and `SSL_CERT_FILE` propagated into confined namespaces |
@@ -71,7 +71,9 @@ In Docker Compose and VM hosts, `LocalNamespaceRuntime` confines each extension 
 
 ### OpenShift `restricted-v2` SCC
 
-OpenShift's default `restricted-v2` security context rejects pinned `runAsUser`, `runAsGroup`, and `fsGroup` values because it assigns UIDs per namespace. Add [values-openshift.yaml](../../deployments/helm/archie/values-openshift.yaml) alongside `values-prod.yaml` to omit those numeric IDs while keeping `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, and a read-only root filesystem.
+`deployments/helm/archie` conforms to OpenShift's `restricted-v2` SCC by default: `values.yaml` omits `runAsUser`, `runAsGroup`, and `fsGroup` while enforcing `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile.type: RuntimeDefault`, and `readOnlyRootFilesystem: true`. Secret mounts use read-only mode `0444` (`292`) inside the pod-private `tmpfs` so any arbitrary UID/GID can read them when `fsGroup` is omitted, and `Dockerfile.archie` defaults to `USER 65532:0` with group-writable `/var/lib/archie` so vanilla Kubernetes `restricted` PSS also passes without pinning `runAsUser`. [values-openshift.yaml](../../deployments/helm/archie/values-openshift.yaml) remains available as an explicit overlay when layering over site values that set numeric IDs.
+
+The OpenShell sandbox gateway (`openshellGateway`) is deployed as a separate `Deployment` and `Service` in the same chart under the same `restricted-v2` pod security defaults.
 
 ## Private OCI and Air-Gapped Catalogues
 

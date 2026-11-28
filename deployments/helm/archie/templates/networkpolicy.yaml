@@ -163,6 +163,16 @@ spec:
         {{- end }}
       {{- end }}
     {{- end }}
+    {{- if .Values.openshellGateway.enabled }}
+    # OpenShell sandbox gateway
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.openshellGateway.service.port }}
+      to:
+        - podSelector:
+            matchLabels:
+              {{- include "archie.openshellSelectorLabels" . | nindent 14 }}
+    {{- end }}
     {{- if or .Values.telemetry.otlpEndpoint .Values.networkPolicy.egress.otlp.cidrs .Values.networkPolicy.egress.otlp.namespaceSelector .Values.networkPolicy.egress.otlp.podSelector }}
     # OpenTelemetry collector
     - ports:

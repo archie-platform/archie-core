@@ -17,19 +17,33 @@ spec:
       labels:
         {{- include "archie.frontendLabels" . | nindent 8 }}
     spec:
+      serviceAccountName: {{ include "archie.serviceAccountName" . }}
       automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with (include "archie.compactYaml" .Values.frontend.podSecurityContext) }}
       securityContext:
-        {{- include "archie.compactYaml" .Values.frontend.podSecurityContext | nindent 8 }}
+        {{- . | nindent 8 }}
+      {{- end }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    {{- include "archie.frontendSelectorLabels" . | nindent 20 }}
+                topologyKey: kubernetes.io/hostname
       containers:
         - name: frontend
           image: {{ include "archie.frontendImage" . }}
           imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
+          {{- with (include "archie.compactYaml" .Values.frontend.securityContext) }}
           securityContext:
-            {{- include "archie.compactYaml" .Values.frontend.securityContext | nindent 12 }}
+            {{- . | nindent 12 }}
+          {{- end }}
           ports:
             - name: http
               containerPort: 8080
