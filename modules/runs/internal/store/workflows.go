@@ -10,6 +10,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jmoiron/sqlx"
+
+	"github.com/archie-platform/archie-core/modules/audit"
 )
 
 var (
@@ -74,7 +77,12 @@ const (
 // not belong to another workflow of the organisation that isn't deleted.
 func (s *Store) CreateWorkflow(ctx context.Context, orgID, name string) (uuid.UUID, error) {
 	id := uuid.New()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO runs.workflows (id, org_id, name) VALUES ($1, $2, $3)`, id, orgID, name)
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO runs.workflows (id, org_id, name) VALUES ($1, $2, $3)`, id, orgID, name); err != nil {
+			return err
+		}
+		return record(ctx, tx, b, "create", "workflow", id, nil, workflowSnapshot{ID: id, Name: name, Enabled: true})
+	})
 	if isUniqueViolation(err) {
 		return uuid.Nil, ErrNameTaken
 	}
@@ -87,8 +95,17 @@ func (s *Store) CreateWorkflow(ctx context.Context, orgID, name string) (uuid.UU
 // EnsureWorkflow adds a workflow with no versions under id unless one has the
 // id already, deleted or not.
 func (s *Store) EnsureWorkflow(ctx context.Context, orgID string, id uuid.UUID, name string) error {
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO runs.workflows (id, org_id, name) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`, id, orgID, name)
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		res, err := tx.ExecContext(ctx, `
+			INSERT INTO runs.workflows (id, org_id, name) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`, id, orgID, name)
+		if err != nil {
+			return err
+		}
+		if affected(res) == 0 {
+			return nil
+		}
+		return record(ctx, tx, b, "create", "workflow", id, nil, workflowSnapshot{ID: id, Name: name, Enabled: true})
+	})
 	if isUniqueViolation(err) {
 		return ErrNameTaken
 	}
@@ -100,16 +117,25 @@ func (s *Store) EnsureWorkflow(ctx context.Context, orgID string, id uuid.UUID, 
 
 // Rename changes the name of a workflow that isn't deleted.
 func (s *Store) Rename(ctx context.Context, orgID string, id uuid.UUID, name string) error {
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE runs.workflows SET name = $3 WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL`, orgID, id, name)
-	if isUniqueViolation(err) {
-		return ErrNameTaken
-	}
-	if err != nil {
-		return fmt.Errorf("rename workflow: %w", err)
-	}
-	if affected(res) == 0 {
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		before, err := lockIdentity(ctx, tx, orgID, id)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE runs.workflows SET name = $2 WHERE id = $1`, id, name); err != nil {
+			return err
+		}
+		after := before
+		after.Name = name
+		return record(ctx, tx, b, "update", "workflow", id, snapshotWorkflow(before), snapshotWorkflow(after))
+	})
+	switch {
+	case errors.Is(err, ErrNoWorkflow):
 		return ErrNoWorkflow
+	case isUniqueViolation(err):
+		return ErrNameTaken
+	case err != nil:
+		return fmt.Errorf("rename workflow: %w", err)
 	}
 	return nil
 }
@@ -189,34 +215,73 @@ func (s *Store) AddWorkflow(ctx context.Context, orgID string, id uuid.UUID, bod
 		return Workflow{}, fmt.Errorf("encode calls: %w", err)
 	}
 	var version int
-	err = s.db.GetContext(ctx, &version, `
-		INSERT INTO runs.workflow_versions (workflow_id, version, body, calls, created_by)
-		SELECT w.id, COALESCE((SELECT max(version) FROM runs.workflow_versions WHERE workflow_id = w.id), 0) + 1, $3, $4, $5
-		FROM runs.workflows w
-		WHERE w.org_id = $1 AND w.id = $2 AND w.deleted_at IS NULL
-		  AND ($6::bigint IS NULL OR COALESCE((SELECT max(version) FROM runs.workflow_versions WHERE workflow_id = w.id), 0) = $6)
-		RETURNING version`, orgID, id, body, resolved, by, want)
-	if errors.Is(err, sql.ErrNoRows) {
-		if _, err := s.Identity(ctx, orgID, id); err != nil {
-			return Workflow{}, err
+	err = audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		// Publishing holds the workflow row, so the version recorded as
+		// "before" is the one this publish replaces.
+		if _, err := tx.ExecContext(ctx, `
+			SELECT 1 FROM runs.workflows WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE`, orgID, id); err != nil {
+			return fmt.Errorf("lock workflow: %w", err)
 		}
-		return Workflow{}, ErrVersionConflict
-	}
+		var prev versionSnapshot
+		prevErr := tx.GetContext(ctx, &prev, `
+			SELECT version, body, calls, created_by FROM runs.workflow_versions
+			WHERE workflow_id = $1 ORDER BY version DESC LIMIT 1`, id)
+		if prevErr != nil && !errors.Is(prevErr, sql.ErrNoRows) {
+			return fmt.Errorf("read latest version: %w", prevErr)
+		}
+		err := tx.GetContext(ctx, &version, `
+			INSERT INTO runs.workflow_versions (workflow_id, version, body, calls, created_by)
+			SELECT w.id, COALESCE((SELECT max(version) FROM runs.workflow_versions WHERE workflow_id = w.id), 0) + 1, $3, $4, $5
+			FROM runs.workflows w
+			WHERE w.org_id = $1 AND w.id = $2 AND w.deleted_at IS NULL
+			  AND ($6::bigint IS NULL OR COALESCE((SELECT max(version) FROM runs.workflow_versions WHERE workflow_id = w.id), 0) = $6)
+			RETURNING version`, orgID, id, body, resolved, by, want)
+		if errors.Is(err, sql.ErrNoRows) {
+			if _, err := s.Identity(ctx, orgID, id); err != nil {
+				return err
+			}
+			return ErrVersionConflict
+		}
+		if err != nil {
+			return fmt.Errorf("store workflow: %w", err)
+		}
+		var before any
+		if prevErr == nil {
+			prev.ID = id
+			before = prev
+		}
+		return record(ctx, tx, b, "publish", "workflow", id, before,
+			versionSnapshot{ID: id, Version: version, Body: body, Calls: calls, CreatedBy: by})
+	})
 	if err != nil {
-		return Workflow{}, fmt.Errorf("store workflow: %w", err)
+		return Workflow{}, err
 	}
 	return s.Workflow(ctx, orgID, id, version)
 }
 
 // SetEnabled enables or disables a workflow that isn't deleted.
 func (s *Store) SetEnabled(ctx context.Context, orgID string, id uuid.UUID, enabled bool) error {
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE runs.workflows SET enabled = $3 WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL`, orgID, id, enabled)
-	if err != nil {
-		return fmt.Errorf("set workflow enabled: %w", err)
-	}
-	if affected(res) == 0 {
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		before, err := lockIdentity(ctx, tx, orgID, id)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE runs.workflows SET enabled = $2 WHERE id = $1`, id, enabled); err != nil {
+			return err
+		}
+		after := before
+		after.Disabled = !enabled
+		action := "enable"
+		if !enabled {
+			action = "disable"
+		}
+		return record(ctx, tx, b, action, "workflow", id, snapshotWorkflow(before), snapshotWorkflow(after))
+	})
+	switch {
+	case errors.Is(err, ErrNoWorkflow):
 		return ErrNoWorkflow
+	case err != nil:
+		return fmt.Errorf("set workflow enabled: %w", err)
 	}
 	return nil
 }
@@ -224,23 +289,23 @@ func (s *Store) SetEnabled(ctx context.Context, orgID string, id uuid.UUID, enab
 // DeleteWorkflow marks a workflow deleted and discards its draft. Its versions
 // stay, so the runs it made can still read what they ran.
 func (s *Store) DeleteWorkflow(ctx context.Context, orgID string, id uuid.UUID) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("delete workflow: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	res, err := tx.ExecContext(ctx, `
-		UPDATE runs.workflows SET deleted_at = now() WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL`, orgID, id)
-	if err != nil {
-		return fmt.Errorf("delete workflow: %w", err)
-	}
-	if affected(res) == 0 {
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		before, err := lockIdentity(ctx, tx, orgID, id)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE runs.workflows SET deleted_at = now() WHERE id = $1`, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM runs.workflow_drafts WHERE workflow_id = $1`, id); err != nil {
+			return fmt.Errorf("delete workflow draft: %w", err)
+		}
+		return record(ctx, tx, b, "delete", "workflow", id, snapshotWorkflow(before), nil)
+	})
+	switch {
+	case errors.Is(err, ErrNoWorkflow):
 		return ErrNoWorkflow
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM runs.workflow_drafts WHERE workflow_id = $1`, id); err != nil {
-		return fmt.Errorf("delete workflow draft: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
+	case err != nil:
 		return fmt.Errorf("delete workflow: %w", err)
 	}
 	return nil
@@ -291,38 +356,74 @@ func (s *Store) PutDraft(ctx context.Context, orgID string, id uuid.UUID, body, 
 	if _, err := s.Identity(ctx, orgID, id); err != nil {
 		return Draft{}, err
 	}
-	var res sql.Result
-	var err error
-	if revision == 0 {
-		res, err = s.db.ExecContext(ctx, `
-			INSERT INTO runs.workflow_drafts (workflow_id, body, base_version, updated_by)
-			SELECT w.id, $3, COALESCE((SELECT max(version) FROM runs.workflow_versions WHERE workflow_id = w.id), 0), $4
-			FROM runs.workflows w WHERE w.org_id = $1 AND w.id = $2 AND w.deleted_at IS NULL
-			ON CONFLICT (workflow_id) DO NOTHING`, orgID, id, body, by)
-	} else {
-		res, err = s.db.ExecContext(ctx, `
-			UPDATE runs.workflow_drafts d SET body = $3, revision = revision + 1, updated_by = $4, updated_at = now()
-			FROM runs.workflows w
-			WHERE w.id = d.workflow_id AND w.org_id = $1 AND d.workflow_id = $2 AND d.revision = $5`, orgID, id, body, by, revision)
-	}
+	var out Draft
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		var before Draft
+		beforeErr := tx.GetContext(ctx, &before, draftQuery+` AND d.workflow_id = $2 FOR UPDATE OF d`, orgID, id)
+		if beforeErr != nil && !errors.Is(beforeErr, sql.ErrNoRows) {
+			return fmt.Errorf("read draft: %w", beforeErr)
+		}
+		var res sql.Result
+		var err error
+		if revision == 0 {
+			res, err = tx.ExecContext(ctx, `
+				INSERT INTO runs.workflow_drafts (workflow_id, body, base_version, updated_by)
+				SELECT w.id, $3, COALESCE((SELECT max(version) FROM runs.workflow_versions WHERE workflow_id = w.id), 0), $4
+				FROM runs.workflows w WHERE w.org_id = $1 AND w.id = $2 AND w.deleted_at IS NULL
+				ON CONFLICT (workflow_id) DO NOTHING`, orgID, id, body, by)
+		} else {
+			res, err = tx.ExecContext(ctx, `
+				UPDATE runs.workflow_drafts d SET body = $3, revision = revision + 1, updated_by = $4, updated_at = now()
+				FROM runs.workflows w
+				WHERE w.id = d.workflow_id AND w.org_id = $1 AND d.workflow_id = $2 AND d.revision = $5`, orgID, id, body, by, revision)
+		}
+		if err != nil {
+			return fmt.Errorf("write draft: %w", err)
+		}
+		if affected(res) == 0 {
+			return ErrDraftConflict
+		}
+		if err := tx.GetContext(ctx, &out, draftQuery+` AND d.workflow_id = $2`, orgID, id); err != nil {
+			return fmt.Errorf("read draft: %w", err)
+		}
+		if beforeErr != nil {
+			return record(ctx, tx, b, "create", "draft", id, nil, snapshotDraft(out))
+		}
+		return record(ctx, tx, b, "update", "draft", id, snapshotDraft(before), snapshotDraft(out))
+	})
 	if err != nil {
-		return Draft{}, fmt.Errorf("write draft: %w", err)
+		return Draft{}, err
 	}
-	if affected(res) == 0 {
-		return Draft{}, ErrDraftConflict
-	}
-	return s.Draft(ctx, orgID, id)
+	return out, nil
 }
 
 // DeleteDraft discards a workflow's draft, and reports whether it had one.
 func (s *Store) DeleteDraft(ctx context.Context, orgID string, id uuid.UUID) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `
-		DELETE FROM runs.workflow_drafts d USING runs.workflows w
-		WHERE w.id = d.workflow_id AND w.org_id = $1 AND d.workflow_id = $2`, orgID, id)
+	had := false
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		var before Draft
+		if err := tx.GetContext(ctx, &before, draftQuery+` AND d.workflow_id = $2 FOR UPDATE OF d`, orgID, id); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			return fmt.Errorf("read draft: %w", err)
+		}
+		res, err := tx.ExecContext(ctx, `
+			DELETE FROM runs.workflow_drafts d USING runs.workflows w
+			WHERE w.id = d.workflow_id AND w.org_id = $1 AND d.workflow_id = $2`, orgID, id)
+		if err != nil {
+			return fmt.Errorf("delete draft: %w", err)
+		}
+		if affected(res) == 0 {
+			return nil
+		}
+		had = true
+		return record(ctx, tx, b, "delete", "draft", id, snapshotDraft(before), nil)
+	})
 	if err != nil {
-		return false, fmt.Errorf("delete draft: %w", err)
+		return false, err
 	}
-	return affected(res) > 0, nil
+	return had, nil
 }
 
 // Stats is what a workflow's runs add up to. Dry runs are not counted.

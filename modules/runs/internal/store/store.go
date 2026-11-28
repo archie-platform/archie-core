@@ -14,6 +14,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+
+	"github.com/archie-platform/archie-core/modules/audit"
 )
 
 // Run states.
@@ -94,7 +96,8 @@ type Step struct {
 
 // Store is the runs module's Postgres store.
 type Store struct {
-	db *sqlx.DB
+	db  *sqlx.DB
+	rec audit.TxRecorder
 	// changed is told after every write that moves a run, so a mounted view
 	// re-reads instead of polling.
 	changed func()
@@ -137,14 +140,22 @@ type NewRun struct {
 func (s *Store) Start(ctx context.Context, n NewRun) (uuid.UUID, error) {
 	key := sql.NullString{String: n.StartKey, Valid: n.StartKey != ""}
 	var id uuid.UUID
-	err := s.db.GetContext(ctx, &id, `
-		INSERT INTO runs.runs (id, org_id, workflow_id, workflow_version, start_key, input, state, dry, overlay)
-		VALUES ($1, $2, $3, $4, $5, $6, 'queued', $7, $8)
-		ON CONFLICT (org_id, start_key) DO NOTHING
-		RETURNING id`, uuid.New(), n.OrgID, nullID(n.WorkflowID), n.Version, key, n.Input, n.Dry, nullJSON(n.Overlay))
-	if errors.Is(err, sql.ErrNoRows) && key.Valid {
-		err = s.db.GetContext(ctx, &id, `SELECT id FROM runs.runs WHERE org_id = $1 AND start_key = $2`, n.OrgID, n.StartKey)
-	}
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		err := tx.GetContext(ctx, &id, `
+			INSERT INTO runs.runs (id, org_id, workflow_id, workflow_version, start_key, input, state, dry, overlay)
+			VALUES ($1, $2, $3, $4, $5, $6, 'queued', $7, $8)
+			ON CONFLICT (org_id, start_key) DO NOTHING
+			RETURNING id`, uuid.New(), n.OrgID, nullID(n.WorkflowID), n.Version, key, n.Input, n.Dry, nullJSON(n.Overlay))
+		if errors.Is(err, sql.ErrNoRows) && key.Valid {
+			return tx.GetContext(ctx, &id, `SELECT id FROM runs.runs WHERE org_id = $1 AND start_key = $2`, n.OrgID, n.StartKey)
+		}
+		if err != nil {
+			return err
+		}
+		return record(ctx, tx, b, "start", "run", id, nil, runSnapshot{
+			ID: id, WorkflowID: n.WorkflowID, Version: n.Version, State: StateQueued, Dry: n.Dry, StartKey: n.StartKey,
+		})
+	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("start run: %w", err)
 	}
@@ -155,7 +166,8 @@ func (s *Store) Start(ctx context.Context, n NewRun) (uuid.UUID, error) {
 // StartFor inserts a queued run on behalf of a run whose lease the token
 // holds. The start key makes it idempotent, so a replayed step or a restarted
 // worker gets the run already started. A non-empty ParentSignal links the new
-// run to the parent: its ending signals the parent under that key.
+// run to the parent: its ending signals the parent under that key. The start is
+// recorded as the parent's own action.
 func (s *Store) StartFor(ctx context.Context, token, parent uuid.UUID, n NewRun) (uuid.UUID, error) {
 	if n.StartKey == "" {
 		return uuid.Nil, errors.New("start run: a run started for another needs a start key")
@@ -165,17 +177,30 @@ func (s *Store) StartFor(ctx context.Context, token, parent uuid.UUID, n NewRun)
 		link = uuid.NullUUID{UUID: parent, Valid: true}
 	}
 	var id uuid.UUID
-	err := s.db.GetContext(ctx, &id, `
-		INSERT INTO runs.runs (id, org_id, workflow_id, workflow_version, start_key, input, state, parent_run_id, parent_signal, call_depth)
-		SELECT $1, $2, $3, $4, $5, $6, 'queued', $7, NULLIF($8, ''), $9
-		WHERE EXISTS (SELECT 1 FROM runs.runs WHERE id = $10 AND lease_token = $11)
-		ON CONFLICT (org_id, start_key) DO NOTHING
-		RETURNING id`, uuid.New(), n.OrgID, n.WorkflowID, n.Version, n.StartKey, n.Input, link, n.ParentSignal, n.CallDepth, parent, token)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = s.db.GetContext(ctx, &id, `SELECT id FROM runs.runs WHERE org_id = $1 AND start_key = $2`, n.OrgID, n.StartKey)
+	ctx = audit.WithAgent(ctx, parent.String())
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		err := tx.GetContext(ctx, &id, `
+			INSERT INTO runs.runs (id, org_id, workflow_id, workflow_version, start_key, input, state, parent_run_id, parent_signal, call_depth)
+			SELECT $1, $2, $3, $4, $5, $6, 'queued', $7, NULLIF($8, ''), $9
+			WHERE EXISTS (SELECT 1 FROM runs.runs WHERE id = $10 AND lease_token = $11)
+			ON CONFLICT (org_id, start_key) DO NOTHING
+			RETURNING id`, uuid.New(), n.OrgID, n.WorkflowID, n.Version, n.StartKey, n.Input, link, n.ParentSignal, n.CallDepth, parent, token)
 		if errors.Is(err, sql.ErrNoRows) {
-			return uuid.Nil, ErrLeaseLost
+			err = tx.GetContext(ctx, &id, `SELECT id FROM runs.runs WHERE org_id = $1 AND start_key = $2`, n.OrgID, n.StartKey)
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrLeaseLost
+			}
+			return err
 		}
+		if err != nil {
+			return err
+		}
+		return record(ctx, tx, b, "start", "run", id, nil, runSnapshot{
+			ID: id, WorkflowID: n.WorkflowID, Version: n.Version, State: StateQueued, StartKey: n.StartKey,
+		})
+	})
+	if errors.Is(err, ErrLeaseLost) {
+		return uuid.Nil, ErrLeaseLost
 	}
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("start run: %w", err)
@@ -361,6 +386,7 @@ func (s *Store) Retry(ctx context.Context, orgID string, id uuid.UUID, from stri
 		return fmt.Errorf("retry run: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	b := audit.NewBatch(s.rec)
 	var state string
 	err = tx.GetContext(ctx, &state, `SELECT state FROM runs.runs WHERE org_id = $1 AND id = $2 AND NOT dry FOR UPDATE`, orgID, id)
 	switch {
@@ -411,9 +437,14 @@ func (s *Store) Retry(ctx context.Context, orgID string, id uuid.UUID, from stri
 		WHERE id = $1`, id); err != nil {
 		return fmt.Errorf("queue run: %w", err)
 	}
+	if err := record(ctx, tx, b, "retry", "run", id,
+		runSnapshot{ID: id, State: state}, runSnapshot{ID: id, State: StateQueued, From: from}); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("retry run: %w", err)
 	}
+	b.Committed()
 	s.change()
 	return nil
 }
@@ -472,6 +503,7 @@ func (s *Store) Cancel(ctx context.Context, orgID string, id uuid.UUID, by strin
 		return fmt.Errorf("cancel run: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	b := audit.NewBatch(s.rec)
 	var state string
 	err = tx.GetContext(ctx, &state, `SELECT state FROM runs.runs WHERE org_id = $1 AND id = $2 FOR UPDATE`, orgID, id)
 	switch {
@@ -492,9 +524,22 @@ func (s *Store) Cancel(ctx context.Context, orgID string, id uuid.UUID, by strin
 	if err := signalParent(ctx, tx, id); err != nil {
 		return err
 	}
+	var after string
+	if err := tx.GetContext(ctx, &after, `SELECT state FROM runs.runs WHERE id = $1`, id); err != nil {
+		return fmt.Errorf("cancel run: %w", err)
+	}
+	ids := make([]string, 0, len(stopped))
+	for _, stoppedID := range stopped {
+		ids = append(ids, stoppedID.String())
+	}
+	if err := record(ctx, tx, b, "cancel", "run", id,
+		runSnapshot{ID: id, State: state}, runSnapshot{ID: id, State: after, Stopped: ids}); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("cancel run: %w", err)
 	}
+	b.Committed()
 	s.change()
 	return nil
 }
