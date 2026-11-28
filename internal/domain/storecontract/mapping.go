@@ -3,7 +3,7 @@ package storecontract
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/mapping"
+	"github.com/archie-platform/archie-core/internal/domain/mapping"
 )
 
 // MappingStore persists payload field mappings. Deliberately separate from

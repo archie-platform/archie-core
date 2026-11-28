@@ -1111,9 +1111,9 @@ const file_state_v1_alert_proto_rawDesc = "" +
 	"\n" +
 	"ListAlerts\x12\x1b.state.v1.ListAlertsRequest\x1a\x1c.state.v1.ListAlertsResponse\x12e\n" +
 	"\x14ClaimAlertDeliveries\x12%.state.v1.ClaimAlertDeliveriesRequest\x1a&.state.v1.ClaimAlertDeliveriesResponse\x12_\n" +
-	"\x12RecordAlertAttempt\x12#.state.v1.RecordAlertAttemptRequest\x1a$.state.v1.RecordAlertAttemptResponseB\xa4\x01\n" +
+	"\x12RecordAlertAttempt\x12#.state.v1.RecordAlertAttemptRequest\x1a$.state.v1.RecordAlertAttemptResponseB\xa7\x01\n" +
 	"\fcom.state.v1B\n" +
-	"AlertProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
+	"AlertProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
 
 var (
 	file_state_v1_alert_proto_rawDescOnce sync.Once

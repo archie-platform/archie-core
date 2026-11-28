@@ -10,8 +10,8 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/memory/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/memory/internal/store"
 )
 
 // notesAPI is the module as a signed-in person reaches it.

@@ -8,12 +8,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	workflowtask "github.com/samcharles93/archie-core/internal/domain/workflow/task"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	workflowtask "github.com/archie-platform/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 var (

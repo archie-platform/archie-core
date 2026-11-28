@@ -897,9 +897,9 @@ const file_state_v1_types_proto_rawDesc = "" +
 	"\bactor_id\x18\f \x01(\tR\aactorId\x12\x1d\n" +
 	"\n" +
 	"actor_kind\x18\r \x01(\tR\tactorKind\x12!\n" +
-	"\fprincipal_id\x18\x0e \x01(\tR\vprincipalIdB\xa4\x01\n" +
+	"\fprincipal_id\x18\x0e \x01(\tR\vprincipalIdB\xa7\x01\n" +
 	"\fcom.state.v1B\n" +
-	"TypesProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
+	"TypesProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
 
 var (
 	file_state_v1_types_proto_rawDescOnce sync.Once

@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/app/servicekit"
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanestore"
-	"github.com/samcharles93/archie-core/internal/infrastructure/modelcatalog"
+	"github.com/archie-platform/archie-core/internal/app/servicekit"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanestore"
+	"github.com/archie-platform/archie-core/internal/infrastructure/modelcatalog"
 )
 
 // runtimeConfig layers every database-owned setting over a file config and

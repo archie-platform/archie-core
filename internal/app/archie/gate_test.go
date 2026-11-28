@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/platform/health"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/platform/health"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 //nolint:gosec // G101: a fake credential, sent to prove it opens nothing before an owner exists.

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
 )
 
 type runsByToken map[string]*workflow.Task

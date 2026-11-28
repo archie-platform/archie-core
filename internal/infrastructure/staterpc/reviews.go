@@ -3,7 +3,7 @@ package staterpc
 import (
 	"context"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
 )
 
 type reviewServer struct {

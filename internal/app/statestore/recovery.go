@@ -25,11 +25,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	pb "github.com/samcharles93/archie-core/internal/contracts/controlplane/v1"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanestore"
+	"github.com/archie-platform/archie-core/internal/config"
+	pb "github.com/archie-platform/archie-core/internal/contracts/controlplane/v1"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanestore"
 )
 
 // The audit identity every offline rollback records. A rollback is one more

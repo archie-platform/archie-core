@@ -10,8 +10,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
-	"github.com/samcharles93/archie-core/internal/domain/scheduling"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
+	"github.com/archie-platform/archie-core/internal/domain/scheduling"
 )
 
 var errSchedulesUnavailable = status.Error(codes.Unavailable, "schedule store unavailable")

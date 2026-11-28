@@ -9,7 +9,7 @@ import (
 	cedar "github.com/cedar-policy/cedar-go"
 	"github.com/cedar-policy/cedar-go/types"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/access"
 )
 
 // buildRequest converts a request for Cedar, including only the context

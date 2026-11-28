@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 // chatAsk is a question a turn is blocked on, rendered as a card in the chat.

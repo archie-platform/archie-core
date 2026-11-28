@@ -3,9 +3,9 @@ package gateway
 import (
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/domain/presence"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
 )
 
 func TestSessionVisibility(t *testing.T) {

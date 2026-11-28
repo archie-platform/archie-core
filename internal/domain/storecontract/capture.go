@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/eventtype"
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/eventtype"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // CaptureStore persists inbound webhook captures.

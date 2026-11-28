@@ -19,11 +19,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/samcharles93/archie-core/internal/platform/seal"
-	"github.com/samcharles93/archie-core/modules/audit"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/catalogue"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/store"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/platform/seal"
+	"github.com/archie-platform/archie-core/modules/audit"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // validName is the shape of a connector name: it appears in logs and URLs.

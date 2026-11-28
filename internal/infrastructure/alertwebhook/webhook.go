@@ -11,8 +11,8 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/alert"
-	"github.com/samcharles93/archie-core/internal/webhookguard"
+	"github.com/archie-platform/archie-core/internal/domain/alert"
+	"github.com/archie-platform/archie-core/internal/webhookguard"
 )
 
 // SignatureHeader carries the payload's HMAC-SHA256 when a secret is set.

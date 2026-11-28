@@ -6,9 +6,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/samcharles93/archie-core/internal/domain/presence"
-	"github.com/samcharles93/archie-core/internal/infrastructure/rpctls"
-	"github.com/samcharles93/archie-core/internal/infrastructure/telemetry"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
+	"github.com/archie-platform/archie-core/internal/infrastructure/rpctls"
+	"github.com/archie-platform/archie-core/internal/infrastructure/telemetry"
 )
 
 // Dial returns a Gateway chat client for target, authenticated by id. The

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // Key identifies a scored finding by file, line and title.

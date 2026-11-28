@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/infrastructure/staterpc"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/infrastructure/staterpc"
 )
 
 // identityTokenBinder is the one store-side operation the per-identity token

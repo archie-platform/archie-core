@@ -11,13 +11,13 @@ import (
 	"filippo.io/age"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/samcharles93/archie-core/internal/buildinfo"
-	"github.com/samcharles93/archie-core/internal/platform/pg"
-	"github.com/samcharles93/archie-core/internal/platform/seal"
-	"github.com/samcharles93/archie-core/modules/audit"
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/events"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/platform/pg"
+	"github.com/archie-platform/archie-core/internal/platform/seal"
+	"github.com/archie-platform/archie-core/modules/audit"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/events"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 const rekeyLockKey = "archie.rekey.owner"

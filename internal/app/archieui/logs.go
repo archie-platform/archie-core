@@ -3,12 +3,12 @@ package archieui
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/presence"
-	"github.com/samcharles93/archie-core/internal/infrastructure/gatewayrpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/messagingrpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/staterpc"
-	"github.com/samcharles93/archie-core/internal/logging"
-	"github.com/samcharles93/archie-core/internal/webui"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
+	"github.com/archie-platform/archie-core/internal/infrastructure/gatewayrpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/messagingrpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/staterpc"
+	"github.com/archie-platform/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/webui"
 )
 
 // The State Store client serves the dashboard's schedules (wireOrgSurface).

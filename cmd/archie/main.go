@@ -12,8 +12,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/samcharles93/archie-core/internal/app/archie"
-	"github.com/samcharles93/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/app/archie"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
 )
 
 type exitCodeError int

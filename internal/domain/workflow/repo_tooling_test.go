@@ -10,8 +10,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // repo.tooling takes its commands from the repository's policy document, so the

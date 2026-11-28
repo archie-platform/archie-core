@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/modules/connectors/internal/store"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 )
 
 // Credential kinds an MCP server's slot can hold: one HTTP auth scheme each.

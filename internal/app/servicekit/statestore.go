@@ -3,9 +3,9 @@ package servicekit
 import (
 	"google.golang.org/grpc"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/infrastructure/rpctls"
-	"github.com/samcharles93/archie-core/internal/infrastructure/staterpc"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/infrastructure/rpctls"
+	"github.com/archie-platform/archie-core/internal/infrastructure/staterpc"
 )
 
 // Identity loads service's certificate from [tls]; nil means plaintext,

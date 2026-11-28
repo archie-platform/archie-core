@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/webhookguard"
+	"github.com/archie-platform/archie-core/internal/webhookguard"
 )
 
 // receivedAtField records when a shipped entry was received.

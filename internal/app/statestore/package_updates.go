@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
 )
 
 // packageUpdateInterval is how often auto packages are checked against the

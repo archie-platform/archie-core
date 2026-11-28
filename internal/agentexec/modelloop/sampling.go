@@ -6,7 +6,7 @@ import (
 
 	"github.com/samcharles93/ai-sdk/chat"
 
-	protocol "github.com/samcharles93/archie-core/internal/tools/provider/mcp"
+	protocol "github.com/archie-platform/archie-core/internal/tools/provider/mcp"
 )
 
 // DefaultSamplingMaxTokens bounds a server-requested completion when the

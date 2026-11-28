@@ -11,10 +11,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 var (

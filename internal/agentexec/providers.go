@@ -1,8 +1,8 @@
 package agentexec
 
 import (
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
 )
 
 // ProvidersFromConfig converts the daemon's configured LLM providers into

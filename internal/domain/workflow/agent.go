@@ -10,12 +10,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/prompts"
-	"github.com/samcharles93/archie-core/internal/skill"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/prompts"
+	"github.com/archie-platform/archie-core/internal/skill"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 // AgentStage runs one LLM-driven workflow stage on the agent runtime with its

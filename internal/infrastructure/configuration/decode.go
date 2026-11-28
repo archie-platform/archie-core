@@ -8,7 +8,7 @@ import (
 	"github.com/BurntSushi/toml"
 	"gopkg.in/yaml.v3"
 
-	"github.com/samcharles93/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/config"
 )
 
 // decodeConfigFileKeys decodes path into target by extension and returns

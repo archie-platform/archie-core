@@ -11,7 +11,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/samcharles93/ai-sdk/core"
 
-	"github.com/samcharles93/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/connectors"
 )
 
 // resultTool is the name of the tool that accepts a structured result.

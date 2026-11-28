@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/samcharles93/archie-core/modules/judgement/internal/store"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/store"
 )
 
 // Budgets says how many actions one run, and the organisation in a day, may

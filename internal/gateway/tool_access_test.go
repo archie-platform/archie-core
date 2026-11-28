@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 type allowOnly struct{ action access.Action }

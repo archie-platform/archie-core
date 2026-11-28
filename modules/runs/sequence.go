@@ -8,8 +8,8 @@ import (
 	"github.com/google/uuid"
 	"gopkg.in/yaml.v3"
 
-	"github.com/samcharles93/archie-core/modules/approvals"
-	"github.com/samcharles93/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/approvals"
+	"github.com/archie-platform/archie-core/modules/judgement"
 )
 
 // stateUnrun is what an action an approval covered settles as when an earlier

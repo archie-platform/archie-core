@@ -12,8 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/infrastructure/postgres/postgresdb"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/infrastructure/postgres/postgresdb"
 )
 
 // InstalledPackages persists org-scoped Archie package pins.

@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/samcharles93/archie-core/internal/domain/presence"
-	"github.com/samcharles93/archie-core/internal/infrastructure/gatewayrpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/logrpc"
-	"github.com/samcharles93/archie-core/internal/logging"
-	"github.com/samcharles93/archie-core/internal/secret"
-	"github.com/samcharles93/archie-core/internal/skill"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
+	"github.com/archie-platform/archie-core/internal/infrastructure/gatewayrpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/logrpc"
+	"github.com/archie-platform/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/secret"
+	"github.com/archie-platform/archie-core/internal/skill"
 )
 
 // setSkillList records the catalogue the last refresh registered, so the

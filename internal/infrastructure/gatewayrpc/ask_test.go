@@ -10,7 +10,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
 
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 // askingChat is a turn that asks for approval and reports what it got.

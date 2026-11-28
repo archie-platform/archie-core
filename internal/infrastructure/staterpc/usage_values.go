@@ -3,8 +3,8 @@ package staterpc
 import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
-	"github.com/samcharles93/archie-core/internal/domain/usage"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
+	"github.com/archie-platform/archie-core/internal/domain/usage"
 )
 
 func usageProto(r usage.Record) *pb.UsageRecord {

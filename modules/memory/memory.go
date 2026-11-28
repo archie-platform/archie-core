@@ -19,7 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/samcharles93/archie-core/modules/memory/internal/store"
+	"github.com/archie-platform/archie-core/modules/memory/internal/store"
 )
 
 // maxHistory bounds the incidents read for one target. The recurrence setting

@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
 )
 
 // Recognised enum values, named so validation and its error message cannot

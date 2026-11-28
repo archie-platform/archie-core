@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/alert"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/alert"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 const TaskPolicyKind = "task-policy"

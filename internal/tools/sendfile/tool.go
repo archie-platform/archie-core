@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/tools"
-	"github.com/samcharles93/archie-core/internal/tools/builtin"
+	"github.com/archie-platform/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/tools/builtin"
 )
 
 // ToolName is the registry name of the file-delivery tool.

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
 )
 
 // startTriggers names how a task was started, in the vocabulary a package's

@@ -16,8 +16,8 @@ import (
 	"github.com/samcharles93/ai-sdk/chat"
 	"github.com/samcharles93/ai-sdk/core"
 
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/runs/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
 type triageModel struct {

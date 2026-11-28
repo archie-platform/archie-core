@@ -20,9 +20,9 @@ import (
 	v1 "github.com/ai-openshell/sdk-go/openshell/v1"
 	"github.com/ai-openshell/sdk-go/openshell/v1/types"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
-	"github.com/samcharles93/archie-core/internal/storage"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/storage"
 )
 
 // InstanceLabel marks the sandboxes and gateway providers one archie instance

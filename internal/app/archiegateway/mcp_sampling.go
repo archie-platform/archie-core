@@ -7,9 +7,9 @@ import (
 
 	"github.com/samcharles93/ai-sdk/core"
 
-	"github.com/samcharles93/archie-core/internal/agentexec/modelloop"
-	"github.com/samcharles93/archie-core/internal/domain/usage"
-	mcp "github.com/samcharles93/archie-core/internal/tools/provider/mcp"
+	"github.com/archie-platform/archie-core/internal/agentexec/modelloop"
+	"github.com/archie-platform/archie-core/internal/domain/usage"
+	mcp "github.com/archie-platform/archie-core/internal/tools/provider/mcp"
 )
 
 // mcpSamplingHandler answers an MCP server's sampling/createMessage request

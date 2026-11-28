@@ -3,7 +3,7 @@ package connectors
 import (
 	"testing"
 
-	"github.com/samcharles93/archie-core/modules/connectors/internal/store"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 )
 
 // TestFormSchemaUsesCatalogueWhenRuntimeOmitsSettings checks that starting an

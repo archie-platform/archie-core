@@ -4,7 +4,7 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
 )
 
 // An extension's settings accept only what its package declares, and a secret

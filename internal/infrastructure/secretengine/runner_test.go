@@ -22,11 +22,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	secretenginev1 "github.com/samcharles93/archie-core/internal/contracts/secretengine/v1"
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanerpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/extension"
-	"github.com/samcharles93/archie-core/internal/secret"
+	secretenginev1 "github.com/archie-platform/archie-core/internal/contracts/secretengine/v1"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanerpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/extension"
+	"github.com/archie-platform/archie-core/internal/secret"
 )
 
 // echoEngine is the extension the test binary becomes when the host launches

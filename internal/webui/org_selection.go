@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 const orgCookieMaxAge = 365 * 24 * 60 * 60

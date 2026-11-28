@@ -3,8 +3,8 @@ package controlplanestore
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/agent"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/agent"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // InstructionsFor returns the system org's instructions and orgID's own.

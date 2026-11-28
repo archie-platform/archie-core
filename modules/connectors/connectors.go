@@ -14,8 +14,8 @@ import (
 	goplugin "github.com/hashicorp/go-plugin"
 	"google.golang.org/grpc"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/connector/v1"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/host"
+	pb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/host"
 )
 
 // surface names the connector contract in the plugin handshake.

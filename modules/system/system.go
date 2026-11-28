@@ -10,8 +10,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // Bootstrap is what the binary loaded from config.toml, reduced to values safe

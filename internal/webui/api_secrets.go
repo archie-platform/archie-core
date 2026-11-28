@@ -3,8 +3,8 @@ package webui
 import (
 	"net/http"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/secret"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/secret"
 )
 
 func (s *Server) handleSecretEngines(w http.ResponseWriter, r *http.Request) {

@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/fsutil"
+	"github.com/archie-platform/archie-core/internal/fsutil"
 )
 
 // EditParams are the parameters for the edit tool.

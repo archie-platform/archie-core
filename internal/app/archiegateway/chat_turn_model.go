@@ -9,9 +9,9 @@ import (
 	"github.com/samcharles93/ai-sdk/core"
 	"github.com/samcharles93/ai-sdk/runtime"
 
-	"github.com/samcharles93/archie-core/internal/agentexec/modelloop"
-	"github.com/samcharles93/archie-core/internal/gateway"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/agentexec/modelloop"
+	"github.com/archie-platform/archie-core/internal/gateway"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // chatTurnModel adapts the provider-specific ai-sdk runtime to the gateway's

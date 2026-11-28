@@ -14,10 +14,10 @@ import (
 	"filippo.io/age"
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/internal/platform/seal"
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/platform/seal"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // hookID is the id of the source the intake tests deliver to.

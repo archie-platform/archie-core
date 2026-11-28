@@ -1,8 +1,8 @@
 package workflow
 
 import (
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
 )
 
 // tddReproGate builds the inverted gate for the repro-tests stage:

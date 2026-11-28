@@ -11,7 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	controlpb "github.com/samcharles93/archie-core/internal/contracts/controlplane/v1"
+	controlpb "github.com/archie-platform/archie-core/internal/contracts/controlplane/v1"
 )
 
 type controlPlaneCommandRequest struct {

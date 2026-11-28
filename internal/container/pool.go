@@ -25,7 +25,7 @@ import (
 	"github.com/moby/moby/api/types/registry"
 	"github.com/moby/moby/client"
 
-	"github.com/samcharles93/archie-core/internal/storage"
+	"github.com/archie-platform/archie-core/internal/storage"
 )
 
 // Container wraps a running Docker container.

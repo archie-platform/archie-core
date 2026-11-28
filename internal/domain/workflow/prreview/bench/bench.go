@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow/prreview"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/prreview"
 )
 
 // Golden is one known defect in a problem's pull request.

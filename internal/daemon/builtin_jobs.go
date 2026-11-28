@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/worktree"
+	"github.com/archie-platform/archie-core/internal/worktree"
 )
 
 // BuiltinJob is instance maintenance the daemon defines in code. The

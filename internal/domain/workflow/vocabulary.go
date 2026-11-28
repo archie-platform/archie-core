@@ -6,8 +6,8 @@ import (
 	"maps"
 	"sync"
 
-	"github.com/samcharles93/archie-core/internal/domain/lifecycle"
-	"github.com/samcharles93/archie-core/internal/platform/stableid"
+	"github.com/archie-platform/archie-core/internal/domain/lifecycle"
+	"github.com/archie-platform/archie-core/internal/platform/stableid"
 )
 
 // StepType is one named workflow step type: the vocabulary word a YAML

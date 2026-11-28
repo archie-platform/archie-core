@@ -3,8 +3,8 @@ package controlplanestore
 import (
 	"encoding/json"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/agent"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/agent"
 )
 
 // SoulKind is the control-plane resource holding the agent's SOUL document.

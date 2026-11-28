@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/deliveries"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/deliveries"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // ChangeRequests manages external change requests for actions that require them.

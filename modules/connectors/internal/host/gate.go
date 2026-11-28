@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/samcharles93/archie-core/modules/connectors/internal/egress"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/egress"
 )
 
 // gate is the host end of one extension's egress: a Unix socket serving an

@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/channels"
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanerpc"
+	"github.com/archie-platform/archie-core/internal/channels"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanerpc"
 )
 
 // chatSettingsSource reads the stored channel-settings resource and layers it

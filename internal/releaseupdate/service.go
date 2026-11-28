@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/fsutil"
-	"github.com/samcharles93/archie-core/internal/installtype"
+	"github.com/archie-platform/archie-core/internal/fsutil"
+	"github.com/archie-platform/archie-core/internal/installtype"
 )
 
 // Catalog discovers the currently installed and newest available releases.

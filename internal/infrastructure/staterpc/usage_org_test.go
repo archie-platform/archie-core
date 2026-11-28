@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/domain/usage"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/usage"
 )
 
 type usageCapture struct{ got usage.Record }

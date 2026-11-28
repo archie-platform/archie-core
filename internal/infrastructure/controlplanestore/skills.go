@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/skill"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/skill"
 )
 
 // SkillsKind is the control-plane resource holding the org's skills: SKILL.md

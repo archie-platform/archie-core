@@ -10,16 +10,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/alert"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/infrastructure/alertwebhook"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanerpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanestore"
-	"github.com/samcharles93/archie-core/internal/infrastructure/modelcatalog"
-	"github.com/samcharles93/archie-core/internal/infrastructure/publicnet"
-	"github.com/samcharles93/archie-core/internal/releaseupdate"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/alert"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/infrastructure/alertwebhook"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanerpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanestore"
+	"github.com/archie-platform/archie-core/internal/infrastructure/modelcatalog"
+	"github.com/archie-platform/archie-core/internal/infrastructure/publicnet"
+	"github.com/archie-platform/archie-core/internal/releaseupdate"
 )
 
 // notifyCredential is the credential binding service an org's alert webhook

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanerpc"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanerpc"
 )
 
 // telegramPackage is the channel package whose extension settings hold the

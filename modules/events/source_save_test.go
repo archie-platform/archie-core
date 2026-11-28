@@ -5,8 +5,8 @@ import (
 
 	"filippo.io/age"
 
-	"github.com/samcharles93/archie-core/internal/platform/seal"
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/internal/platform/seal"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
 )
 
 // TestSavedSourceSecretIsSetOnlyForHMAC guards the NOT NULL hmac_secret_sealed

@@ -5,7 +5,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/samcharles93/archie-core/internal/eventbus"
+	"github.com/archie-platform/archie-core/internal/eventbus"
 )
 
 // idempotencyHeader is JetStream's deduplication key. Messages republished

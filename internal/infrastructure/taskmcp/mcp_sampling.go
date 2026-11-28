@@ -11,11 +11,11 @@ import (
 	"github.com/samcharles93/ai-sdk/core"
 	"github.com/samcharles93/ai-sdk/runtime"
 
-	"github.com/samcharles93/archie-core/internal/agentexec/modelloop"
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/usage"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	mcp "github.com/samcharles93/archie-core/internal/tools/provider/mcp"
+	"github.com/archie-platform/archie-core/internal/agentexec/modelloop"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/usage"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	mcp "github.com/archie-platform/archie-core/internal/tools/provider/mcp"
 )
 
 // SamplingHandler answers MCP sampling requests with the task's model.

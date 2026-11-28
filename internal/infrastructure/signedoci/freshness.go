@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/fsutil"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/fsutil"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
 )
 
 // FileFreshness is the durable freshness mark of accepted issue times, kept as one small JSON file

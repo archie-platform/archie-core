@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/judgement/internal/store"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/store"
 )
 
 // event is something that happened to an action type that bears on how much

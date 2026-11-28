@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/connectors"
 )
 
 // FactsSource answers what the connectors' systems of record know about a

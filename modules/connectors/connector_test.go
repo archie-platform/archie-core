@@ -8,7 +8,7 @@ import (
 
 	"google.golang.org/grpc"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/connector/v1"
+	pb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
 )
 
 // fakeClient is a connector that declares one action and answers Invoke as

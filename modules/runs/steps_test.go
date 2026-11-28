@@ -15,12 +15,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/samcharles93/ai-sdk/chat"
 
-	"github.com/samcharles93/archie-core/modules/approvals"
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/deliveries"
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/judgement"
-	"github.com/samcharles93/archie-core/modules/runs/internal/store"
+	"github.com/archie-platform/archie-core/modules/approvals"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/deliveries"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
 // actionJudge decides each action at the level named for it and remembers

@@ -154,8 +154,8 @@ const file_logging_v1_logging_proto_rawDesc = "" +
 	"\bcontains\x18\x04 \x01(\tR\bcontains\"N\n" +
 	"\vLogSnapshot\x12!\n" +
 	"\fentries_json\x18\x01 \x01(\fR\ventriesJson\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncatedB\xb4\x01\n" +
-	"\x0ecom.logging.v1B\fLoggingProtoP\x01ZKgithub.com/samcharles93/archie-core/internal/contracts/logging/v1;loggingv1\xa2\x02\x03LXX\xaa\x02\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncatedB\xb7\x01\n" +
+	"\x0ecom.logging.v1B\fLoggingProtoP\x01ZNgithub.com/archie-platform/archie-core/internal/contracts/logging/v1;loggingv1\xa2\x02\x03LXX\xaa\x02\n" +
 	"Logging.V1\xca\x02\n" +
 	"Logging\\V1\xe2\x02\x16Logging\\V1\\GPBMetadata\xea\x02\vLogging::V1b\x06proto3"
 

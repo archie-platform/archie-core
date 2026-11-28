@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/health"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/health"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // authorize wraps h with the policy chain. A chain that is absent or has not

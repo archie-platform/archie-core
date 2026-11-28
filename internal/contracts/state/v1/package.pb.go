@@ -1453,8 +1453,8 @@ const file_state_v1_package_proto_rawDesc = "" +
 	"\rUpdatePackage\x12\x1e.state.v1.UpdatePackageRequest\x1a\x1f.state.v1.UpdatePackageResponse\x12e\n" +
 	"\x14ApprovePackageUpdate\x12%.state.v1.ApprovePackageUpdateRequest\x1a&.state.v1.ApprovePackageUpdateResponse\x12V\n" +
 	"\x0fRollbackPackage\x12 .state.v1.RollbackPackageRequest\x1a!.state.v1.RollbackPackageResponse\x12k\n" +
-	"\x16SetPackageUpdatePolicy\x12'.state.v1.SetPackageUpdatePolicyRequest\x1a(.state.v1.SetPackageUpdatePolicyResponseB\xa6\x01\n" +
-	"\fcom.state.v1B\fPackageProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
+	"\x16SetPackageUpdatePolicy\x12'.state.v1.SetPackageUpdatePolicyRequest\x1a(.state.v1.SetPackageUpdatePolicyResponseB\xa9\x01\n" +
+	"\fcom.state.v1B\fPackageProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
 
 var (
 	file_state_v1_package_proto_rawDescOnce sync.Once

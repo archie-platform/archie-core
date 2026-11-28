@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/config"
 )
 
 func TestResolveDatabasePassword(t *testing.T) {

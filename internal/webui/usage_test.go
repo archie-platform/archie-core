@@ -7,10 +7,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/domain/usage"
-	infraaccess "github.com/samcharles93/archie-core/internal/infrastructure/access"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/usage"
+	infraaccess "github.com/archie-platform/archie-core/internal/infrastructure/access"
 )
 
 // usageTotalsStore answers the usage read with no rows: these cases test the

@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/binding"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/domain/binding"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // BindingStore persists bindings and their draft -> pending_approval ->

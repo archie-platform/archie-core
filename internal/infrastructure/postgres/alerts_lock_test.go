@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/alert"
+	"github.com/archie-platform/archie-core/internal/domain/alert"
 )
 
 // The lock key is sent to Postgres as text, which rejects a NUL byte.

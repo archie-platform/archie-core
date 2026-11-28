@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanerpc"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanerpc"
 )
 
 // resourceReader returns a resource kind's value and version; found is false

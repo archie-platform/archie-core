@@ -11,8 +11,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
-	"github.com/samcharles93/archie-core/internal/forge"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/forge"
 )
 
 // Control step types: they decide where the task goes next.

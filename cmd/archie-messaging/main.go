@@ -10,9 +10,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/samcharles93/archie-core/internal/app/archiemessaging"
-	"github.com/samcharles93/archie-core/internal/buildinfo"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/app/archiemessaging"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
 )
 
 func main() { os.Exit(run()) }

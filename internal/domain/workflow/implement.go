@@ -6,10 +6,10 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/prompts"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/prompts"
 )
 
 // Byte limits on failing gate output: the tail logged, what the builder sees,

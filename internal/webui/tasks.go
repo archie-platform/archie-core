@@ -4,9 +4,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	controlpb "github.com/samcharles93/archie-core/internal/contracts/controlplane/v1"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	controlpb "github.com/archie-platform/archie-core/internal/contracts/controlplane/v1"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // tasksAPI owns the /api/tasks routes and /api/task-meta. Optional

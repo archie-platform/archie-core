@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/postgres"
+	"github.com/archie-platform/archie-core/internal/infrastructure/postgres"
 )
 
 // provisionCommand is the argv[1] token that runs the one-time database role

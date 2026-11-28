@@ -19,7 +19,7 @@ import (
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"oras.land/oras-go/v2/registry/remote"
 
-	domain "github.com/samcharles93/archie-core/internal/domain/storepkg"
+	domain "github.com/archie-platform/archie-core/internal/domain/storepkg"
 )
 
 const (

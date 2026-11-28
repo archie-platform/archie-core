@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/config"
 )
 
 // stubResources answers one kind and reports every other as absent, which is

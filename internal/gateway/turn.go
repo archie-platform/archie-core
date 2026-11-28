@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/memory"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/domain/memory"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // TurnPrepareContext carries what the model seam needs to plan a turn.

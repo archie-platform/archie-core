@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // ActivateTool returns a single skill_activate tool over catalogue, or nil when

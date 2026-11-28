@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"slices"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/applystatus"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	"github.com/samcharles93/archie-core/internal/secret"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/applystatus"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/secret"
 )
 
 // RuntimeConfigSource reads the control plane's stored settings.

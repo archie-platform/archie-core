@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/logging"
 )
 
 // LogPublisher publishes a message to a subject without waiting.

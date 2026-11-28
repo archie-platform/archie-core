@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // The cursor is a fixed-width sort key so a cursor string sorts like the row

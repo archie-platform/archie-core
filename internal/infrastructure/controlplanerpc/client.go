@@ -12,8 +12,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	pb "github.com/samcharles93/archie-core/internal/contracts/controlplane/v1"
+	"github.com/archie-platform/archie-core/internal/config"
+	pb "github.com/archie-platform/archie-core/internal/contracts/controlplane/v1"
 )
 
 // ChannelSettingsKind is the control-plane resource kind holding the channel

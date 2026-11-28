@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/gatewayrpc"
-	"github.com/samcharles93/archie-core/internal/webui"
+	"github.com/archie-platform/archie-core/internal/infrastructure/gatewayrpc"
+	"github.com/archie-platform/archie-core/internal/webui"
 )
 
 // catalogTimeout bounds the interface calls that carry no request context, so a

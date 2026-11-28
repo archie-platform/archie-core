@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // orgSessions stores sessions the way the real store does: a session id

@@ -5,8 +5,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/gateway/v1"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	pb "github.com/archie-platform/archie-core/internal/contracts/gateway/v1"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 func timestamp(t time.Time) *timestamppb.Timestamp {

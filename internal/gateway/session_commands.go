@@ -11,8 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // sessionTracker maps (channelID, threadID) pairs to the currently active

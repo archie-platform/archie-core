@@ -3,9 +3,9 @@ package messagingrpc
 import (
 	"context"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/messaging/v1"
-	"github.com/samcharles93/archie-core/internal/infrastructure/logrpc"
-	"github.com/samcharles93/archie-core/internal/logging"
+	pb "github.com/archie-platform/archie-core/internal/contracts/messaging/v1"
+	"github.com/archie-platform/archie-core/internal/infrastructure/logrpc"
+	"github.com/archie-platform/archie-core/internal/logging"
 )
 
 func (s *server) RecentLogs(_ context.Context, r *pb.RecentLogsRequest) (*pb.RecentLogsResponse, error) {

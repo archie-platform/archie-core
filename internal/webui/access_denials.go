@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/access"
 )
 
 const defaultDenialsListLimit = 100

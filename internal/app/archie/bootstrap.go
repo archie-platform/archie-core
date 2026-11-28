@@ -10,9 +10,9 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/samcharles93/archie-core/internal/buildinfo"
-	"github.com/samcharles93/archie-core/internal/platform/pg"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/platform/pg"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // BootstrapSpec defines headless first-boot provisioning for automated stage

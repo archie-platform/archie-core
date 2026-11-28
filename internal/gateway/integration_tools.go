@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/binding"
-	"github.com/samcharles93/archie-core/internal/domain/eventtype"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/binding"
+	"github.com/archie-platform/archie-core/internal/domain/eventtype"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // IntegrationSource is what the integration tools read, in the caller's org.

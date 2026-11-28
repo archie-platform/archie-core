@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/infrastructure/postgres/postgresdb"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/infrastructure/postgres/postgresdb"
 )
 
 // PackageContributions records the control-plane resource entries an org's

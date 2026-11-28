@@ -8,8 +8,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/samcharles93/archie-core/internal/domain/distribution"
-	"github.com/samcharles93/archie-core/internal/releaseupdate"
+	"github.com/archie-platform/archie-core/internal/domain/distribution"
+	"github.com/archie-platform/archie-core/internal/releaseupdate"
 )
 
 // runUpdateCheck serves `archied update check`, printing the release snapshot

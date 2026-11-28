@@ -6,7 +6,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/rpcidentity"
+	"github.com/archie-platform/archie-core/internal/infrastructure/rpcidentity"
 )
 
 // tokenMetadataKey is the gRPC metadata key a task grant travels in.

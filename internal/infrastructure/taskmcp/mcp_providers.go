@@ -13,10 +13,10 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/tools"
-	toolprovider "github.com/samcharles93/archie-core/internal/tools/provider"
-	mcptoolprovider "github.com/samcharles93/archie-core/internal/tools/provider/mcp"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/tools"
+	toolprovider "github.com/archie-platform/archie-core/internal/tools/provider"
+	mcptoolprovider "github.com/archie-platform/archie-core/internal/tools/provider/mcp"
 )
 
 var errUnknownMCPTransport = errors.New("unknown MCP transport")

@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/runs/internal/store"
+	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
 // fakeWork is an in-memory worker store with lease-fenced writes, used to

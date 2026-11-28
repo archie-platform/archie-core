@@ -3,8 +3,8 @@ package daemon
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
 )
 
 // PackageAuthorities answers what the operator accepted for an installed

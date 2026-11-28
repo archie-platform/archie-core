@@ -7,7 +7,7 @@
 package gatewayv1
 
 import (
-	v1 "github.com/samcharles93/archie-core/internal/contracts/logging/v1"
+	v1 "github.com/archie-platform/archie-core/internal/contracts/logging/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -3466,8 +3466,8 @@ const file_gateway_v1_chat_proto_rawDesc = "" +
 	"ListSkills\x12\x1d.gateway.v1.ListSkillsRequest\x1a\x1e.gateway.v1.ListSkillsResponse\x12T\n" +
 	"\rCuratorHealth\x12 .gateway.v1.CuratorHealthRequest\x1a!.gateway.v1.CuratorHealthResponse\x12T\n" +
 	"\rReloadChannel\x12 .gateway.v1.ReloadChannelRequest\x1a!.gateway.v1.ReloadChannelResponse\x12N\n" +
-	"\vCheckSecret\x12\x1e.gateway.v1.CheckSecretRequest\x1a\x1f.gateway.v1.CheckSecretResponseB\xb1\x01\n" +
-	"\x0ecom.gateway.v1B\tChatProtoP\x01ZKgithub.com/samcharles93/archie-core/internal/contracts/gateway/v1;gatewayv1\xa2\x02\x03GXX\xaa\x02\n" +
+	"\vCheckSecret\x12\x1e.gateway.v1.CheckSecretRequest\x1a\x1f.gateway.v1.CheckSecretResponseB\xb4\x01\n" +
+	"\x0ecom.gateway.v1B\tChatProtoP\x01ZNgithub.com/archie-platform/archie-core/internal/contracts/gateway/v1;gatewayv1\xa2\x02\x03GXX\xaa\x02\n" +
 	"Gateway.V1\xca\x02\n" +
 	"Gateway\\V1\xe2\x02\x16Gateway\\V1\\GPBMetadata\xea\x02\vGateway::V1b\x06proto3"
 

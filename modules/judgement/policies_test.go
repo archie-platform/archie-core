@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/judgement/internal/store"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/store"
 )
 
 type memoryPolicies struct{ sets map[string][]store.PolicySet }

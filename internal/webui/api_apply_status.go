@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/applystatus"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/applystatus"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // The readings an operator acts on. A process is current when it is running

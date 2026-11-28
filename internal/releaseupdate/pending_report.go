@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/samcharles93/archie-core/internal/fsutil"
+	"github.com/archie-platform/archie-core/internal/fsutil"
 )
 
 // Report is an update's post-restart outcome, written by the watchdog and

@@ -9,9 +9,9 @@ import (
 	"github.com/samcharles93/ai-sdk/core"
 	"github.com/samcharles93/ai-sdk/runtime"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow/prreview"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/prreview/bench"
-	"github.com/samcharles93/archie-core/internal/prompts"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/prreview"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/prreview/bench"
+	"github.com/archie-platform/archie-core/internal/prompts"
 )
 
 // modelJudge asks one model, independent of the reviewer's, which posted

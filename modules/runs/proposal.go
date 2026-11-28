@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/judgement"
 )
 
 // ProposalWorkflow is the workflow that takes the actions of an approved

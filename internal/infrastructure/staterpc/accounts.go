@@ -7,10 +7,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	infraaccess "github.com/samcharles93/archie-core/internal/infrastructure/access"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	infraaccess "github.com/archie-platform/archie-core/internal/infrastructure/access"
 )
 
 func (s *server) accountStatus(ctx context.Context, err error) error {

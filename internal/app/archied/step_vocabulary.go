@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanestore"
-	"github.com/samcharles93/archie-core/internal/infrastructure/workflowsteps"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanestore"
+	"github.com/archie-platform/archie-core/internal/infrastructure/workflowsteps"
 )
 
 // stepVocabulary builds the workflow step vocabulary a process resolves

@@ -3,7 +3,7 @@ package tools
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 // ApprovalRequester asks an operator to approve or deny a named action.

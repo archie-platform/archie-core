@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	domainmemory "github.com/samcharles93/archie-core/internal/domain/memory"
-	"github.com/samcharles93/archie-core/internal/tools"
+	domainmemory "github.com/archie-platform/archie-core/internal/domain/memory"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // fakeLLM records every chat request and returns a canned result.

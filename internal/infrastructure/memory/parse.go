@@ -3,7 +3,7 @@ package memory
 import (
 	"strings"
 
-	domainmemory "github.com/samcharles93/archie-core/internal/domain/memory"
+	domainmemory "github.com/archie-platform/archie-core/internal/domain/memory"
 )
 
 // sectionHeaderPrefix starts a section in the store's format. Blank lines

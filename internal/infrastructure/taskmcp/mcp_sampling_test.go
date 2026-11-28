@@ -10,10 +10,10 @@ import (
 
 	"github.com/samcharles93/ai-sdk/chat"
 
-	"github.com/samcharles93/archie-core/internal/agentexec/modelloop"
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
-	protocol "github.com/samcharles93/archie-core/internal/tools/provider/mcp"
+	"github.com/archie-platform/archie-core/internal/agentexec/modelloop"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
+	protocol "github.com/archie-platform/archie-core/internal/tools/provider/mcp"
 )
 
 func TestSamplingKeepsTaskCredentialsAndUsage(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // settingsNode renders a command.run settings value the way a definition

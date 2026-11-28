@@ -11,9 +11,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/events/internal/mapping"
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/events/internal/mapping"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // TestMappingsAreVisibleOnlyThroughVisibleEventTypes guards person-scoped

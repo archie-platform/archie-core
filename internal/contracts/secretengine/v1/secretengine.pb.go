@@ -492,8 +492,8 @@ const file_secretengine_v1_secretengine_proto_rawDesc = "" +
 	"\x13SecretEngineService\x12R\n" +
 	"\tConfigure\x12!.secretengine.v1.ConfigureRequest\x1a\".secretengine.v1.ConfigureResponse\x12O\n" +
 	"\bDescribe\x12 .secretengine.v1.DescribeRequest\x1a!.secretengine.v1.DescribeResponse\x12L\n" +
-	"\aResolve\x12\x1f.secretengine.v1.ResolveRequest\x1a .secretengine.v1.ResolveResponseB\xdc\x01\n" +
-	"\x13com.secretengine.v1B\x11SecretengineProtoP\x01ZUgithub.com/samcharles93/archie-core/internal/contracts/secretengine/v1;secretenginev1\xa2\x02\x03SXX\xaa\x02\x0fSecretengine.V1\xca\x02\x0fSecretengine\\V1\xe2\x02\x1bSecretengine\\V1\\GPBMetadata\xea\x02\x10Secretengine::V1b\x06proto3"
+	"\aResolve\x12\x1f.secretengine.v1.ResolveRequest\x1a .secretengine.v1.ResolveResponseB\xdf\x01\n" +
+	"\x13com.secretengine.v1B\x11SecretengineProtoP\x01ZXgithub.com/archie-platform/archie-core/internal/contracts/secretengine/v1;secretenginev1\xa2\x02\x03SXX\xaa\x02\x0fSecretengine.V1\xca\x02\x0fSecretengine\\V1\xe2\x02\x1bSecretengine\\V1\\GPBMetadata\xea\x02\x10Secretengine::V1b\x06proto3"
 
 var (
 	file_secretengine_v1_secretengine_proto_rawDescOnce sync.Once

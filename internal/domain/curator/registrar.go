@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"time"
 
-	domainmemory "github.com/samcharles93/archie-core/internal/domain/memory"
-	"github.com/samcharles93/archie-core/internal/tools"
+	domainmemory "github.com/archie-platform/archie-core/internal/domain/memory"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // Registrar is the host access a curator receives, limited to what its

@@ -14,10 +14,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/samcharles93/archie-core/internal/domain/audit"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/infrastructure/postgres/postgresdb"
-	"github.com/samcharles93/archie-core/internal/webhookguard"
+	"github.com/archie-platform/archie-core/internal/domain/audit"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/infrastructure/postgres/postgresdb"
+	"github.com/archie-platform/archie-core/internal/webhookguard"
 )
 
 var _ audit.Store = (*Store)(nil)

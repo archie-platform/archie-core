@@ -15,11 +15,11 @@ import (
 	errx "github.com/samcharles93/ai-sdk/error"
 	"github.com/samcharles93/ai-sdk/runtime"
 
-	"github.com/samcharles93/archie-core/internal/agentexec"
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
-	"github.com/samcharles93/archie-core/internal/prompts"
-	"github.com/samcharles93/archie-core/internal/taskstate"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/agentexec"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/prompts"
+	"github.com/archie-platform/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 type loopFunc func(context.Context, agentloop.Config) (agentloop.Result, error)

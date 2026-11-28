@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 func TestPrunableEventKindAllowsOnlyObservability(t *testing.T) {

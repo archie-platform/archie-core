@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration/tomlwrite"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration/tomlwrite"
 )
 
 // forgeToken maps a forge type to the env var its token is stored under.

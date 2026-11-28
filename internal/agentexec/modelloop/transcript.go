@@ -11,8 +11,8 @@ import (
 	"github.com/samcharles93/ai-sdk/chat"
 	"github.com/samcharles93/ai-sdk/core"
 
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
-	"github.com/samcharles93/archie-core/internal/webhookguard"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/webhookguard"
 )
 
 // transcriptFieldLimit caps each recorded text field, in bytes.

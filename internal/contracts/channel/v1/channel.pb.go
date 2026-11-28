@@ -204,8 +204,8 @@ const file_channel_v1_channel_proto_rawDesc = "" +
 	"\x0eSTATE_STARTING\x10\x01\x12\x11\n" +
 	"\rSTATE_RUNNING\x10\x022J\n" +
 	"\x0eChannelService\x128\n" +
-	"\x03Run\x12\x16.channel.v1.RunRequest\x1a\x17.channel.v1.RunResponse0\x01B\xb4\x01\n" +
-	"\x0ecom.channel.v1B\fChannelProtoP\x01ZKgithub.com/samcharles93/archie-core/internal/contracts/channel/v1;channelv1\xa2\x02\x03CXX\xaa\x02\n" +
+	"\x03Run\x12\x16.channel.v1.RunRequest\x1a\x17.channel.v1.RunResponse0\x01B\xb7\x01\n" +
+	"\x0ecom.channel.v1B\fChannelProtoP\x01ZNgithub.com/archie-platform/archie-core/internal/contracts/channel/v1;channelv1\xa2\x02\x03CXX\xaa\x02\n" +
 	"Channel.V1\xca\x02\n" +
 	"Channel\\V1\xe2\x02\x16Channel\\V1\\GPBMetadata\xea\x02\vChannel::V1b\x06proto3"
 

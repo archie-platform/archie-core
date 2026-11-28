@@ -10,7 +10,7 @@ import (
 	v1 "github.com/ai-openshell/sdk-go/openshell/v1"
 	"github.com/ai-openshell/sdk-go/openshell/v1/fake"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
 )
 
 // TestTaskSandboxEndsWithItsTask guards the sandbox lifecycle: a task sees its

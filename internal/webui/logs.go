@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/presence"
-	"github.com/samcharles93/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
+	"github.com/archie-platform/archie-core/internal/logging"
 )
 
 // LogSource reads one service's bounded recent log over its contract.

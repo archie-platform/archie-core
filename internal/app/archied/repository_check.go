@@ -14,13 +14,13 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	pb "github.com/samcharles93/archie-core/internal/contracts/daemon/v1"
-	"github.com/samcharles93/archie-core/internal/daemon"
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/forge"
-	"github.com/samcharles93/archie-core/internal/worktree"
+	"github.com/archie-platform/archie-core/internal/config"
+	pb "github.com/archie-platform/archie-core/internal/contracts/daemon/v1"
+	"github.com/archie-platform/archie-core/internal/daemon"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/forge"
+	"github.com/archie-platform/archie-core/internal/worktree"
 )
 
 type repositoryServer struct {

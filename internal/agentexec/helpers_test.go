@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
 )
 
 // resultSchema is the shape of a shipped planner result (triage's), with a

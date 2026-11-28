@@ -3,10 +3,10 @@ package daemon
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/container"
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
-	"github.com/samcharles93/archie-core/internal/infrastructure/openshell"
-	"github.com/samcharles93/archie-core/internal/storage"
+	"github.com/archie-platform/archie-core/internal/container"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/infrastructure/openshell"
+	"github.com/archie-platform/archie-core/internal/storage"
 )
 
 // TaskRuntime starts and stops the isolated environment a task's agent runs

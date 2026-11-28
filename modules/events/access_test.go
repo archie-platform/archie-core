@@ -14,11 +14,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpjson"
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/runs"
+	"github.com/archie-platform/archie-core/internal/platform/httpjson"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/runs"
 )
 
 // deliveryPolicy answers every delivery with one decision and records who

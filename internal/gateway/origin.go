@@ -3,7 +3,7 @@ package gateway
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 type originKey struct{}

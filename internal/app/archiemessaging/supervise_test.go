@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/channels"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/channels"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 // fakeChannel is a channel whose runs a test scripts: it counts starts and

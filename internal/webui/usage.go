@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/samcharles93/archie-core/internal/domain/usage"
+	"github.com/archie-platform/archie-core/internal/domain/usage"
 )
 
 // usageBucketView is a token and cost total for one slice of a usage report.

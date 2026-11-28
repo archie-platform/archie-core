@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/app/archied"
-	"github.com/samcharles93/archie-core/internal/app/prbench"
+	"github.com/archie-platform/archie-core/internal/app/archied"
+	"github.com/archie-platform/archie-core/internal/app/prbench"
 )
 
 const commandUsage = "usage: archied [flags]   # run the daemon; archied -h lists the flags\n" +

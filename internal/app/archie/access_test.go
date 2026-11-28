@@ -9,8 +9,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // operator authenticates every request as an instance administrator.

@@ -17,12 +17,12 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	channelv1 "github.com/samcharles93/archie-core/internal/contracts/channel/v1"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/domain/taskactions"
-	"github.com/samcharles93/archie-core/internal/infrastructure/extension"
-	"github.com/samcharles93/archie-core/internal/infrastructure/gatewayrpc"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	channelv1 "github.com/archie-platform/archie-core/internal/contracts/channel/v1"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/taskactions"
+	"github.com/archie-platform/archie-core/internal/infrastructure/extension"
+	"github.com/archie-platform/archie-core/internal/infrastructure/gatewayrpc"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 // Surface is the go-plugin surface name a channel binary serves.

@@ -15,13 +15,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
-	"github.com/samcharles93/archie-core/internal/domain/usage"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/taskstate"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/domain/usage"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // Forger is the subset of the Forge interface in the forge package that

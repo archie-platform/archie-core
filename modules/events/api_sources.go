@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/net/http/httpguts"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // registerSourceSettings adds the operations that change one setting of a

@@ -9,10 +9,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration/tomlwrite"
-	"github.com/samcharles93/archie-core/internal/infrastructure/postgres"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration/tomlwrite"
+	"github.com/archie-platform/archie-core/internal/infrastructure/postgres"
 )
 
 // SecretSink receives the secret values setup collects. Put buffers; the

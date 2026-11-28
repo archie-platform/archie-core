@@ -12,9 +12,9 @@ import (
 	"github.com/samcharles93/ai-sdk/agentloop"
 	"github.com/samcharles93/ai-sdk/core"
 
-	"github.com/samcharles93/archie-core/internal/platform/prompts"
-	"github.com/samcharles93/archie-core/modules/judgement"
-	"github.com/samcharles93/archie-core/modules/memory"
+	"github.com/archie-platform/archie-core/internal/platform/prompts"
+	"github.com/archie-platform/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/memory"
 )
 
 // Memory stores and retrieves incident history for an investigation target.

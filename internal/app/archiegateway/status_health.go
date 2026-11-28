@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/gateway"
+	"github.com/archie-platform/archie-core/internal/gateway"
 )
 
 // providerOutcomeRecorder is the producer behind /status' chat-model line. It

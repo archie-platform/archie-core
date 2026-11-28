@@ -6,13 +6,13 @@ import (
 	"slices"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/alert"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/domain/presence"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	infraaccess "github.com/samcharles93/archie-core/internal/infrastructure/access"
-	"github.com/samcharles93/archie-core/internal/infrastructure/staterpc"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/alert"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	infraaccess "github.com/archie-platform/archie-core/internal/infrastructure/access"
+	"github.com/archie-platform/archie-core/internal/infrastructure/staterpc"
 )
 
 const (

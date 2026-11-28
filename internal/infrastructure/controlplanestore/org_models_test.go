@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // resourceStore answers one document per org and kind and reports every other

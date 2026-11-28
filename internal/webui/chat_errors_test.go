@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/releaseupdate"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/releaseupdate"
 )
 
 // internalDetail stands in for the SQL fragments, gRPC status details and host

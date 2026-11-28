@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	pb "github.com/samcharles93/archie-core/internal/contracts/controlplane/v1"
-	"github.com/samcharles93/archie-core/internal/domain/curator"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanerpc"
+	"github.com/archie-platform/archie-core/internal/config"
+	pb "github.com/archie-platform/archie-core/internal/contracts/controlplane/v1"
+	"github.com/archie-platform/archie-core/internal/domain/curator"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanerpc"
 )
 
 const CuratorsKind = "curators"

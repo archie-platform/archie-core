@@ -13,10 +13,10 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"gopkg.in/yaml.v3"
 
-	"github.com/samcharles93/archie-core/modules/deliveries"
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/judgement"
-	"github.com/samcharles93/archie-core/modules/runs/internal/store"
+	"github.com/archie-platform/archie-core/modules/deliveries"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
 // The step types the engine runs.

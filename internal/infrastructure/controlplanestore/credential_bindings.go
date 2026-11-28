@@ -1,6 +1,6 @@
 package controlplanestore
 
-import "github.com/samcharles93/archie-core/internal/config"
+import "github.com/archie-platform/archie-core/internal/config"
 
 // CredentialBindingsKind is the resource mapping credential service names to
 // org secrets. Applied live on each launch.

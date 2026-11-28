@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/distribution"
-	"github.com/samcharles93/archie-core/internal/installtype"
-	"github.com/samcharles93/archie-core/internal/releaseupdate"
+	"github.com/archie-platform/archie-core/internal/domain/distribution"
+	"github.com/archie-platform/archie-core/internal/installtype"
+	"github.com/archie-platform/archie-core/internal/releaseupdate"
 )
 
 // ChannelSettings is the channel-settings resource document, with

@@ -6,7 +6,7 @@ import (
 
 	"github.com/samcharles93/ai-sdk/core"
 
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
 )
 
 func TestTranscriptToolEntryRedactsAndClips(t *testing.T) {

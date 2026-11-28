@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 
-	"github.com/samcharles93/archie-core/internal/domain/taskactions"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/forge"
-	taskactionstore "github.com/samcharles93/archie-core/internal/infrastructure/taskactions"
+	"github.com/archie-platform/archie-core/internal/domain/taskactions"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/forge"
+	taskactionstore "github.com/archie-platform/archie-core/internal/infrastructure/taskactions"
 )
 
 // taskActions assembles the daemon-owned operator action service. The daemon

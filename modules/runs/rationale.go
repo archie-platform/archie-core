@@ -7,7 +7,7 @@ import (
 
 	"github.com/samcharles93/ai-sdk/agentloop"
 
-	"github.com/samcharles93/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/judgement"
 )
 
 // What a guard that weighs reasoning is shown: the latest evidence, each

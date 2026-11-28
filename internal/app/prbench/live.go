@@ -14,12 +14,12 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/prreview"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/prreview/bench"
-	"github.com/samcharles93/archie-core/internal/infrastructure/prsource"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/prreview"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/prreview/bench"
+	"github.com/archie-platform/archie-core/internal/infrastructure/prsource"
 )
 
 // liveReviewer runs the production pr-review decision phases on one problem.

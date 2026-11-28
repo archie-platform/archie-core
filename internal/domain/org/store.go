@@ -6,7 +6,7 @@ package org
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
 )
 
 // Repository persists the tenant boundary. A store that implements it owns

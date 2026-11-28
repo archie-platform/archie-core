@@ -3,7 +3,7 @@ package webui
 import (
 	"net/http"
 
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // handleDispatches serves the newest dispatch ledger rows for the resource the

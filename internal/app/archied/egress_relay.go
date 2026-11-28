@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/daemon"
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/daemon"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
 )
 
 // startEgressRelay removes the sandbox networks and relay a previous daemon

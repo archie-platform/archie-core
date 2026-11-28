@@ -28,14 +28,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpjson"
-	"github.com/samcharles93/archie-core/modules/approvals"
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/events/internal/mapping"
-	"github.com/samcharles93/archie-core/modules/events/internal/match"
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/runs"
+	"github.com/archie-platform/archie-core/internal/platform/httpjson"
+	"github.com/archie-platform/archie-core/modules/approvals"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/events/internal/mapping"
+	"github.com/archie-platform/archie-core/modules/events/internal/match"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/runs"
 )
 
 var validName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)

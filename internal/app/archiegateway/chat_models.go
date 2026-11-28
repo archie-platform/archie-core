@@ -7,10 +7,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/gateway"
-	"github.com/samcharles93/archie-core/internal/infrastructure/modelcatalog"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/gateway"
+	"github.com/archie-platform/archie-core/internal/infrastructure/modelcatalog"
 )
 
 // chatModelManager owns the model selection for interactive chat. Named

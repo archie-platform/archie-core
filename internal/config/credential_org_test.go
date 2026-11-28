@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 func TestCredentialOrgBoundary(t *testing.T) {

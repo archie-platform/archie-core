@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 // cancelStore is a task store whose cancel also cancels one waited-on callee.

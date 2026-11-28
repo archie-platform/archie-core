@@ -12,10 +12,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/gateway/v1"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/domain/taskactions"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	pb "github.com/archie-platform/archie-core/internal/contracts/gateway/v1"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/taskactions"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 var _ messaging.ChatContract = (*Client)(nil)

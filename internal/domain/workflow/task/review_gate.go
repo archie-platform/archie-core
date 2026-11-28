@@ -3,7 +3,7 @@ package task
 import (
 	"encoding/json"
 
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 // ReviewGate is the operator-approval gate document stored on the task: the

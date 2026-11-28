@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/forge"
-	"github.com/samcharles93/archie-core/internal/prompts"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/forge"
+	"github.com/archie-platform/archie-core/internal/prompts"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // maxIssueListed bounds what issue_list returns, so a large backlog does not

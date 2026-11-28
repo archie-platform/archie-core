@@ -16,8 +16,8 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/samcharles93/archie-core/internal/plugin"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/plugin"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // SamplingContent is one content block of a sampling message. Type is carried

@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/judgement"
-	"github.com/samcharles93/archie-core/modules/proposals/internal/store"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/proposals/internal/store"
 )
 
 // TestBindApprovesExactlyTheJudgedActions guards the security seam that

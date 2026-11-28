@@ -6,9 +6,9 @@ import (
 	"errors"
 	"net/http"
 
-	controlpb "github.com/samcharles93/archie-core/internal/contracts/controlplane/v1"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	controlpb "github.com/archie-platform/archie-core/internal/contracts/controlplane/v1"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 const workflowEnablementKind = "workflow-enablement"

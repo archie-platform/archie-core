@@ -1,6 +1,6 @@
 package controlplanerpc
 
-import "github.com/samcharles93/archie-core/internal/domain/distribution"
+import "github.com/archie-platform/archie-core/internal/domain/distribution"
 
 // ExtensionSettingsKind is the control-plane resource kind holding which
 // installed extensions are enabled and how each is configured.

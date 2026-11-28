@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // TestRunReportsTheParkedOutcome pins the status a parked run hands back to

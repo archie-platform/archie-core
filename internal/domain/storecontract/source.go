@@ -3,7 +3,7 @@ package storecontract
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/source"
+	"github.com/archie-platform/archie-core/internal/domain/source"
 )
 
 // SourceStore persists capture sources keyed by path. Secrets are encrypted

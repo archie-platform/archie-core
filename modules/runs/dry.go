@@ -11,10 +11,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/deliveries"
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/judgement"
-	"github.com/samcharles93/archie-core/modules/runs/internal/store"
+	"github.com/archie-platform/archie-core/modules/deliveries"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
 // dryOverlay contains the workflow document and policy a dry run tests as

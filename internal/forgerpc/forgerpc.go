@@ -14,11 +14,11 @@ import (
 
 	"github.com/nats-io/nats.go"
 
-	domainidentity "github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/forge"
-	"github.com/samcharles93/archie-core/internal/natsrpc"
+	domainidentity "github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/forge"
+	"github.com/archie-platform/archie-core/internal/natsrpc"
 )
 
 const (

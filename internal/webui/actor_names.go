@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
 )
 
 // actorNames resolves each actor once per response; stable IDs stay in the wire record.

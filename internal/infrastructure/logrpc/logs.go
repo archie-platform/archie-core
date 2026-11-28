@@ -4,8 +4,8 @@ package logrpc
 import (
 	"encoding/json"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/logging/v1"
-	"github.com/samcharles93/archie-core/internal/logging"
+	pb "github.com/archie-platform/archie-core/internal/contracts/logging/v1"
+	"github.com/archie-platform/archie-core/internal/logging"
 )
 
 func Query(r *pb.LogQuery) logging.Query {

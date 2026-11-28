@@ -3,7 +3,7 @@ package task
 import (
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 // Step records: one stage run, agent call or workflow.call, started and

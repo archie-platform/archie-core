@@ -14,8 +14,8 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/store"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 )
 
 // Field is one field of a credential: a value Archie keeps sealed, or the key

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/curator"
-	"github.com/samcharles93/archie-core/internal/skill"
+	"github.com/archie-platform/archie-core/internal/domain/curator"
+	"github.com/archie-platform/archie-core/internal/skill"
 )
 
 // Name is the identifier this curator registers under.

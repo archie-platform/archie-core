@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/lifecycle"
-	"github.com/samcharles93/archie-core/internal/platform/stableid"
+	"github.com/archie-platform/archie-core/internal/domain/lifecycle"
+	"github.com/archie-platform/archie-core/internal/platform/stableid"
 )
 
 // HostAPIVersion is the capability-host contract version understood by this

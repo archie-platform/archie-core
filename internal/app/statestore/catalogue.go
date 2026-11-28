@@ -6,12 +6,12 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/domain/distribution"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	domain "github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanerpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanestore"
-	registry "github.com/samcharles93/archie-core/internal/infrastructure/storepkg"
+	"github.com/archie-platform/archie-core/internal/domain/distribution"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	domain "github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanerpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanestore"
+	registry "github.com/archie-platform/archie-core/internal/infrastructure/storepkg"
 )
 
 // settingsCatalogue fetches the catalogue from the source the extension

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // shippedTriageYAML returns the shipped triage definition's YAML.

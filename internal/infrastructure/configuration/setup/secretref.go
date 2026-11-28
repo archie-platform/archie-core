@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/config"
 )
 
 // engineNameRe is the shape a secret engine name must have. Engine names are

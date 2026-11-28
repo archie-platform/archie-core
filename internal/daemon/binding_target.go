@@ -3,9 +3,9 @@ package daemon
 import (
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/domain/binding"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	workflowtask "github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/domain/binding"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	workflowtask "github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // bindingTarget is what one binding dispatch starts: the repository the task

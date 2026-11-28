@@ -10,9 +10,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	pb "github.com/samcharles93/archie-core/internal/contracts/controlplane/v1"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/config"
+	pb "github.com/archie-platform/archie-core/internal/contracts/controlplane/v1"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 type Definition struct {

@@ -19,7 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pressly/goose/v3"
 
-	platformpg "github.com/samcharles93/archie-core/internal/platform/pg"
+	platformpg "github.com/archie-platform/archie-core/internal/platform/pg"
 )
 
 // ServiceOwners is every serving role that reads or writes the database. A

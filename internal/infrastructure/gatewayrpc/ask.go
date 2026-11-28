@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/gateway/v1"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	pb "github.com/archie-platform/archie-core/internal/contracts/gateway/v1"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 // Answers to the asks a turn is blocked on, keyed by ask id. A channel's

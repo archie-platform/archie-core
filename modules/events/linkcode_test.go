@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
 )
 
 // TestRedactLinkCode guards the credential in an account.link event: once the

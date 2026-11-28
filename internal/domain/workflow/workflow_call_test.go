@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 // callSpy records the key every call site started its child under, and models

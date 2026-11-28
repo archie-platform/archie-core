@@ -7,7 +7,7 @@ import (
 
 	"google.golang.org/grpc"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/connector/v1"
+	pb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
 )
 
 // effectsClient declares one action with the given effect and resolves it to

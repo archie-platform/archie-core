@@ -22,11 +22,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/modules/audit"
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/judgement/internal/store"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/audit"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/store"
 )
 
 // Policy kinds. Hard rules are forbids that run before any guard; change

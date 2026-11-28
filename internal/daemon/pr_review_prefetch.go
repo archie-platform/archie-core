@@ -9,8 +9,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/samcharles93/archie-core/internal/forge"
-	"github.com/samcharles93/archie-core/internal/infrastructure/prsource"
+	"github.com/archie-platform/archie-core/internal/forge"
+	"github.com/archie-platform/archie-core/internal/infrastructure/prsource"
 )
 
 // prefetchPRReview fetches a pull request's metadata, diff and head snapshot

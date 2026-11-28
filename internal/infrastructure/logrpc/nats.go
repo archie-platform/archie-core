@@ -8,8 +8,8 @@ import (
 
 	"github.com/nats-io/nats.go"
 
-	"github.com/samcharles93/archie-core/internal/logging"
-	"github.com/samcharles93/archie-core/internal/natsrpc"
+	"github.com/archie-platform/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/natsrpc"
 )
 
 const daemonSubject = "archie.logs.archied"

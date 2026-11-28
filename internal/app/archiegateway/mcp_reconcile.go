@@ -9,10 +9,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/tools/minimax"
-	toolprovider "github.com/samcharles93/archie-core/internal/tools/provider"
-	"github.com/samcharles93/archie-core/internal/tools/webfetch"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/tools/minimax"
+	toolprovider "github.com/archie-platform/archie-core/internal/tools/provider"
+	"github.com/archie-platform/archie-core/internal/tools/webfetch"
 )
 
 // appliedMCPServer is one MCP server the running provider registry was built

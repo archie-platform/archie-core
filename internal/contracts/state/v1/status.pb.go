@@ -7,7 +7,7 @@
 package statev1
 
 import (
-	v1 "github.com/samcharles93/archie-core/internal/contracts/logging/v1"
+	v1 "github.com/archie-platform/archie-core/internal/contracts/logging/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -1266,8 +1266,8 @@ const file_state_v1_status_proto_rawDesc = "" +
 	"\x0ePutApplyStatus\x12\x1f.state.v1.PutApplyStatusRequest\x1a .state.v1.PutApplyStatusResponse\x12V\n" +
 	"\x0fListApplyStatus\x12 .state.v1.ListApplyStatusRequest\x1a!.state.v1.ListApplyStatusResponse\x12J\n" +
 	"\vPutPresence\x12\x1c.state.v1.PutPresenceRequest\x1a\x1d.state.v1.PutPresenceResponse\x12M\n" +
-	"\fListPresence\x12\x1d.state.v1.ListPresenceRequest\x1a\x1e.state.v1.ListPresenceResponseB\xa5\x01\n" +
-	"\fcom.state.v1B\vStatusProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
+	"\fListPresence\x12\x1d.state.v1.ListPresenceRequest\x1a\x1e.state.v1.ListPresenceResponseB\xa8\x01\n" +
+	"\fcom.state.v1B\vStatusProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
 
 var (
 	file_state_v1_status_proto_rawDescOnce sync.Once

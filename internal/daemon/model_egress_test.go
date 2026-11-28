@@ -6,13 +6,13 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/agentexec/modelloop"
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/eventbus"
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
-	"github.com/samcharles93/archie-core/internal/taskrun"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/agentexec/modelloop"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/eventbus"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/taskrun"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 // recordingModelEgress keeps the providers a task's model session was opened

@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/scheduling"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanestore"
-	"github.com/samcharles93/archie-core/internal/infrastructure/staterpc"
+	"github.com/archie-platform/archie-core/internal/domain/scheduling"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanestore"
+	"github.com/archie-platform/archie-core/internal/infrastructure/staterpc"
 )
 
 // scheduleRunSweepInterval is how often run history retention is applied.

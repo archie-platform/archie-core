@@ -9,14 +9,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/domain/workintake"
-	"github.com/samcharles93/archie-core/internal/eventbus"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/natsrpc"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/domain/workintake"
+	"github.com/archie-platform/archie-core/internal/eventbus"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/natsrpc"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 // TaskBus takes work from the NATS stream and the store's requeue fallback,

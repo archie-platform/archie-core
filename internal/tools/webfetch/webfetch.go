@@ -15,7 +15,7 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/publicnet"
+	"github.com/archie-platform/archie-core/internal/infrastructure/publicnet"
 )
 
 const (
@@ -92,7 +92,7 @@ func (c *Client) Fetch(ctx context.Context, rawURL string, raw bool) (string, er
 	}
 	// Some sites serve a different, poorer page to an unidentified client,
 	// and a few refuse one outright.
-	req.Header.Set("User-Agent", "archie-webfetch/1.0 (+https://github.com/samcharles93/archie-core)")
+	req.Header.Set("User-Agent", "archie-webfetch/1.0 (+https://github.com/archie-platform/archie-core)")
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.1")
 
 	resp, err := c.http.Do(req)

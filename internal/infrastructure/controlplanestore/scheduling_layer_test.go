@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/config"
 )
 
 // onlyScheduling serves one scheduling-policy document and nothing else.

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/channels"
-	"github.com/samcharles93/archie-core/internal/channels/status"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/channels"
+	"github.com/archie-platform/archie-core/internal/channels/status"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // channelDescriptors declares the operator-facing identity of each composed

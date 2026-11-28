@@ -252,9 +252,9 @@ tasks:
       GATEWAY_VERSION: '{{.GATEWAY_VERSION | default .VERSION}}'
       RUNTIME_VERSION: '{{.RUNTIME_VERSION | default .VERSION}}'
       SERVICE_LDFLAGS: >-
-        -X github.com/samcharles93/archie-core/internal/installtype.buildType=binary
-        -X github.com/samcharles93/archie-core/internal/buildinfo.Version={{.GATEWAY_VERSION}}
-        -X github.com/samcharles93/archie-core/internal/buildinfo.Runtime={{.RUNTIME_VERSION}}
+        -X github.com/archie-platform/archie-core/internal/installtype.buildType=binary
+        -X github.com/archie-platform/archie-core/internal/buildinfo.Version={{.GATEWAY_VERSION}}
+        -X github.com/archie-platform/archie-core/internal/buildinfo.Runtime={{.RUNTIME_VERSION}}
     sources:
       - Taskfile.yml
       - "**/*.go"
@@ -283,7 +283,7 @@ tasks:
       # binary reports the same version.
       - for: [archie, archied, archie-gateway, archie-state-store, archie-ui, archie-messaging]
         cmd: go build -trimpath -ldflags "{{.SERVICE_LDFLAGS}}" -o {{.BIN_DIR}}/{{.ITEM}} ./cmd/{{.ITEM}}
-      - go build -trimpath -ldflags "-X github.com/samcharles93/archie-core/internal/app/agentworker.version={{.RUNTIME_VERSION}} -X github.com/samcharles93/archie-core/internal/installtype.buildType=binary" -o {{.BIN_DIR}}/archie-agent ./cmd/archie-agent
+      - go build -trimpath -ldflags "-X github.com/archie-platform/archie-core/internal/app/agentworker.version={{.RUNTIME_VERSION}} -X github.com/archie-platform/archie-core/internal/installtype.buildType=binary" -o {{.BIN_DIR}}/archie-agent ./cmd/archie-agent
 
   dist:
     desc: Build the linux/amd64 binaries a release ships into dist/ (VERSION=1.2.3; needs jq)
@@ -293,10 +293,10 @@ tasks:
       CGO_ENABLED: "0"
     vars:
       DIST_LDFLAGS: >-
-        -X github.com/samcharles93/archie-core/internal/installtype.buildType=binary
-        -X github.com/samcharles93/archie-core/internal/buildinfo.Version={{.VERSION}}
-        -X github.com/samcharles93/archie-core/internal/buildinfo.Runtime={{.VERSION}}
-        -X github.com/samcharles93/archie-core/internal/app/agentworker.version={{.VERSION}}
+        -X github.com/archie-platform/archie-core/internal/installtype.buildType=binary
+        -X github.com/archie-platform/archie-core/internal/buildinfo.Version={{.VERSION}}
+        -X github.com/archie-platform/archie-core/internal/buildinfo.Runtime={{.VERSION}}
+        -X github.com/archie-platform/archie-core/internal/app/agentworker.version={{.VERSION}}
     cmds:
       # release.json names what a release ships, so the zip and this build
       # cannot disagree. The compiler flags match `build`, so after the gate

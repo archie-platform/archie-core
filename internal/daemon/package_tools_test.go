@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
 )
 
 type acceptedTools map[string]storepkg.Authority

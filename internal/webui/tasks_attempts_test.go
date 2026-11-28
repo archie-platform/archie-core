@@ -3,9 +3,9 @@ package webui
 import (
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 func TestEarlyAttemptHistory(t *testing.T) {

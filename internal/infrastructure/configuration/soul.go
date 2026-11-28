@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/samcharles93/archie-core/internal/domain/agent"
+	"github.com/archie-platform/archie-core/internal/domain/agent"
 )
 
 // SoulFilename is the SOUL document's file name in the configuration

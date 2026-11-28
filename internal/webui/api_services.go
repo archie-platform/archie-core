@@ -3,7 +3,7 @@ package webui
 import (
 	"net/http"
 
-	"github.com/samcharles93/archie-core/internal/domain/presence"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
 )
 
 type serviceView struct {

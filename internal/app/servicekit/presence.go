@@ -1,9 +1,9 @@
 package servicekit
 
 import (
-	"github.com/samcharles93/archie-core/internal/buildinfo"
-	"github.com/samcharles93/archie-core/internal/domain/presence"
-	"github.com/samcharles93/archie-core/internal/installtype"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
+	"github.com/archie-platform/archie-core/internal/installtype"
 )
 
 // Build is what this binary was compiled as, for its presence record.

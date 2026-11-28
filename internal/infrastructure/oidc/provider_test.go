@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
 )
 
 // TestProviderOutageIsUnavailableThenRecovers pins that a provider down at

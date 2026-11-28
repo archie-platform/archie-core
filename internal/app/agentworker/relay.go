@@ -7,7 +7,7 @@ import (
 	"net"
 	"sync"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress/relay"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress/relay"
 )
 
 // RunRelay forwards each listen address to its target until ctx is

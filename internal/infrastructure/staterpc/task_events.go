@@ -3,8 +3,8 @@ package staterpc
 import (
 	"context"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
-	"github.com/samcharles93/archie-core/internal/events"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 type taskEventServer struct {

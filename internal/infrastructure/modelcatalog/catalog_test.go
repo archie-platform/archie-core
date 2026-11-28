@@ -5,7 +5,7 @@ import (
 
 	sdkcatalog "github.com/samcharles93/ai-sdk/catalog"
 
-	"github.com/samcharles93/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/config"
 )
 
 func envFrom(values map[string]string) func(string) string {

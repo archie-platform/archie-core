@@ -8,11 +8,11 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	gatewayv1 "github.com/samcharles93/archie-core/internal/contracts/gateway/v1"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/domain/taskactions"
-	"github.com/samcharles93/archie-core/internal/infrastructure/gatewayrpc"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	gatewayv1 "github.com/archie-platform/archie-core/internal/contracts/gateway/v1"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/taskactions"
+	"github.com/archie-platform/archie-core/internal/infrastructure/gatewayrpc"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 type recordingChat struct {

@@ -20,8 +20,8 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/samcharles93/archie-core/internal/platform/seal"
-	"github.com/samcharles93/archie-core/modules/governance/internal/store"
+	"github.com/archie-platform/archie-core/internal/platform/seal"
+	"github.com/archie-platform/archie-core/modules/governance/internal/store"
 )
 
 // TestEnterpriseOIDCConfigValidation guards the configuration boundary for

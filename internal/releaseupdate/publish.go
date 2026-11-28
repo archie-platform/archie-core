@@ -16,7 +16,7 @@ import (
 	"oras.land/oras-go/v2/registry/remote/auth"
 	"oras.land/oras-go/v2/registry/remote/credentials"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/signedoci"
+	"github.com/archie-platform/archie-core/internal/infrastructure/signedoci"
 )
 
 // PublishRequest is one release to sign and push.

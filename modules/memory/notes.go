@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/samcharles93/archie-core/internal/platform/deletions"
-	"github.com/samcharles93/archie-core/modules/memory/internal/store"
+	"github.com/archie-platform/archie-core/internal/platform/deletions"
+	"github.com/archie-platform/archie-core/modules/memory/internal/store"
 )
 
 // maxNotes bounds the facts a conversation is given, so memory can't crowd

@@ -1,6 +1,6 @@
 package access
 
-import "github.com/samcharles93/archie-core/internal/domain/org"
+import "github.com/archie-platform/archie-core/internal/domain/org"
 
 // Role names as the shipped role policies test them: org.Role's lowercase
 // vocabulary, carried in the principal's `role` attribute.

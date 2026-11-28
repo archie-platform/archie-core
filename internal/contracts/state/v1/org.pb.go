@@ -1394,8 +1394,8 @@ const file_state_v1_org_proto_rawDesc = "" +
 	"\rSetMembership\x12\x1e.state.v1.SetMembershipRequest\x1a\x1f.state.v1.SetMembershipResponse\x12Y\n" +
 	"\x10RemoveMembership\x12!.state.v1.RemoveMembershipRequest\x1a\".state.v1.RemoveMembershipResponse\x12P\n" +
 	"\rListOrgAgents\x12\x1e.state.v1.ListOrgAgentsRequest\x1a\x1f.state.v1.ListOrgAgentsResponse\x12J\n" +
-	"\vAssignAgent\x12\x1c.state.v1.AssignAgentRequest\x1a\x1d.state.v1.AssignAgentResponseB\xa2\x01\n" +
-	"\fcom.state.v1B\bOrgProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
+	"\vAssignAgent\x12\x1c.state.v1.AssignAgentRequest\x1a\x1d.state.v1.AssignAgentResponseB\xa5\x01\n" +
+	"\fcom.state.v1B\bOrgProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
 
 var (
 	file_state_v1_org_proto_rawDescOnce sync.Once

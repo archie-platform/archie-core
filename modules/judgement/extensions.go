@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/connectors"
 )
 
 // GuardExtensions lists the guard extensions running now that the scope ctx

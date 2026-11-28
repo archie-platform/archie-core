@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
 )
 
 // OrgID and WorkspaceID identify an org and a workspace.

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/prreview"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
-	"github.com/samcharles93/archie-core/internal/prompts"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/prreview"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/prompts"
 )
 
 func stagePRVerification() Stage {

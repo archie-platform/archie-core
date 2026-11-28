@@ -7,8 +7,8 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
 )
 
 const WorkflowDefinitionsKind = "workflow-definitions"

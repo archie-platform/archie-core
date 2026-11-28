@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/daemon"
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
-	"github.com/samcharles93/archie-core/internal/secret"
-	"github.com/samcharles93/archie-core/internal/storage"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/daemon"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/secret"
+	"github.com/archie-platform/archie-core/internal/storage"
 )
 
 const modelProxyCAPath = "/opt/archie/egress-ca.pem"

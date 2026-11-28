@@ -12,8 +12,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/samcharles93/archie-core/internal/fsutil"
-	"github.com/samcharles93/archie-core/internal/platform/deletions"
+	"github.com/archie-platform/archie-core/internal/fsutil"
+	"github.com/archie-platform/archie-core/internal/platform/deletions"
 )
 
 const (

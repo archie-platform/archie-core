@@ -16,17 +16,17 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 
-	"github.com/samcharles93/archie-core/internal/agentexec"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/forgerpc"
-	eventbus "github.com/samcharles93/archie-core/internal/infrastructure/eventbus/nats"
-	"github.com/samcharles93/archie-core/internal/infrastructure/staterpc"
-	"github.com/samcharles93/archie-core/internal/messagerpc"
-	"github.com/samcharles93/archie-core/internal/natsrpc"
-	"github.com/samcharles93/archie-core/internal/taskrun"
-	"github.com/samcharles93/archie-core/internal/worktreerpc"
+	"github.com/archie-platform/archie-core/internal/agentexec"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/forgerpc"
+	eventbus "github.com/archie-platform/archie-core/internal/infrastructure/eventbus/nats"
+	"github.com/archie-platform/archie-core/internal/infrastructure/staterpc"
+	"github.com/archie-platform/archie-core/internal/messagerpc"
+	"github.com/archie-platform/archie-core/internal/natsrpc"
+	"github.com/archie-platform/archie-core/internal/taskrun"
+	"github.com/archie-platform/archie-core/internal/worktreerpc"
 )
 
 // Config contains the broker endpoint and credential for the worker transport,

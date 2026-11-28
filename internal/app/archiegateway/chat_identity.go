@@ -1,8 +1,8 @@
 package archiegateway
 
 import (
-	"github.com/samcharles93/archie-core/internal/domain/memory"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/memory"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 // carriesPersonIdentity reports whether a platform's SenderID names a person.

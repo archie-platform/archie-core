@@ -3,7 +3,7 @@ package archied
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
 )
 
 // installedAuthorities answers a package's accepted authority from the State

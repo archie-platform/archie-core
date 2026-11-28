@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/samcharles93/archie-core/modules/events/internal/mapping"
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/events/internal/mapping"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
 )
 
 // TestMappingMismatchIsAFailureWithItsReason guards the dispatch contract: an

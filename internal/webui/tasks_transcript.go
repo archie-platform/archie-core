@@ -3,7 +3,7 @@ package webui
 import (
 	"net/http"
 
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 // taskTranscriptView is GET /api/tasks/{id}/transcript: one attempt's agent

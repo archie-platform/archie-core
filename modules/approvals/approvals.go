@@ -21,13 +21,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/samcharles93/archie-core/internal/platform/hub"
-	"github.com/samcharles93/archie-core/modules/approvals/internal/store"
-	"github.com/samcharles93/archie-core/modules/audit"
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/deliveries"
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/internal/platform/hub"
+	"github.com/archie-platform/archie-core/modules/approvals/internal/store"
+	"github.com/archie-platform/archie-core/modules/audit"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/deliveries"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/judgement"
 )
 
 // A settled request cannot be answered again. An approved request may still

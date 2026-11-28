@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 )
 
 // TestShippedPoliciesLetTheWorkloadWork guards that a fresh install runs its

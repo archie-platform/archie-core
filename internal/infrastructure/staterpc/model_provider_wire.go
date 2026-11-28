@@ -1,8 +1,8 @@
 package staterpc
 
 import (
-	"github.com/samcharles93/archie-core/internal/config"
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
+	"github.com/archie-platform/archie-core/internal/config"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
 )
 
 // modelProviderToPB describes a provider on the State Store wire. The

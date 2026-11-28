@@ -5,7 +5,7 @@ package workflowsteps
 import (
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
 )
 
 // reviewSteps provides the pull request review and remediation step types.

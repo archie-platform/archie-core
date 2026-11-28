@@ -11,7 +11,7 @@ import (
 
 	gooidc "github.com/coreos/go-oidc/v3/oidc"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
 )
 
 // Config identifies the provider and the audience archie accepts tokens for.

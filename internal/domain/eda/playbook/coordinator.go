@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"strconv"
 
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // InvokeOnce runs fn at most once per (playbook, version, event, action),

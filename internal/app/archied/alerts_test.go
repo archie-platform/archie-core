@@ -3,7 +3,7 @@ package archied
 import (
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/modelcatalog"
+	"github.com/archie-platform/archie-core/internal/infrastructure/modelcatalog"
 )
 
 func TestModelAliasAlerts(t *testing.T) {

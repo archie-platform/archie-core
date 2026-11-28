@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/health"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	infraaccess "github.com/samcharles93/archie-core/internal/infrastructure/access"
-	"github.com/samcharles93/archie-core/internal/infrastructure/oidc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/readiness"
+	"github.com/archie-platform/archie-core/internal/domain/health"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	infraaccess "github.com/archie-platform/archie-core/internal/infrastructure/access"
+	"github.com/archie-platform/archie-core/internal/infrastructure/oidc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/readiness"
 )
 
 // newReadinessRegistry builds the readiness probes for the Gateway, the State

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/samcharles93/archie-core/modules/governance/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance/internal/store"
 )
 
 // TestInvalidInstancePolicy pins that an instance policy that no longer

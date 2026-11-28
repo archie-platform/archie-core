@@ -10,11 +10,11 @@ import (
 	"os"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/health"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	"github.com/samcharles93/archie-core/internal/infrastructure/readiness"
-	"github.com/samcharles93/archie-core/internal/webui"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/health"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/infrastructure/readiness"
+	"github.com/archie-platform/archie-core/internal/webui"
 )
 
 // setupReadinessProbes assembles the readiness probes over the daemon's own

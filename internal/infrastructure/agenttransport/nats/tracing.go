@@ -4,10 +4,10 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/samcharles93/archie-core/internal/buildinfo"
-	"github.com/samcharles93/archie-core/internal/infrastructure/spanrelay"
-	"github.com/samcharles93/archie-core/internal/infrastructure/telemetry"
-	"github.com/samcharles93/archie-core/internal/taskrun"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/infrastructure/spanrelay"
+	"github.com/archie-platform/archie-core/internal/infrastructure/telemetry"
+	"github.com/archie-platform/archie-core/internal/taskrun"
 )
 
 // startTracing installs the container's tracer provider on the first request

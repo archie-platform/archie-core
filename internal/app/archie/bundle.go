@@ -23,13 +23,13 @@ import (
 	"github.com/jmoiron/sqlx"
 	"gopkg.in/yaml.v3"
 
-	"github.com/samcharles93/archie-core/internal/buildinfo"
-	"github.com/samcharles93/archie-core/internal/platform/pg"
-	"github.com/samcharles93/archie-core/internal/platform/stableid"
-	"github.com/samcharles93/archie-core/modules/audit"
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/judgement"
-	"github.com/samcharles93/archie-core/modules/runs"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/platform/pg"
+	"github.com/archie-platform/archie-core/internal/platform/stableid"
+	"github.com/archie-platform/archie-core/modules/audit"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/runs"
 )
 
 // BundleSchemaVersion is the schema version written to and accepted by

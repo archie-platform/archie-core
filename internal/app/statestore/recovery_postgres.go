@@ -19,9 +19,9 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/postgres"
-	"github.com/samcharles93/archie-core/internal/platform/deletions"
-	"github.com/samcharles93/archie-core/modules/memory"
+	"github.com/archie-platform/archie-core/internal/infrastructure/postgres"
+	"github.com/archie-platform/archie-core/internal/platform/deletions"
+	"github.com/archie-platform/archie-core/modules/memory"
 )
 
 // runPostgresRecovery performs one recovery operation on the PostgreSQL

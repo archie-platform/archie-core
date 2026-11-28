@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // guarded makes entry ask the access policies before it runs, as the caller

@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/events/internal/match"
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/events/internal/match"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
 )
 
 // defaultKeyFields name the fields that identify what an event is about, for

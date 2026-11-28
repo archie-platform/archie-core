@@ -19,9 +19,9 @@ import (
 	"github.com/jmoiron/sqlx"
 	"gopkg.in/yaml.v3"
 
-	"github.com/samcharles93/archie-core/internal/buildinfo"
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // BundleExportReply is the JSON response returned by GET /api/bundles/export.

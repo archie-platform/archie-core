@@ -8,7 +8,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/samcharles93/archie-core/internal/eventbus"
+	"github.com/archie-platform/archie-core/internal/eventbus"
 )
 
 // Compile-time proof that Client satisfies the broker-neutral contract.

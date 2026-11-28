@@ -23,7 +23,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
-	sepb "github.com/samcharles93/archie-core/internal/contracts/secretengine/v1"
+	sepb "github.com/archie-platform/archie-core/internal/contracts/secretengine/v1"
 )
 
 type testEnginePlugin struct {

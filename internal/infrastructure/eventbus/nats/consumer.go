@@ -6,8 +6,8 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/samcharles93/archie-core/internal/eventbus"
-	"github.com/samcharles93/archie-core/internal/natsrpc"
+	"github.com/archie-platform/archie-core/internal/eventbus"
+	"github.com/archie-platform/archie-core/internal/natsrpc"
 )
 
 // Fetch returns the next message, or eventbus.ErrNoMessage when the poll

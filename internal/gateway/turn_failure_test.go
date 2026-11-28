@@ -9,7 +9,7 @@ import (
 
 	"github.com/samcharles93/ai-sdk/chat"
 
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 // A failed turn shows the reader what to do, never the provider's response

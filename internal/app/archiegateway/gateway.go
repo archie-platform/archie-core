@@ -7,15 +7,15 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/samcharles93/archie-core/internal/app/servicekit"
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/gateway"
-	"github.com/samcharles93/archie-core/internal/infrastructure/gatewayrpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/rpcidentity"
-	"github.com/samcharles93/archie-core/internal/infrastructure/rpctls"
-	"github.com/samcharles93/archie-core/internal/plugin"
+	"github.com/archie-platform/archie-core/internal/app/servicekit"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/gateway"
+	"github.com/archie-platform/archie-core/internal/infrastructure/gatewayrpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/rpcidentity"
+	"github.com/archie-platform/archie-core/internal/infrastructure/rpctls"
+	"github.com/archie-platform/archie-core/internal/plugin"
 )
 
 // serveGatewayListener is the serving tail of Run: the listener is

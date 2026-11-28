@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/applystatus"
-	"github.com/samcharles93/archie-core/internal/domain/health"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/applystatus"
+	"github.com/archie-platform/archie-core/internal/domain/health"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // Service names. Writer and reader share them so a record is never orphaned

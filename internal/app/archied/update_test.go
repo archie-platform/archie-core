@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/samcharles93/archie-core/internal/releaseupdate"
+	"github.com/archie-platform/archie-core/internal/releaseupdate"
 )
 
 func TestUpdateTopologyRefusal(t *testing.T) {

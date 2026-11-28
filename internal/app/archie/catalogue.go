@@ -10,7 +10,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/samcharles93/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/connectors"
 )
 
 // RunCatalogueCLI dispatches `archie catalogue <keygen|mirror>`.

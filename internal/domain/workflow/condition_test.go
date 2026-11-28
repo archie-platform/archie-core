@@ -3,7 +3,7 @@ package workflow
 import (
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // TestConditionReadsDecodedInputs pins when: against inputs as a task carries

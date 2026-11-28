@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	orgdomain "github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	orgdomain "github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // Duration is a time.Duration that unmarshals from TOML strings ("60s").

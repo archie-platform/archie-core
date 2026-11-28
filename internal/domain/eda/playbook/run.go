@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"strconv"
 
-	"github.com/samcharles93/archie-core/internal/domain/eda/expr"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/eda/expr"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // Run executes every matching action playbook in load order, each action at

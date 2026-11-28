@@ -14,10 +14,10 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/catalogue"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/store"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // grantsOf decodes stored grants; ok is false when none are stored.

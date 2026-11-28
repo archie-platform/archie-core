@@ -6,8 +6,8 @@ import (
 
 	"google.golang.org/grpc"
 
-	controlpb "github.com/samcharles93/archie-core/internal/contracts/controlplane/v1"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	controlpb "github.com/archie-platform/archie-core/internal/contracts/controlplane/v1"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // linkControl serves one repository policy on a Gitea connection.

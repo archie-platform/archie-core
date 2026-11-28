@@ -20,15 +20,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/agentexec"
-	"github.com/samcharles93/archie-core/internal/agentexec/modelloop"
-	"github.com/samcharles93/archie-core/internal/app/servicekit"
-	"github.com/samcharles93/archie-core/internal/buildinfo"
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/prreview/bench"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	"github.com/samcharles93/archie-core/internal/infrastructure/prsource"
-	"github.com/samcharles93/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/agentexec"
+	"github.com/archie-platform/archie-core/internal/agentexec/modelloop"
+	"github.com/archie-platform/archie-core/internal/app/servicekit"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/prreview/bench"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/infrastructure/prsource"
+	"github.com/archie-platform/archie-core/internal/logging"
 )
 
 // acceptanceRecall is the PRD's golden micro-recall bar for a full run.

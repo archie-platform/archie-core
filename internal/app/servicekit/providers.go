@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/secret"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/secret"
 )
 
 func ResolveProviderSecrets(cfg *config.Config, registry *secret.Registry, log *slog.Logger) error {

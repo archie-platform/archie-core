@@ -3,7 +3,7 @@ package staterpc
 import (
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/config"
 )
 
 // A provider's credential reference must survive the State Store wire. It is a

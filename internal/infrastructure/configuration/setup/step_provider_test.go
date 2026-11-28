@@ -3,7 +3,7 @@ package setup
 import (
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
 )
 
 // TestEveryOfferedProviderResolvesAsAModelEndpoint guards the drift that left

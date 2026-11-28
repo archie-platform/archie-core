@@ -8,8 +8,8 @@ import (
 
 	"google.golang.org/grpc"
 
-	gpb "github.com/samcharles93/archie-core/internal/contracts/guard/v1"
-	"github.com/samcharles93/archie-core/modules/connectors"
+	gpb "github.com/archie-platform/archie-core/internal/contracts/guard/v1"
+	"github.com/archie-platform/archie-core/modules/connectors"
 )
 
 // fakeGuardClient answers Judge as a guard extension's client would.

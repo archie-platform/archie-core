@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/config"
 )
 
 func TestReloadPreservesForgeIdentity(t *testing.T) {

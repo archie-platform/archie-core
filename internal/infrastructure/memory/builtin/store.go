@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/samcharles93/archie-core/internal/fsutil"
+	"github.com/archie-platform/archie-core/internal/fsutil"
 )
 
 // defaultMaxFileBytes is the default per-file size bound (100KB).

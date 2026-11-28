@@ -13,7 +13,7 @@ import (
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
 )
 
 func TestServiceLogsRequireService(t *testing.T) {

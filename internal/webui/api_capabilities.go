@@ -3,7 +3,7 @@ package webui
 import (
 	"net/http"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/access"
 )
 
 // handleCapabilities reports which dashboard sections this process can serve

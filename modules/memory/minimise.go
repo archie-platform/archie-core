@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/samcharles93/archie-core/internal/webhookguard"
+	"github.com/archie-platform/archie-core/internal/webhookguard"
 )
 
 // maxNoteLength bounds a note: a remembered fact is a sentence or two, not a

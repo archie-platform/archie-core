@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/infrastructure/bindingcipher"
-	"github.com/samcharles93/archie-core/internal/secret"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/infrastructure/bindingcipher"
+	"github.com/archie-platform/archie-core/internal/secret"
 )
 
 // bindingCipherFromConfig resolves the binding at-rest encryption key from

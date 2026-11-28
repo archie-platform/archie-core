@@ -11,7 +11,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 )
 
 // fakeDirectory records the changes a member route lets through.

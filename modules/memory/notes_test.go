@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/internal/platform/deletions"
-	"github.com/samcharles93/archie-core/modules/memory/internal/store"
+	"github.com/archie-platform/archie-core/internal/platform/deletions"
+	"github.com/archie-platform/archie-core/modules/memory/internal/store"
 )
 
 // noteFake is a noteStore that keeps what it was asked, so a test can see the

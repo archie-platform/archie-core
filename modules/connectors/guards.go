@@ -13,8 +13,8 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	gpb "github.com/samcharles93/archie-core/internal/contracts/guard/v1"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/host"
+	gpb "github.com/archie-platform/archie-core/internal/contracts/guard/v1"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/host"
 )
 
 // guardSurface names the guard contract in the plugin handshake.

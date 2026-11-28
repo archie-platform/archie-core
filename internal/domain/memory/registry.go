@@ -3,7 +3,7 @@ package memory
 import (
 	"errors"
 
-	"github.com/samcharles93/archie-core/internal/domain/lifecycle"
+	"github.com/archie-platform/archie-core/internal/domain/lifecycle"
 )
 
 // Registry errors.

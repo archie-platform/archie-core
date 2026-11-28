@@ -9,7 +9,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
 )
 
 // redactedCode replaces a link code in a stored event, so the record still

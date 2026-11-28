@@ -4,10 +4,10 @@ import (
 	"context"
 	"slices"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	accessengine "github.com/samcharles93/archie-core/internal/infrastructure/access"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	accessengine "github.com/archie-platform/archie-core/internal/infrastructure/access"
 )
 
 // ownerDirectory is what the guard needs from the store beyond policies.

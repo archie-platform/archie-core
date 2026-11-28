@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 )
 
 // ErrDenied is returned when the policy chain refuses an action.

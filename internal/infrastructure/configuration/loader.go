@@ -10,7 +10,7 @@ import (
 	"reflect"
 	"sort"
 
-	"github.com/samcharles93/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/config"
 )
 
 // Document is the decoded external configuration together with a record of

@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/secret"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/secret"
 )
 
 // RefreshInterval is how often a running service re-reads the catalogue.

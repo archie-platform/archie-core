@@ -4,8 +4,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/infrastructure/oidc"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/infrastructure/oidc"
 )
 
 // signInProvider returns the configured identity provider, or nil when none

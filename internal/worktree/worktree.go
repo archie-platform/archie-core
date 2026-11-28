@@ -29,7 +29,7 @@ import (
 	githttp "github.com/go-git/go-git/v6/plumbing/transport/http"
 	"github.com/go-git/go-git/v6/storage/memory"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // preparedSentinel marks a worktree as prepared, making Prepare idempotent.

@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/storage"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/storage"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 // ModelEgress opens a task's egress session. A Docker container holds a

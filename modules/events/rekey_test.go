@@ -9,8 +9,8 @@ import (
 	"filippo.io/age"
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/internal/platform/seal"
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/internal/platform/seal"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
 )
 
 func generateTestSealer(t *testing.T, backups ...string) (*seal.Sealer, *age.X25519Identity) {

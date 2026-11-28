@@ -14,8 +14,8 @@ import (
 	"oras.land/oras-go/v2/errdef"
 	"oras.land/oras-go/v2/registry/remote"
 
-	"github.com/samcharles93/archie-core/internal/domain/distribution"
-	"github.com/samcharles93/archie-core/internal/infrastructure/signedoci"
+	"github.com/archie-platform/archie-core/internal/domain/distribution"
+	"github.com/archie-platform/archie-core/internal/infrastructure/signedoci"
 )
 
 // Promote points the stable tag at a published release. The signature covers

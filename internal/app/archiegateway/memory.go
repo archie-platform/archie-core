@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"time"
 
-	domainmemory "github.com/samcharles93/archie-core/internal/domain/memory"
-	"github.com/samcharles93/archie-core/internal/gateway"
-	infraMemory "github.com/samcharles93/archie-core/internal/infrastructure/memory"
+	domainmemory "github.com/archie-platform/archie-core/internal/domain/memory"
+	"github.com/archie-platform/archie-core/internal/gateway"
+	infraMemory "github.com/archie-platform/archie-core/internal/infrastructure/memory"
 )
 
 func (b *server) setupMemoryEngine() error {

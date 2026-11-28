@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/drain"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	drainio "github.com/samcharles93/archie-core/internal/infrastructure/drain"
+	"github.com/archie-platform/archie-core/internal/domain/drain"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	drainio "github.com/archie-platform/archie-core/internal/infrastructure/drain"
 )
 
 // defaultDrainPollInterval is how often the daemon looks for a new drain

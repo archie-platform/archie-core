@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // policyModels resolves aliases as the workflow model policy does: an alias

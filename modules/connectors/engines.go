@@ -11,8 +11,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	sepb "github.com/samcharles93/archie-core/internal/contracts/secretengine/v1"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/host"
+	sepb "github.com/archie-platform/archie-core/internal/contracts/secretengine/v1"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/host"
 )
 
 // engineSurface names the secret engine contract in the plugin handshake.

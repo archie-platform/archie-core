@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 // TestRecordDeliveriesRecordsEveryWrite pins that a test run reaches neither

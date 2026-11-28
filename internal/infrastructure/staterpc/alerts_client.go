@@ -4,9 +4,9 @@ package staterpc
 import (
 	"context"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
-	"github.com/samcharles93/archie-core/internal/domain/alert"
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
+	"github.com/archie-platform/archie-core/internal/domain/alert"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 var _ alert.Store = (*Client)(nil)

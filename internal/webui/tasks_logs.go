@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/logging"
 )
 
 // handleTaskLogs serves one attempt's log history, defaulting to the current

@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/distribution"
+	"github.com/archie-platform/archie-core/internal/domain/distribution"
 )
 
 // ResultSentinel prefixes the one line `archied update install` prints to

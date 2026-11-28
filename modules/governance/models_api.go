@@ -13,8 +13,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/samcharles93/ai-sdk/runtime"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/modules/governance/internal/store"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/governance/internal/store"
 )
 
 // ErrModelNotAllowed means the organisation's model policy doesn't allow the

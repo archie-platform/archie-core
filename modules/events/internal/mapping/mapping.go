@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/modules/events/internal/eventtype"
+	"github.com/archie-platform/archie-core/modules/events/internal/eventtype"
 )
 
 // FieldType is the expected JSON shape of a mapped field, checked at

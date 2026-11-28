@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 type prRecorder struct {

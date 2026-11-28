@@ -3,7 +3,7 @@ package statestore
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/postgres"
+	"github.com/archie-platform/archie-core/internal/infrastructure/postgres"
 )
 
 // openStateStorePool opens the State Store process's one process-scoped

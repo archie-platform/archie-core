@@ -17,8 +17,8 @@ import (
 	"github.com/jmoiron/sqlx"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/samcharles93/archie-core/internal/platform/auditjson"
-	"github.com/samcharles93/archie-core/modules/audit/internal/store"
+	"github.com/archie-platform/archie-core/internal/platform/auditjson"
+	"github.com/archie-platform/archie-core/modules/audit/internal/store"
 )
 
 const (

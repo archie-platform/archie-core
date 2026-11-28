@@ -8,7 +8,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/daemon/v1"
+	pb "github.com/archie-platform/archie-core/internal/contracts/daemon/v1"
 )
 
 type RepositoryChecker interface {

@@ -10,7 +10,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
 )
 
 // Attribute names are stable: a span-metrics generator groups by them, so keep
@@ -24,7 +24,7 @@ const (
 )
 
 func tracer() trace.Tracer {
-	return otel.Tracer("github.com/samcharles93/archie-core/internal/domain/workflow")
+	return otel.Tracer("github.com/archie-platform/archie-core/internal/domain/workflow")
 }
 
 func taskAttrs(tc *TaskContext, workflow string) []attribute.KeyValue {

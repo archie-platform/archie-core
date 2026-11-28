@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/eda/module/log"
+	"github.com/archie-platform/archie-core/internal/domain/eda/module/log"
 )
 
 // invoker decodes raw args, runs the kind, and marshals its typed result.

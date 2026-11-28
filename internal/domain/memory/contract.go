@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/lifecycle"
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/lifecycle"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // HealthStatus is a point-in-time health status.

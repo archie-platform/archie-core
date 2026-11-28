@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/buildinfo"
-	"github.com/samcharles93/archie-core/internal/domain/distribution"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/domain/distribution"
 )
 
 var (

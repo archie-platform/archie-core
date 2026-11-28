@@ -14,11 +14,11 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/ratelimit"
-	"github.com/samcharles93/archie-core/internal/releaseupdate"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/ratelimit"
+	"github.com/archie-platform/archie-core/internal/releaseupdate"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 // Lifecycle receives adapter-owned startup facts.

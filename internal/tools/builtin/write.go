@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/samcharles93/archie-core/internal/fsutil"
+	"github.com/archie-platform/archie-core/internal/fsutil"
 )
 
 // WriteParams are the parameters for the write tool.

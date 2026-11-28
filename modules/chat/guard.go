@@ -7,7 +7,7 @@ import (
 	"github.com/samcharles93/ai-sdk/chat"
 	"github.com/samcharles93/ai-sdk/core"
 
-	"github.com/samcharles93/archie-core/modules/chat/internal/store"
+	"github.com/archie-platform/archie-core/modules/chat/internal/store"
 )
 
 // errToolsChanged ends a turn whose offered tools a later model request may no

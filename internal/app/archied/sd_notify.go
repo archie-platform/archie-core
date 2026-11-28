@@ -22,7 +22,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/sdnotify"
+	"github.com/archie-platform/archie-core/internal/sdnotify"
 )
 
 // announceReady tells systemd the daemon has finished starting. It is called at

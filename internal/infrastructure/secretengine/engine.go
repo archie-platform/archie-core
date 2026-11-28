@@ -12,8 +12,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	secretenginev1 "github.com/samcharles93/archie-core/internal/contracts/secretengine/v1"
-	"github.com/samcharles93/archie-core/internal/infrastructure/extension"
+	secretenginev1 "github.com/archie-platform/archie-core/internal/contracts/secretengine/v1"
+	"github.com/archie-platform/archie-core/internal/infrastructure/extension"
 )
 
 // Surface is the go-plugin surface name an engine binary serves.

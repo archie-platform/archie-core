@@ -7,9 +7,9 @@ import (
 
 	"github.com/samcharles93/ai-sdk/chat"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/usage"
-	"github.com/samcharles93/archie-core/internal/gateway"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/usage"
+	"github.com/archie-platform/archie-core/internal/gateway"
 )
 
 const usageWriteTimeout = 5 * time.Second

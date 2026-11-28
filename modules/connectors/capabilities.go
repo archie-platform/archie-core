@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/connector/v1"
+	pb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
 )
 
 // The deliveries core itself sends on a channel connector. They are part of

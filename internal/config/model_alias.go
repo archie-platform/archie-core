@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // ModelPurpose is what a model is used for. Each purpose has a default alias

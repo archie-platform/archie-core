@@ -6,7 +6,7 @@ import (
 
 	aicore "github.com/samcharles93/ai-sdk/core"
 
-	"github.com/samcharles93/archie-core/internal/gateway"
+	"github.com/archie-platform/archie-core/internal/gateway"
 )
 
 // toolSummaries converts the toolset handed to the model into the capability

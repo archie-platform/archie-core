@@ -8,11 +8,11 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/forge"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	"github.com/samcharles93/archie-core/internal/infrastructure/extension"
-	"github.com/samcharles93/archie-core/internal/infrastructure/forgeext"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/forge"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/infrastructure/extension"
+	"github.com/archie-platform/archie-core/internal/infrastructure/forgeext"
 )
 
 // forgeExtensions opens forge instances served by installed forge extensions:

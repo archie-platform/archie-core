@@ -6,7 +6,7 @@ package installtype
 const Unknown = "unknown"
 
 // buildType is stamped per release artifact via
-// "-ldflags -X github.com/samcharles93/archie-core/internal/installtype.buildType=<value>",
+// "-ldflags -X github.com/archie-platform/archie-core/internal/installtype.buildType=<value>",
 // one value per build target -- e.g. "binary" for a native build,
 // "container" for a Docker image build. Never set anywhere else.
 var buildType = Unknown

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
 )
 
 // setupModelEgress starts the egress proxy task containers send their model

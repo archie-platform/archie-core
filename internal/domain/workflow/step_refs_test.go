@@ -7,7 +7,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/samcharles93/archie-core/internal/prompts"
+	"github.com/archie-platform/archie-core/internal/prompts"
 )
 
 func TestStepReferences(t *testing.T) {

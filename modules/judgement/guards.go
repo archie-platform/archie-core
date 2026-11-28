@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/connectors"
 )
 
 // Reversibility sets a ceiling from whether the action can be undone, as the

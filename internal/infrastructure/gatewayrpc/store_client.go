@@ -3,8 +3,8 @@ package gatewayrpc
 import (
 	"context"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/gateway/v1"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	pb "github.com/archie-platform/archie-core/internal/contracts/gateway/v1"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 // addressRecords restores the canonical fields the wire drops -- role and

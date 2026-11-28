@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 func TestTaskPolicyNotifyWebhookValidation(t *testing.T) {

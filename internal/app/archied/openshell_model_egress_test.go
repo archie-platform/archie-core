@@ -11,9 +11,9 @@ import (
 	"github.com/ai-openshell/sdk-go/openshell/v1/fake"
 	"github.com/ai-openshell/sdk-go/openshell/v1/types"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/infrastructure/openshell"
-	"github.com/samcharles93/archie-core/internal/secret"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/infrastructure/openshell"
+	"github.com/archie-platform/archie-core/internal/secret"
 )
 
 // stubProfiles stands in for the profile API the SDK fake leaves unimplemented.

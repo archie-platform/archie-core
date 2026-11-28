@@ -11,7 +11,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
 )
 
 // TestTaskCredentialCannotReplaceItsPin pins that an Update made with a

@@ -6,11 +6,11 @@ import (
 
 	"google.golang.org/grpc"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/daemon/v1"
-	"github.com/samcharles93/archie-core/internal/domain/presence"
-	"github.com/samcharles93/archie-core/internal/infrastructure/rpcidentity"
-	"github.com/samcharles93/archie-core/internal/infrastructure/rpctls"
-	"github.com/samcharles93/archie-core/internal/infrastructure/telemetry"
+	pb "github.com/archie-platform/archie-core/internal/contracts/daemon/v1"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
+	"github.com/archie-platform/archie-core/internal/infrastructure/rpcidentity"
+	"github.com/archie-platform/archie-core/internal/infrastructure/rpctls"
+	"github.com/archie-platform/archie-core/internal/infrastructure/telemetry"
 )
 
 type Client struct{ rpc pb.DaemonServiceClient }

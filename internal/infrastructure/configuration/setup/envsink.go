@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/fsutil"
+	"github.com/archie-platform/archie-core/internal/fsutil"
 )
 
 // EnvFileSink stores secrets as KEY='value' lines in the env file beside

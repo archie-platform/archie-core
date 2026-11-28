@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/channels"
+	"github.com/archie-platform/archie-core/internal/channels"
 )
 
 // runChannel supervises one channel for the service's lifetime. It starts the

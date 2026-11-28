@@ -3,11 +3,11 @@ package archied
 import (
 	"google.golang.org/grpc"
 
-	"github.com/samcharles93/archie-core/internal/app/servicekit"
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/presence"
-	"github.com/samcharles93/archie-core/internal/infrastructure/gatewayrpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/messagingrpc"
+	"github.com/archie-platform/archie-core/internal/app/servicekit"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
+	"github.com/archie-platform/archie-core/internal/infrastructure/gatewayrpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/messagingrpc"
 )
 
 // composeChatContract dials the standalone archie-gateway, the sole owner of

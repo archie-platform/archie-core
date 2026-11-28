@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/mapping"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/domain/mapping"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // InputSource assigns one workflow input: either the value of a mapped

@@ -6,8 +6,8 @@ import (
 
 	"cel.dev/cel-go/cel"
 
-	"github.com/samcharles93/archie-core/internal/domain/eda/expr"
-	"github.com/samcharles93/archie-core/internal/domain/mapping"
+	"github.com/archie-platform/archie-core/internal/domain/eda/expr"
+	"github.com/archie-platform/archie-core/internal/domain/mapping"
 )
 
 // Filter is a compiled binding filter: a CEL expression over the mapping's

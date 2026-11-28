@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/source"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/source"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // Firer captures schedule firings. Retention and MaxEvents are the capture

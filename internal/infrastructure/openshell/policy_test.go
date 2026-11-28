@@ -9,7 +9,7 @@ import (
 
 	v1 "github.com/ai-openshell/sdk-go/openshell/v1"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
 )
 
 // TestSandboxPolicyAdmitsOnlyWhatTheTaskNeeds guards the sandbox's egress

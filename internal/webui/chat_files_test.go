@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
 )
 
 // TestChatFileDownload: only a file a turn offered is served, and only until

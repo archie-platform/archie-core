@@ -1,4 +1,4 @@
-module github.com/samcharles93/archie-core/tools
+module github.com/archie-platform/archie-core/tools
 
 go 1.27.0
 
@@ -51,6 +51,6 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/samcharles93/archie-core => ../
+replace github.com/archie-platform/archie-core => ../
 
 tool github.com/sqlc-dev/sqlc/cmd/sqlc

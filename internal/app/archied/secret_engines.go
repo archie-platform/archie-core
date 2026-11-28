@@ -3,9 +3,9 @@ package archied
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanerpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/secretengine"
-	"github.com/samcharles93/archie-core/internal/infrastructure/staterpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanerpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/secretengine"
+	"github.com/archie-platform/archie-core/internal/infrastructure/staterpc"
 )
 
 // startSecretEngines launches the enabled secret-engine extensions once the

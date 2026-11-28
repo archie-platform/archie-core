@@ -8,7 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 )
 
 // orgView is an organisation as its caller sees it: the org-wide role decides

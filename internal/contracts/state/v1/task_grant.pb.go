@@ -317,8 +317,8 @@ const file_state_v1_task_grant_proto_rawDesc = "" +
 	"\x10TaskGrantService\x12\\\n" +
 	"\x11RegisterTaskGrant\x12\".state.v1.RegisterTaskGrantRequest\x1a#.state.v1.RegisterTaskGrantResponse\x12V\n" +
 	"\x0fRevokeTaskGrant\x12 .state.v1.RevokeTaskGrantRequest\x1a!.state.v1.RevokeTaskGrantResponse\x12Y\n" +
-	"\x10ResolveTaskGrant\x12!.state.v1.ResolveTaskGrantRequest\x1a\".state.v1.ResolveTaskGrantResponseB\xa8\x01\n" +
-	"\fcom.state.v1B\x0eTaskGrantProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
+	"\x10ResolveTaskGrant\x12!.state.v1.ResolveTaskGrantRequest\x1a\".state.v1.ResolveTaskGrantResponseB\xab\x01\n" +
+	"\fcom.state.v1B\x0eTaskGrantProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
 
 var (
 	file_state_v1_task_grant_proto_rawDescOnce sync.Once

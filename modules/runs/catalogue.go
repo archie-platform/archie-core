@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/runs/internal/store"
+	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
 // definitions is the stored workflows and drafts the catalogue operations read

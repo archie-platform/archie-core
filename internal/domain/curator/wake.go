@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 // WakeOnPrimaryInput nudges the runtime for each bus event of inputKinds

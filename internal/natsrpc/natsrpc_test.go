@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/forge"
+	"github.com/archie-platform/archie-core/internal/forge"
 )
 
 // TestEnvelopeKeepsSentinel guards that a forge sentinel survives the NATS

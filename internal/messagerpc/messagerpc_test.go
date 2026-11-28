@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 type fakeRuns map[string]*workflow.Task

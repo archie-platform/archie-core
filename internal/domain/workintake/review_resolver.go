@@ -3,7 +3,7 @@ package workintake
 import (
 	"context"
 
-	workflowtask "github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	workflowtask "github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // ReviewTaskLookup is the authorisation query review reactions require.

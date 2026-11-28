@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/drain"
+	"github.com/archie-platform/archie-core/internal/domain/drain"
 )
 
 // DefaultMarkerFilename is the marker file the daemon watches for an external

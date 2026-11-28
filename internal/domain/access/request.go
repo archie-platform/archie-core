@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // The Cedar vocabulary every policy and every assembled entity shares. A

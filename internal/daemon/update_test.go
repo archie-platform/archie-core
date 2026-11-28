@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
 )
 
 func TestDispatcherWaitIncludesQueuedWork(t *testing.T) {

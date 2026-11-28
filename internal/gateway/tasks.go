@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/domain/taskactions"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/domain/taskactions"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 // StoreTaskCreator creates chat-spawned tasks with a synthetic issue number,

@@ -9,7 +9,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
 )
 
 // CommandRunStepName is the step type that runs operator-authored argv in the

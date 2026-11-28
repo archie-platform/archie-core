@@ -1176,8 +1176,8 @@ const file_state_v1_identity_proto_rawDesc = "" +
 	"\x0eRetireIdentity\x12\x1f.state.v1.RetireIdentityRequest\x1a .state.v1.RetireIdentityResponse\x12k\n" +
 	"\x16ResolveIdentitySubject\x12'.state.v1.ResolveIdentitySubjectRequest\x1a(.state.v1.ResolveIdentitySubjectResponse\x12b\n" +
 	"\x13BindIdentitySubject\x12$.state.v1.BindIdentitySubjectRequest\x1a%.state.v1.BindIdentitySubjectResponse\x12e\n" +
-	"\x14ClaimIdentitySubject\x12%.state.v1.ClaimIdentitySubjectRequest\x1a&.state.v1.ClaimIdentitySubjectResponseB\xa7\x01\n" +
-	"\fcom.state.v1B\rIdentityProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
+	"\x14ClaimIdentitySubject\x12%.state.v1.ClaimIdentitySubjectRequest\x1a&.state.v1.ClaimIdentitySubjectResponseB\xaa\x01\n" +
+	"\fcom.state.v1B\rIdentityProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
 
 var (
 	file_state_v1_identity_proto_rawDescOnce sync.Once

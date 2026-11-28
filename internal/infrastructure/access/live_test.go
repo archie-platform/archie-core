@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/access"
 )
 
 // TestPendingChainRefusesUntilLoaded pins that a chain built before its store

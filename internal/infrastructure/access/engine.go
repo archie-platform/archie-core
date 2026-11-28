@@ -14,8 +14,8 @@ import (
 	schema "github.com/cedar-policy/cedar-go/x/exp/schema"
 	validate "github.com/cedar-policy/cedar-go/x/exp/schema/validate"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // schemaText is the Cedar schema policies are validated against.

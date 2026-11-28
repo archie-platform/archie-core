@@ -3,7 +3,7 @@ package audit
 import (
 	"slices"
 
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 // The audit retention policy: which runtime event kinds the sweep may delete,

@@ -7,8 +7,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/domain/curator"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/domain/curator"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 var _ curator.ToolBuilder = (*Builder)(nil)

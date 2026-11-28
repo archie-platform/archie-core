@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
 )
 
 // TestCheckPackageTrigger pins that a package workflow starts only by a

@@ -11,9 +11,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/catalogue"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/store"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 )
 
 // ExtensionView is one accepted package as the dashboard shows it: what it is,

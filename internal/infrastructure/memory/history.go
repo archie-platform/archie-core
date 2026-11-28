@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	domainmemory "github.com/samcharles93/archie-core/internal/domain/memory"
-	"github.com/samcharles93/archie-core/internal/infrastructure/memory/builtin"
+	domainmemory "github.com/archie-platform/archie-core/internal/domain/memory"
+	"github.com/archie-platform/archie-core/internal/infrastructure/memory/builtin"
 )
 
 // historyFileName is the second document in each scope's directory: every

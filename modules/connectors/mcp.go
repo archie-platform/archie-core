@@ -18,9 +18,9 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/samcharles93/archie-core/internal/platform/auditjson"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/egress"
-	"github.com/samcharles93/archie-core/modules/connectors/internal/host"
+	"github.com/archie-platform/archie-core/internal/platform/auditjson"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/egress"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/host"
 )
 
 // Bounds on one MCP server. A server is a tool source like a connector, so the

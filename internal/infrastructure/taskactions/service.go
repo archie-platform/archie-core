@@ -3,8 +3,8 @@ package taskactions
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/taskactions"
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/domain/taskactions"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 // NewService assembles the operator task-action service from its production

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 // A streamed turn outlives its caller: closing the stream must not cancel

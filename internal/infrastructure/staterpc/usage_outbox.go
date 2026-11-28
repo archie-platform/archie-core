@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/usage"
+	"github.com/archie-platform/archie-core/internal/domain/usage"
 )
 
 // A usage record is written on the model-call path, so a State Store outage

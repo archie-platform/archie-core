@@ -883,9 +883,9 @@ const file_state_v1_audit_proto_rawDesc = "" +
 	"\fGetAuditHead\x12\x1d.state.v1.GetAuditHeadRequest\x1a\x1e.state.v1.GetAuditHeadResponse\x12G\n" +
 	"\n" +
 	"CountAudit\x12\x1b.state.v1.CountAuditRequest\x1a\x1c.state.v1.CountAuditResponse\x12\\\n" +
-	"\x11RecordAuditExport\x12\".state.v1.RecordAuditExportRequest\x1a#.state.v1.RecordAuditExportResponseB\xa4\x01\n" +
+	"\x11RecordAuditExport\x12\".state.v1.RecordAuditExportRequest\x1a#.state.v1.RecordAuditExportResponseB\xa7\x01\n" +
 	"\fcom.state.v1B\n" +
-	"AuditProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
+	"AuditProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
 
 var (
 	file_state_v1_audit_proto_rawDescOnce sync.Once

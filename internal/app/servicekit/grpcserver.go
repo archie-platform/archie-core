@@ -8,7 +8,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/keepalive"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/telemetry"
+	"github.com/archie-platform/archie-core/internal/infrastructure/telemetry"
 )
 
 // maxConcurrentStreams caps the calls one connection holds open at once, so a

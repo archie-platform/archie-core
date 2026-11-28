@@ -17,9 +17,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	forgev1 "github.com/samcharles93/archie-core/internal/contracts/forge/v1"
-	"github.com/samcharles93/archie-core/internal/forge"
-	"github.com/samcharles93/archie-core/internal/infrastructure/extension"
+	forgev1 "github.com/archie-platform/archie-core/internal/contracts/forge/v1"
+	"github.com/archie-platform/archie-core/internal/forge"
+	"github.com/archie-platform/archie-core/internal/infrastructure/extension"
 )
 
 // Surface is the go-plugin surface name a forge binary serves.

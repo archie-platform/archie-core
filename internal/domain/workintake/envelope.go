@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // dedupKeyPrefix namespaces idempotency keys so they cannot collide with

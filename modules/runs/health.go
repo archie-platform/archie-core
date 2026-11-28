@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/modules/runs/internal/store"
+	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
 // RunnerHealth is the state of the workers that execute runs.

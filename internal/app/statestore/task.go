@@ -1,7 +1,7 @@
 package statestore
 
 import (
-	"github.com/samcharles93/archie-core/internal/infrastructure/postgres"
+	"github.com/archie-platform/archie-core/internal/infrastructure/postgres"
 )
 
 // openTaskStore serves the task store from the State Store's Postgres pool.

@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
-	workflowtask "github.com/samcharles93/archie-core/internal/domain/workflow/task"
-	"github.com/samcharles93/archie-core/internal/domain/workintake"
-	"github.com/samcharles93/archie-core/internal/forge"
+	workflowtask "github.com/archie-platform/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/domain/workintake"
+	"github.com/archie-platform/archie-core/internal/forge"
 )
 
 type fakeReviewForge struct {

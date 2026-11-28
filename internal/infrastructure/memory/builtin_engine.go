@@ -20,8 +20,8 @@ import (
 
 	"github.com/google/uuid"
 
-	domainmemory "github.com/samcharles93/archie-core/internal/domain/memory"
-	"github.com/samcharles93/archie-core/internal/infrastructure/memory/builtin"
+	domainmemory "github.com/archie-platform/archie-core/internal/domain/memory"
+	"github.com/archie-platform/archie-core/internal/infrastructure/memory/builtin"
 )
 
 // EngineName is the name BuiltinEngine registers under and the default the

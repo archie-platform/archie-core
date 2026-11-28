@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/samcharles93/archie-core/internal/platform/seal"
+	"github.com/archie-platform/archie-core/internal/platform/seal"
 )
 
 type sealedSourceRow struct {

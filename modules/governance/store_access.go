@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/samcharles93/archie-core/modules/governance/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance/internal/store"
 )
 
 var (

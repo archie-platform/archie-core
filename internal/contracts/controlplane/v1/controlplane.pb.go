@@ -951,8 +951,8 @@ const file_controlplane_v1_controlplane_proto_rawDesc = "" +
 	"\aHistory\x12\x1f.controlplane.v1.HistoryRequest\x1a .controlplane.v1.HistoryResponse\x12L\n" +
 	"\aCommand\x12\x1f.controlplane.v1.CommandRequest\x1a .controlplane.v1.CommandResponse\x12H\n" +
 	"\x05Watch\x12\x1d.controlplane.v1.WatchRequest\x1a\x1e.controlplane.v1.WatchResponse0\x01\x12X\n" +
-	"\vChannelOrgs\x12#.controlplane.v1.ChannelOrgsRequest\x1a$.controlplane.v1.ChannelOrgsResponseB\xdc\x01\n" +
-	"\x13com.controlplane.v1B\x11ControlplaneProtoP\x01ZUgithub.com/samcharles93/archie-core/internal/contracts/controlplane/v1;controlplanev1\xa2\x02\x03CXX\xaa\x02\x0fControlplane.V1\xca\x02\x0fControlplane\\V1\xe2\x02\x1bControlplane\\V1\\GPBMetadata\xea\x02\x10Controlplane::V1b\x06proto3"
+	"\vChannelOrgs\x12#.controlplane.v1.ChannelOrgsRequest\x1a$.controlplane.v1.ChannelOrgsResponseB\xdf\x01\n" +
+	"\x13com.controlplane.v1B\x11ControlplaneProtoP\x01ZXgithub.com/archie-platform/archie-core/internal/contracts/controlplane/v1;controlplanev1\xa2\x02\x03CXX\xaa\x02\x0fControlplane.V1\xca\x02\x0fControlplane\\V1\xe2\x02\x1bControlplane\\V1\\GPBMetadata\xea\x02\x10Controlplane::V1b\x06proto3"
 
 var (
 	file_controlplane_v1_controlplane_proto_rawDescOnce sync.Once

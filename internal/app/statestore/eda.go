@@ -1,9 +1,9 @@
 package statestore
 
 import (
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/infrastructure/bindingcipher"
-	"github.com/samcharles93/archie-core/internal/infrastructure/postgres"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/infrastructure/bindingcipher"
+	"github.com/archie-platform/archie-core/internal/infrastructure/postgres"
 )
 
 // eventCaptureStore is every surface the State Store serves from the

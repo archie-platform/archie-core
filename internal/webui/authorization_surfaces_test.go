@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
-	infraaccess "github.com/samcharles93/archie-core/internal/infrastructure/access"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
+	infraaccess "github.com/archie-platform/archie-core/internal/infrastructure/access"
 )
 
 type authorizationTasks struct{ storecontract.TaskStore }

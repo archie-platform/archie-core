@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 // ReportEvent turns a Report and its verification into a dashboard event.

@@ -16,8 +16,8 @@ import (
 	"github.com/samcharles93/ai-sdk/provider/openai"
 	sdktranscribe "github.com/samcharles93/ai-sdk/transcribe"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 // DefaultTimeout bounds one transcription request when Options.Timeout is

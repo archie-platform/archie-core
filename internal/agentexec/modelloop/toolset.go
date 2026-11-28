@@ -11,9 +11,9 @@ import (
 
 	aicore "github.com/samcharles93/ai-sdk/core"
 
-	"github.com/samcharles93/archie-core/internal/agentexec"
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/agentexec"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // ToolLimits are the tool result limits for one turn or stage. A negative

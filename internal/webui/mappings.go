@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/samcharles93/archie-core/internal/domain/mapping"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/mapping"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // mappingsAPI owns the /api/mappings routes. Constructed only when the

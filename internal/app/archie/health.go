@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/samcharles93/archie-core/internal/platform/health"
-	"github.com/samcharles93/archie-core/modules/approvals"
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/events"
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/runs"
-	"github.com/samcharles93/archie-core/modules/system"
+	"github.com/archie-platform/archie-core/internal/platform/health"
+	"github.com/archie-platform/archie-core/modules/approvals"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/events"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/runs"
+	"github.com/archie-platform/archie-core/modules/system"
 )
 
 // healthSources joins what each module knows about itself into the sources the

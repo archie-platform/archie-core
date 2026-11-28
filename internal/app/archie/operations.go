@@ -7,17 +7,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/platform/health"
-	"github.com/samcharles93/archie-core/modules/approvals"
-	"github.com/samcharles93/archie-core/modules/chat"
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/deliveries"
-	"github.com/samcharles93/archie-core/modules/events"
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/judgement"
-	"github.com/samcharles93/archie-core/modules/memory"
-	"github.com/samcharles93/archie-core/modules/proposals"
-	"github.com/samcharles93/archie-core/modules/runs"
+	"github.com/archie-platform/archie-core/internal/platform/health"
+	"github.com/archie-platform/archie-core/modules/approvals"
+	"github.com/archie-platform/archie-core/modules/chat"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/deliveries"
+	"github.com/archie-platform/archie-core/modules/events"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/memory"
+	"github.com/archie-platform/archie-core/modules/proposals"
+	"github.com/archie-platform/archie-core/modules/runs"
 )
 
 // catalogueUpdateInterval is how often an extension that follows the catalogue

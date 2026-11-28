@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	infraaccess "github.com/samcharles93/archie-core/internal/infrastructure/access"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	infraaccess "github.com/archie-platform/archie-core/internal/infrastructure/access"
 )
 
 // fakeOrgs is an in-memory org.API that validates memberships the way the

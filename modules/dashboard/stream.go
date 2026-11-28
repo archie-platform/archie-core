@@ -9,10 +9,10 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/internal/platform/hub"
-	chatpkg "github.com/samcharles93/archie-core/modules/chat"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/internal/platform/hub"
+	chatpkg "github.com/archie-platform/archie-core/modules/chat"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // keepalive is how often an idle stream writes a comment, so proxies keep

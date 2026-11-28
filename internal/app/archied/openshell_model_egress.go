@@ -16,11 +16,11 @@ import (
 
 	v1 "github.com/ai-openshell/sdk-go/openshell/v1"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/daemon"
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
-	"github.com/samcharles93/archie-core/internal/infrastructure/openshell"
-	"github.com/samcharles93/archie-core/internal/secret"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/daemon"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/infrastructure/openshell"
+	"github.com/archie-platform/archie-core/internal/secret"
 )
 
 const (

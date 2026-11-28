@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/health"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/infrastructure/readiness"
-	"github.com/samcharles93/archie-core/internal/sdnotify"
+	"github.com/archie-platform/archie-core/internal/domain/health"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/infrastructure/readiness"
+	"github.com/archie-platform/archie-core/internal/sdnotify"
 )
 
 // newReadinessRegistry builds the health registry for the Messaging Service.

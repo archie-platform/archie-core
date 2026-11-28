@@ -10,7 +10,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/samcharles93/archie-core/internal/domain/audit"
+	"github.com/archie-platform/archie-core/internal/domain/audit"
 )
 
 type auditStub struct {

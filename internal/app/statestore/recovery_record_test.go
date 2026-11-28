@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/internal/platform/deletions"
-	"github.com/samcharles93/archie-core/modules/memory"
+	"github.com/archie-platform/archie-core/internal/platform/deletions"
+	"github.com/archie-platform/archie-core/modules/memory"
 )
 
 // TestRestoreRefusesAnIncompleteRecord guards the privacy boundary a restore

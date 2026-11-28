@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // TestInstanceStatusHiddenFromOrgs pins that a caller confined to an org

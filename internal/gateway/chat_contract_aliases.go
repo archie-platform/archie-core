@@ -1,6 +1,6 @@
 package gateway
 
-import "github.com/samcharles93/archie-core/internal/domain/messaging"
+import "github.com/archie-platform/archie-core/internal/domain/messaging"
 
 type (
 	// ChatContract is the conversational boundary consumed by channel frontends.

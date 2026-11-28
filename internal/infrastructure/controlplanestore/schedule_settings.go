@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/scheduling"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/scheduling"
 )
 
 // ScheduleSettingsKind is the instance's schedule settings: the zone cron

@@ -1,6 +1,6 @@
 package gateway
 
-import "github.com/samcharles93/archie-core/internal/tools"
+import "github.com/archie-platform/archie-core/internal/tools"
 
 // Re-exported types so gateway-internal code uses the same concrete types
 // as the dispatch layer without qualification churn.

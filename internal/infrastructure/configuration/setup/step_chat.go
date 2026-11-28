@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration/tomlwrite"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration/tomlwrite"
 )
 
 // telegramTokenEnv is the env var a prompted Telegram bot token is stored

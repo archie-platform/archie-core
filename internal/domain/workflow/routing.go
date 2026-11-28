@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/domain/workintake"
+	"github.com/archie-platform/archie-core/internal/domain/workintake"
 )
 
 // IntakeRule sends an issue carrying Label to Workflow.

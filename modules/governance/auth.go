@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/internal/platform/httpjson"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/internal/platform/httpjson"
 )
 
 // credentials is what authenticating a request reads.

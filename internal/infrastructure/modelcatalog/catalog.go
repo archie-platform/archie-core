@@ -14,8 +14,8 @@ import (
 
 	"github.com/samcharles93/ai-sdk/catalog"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/fsutil"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/fsutil"
 )
 
 type Options struct {

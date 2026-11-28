@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration/tomlwrite"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration/tomlwrite"
 )
 
 // fakePrompter answers prompts from maps keyed by the exact prompt text and

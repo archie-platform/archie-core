@@ -3,7 +3,7 @@ package gateway
 import (
 	"log/slog"
 
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
 )
 
 // Turns serialises chat turns per session and keeps the running turn

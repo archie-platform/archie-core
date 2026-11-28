@@ -1490,8 +1490,8 @@ const file_state_v1_schedule_proto_rawDesc = "" +
 	"\x12RequestScheduleRun\x12#.state.v1.RequestScheduleRunRequest\x1a$.state.v1.RequestScheduleRunResponse\x12\\\n" +
 	"\x11FinishScheduleRun\x12\".state.v1.FinishScheduleRunRequest\x1a#.state.v1.FinishScheduleRunResponse\x12h\n" +
 	"\x15SetScheduleRunCapture\x12&.state.v1.SetScheduleRunCaptureRequest\x1a'.state.v1.SetScheduleRunCaptureResponse\x12Y\n" +
-	"\x10ListScheduleRuns\x12!.state.v1.ListScheduleRunsRequest\x1a\".state.v1.ListScheduleRunsResponseB\xa7\x01\n" +
-	"\fcom.state.v1B\rScheduleProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
+	"\x10ListScheduleRuns\x12!.state.v1.ListScheduleRunsRequest\x1a\".state.v1.ListScheduleRunsResponseB\xaa\x01\n" +
+	"\fcom.state.v1B\rScheduleProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
 
 var (
 	file_state_v1_schedule_proto_rawDescOnce sync.Once

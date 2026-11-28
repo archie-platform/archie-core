@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"strings"
 
-	domainmemory "github.com/samcharles93/archie-core/internal/domain/memory"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/prompts"
+	domainmemory "github.com/archie-platform/archie-core/internal/domain/memory"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/prompts"
 )
 
 // memoryRecordsPerScope bounds how many records of each scope the read path

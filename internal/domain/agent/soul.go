@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/prompts"
+	"github.com/archie-platform/archie-core/internal/prompts"
 )
 
 // MaxSoulBytes bounds a SOUL document. Its body renders into the prompt ahead

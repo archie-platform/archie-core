@@ -18,7 +18,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/samcharles93/archie-core/internal/eventbus"
+	"github.com/archie-platform/archie-core/internal/eventbus"
 )
 
 const (

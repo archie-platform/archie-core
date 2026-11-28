@@ -11,7 +11,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const tracerName = "github.com/samcharles93/archie-core/internal/natsrpc"
+const tracerName = "github.com/archie-platform/archie-core/internal/natsrpc"
 
 // carrier adapts nats.Header to a propagation.TextMapCarrier. nats.Header is
 // case-sensitive and propagation.HeaderCarrier canonicalises keys, which would

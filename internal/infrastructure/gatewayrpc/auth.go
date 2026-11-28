@@ -5,7 +5,7 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/rpcidentity"
+	"github.com/archie-platform/archie-core/internal/infrastructure/rpcidentity"
 )
 
 // unaryPrincipal forwards the context's principal on every unary call.

@@ -3,7 +3,7 @@ package runs
 import (
 	"testing"
 
-	"github.com/samcharles93/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/judgement"
 )
 
 // TestHeldByJudgementAsksOncePerAction guards against asking a person twice: an

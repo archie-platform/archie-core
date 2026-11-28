@@ -15,8 +15,8 @@ import (
 	"filippo.io/age"
 	"github.com/BurntSushi/toml"
 
-	"github.com/samcharles93/archie-core/internal/platform/deletions"
-	"github.com/samcharles93/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/internal/platform/deletions"
+	"github.com/archie-platform/archie-core/modules/connectors"
 )
 
 const defaultShutdownGrace = 30 * time.Second

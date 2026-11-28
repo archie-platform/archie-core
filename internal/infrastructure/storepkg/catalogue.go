@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/domain/distribution"
-	domain "github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/infrastructure/signedoci"
+	"github.com/archie-platform/archie-core/internal/domain/distribution"
+	domain "github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/infrastructure/signedoci"
 )
 
 // SignatureAnnotation carries the base64 ed25519 signature over the

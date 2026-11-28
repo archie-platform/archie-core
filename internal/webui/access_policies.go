@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // accessAPI owns the /api/access routes: the stored policy chain and the

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/prompts"
+	"github.com/archie-platform/archie-core/internal/prompts"
 )
 
 // ToolSummary is the capability metadata for one registered tool, as it is

@@ -4,10 +4,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/judgement"
-	"github.com/samcharles93/archie-core/modules/proposals/internal/store"
-	"github.com/samcharles93/archie-core/modules/runs"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/proposals/internal/store"
+	"github.com/archie-platform/archie-core/modules/runs"
 )
 
 // ErrNotBound means an approved proposal's action is not the action that was

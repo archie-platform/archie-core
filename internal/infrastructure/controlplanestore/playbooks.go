@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"path"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/eda/module"
-	"github.com/samcharles93/archie-core/internal/domain/eda/playbook"
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/eda/module"
+	"github.com/archie-platform/archie-core/internal/domain/eda/playbook"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
 )
 
 // PlaybooksKind is the control-plane resource holding the org's EDA playbook

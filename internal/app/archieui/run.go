@@ -13,17 +13,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/app/servicekit"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/presence"
-	infraaccess "github.com/samcharles93/archie-core/internal/infrastructure/access"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanerpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/daemonrpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/gatewayrpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/staterpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/telemetry"
-	"github.com/samcharles93/archie-core/internal/webui"
+	"github.com/archie-platform/archie-core/internal/app/servicekit"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
+	infraaccess "github.com/archie-platform/archie-core/internal/infrastructure/access"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanerpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/daemonrpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/gatewayrpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/staterpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/telemetry"
+	"github.com/archie-platform/archie-core/internal/webui"
 )
 
 // buildAccessChain starts the live access engine over the stored policies.

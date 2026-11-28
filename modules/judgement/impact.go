@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/samcharles93/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/connectors"
 )
 
 // TargetFacts is what a lookup knows about an action's target. A zero field

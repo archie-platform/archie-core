@@ -8,8 +8,8 @@ import (
 	"slices"
 	"time"
 
-	controlpb "github.com/samcharles93/archie-core/internal/contracts/controlplane/v1"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
+	controlpb "github.com/archie-platform/archie-core/internal/contracts/controlplane/v1"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
 )
 
 // liveUpdate is one topic's payload. Only durable tasks and the bounded log

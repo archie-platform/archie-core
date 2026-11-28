@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/access"
 )
 
 // Update policies. Manual is the default; an auto package follows the

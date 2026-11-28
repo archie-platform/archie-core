@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/health"
+	"github.com/archie-platform/archie-core/internal/domain/health"
 )
 
 // ConfigSnapshotStore holds the published configuration view.

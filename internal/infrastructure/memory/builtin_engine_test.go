@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	domainmemory "github.com/samcharles93/archie-core/internal/domain/memory"
+	domainmemory "github.com/archie-platform/archie-core/internal/domain/memory"
 )
 
 // A section at the size cap must keep accepting records by moving its oldest

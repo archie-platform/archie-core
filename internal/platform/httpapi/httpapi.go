@@ -238,7 +238,7 @@ func schemaName(t reflect.Type, hint string) string {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	if t.Name() == "" || !strings.HasPrefix(t.PkgPath(), "github.com/samcharles93/archie-core/") {
+	if t.Name() == "" || !strings.HasPrefix(t.PkgPath(), "github.com/archie-platform/archie-core/") {
 		return name
 	}
 	pkg := []rune(path.Base(t.PkgPath()))

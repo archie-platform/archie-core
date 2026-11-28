@@ -13,11 +13,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/messaging/v1"
-	"github.com/samcharles93/archie-core/internal/domain/presence"
-	"github.com/samcharles93/archie-core/internal/infrastructure/rpctls"
-	"github.com/samcharles93/archie-core/internal/infrastructure/telemetry"
-	"github.com/samcharles93/archie-core/internal/logging"
+	pb "github.com/archie-platform/archie-core/internal/contracts/messaging/v1"
+	"github.com/archie-platform/archie-core/internal/domain/presence"
+	"github.com/archie-platform/archie-core/internal/infrastructure/rpctls"
+	"github.com/archie-platform/archie-core/internal/infrastructure/telemetry"
+	"github.com/archie-platform/archie-core/internal/logging"
 )
 
 // ErrUnavailable marks a delivery the channel could not make now: the channel

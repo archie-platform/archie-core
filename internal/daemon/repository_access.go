@@ -1,9 +1,9 @@
 package daemon
 
 import (
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/forge"
-	"github.com/samcharles93/archie-core/internal/worktree"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/forge"
+	"github.com/archie-platform/archie-core/internal/worktree"
 )
 
 // RepositoryAccess holds host-side clients for one authorised operation.

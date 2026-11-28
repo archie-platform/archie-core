@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	cpb "github.com/samcharles93/archie-core/internal/contracts/connector/v1"
-	gpb "github.com/samcharles93/archie-core/internal/contracts/guard/v1"
-	sepb "github.com/samcharles93/archie-core/internal/contracts/secretengine/v1"
+	cpb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
+	gpb "github.com/archie-platform/archie-core/internal/contracts/guard/v1"
+	sepb "github.com/archie-platform/archie-core/internal/contracts/secretengine/v1"
 )
 
 // Setting is one value an operator enters for an extension to run. The

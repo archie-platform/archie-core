@@ -893,9 +893,9 @@ const file_state_v1_stats_proto_rawDesc = "" +
 	"\n" +
 	"StageStats\x12\x1b.state.v1.StageStatsRequest\x1a\x1c.state.v1.StageStatsResponse\x12J\n" +
 	"\vTokensByDay\x12\x1c.state.v1.TokensByDayRequest\x1a\x1d.state.v1.TokensByDayResponse\x12J\n" +
-	"\vUsageTotals\x12\x1c.state.v1.UsageTotalsRequest\x1a\x1d.state.v1.UsageTotalsResponseB\xa4\x01\n" +
+	"\vUsageTotals\x12\x1c.state.v1.UsageTotalsRequest\x1a\x1d.state.v1.UsageTotalsResponseB\xa7\x01\n" +
 	"\fcom.state.v1B\n" +
-	"StatsProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
+	"StatsProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
 
 var (
 	file_state_v1_stats_proto_rawDescOnce sync.Once

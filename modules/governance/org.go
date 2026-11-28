@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/samcharles93/archie-core/internal/platform/stableid"
+	"github.com/archie-platform/archie-core/internal/platform/stableid"
 )
 
 // OrgID and WorkspaceID identify an organisation and a workspace.

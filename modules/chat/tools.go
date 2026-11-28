@@ -14,12 +14,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/samcharles93/ai-sdk/core"
 
-	"github.com/samcharles93/archie-core/internal/platform/prompts"
-	"github.com/samcharles93/archie-core/modules/chat/internal/store"
-	"github.com/samcharles93/archie-core/modules/connectors"
-	"github.com/samcharles93/archie-core/modules/governance"
-	"github.com/samcharles93/archie-core/modules/judgement"
-	"github.com/samcharles93/archie-core/modules/memory"
+	"github.com/archie-platform/archie-core/internal/platform/prompts"
+	"github.com/archie-platform/archie-core/modules/chat/internal/store"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/memory"
 )
 
 // principal is who hard rules see acting when the chat agent calls an action.

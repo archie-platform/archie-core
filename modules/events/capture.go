@@ -11,8 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/events/internal/eventtype"
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/events/internal/eventtype"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
 )
 
 // arrival is what a webhook request adds to the events it carried: how it was

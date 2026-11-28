@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/platform/health"
-	"github.com/samcharles93/archie-core/internal/platform/httpjson"
+	"github.com/archie-platform/archie-core/internal/platform/health"
+	"github.com/archie-platform/archie-core/internal/platform/httpjson"
 )
 
 // The two account operations the setup page calls. Every other /api/ route

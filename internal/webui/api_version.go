@@ -3,7 +3,7 @@ package webui
 import (
 	"net/http"
 
-	"github.com/samcharles93/archie-core/internal/releaseupdate"
+	"github.com/archie-platform/archie-core/internal/releaseupdate"
 )
 
 // componentStatus is the per-component update status enum surfaced to the

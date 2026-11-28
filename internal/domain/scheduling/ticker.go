@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 const (

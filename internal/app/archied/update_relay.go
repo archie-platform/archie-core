@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/buildinfo"
-	"github.com/samcharles93/archie-core/internal/daemon"
-	"github.com/samcharles93/archie-core/internal/releaseupdate"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/daemon"
+	"github.com/archie-platform/archie-core/internal/releaseupdate"
 )
 
 // updateReportPollInterval closes the watchdog/startup race: the watchdog

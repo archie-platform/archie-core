@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/internal/platform/httpjson"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/internal/platform/httpjson"
 )
 
 // fakeCredentials holds sessions and personal tokens by their raw value.

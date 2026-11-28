@@ -1,6 +1,6 @@
 package servicekit
 
-import "github.com/samcharles93/archie-core/internal/config"
+import "github.com/archie-platform/archie-core/internal/config"
 
 // IdentityNames is the agent identities the config names.
 func IdentityNames(cfg config.Config) []string {

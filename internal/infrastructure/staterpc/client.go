@@ -5,12 +5,12 @@ import (
 
 	"google.golang.org/grpc"
 
-	controlpb "github.com/samcharles93/archie-core/internal/contracts/controlplane/v1"
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
+	controlpb "github.com/archie-platform/archie-core/internal/contracts/controlplane/v1"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 )
 
 // Client is the single remote adapter over the State Store services,

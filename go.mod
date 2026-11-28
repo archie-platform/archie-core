@@ -1,4 +1,4 @@
-module github.com/samcharles93/archie-core
+module github.com/archie-platform/archie-core
 
 go 1.27.3
 

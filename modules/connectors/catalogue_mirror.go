@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/modules/connectors/internal/catalogue"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
 )
 
 // MirrorOptions configures offline mirroring of a signed extension catalogue.

@@ -8,10 +8,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/plugin"
-	"github.com/samcharles93/archie-core/internal/tools"
-	toolsbuiltin "github.com/samcharles93/archie-core/internal/tools/builtin"
-	"github.com/samcharles93/archie-core/internal/tools/command"
+	"github.com/archie-platform/archie-core/internal/plugin"
+	"github.com/archie-platform/archie-core/internal/tools"
+	toolsbuiltin "github.com/archie-platform/archie-core/internal/tools/builtin"
+	"github.com/archie-platform/archie-core/internal/tools/command"
 )
 
 // toolset groups these tools for progressive disclosure and guardrails.

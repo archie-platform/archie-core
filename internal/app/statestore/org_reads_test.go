@@ -5,9 +5,9 @@ import (
 	"io"
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/domain/workflow/task"
-	"github.com/samcharles93/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
+	"github.com/archie-platform/archie-core/internal/logging"
 )
 
 // tasksByOrg answers TaskByID the way the store does: a scoped read sees only

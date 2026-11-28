@@ -1,6 +1,6 @@
 package workflow
 
-import "github.com/samcharles93/archie-core/internal/domain/workflow/task"
+import "github.com/archie-platform/archie-core/internal/domain/workflow/task"
 
 type (
 	// Task is the task-execution record the workflow domain operates on.

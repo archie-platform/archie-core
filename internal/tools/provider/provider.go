@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/lifecycle"
-	"github.com/samcharles93/archie-core/internal/plugin"
-	"github.com/samcharles93/archie-core/internal/tools"
+	"github.com/archie-platform/archie-core/internal/domain/lifecycle"
+	"github.com/archie-platform/archie-core/internal/plugin"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 var (

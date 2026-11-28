@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 // Deliveries is the one door a run's outward effects pass through: a forge

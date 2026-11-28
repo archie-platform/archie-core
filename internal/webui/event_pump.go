@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 // DefaultEventPollInterval is how often the UI process asks the State Store

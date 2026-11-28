@@ -1356,9 +1356,9 @@ const file_guard_v1_guard_proto_rawDesc = "" +
 	"\fGuardService\x12D\n" +
 	"\tConfigure\x12\x1a.guard.v1.ConfigureRequest\x1a\x1b.guard.v1.ConfigureResponse\x12A\n" +
 	"\bDescribe\x12\x19.guard.v1.DescribeRequest\x1a\x1a.guard.v1.DescribeResponse\x128\n" +
-	"\x05Judge\x12\x16.guard.v1.JudgeRequest\x1a\x17.guard.v1.JudgeResponseB\xa4\x01\n" +
+	"\x05Judge\x12\x16.guard.v1.JudgeRequest\x1a\x17.guard.v1.JudgeResponseB\xa7\x01\n" +
 	"\fcom.guard.v1B\n" +
-	"GuardProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/guard/v1;guardv1\xa2\x02\x03GXX\xaa\x02\bGuard.V1\xca\x02\bGuard\\V1\xe2\x02\x14Guard\\V1\\GPBMetadata\xea\x02\tGuard::V1b\x06proto3"
+	"GuardProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/guard/v1;guardv1\xa2\x02\x03GXX\xaa\x02\bGuard.V1\xca\x02\bGuard\\V1\xe2\x02\x14Guard\\V1\\GPBMetadata\xea\x02\tGuard::V1b\x06proto3"
 
 var (
 	file_guard_v1_guard_proto_rawDescOnce sync.Once

@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/curator"
-	"github.com/samcharles93/archie-core/internal/domain/messaging"
-	"github.com/samcharles93/archie-core/internal/gateway"
+	"github.com/archie-platform/archie-core/internal/domain/curator"
+	"github.com/archie-platform/archie-core/internal/domain/messaging"
+	"github.com/archie-platform/archie-core/internal/gateway"
 )
 
 // Adapter implements curator.ConversationSource over a real

@@ -13,10 +13,10 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/internal/platform/httpapi"
-	"github.com/samcharles93/archie-core/internal/platform/hub"
-	"github.com/samcharles93/archie-core/modules/chat/internal/store"
-	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/internal/platform/hub"
+	"github.com/archie-platform/archie-core/modules/chat/internal/store"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 const (

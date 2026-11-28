@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/applystatus"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanestore"
-	"github.com/samcharles93/archie-core/internal/skill"
+	"github.com/archie-platform/archie-core/internal/domain/applystatus"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanestore"
+	"github.com/archie-platform/archie-core/internal/skill"
 )
 
 // skillActivateTool is the registry name of the tool that loads a skill.

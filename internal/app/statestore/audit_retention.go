@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/audit"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/infrastructure/controlplanestore"
-	"github.com/samcharles93/archie-core/internal/infrastructure/postgres"
+	"github.com/archie-platform/archie-core/internal/domain/audit"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanestore"
+	"github.com/archie-platform/archie-core/internal/infrastructure/postgres"
 )
 
 // auditRetentionSweepInterval is how often the stored retention is applied.

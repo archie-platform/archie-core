@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/eventbus/nats"
-	"github.com/samcharles93/archie-core/internal/infrastructure/spanrelay"
-	"github.com/samcharles93/archie-core/internal/infrastructure/telemetry"
+	"github.com/archie-platform/archie-core/internal/infrastructure/eventbus/nats"
+	"github.com/archie-platform/archie-core/internal/infrastructure/spanrelay"
+	"github.com/archie-platform/archie-core/internal/infrastructure/telemetry"
 )
 
 // startSpanRelay forwards the spans task containers publish to the collector.

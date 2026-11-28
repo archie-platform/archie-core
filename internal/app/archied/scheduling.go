@@ -7,15 +7,15 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/alert"
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/domain/scheduling"
-	"github.com/samcharles93/archie-core/internal/domain/source"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	"github.com/samcharles93/archie-core/internal/infrastructure/cronevents"
-	"github.com/samcharles93/archie-core/internal/infrastructure/schedulecapture"
+	"github.com/archie-platform/archie-core/internal/domain/alert"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/scheduling"
+	"github.com/archie-platform/archie-core/internal/domain/source"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/infrastructure/cronevents"
+	"github.com/archie-platform/archie-core/internal/infrastructure/schedulecapture"
 )
 
 // scheduleFailureAlertStreak is how many failed runs in a row raise an alert.

@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/events"
-	"github.com/samcharles93/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/logging"
 )
 
 // sseBacklogPageSize bounds one EventsSince fetch during catch-up.

@@ -1,6 +1,6 @@
 package controlplanestore
 
-import "github.com/samcharles93/archie-core/internal/config"
+import "github.com/archie-platform/archie-core/internal/config"
 
 // AgentProfileKind is the control-plane resource holding agent profiles. Its
 // document is the snake_case agentProfile wire type, not config.AgentProfile,

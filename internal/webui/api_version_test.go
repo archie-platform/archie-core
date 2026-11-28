@@ -3,7 +3,7 @@ package webui
 import (
 	"testing"
 
-	"github.com/samcharles93/archie-core/internal/releaseupdate"
+	"github.com/archie-platform/archie-core/internal/releaseupdate"
 )
 
 func TestVersionStatusFor(t *testing.T) {

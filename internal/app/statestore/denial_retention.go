@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/access"
 )
 
 // denialSweepInterval is how often the configured denial retention is applied.

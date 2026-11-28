@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	domainmemory "github.com/samcharles93/archie-core/internal/domain/memory"
-	"github.com/samcharles93/archie-core/internal/tools"
+	domainmemory "github.com/archie-platform/archie-core/internal/domain/memory"
+	"github.com/archie-platform/archie-core/internal/tools"
 )
 
 // MemoryWriteStore is the write surface the per-turn memory tool needs, narrowed

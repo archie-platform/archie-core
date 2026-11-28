@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/samcharles93/archie-core/internal/domain/workflow/prreview"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/prreview"
 )
 
 type PRReviewDecision struct {

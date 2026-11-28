@@ -1,8 +1,8 @@
 package controlplanestore
 
 import (
-	pb "github.com/samcharles93/archie-core/internal/contracts/controlplane/v1"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
+	pb "github.com/archie-platform/archie-core/internal/contracts/controlplane/v1"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
 )
 
 // Schemas are not declared here: each Definition names its document type, and

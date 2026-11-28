@@ -15,9 +15,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/samcharles93/archie-core/internal/app/agentworker"
-	"github.com/samcharles93/archie-core/internal/infrastructure/egress"
-	"github.com/samcharles93/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/app/agentworker"
+	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
+	"github.com/archie-platform/archie-core/internal/logging"
 )
 
 type workerRunner func(context.Context, agentworker.Settings, *slog.Logger) error

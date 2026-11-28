@@ -17,7 +17,7 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build \
-    -ldflags "-X github.com/samcharles93/archie-core/internal/app/agentworker.version=${RUNTIME_VERSION} -X github.com/samcharles93/archie-core/internal/installtype.buildType=container" \
+    -ldflags "-X github.com/archie-platform/archie-core/internal/app/agentworker.version=${RUNTIME_VERSION} -X github.com/archie-platform/archie-core/internal/installtype.buildType=container" \
     -o /usr/local/bin/archie-agent ./cmd/archie-agent/
 
 FROM node:24-trixie-slim AS node

@@ -5,7 +5,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/samcharles93/archie-core/internal/platform/auditjson"
+	"github.com/archie-platform/archie-core/internal/platform/auditjson"
 )
 
 // Call is one call core made to a connector or MCP server: the request it sent

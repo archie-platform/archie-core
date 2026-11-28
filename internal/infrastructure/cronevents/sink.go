@@ -4,8 +4,8 @@ package cronevents
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/scheduling"
-	"github.com/samcharles93/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/domain/scheduling"
+	"github.com/archie-platform/archie-core/internal/events"
 )
 
 // New returns a scheduling sink over bus. A nil bus yields a nil sink.

@@ -12,13 +12,13 @@ import (
 	"strings"
 	"syscall"
 
-	configtemplate "github.com/samcharles93/archie-core"
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/fsutil"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration/setup"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration/tomlwrite"
-	"github.com/samcharles93/archie-core/internal/infrastructure/terminalprompt"
+	configtemplate "github.com/archie-platform/archie-core"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/fsutil"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration/setup"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration/tomlwrite"
+	"github.com/archie-platform/archie-core/internal/infrastructure/terminalprompt"
 )
 
 // setupCommand is the argv[1] token that switches archied out of daemon

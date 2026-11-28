@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/samcharles93/archie-core/internal/domain/identity"
-	"github.com/samcharles93/archie-core/internal/infrastructure/oidc"
+	"github.com/archie-platform/archie-core/internal/domain/identity"
+	"github.com/archie-platform/archie-core/internal/infrastructure/oidc"
 )
 
 // accountOIDC reloads browser-managed provider settings without restarting UI.

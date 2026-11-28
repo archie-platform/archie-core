@@ -8,9 +8,9 @@ import (
 
 	v1 "github.com/ai-openshell/sdk-go/openshell/v1"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/infrastructure/openshell"
-	"github.com/samcharles93/archie-core/internal/secret"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/infrastructure/openshell"
+	"github.com/archie-platform/archie-core/internal/secret"
 )
 
 // startOpenShell connects to the OpenShell gateway task sandboxes run on and

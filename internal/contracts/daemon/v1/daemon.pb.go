@@ -210,8 +210,8 @@ const file_daemon_v1_daemon_proto_rawDesc = "" +
 	"operations\x18\b \x03(\tR\n" +
 	"operations2i\n" +
 	"\rDaemonService\x12X\n" +
-	"\x0fCheckRepository\x12!.daemon.v1.CheckRepositoryRequest\x1a\".daemon.v1.CheckRepositoryResponseB\xac\x01\n" +
-	"\rcom.daemon.v1B\vDaemonProtoP\x01ZIgithub.com/samcharles93/archie-core/internal/contracts/daemon/v1;daemonv1\xa2\x02\x03DXX\xaa\x02\tDaemon.V1\xca\x02\tDaemon\\V1\xe2\x02\x15Daemon\\V1\\GPBMetadata\xea\x02\n" +
+	"\x0fCheckRepository\x12!.daemon.v1.CheckRepositoryRequest\x1a\".daemon.v1.CheckRepositoryResponseB\xaf\x01\n" +
+	"\rcom.daemon.v1B\vDaemonProtoP\x01ZLgithub.com/archie-platform/archie-core/internal/contracts/daemon/v1;daemonv1\xa2\x02\x03DXX\xaa\x02\tDaemon.V1\xca\x02\tDaemon\\V1\xe2\x02\x15Daemon\\V1\\GPBMetadata\xea\x02\n" +
 	"Daemon::V1b\x06proto3"
 
 var (

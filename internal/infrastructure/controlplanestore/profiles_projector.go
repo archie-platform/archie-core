@@ -9,7 +9,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
 )
 
 // profileFile is one contributed profile: a name and the profile it defines.

@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/samcharles93/archie-core/internal/container"
+	"github.com/archie-platform/archie-core/internal/container"
 )
 
 // TaskID reads the daemon-owned boot brief at <mountDir>/.git/task.json.

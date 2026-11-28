@@ -3,8 +3,8 @@ package messaging
 import (
 	"context"
 
-	"github.com/samcharles93/archie-core/internal/domain/taskactions"
-	"github.com/samcharles93/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/internal/domain/taskactions"
+	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
 // ChatContract is the chat boundary channel frontends call. Results are

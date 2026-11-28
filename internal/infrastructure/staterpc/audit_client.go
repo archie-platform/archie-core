@@ -4,8 +4,8 @@ package staterpc
 import (
 	"context"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/state/v1"
-	"github.com/samcharles93/archie-core/internal/domain/audit"
+	pb "github.com/archie-platform/archie-core/internal/contracts/state/v1"
+	"github.com/archie-platform/archie-core/internal/domain/audit"
 )
 
 var _ audit.Store = (*Client)(nil)

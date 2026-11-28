@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/connectors/internal/store"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 )
 
 // TestInstallationResolutionRespectsScope guards the installation boundary: a

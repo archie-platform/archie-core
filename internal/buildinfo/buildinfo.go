@@ -11,7 +11,7 @@ import (
 )
 
 // Version and Runtime are stamped per release with
-// -X github.com/samcharles93/archie-core/internal/buildinfo.Version=<version>.
+// -X github.com/archie-platform/archie-core/internal/buildinfo.Version=<version>.
 // The unstamped value is "dev", which is itself informative: a binary built
 // outside a release says so rather than guessing.
 var (

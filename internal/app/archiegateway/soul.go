@@ -5,8 +5,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/samcharles93/archie-core/internal/domain/agent"
-	"github.com/samcharles93/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/domain/agent"
+	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
 )
 
 // soulSource resolves the SOUL text a chat turn renders. A stored SOUL owns

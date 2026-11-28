@@ -3,8 +3,8 @@ package webui
 import (
 	"net/http"
 
-	"github.com/samcharles93/archie-core/internal/domain/access"
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/access"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // instanceViewer reports whether r may see instance-wide detail: process

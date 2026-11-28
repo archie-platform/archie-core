@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/org"
 )
 
 // Signing is a source's signing state. A source is signed by default; turning

@@ -4,14 +4,14 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/samcharles93/archie-core/internal/agentexec"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/forgerpc"
-	agentnats "github.com/samcharles93/archie-core/internal/infrastructure/agenttransport/nats"
-	"github.com/samcharles93/archie-core/internal/infrastructure/eventbus/nats"
-	"github.com/samcharles93/archie-core/internal/infrastructure/spanrelay"
-	"github.com/samcharles93/archie-core/internal/messagerpc"
-	"github.com/samcharles93/archie-core/internal/worktreerpc"
+	"github.com/archie-platform/archie-core/internal/agentexec"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/forgerpc"
+	agentnats "github.com/archie-platform/archie-core/internal/infrastructure/agenttransport/nats"
+	"github.com/archie-platform/archie-core/internal/infrastructure/eventbus/nats"
+	"github.com/archie-platform/archie-core/internal/infrastructure/spanrelay"
+	"github.com/archie-platform/archie-core/internal/messagerpc"
+	"github.com/archie-platform/archie-core/internal/worktreerpc"
 )
 
 // taskBroker opens a task's own broker subjects to its run credential: its

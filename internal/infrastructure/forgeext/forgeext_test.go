@@ -17,11 +17,11 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 
-	forgev1 "github.com/samcharles93/archie-core/internal/contracts/forge/v1"
-	"github.com/samcharles93/archie-core/internal/domain/workflow"
-	"github.com/samcharles93/archie-core/internal/forge"
-	"github.com/samcharles93/archie-core/internal/forgerpc"
-	"github.com/samcharles93/archie-core/internal/infrastructure/extension"
+	forgev1 "github.com/archie-platform/archie-core/internal/contracts/forge/v1"
+	"github.com/archie-platform/archie-core/internal/domain/workflow"
+	"github.com/archie-platform/archie-core/internal/forge"
+	"github.com/archie-platform/archie-core/internal/forgerpc"
+	"github.com/archie-platform/archie-core/internal/infrastructure/extension"
 )
 
 // failingLabelExtension is a forge extension whose state-label change always

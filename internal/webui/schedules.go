@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/domain/scheduling"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/scheduling"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // ScheduleStore is the State Store's schedule contract as the dashboard uses

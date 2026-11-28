@@ -7,8 +7,8 @@ import (
 	"github.com/samcharles93/ai-sdk/runtime"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
-	"github.com/samcharles93/archie-core/internal/config"
-	"github.com/samcharles93/archie-core/internal/domain/agentrun"
+	"github.com/archie-platform/archie-core/internal/config"
+	"github.com/archie-platform/archie-core/internal/domain/agentrun"
 )
 
 // NewRuntime builds a provider runtime for interactive chat or a worker-local

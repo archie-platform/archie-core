@@ -6,9 +6,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pb "github.com/samcharles93/archie-core/internal/contracts/gateway/v1"
-	"github.com/samcharles93/archie-core/internal/infrastructure/logrpc"
-	"github.com/samcharles93/archie-core/internal/logging"
+	pb "github.com/archie-platform/archie-core/internal/contracts/gateway/v1"
+	"github.com/archie-platform/archie-core/internal/infrastructure/logrpc"
+	"github.com/archie-platform/archie-core/internal/logging"
 )
 
 func (s *server) RecentLogs(ctx context.Context, r *pb.RecentLogsRequest) (*pb.RecentLogsResponse, error) {

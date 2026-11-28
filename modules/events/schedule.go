@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/samcharles93/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
 )
 
 // scheduleType is the type of the event a schedule stores for each slot. The

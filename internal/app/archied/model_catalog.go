@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samcharles93/archie-core/internal/infrastructure/modelcatalog"
-	"github.com/samcharles93/archie-core/internal/webui"
+	"github.com/archie-platform/archie-core/internal/infrastructure/modelcatalog"
+	"github.com/archie-platform/archie-core/internal/webui"
 )
 
 // catalogView renders the usable providers for the published config view,

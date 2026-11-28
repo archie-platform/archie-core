@@ -70,67 +70,67 @@ linters:
         gateway-service:
           files: ["**/internal/app/archiegateway/**"]
           deny:
-            - {pkg: "github.com/samcharles93/archie-core/internal/daemon", desc: "the daemon is another service"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/webui", desc: "the web UI is another service"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/archied", desc: "the daemon is another service"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/statestore", desc: "reach the State Store through its contract"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/daemon", desc: "the daemon is another service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/webui", desc: "the web UI is another service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/archied", desc: "the daemon is another service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/statestore", desc: "reach the State Store through its contract"}
         state-store-service:
           files: ["**/internal/app/statestore/**"]
           deny:
-            - {pkg: "github.com/samcharles93/archie-core/internal/daemon", desc: "the daemon is another service"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/webui", desc: "the web UI is another service"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/gateway", desc: "the Gateway is another service"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/archied", desc: "the daemon is another service"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/archiegateway", desc: "the Gateway is another service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/daemon", desc: "the daemon is another service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/webui", desc: "the web UI is another service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/gateway", desc: "the Gateway is another service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/archied", desc: "the daemon is another service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/archiegateway", desc: "the Gateway is another service"}
             - {pkg: "github.com/nats-io", desc: "the State Store serves gRPC only"}
         dashboard-service:
           files: ["**/internal/webui/**", "**/internal/app/archieui/**", "**/cmd/archie-ui/**"]
           deny:
-            - {pkg: "github.com/samcharles93/archie-core/internal/container", desc: "only the daemon owns containers"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/agentexec", desc: "only the daemon owns containers"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/archied", desc: "the daemon is another service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/container", desc: "only the daemon owns containers"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/agentexec", desc: "only the daemon owns containers"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/archied", desc: "the daemon is another service"}
         messaging-service:
           files: ["**/internal/app/archiemessaging/**", "**/cmd/archie-messaging/**"]
           deny:
             - {pkg: "github.com/jackc/pgx", desc: "reach the State Store through its contract"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/infrastructure/postgres", desc: "reach the State Store through its contract"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/infrastructure/controlplanestore", desc: "reach the State Store through its contract"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/domain/workflow", desc: "the workflow engine is the daemon's"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/agentexec", desc: "agent execution is the daemon's"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/infrastructure/postgres", desc: "reach the State Store through its contract"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/infrastructure/controlplanestore", desc: "reach the State Store through its contract"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/domain/workflow", desc: "the workflow engine is the daemon's"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/agentexec", desc: "agent execution is the daemon's"}
         # The single binary replaces the services slice by slice. It never
         # imports their packages, so each old path can be deleted outright.
         single-binary:
           files: ["**/cmd/archie/**", "**/internal/app/archie/**", "**/internal/platform/**", "**/modules/**"]
           deny:
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/archied", desc: "an old service; move what you need into a module"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/statestore", desc: "an old service; move what you need into a module"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/archiegateway", desc: "an old service; move what you need into a module"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/archiemessaging", desc: "an old service; move what you need into a module"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/archieui", desc: "an old service; move what you need into a module"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/servicekit", desc: "old service plumbing"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/daemon", desc: "old service code; move what you need into a module"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/gateway", desc: "old service code; move what you need into a module"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/webui", desc: "old service code; move what you need into a module"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/domain", desc: "old domain code; move what you need into a module"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/infrastructure", desc: "old infrastructure; move what you need into a module"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/contracts/state", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/contracts/gateway", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/contracts/daemon", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/contracts/controlplane", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/contracts/messaging", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/contracts/logging", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/contracts/forge", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/contracts/channel", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/config", desc: "the single binary has its own bootstrap config"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/archied", desc: "an old service; move what you need into a module"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/statestore", desc: "an old service; move what you need into a module"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/archiegateway", desc: "an old service; move what you need into a module"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/archiemessaging", desc: "an old service; move what you need into a module"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/archieui", desc: "an old service; move what you need into a module"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/servicekit", desc: "old service plumbing"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/daemon", desc: "old service code; move what you need into a module"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/gateway", desc: "old service code; move what you need into a module"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/webui", desc: "old service code; move what you need into a module"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/domain", desc: "old domain code; move what you need into a module"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/infrastructure", desc: "old infrastructure; move what you need into a module"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/state", desc: "an internal service contract being deleted"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/gateway", desc: "an internal service contract being deleted"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/daemon", desc: "an internal service contract being deleted"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/controlplane", desc: "an internal service contract being deleted"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/messaging", desc: "an internal service contract being deleted"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/logging", desc: "an internal service contract being deleted"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/forge", desc: "an internal service contract being deleted"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/channel", desc: "an internal service contract being deleted"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/config", desc: "the single binary has its own bootstrap config"}
             - {pkg: "github.com/nats-io", desc: "the single binary has no message bus"}
         shared:
           files: ["**/internal/app/servicekit/**"]
           deny:
-            - {pkg: "github.com/samcharles93/archie-core/internal/daemon", desc: "shared code must not pull in a service"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/webui", desc: "shared code must not pull in a service"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/archied", desc: "shared code must not pull in a service"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/archiegateway", desc: "shared code must not pull in a service"}
-            - {pkg: "github.com/samcharles93/archie-core/internal/app/statestore", desc: "shared code must not pull in a service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/daemon", desc: "shared code must not pull in a service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/webui", desc: "shared code must not pull in a service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/archied", desc: "shared code must not pull in a service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/archiegateway", desc: "shared code must not pull in a service"}
+            - {pkg: "github.com/archie-platform/archie-core/internal/app/statestore", desc: "shared code must not pull in a service"}
     cyclop:
       max-complexity: 15
     dupl:
@@ -208,7 +208,7 @@ formatters:
       sections:
         - standard
         - default
-        - prefix(github.com/samcharles93/archie-core)
+        - prefix(github.com/archie-platform/archie-core)
       custom-order: true
   exclusions:
     generated: strict

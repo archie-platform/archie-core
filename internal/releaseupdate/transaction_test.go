@@ -21,10 +21,10 @@ import (
 	digest "github.com/opencontainers/go-digest"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 
-	"github.com/samcharles93/archie-core/internal/buildinfo"
-	"github.com/samcharles93/archie-core/internal/domain/distribution"
-	"github.com/samcharles93/archie-core/internal/infrastructure/signedoci"
-	"github.com/samcharles93/archie-core/internal/platform/deletions"
+	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/domain/distribution"
+	"github.com/archie-platform/archie-core/internal/infrastructure/signedoci"
+	"github.com/archie-platform/archie-core/internal/platform/deletions"
 )
 
 var testUnits = []string{"archie-state-store", "archie-gateway", "archied"}

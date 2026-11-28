@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/org"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/org"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // Shared source helpers: unsignedSources feeds the bindings list, recentRefusals

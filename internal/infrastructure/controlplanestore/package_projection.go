@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
-	"github.com/samcharles93/archie-core/internal/domain/storepkg"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/storepkg"
 )
 
 // projectDocument edits one org resource on behalf of an installed package.

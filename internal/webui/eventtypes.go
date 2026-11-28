@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/samcharles93/archie-core/internal/domain/eventtype"
-	"github.com/samcharles93/archie-core/internal/domain/storecontract"
+	"github.com/archie-platform/archie-core/internal/domain/eventtype"
+	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 )
 
 // eventTypesAPI owns the /api/event-types routes. eventTypes and captures stay

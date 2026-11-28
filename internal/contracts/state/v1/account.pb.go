@@ -2222,8 +2222,8 @@ const file_state_v1_account_proto_rawDesc = "" +
 	"\x10AddPersonalToken\x12!.state.v1.AddPersonalTokenRequest\x1a\".state.v1.AddPersonalTokenResponse\x12_\n" +
 	"\x12ListPersonalTokens\x12#.state.v1.ListPersonalTokensRequest\x1a$.state.v1.ListPersonalTokensResponse\x12b\n" +
 	"\x13RevokePersonalToken\x12$.state.v1.RevokePersonalTokenRequest\x1a%.state.v1.RevokePersonalTokenResponse\x12t\n" +
-	"\x19BindIdentityPersonalToken\x12*.state.v1.BindIdentityPersonalTokenRequest\x1a+.state.v1.BindIdentityPersonalTokenResponseB\xa6\x01\n" +
-	"\fcom.state.v1B\fAccountProtoP\x01ZGgithub.com/samcharles93/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
+	"\x19BindIdentityPersonalToken\x12*.state.v1.BindIdentityPersonalTokenRequest\x1a+.state.v1.BindIdentityPersonalTokenResponseB\xa9\x01\n" +
+	"\fcom.state.v1B\fAccountProtoP\x01ZJgithub.com/archie-platform/archie-core/internal/contracts/state/v1;statev1\xa2\x02\x03SXX\xaa\x02\bState.V1\xca\x02\bState\\V1\xe2\x02\x14State\\V1\\GPBMetadata\xea\x02\tState::V1b\x06proto3"
 
 var (
 	file_state_v1_account_proto_rawDescOnce sync.Once
