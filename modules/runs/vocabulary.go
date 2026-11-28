@@ -22,6 +22,7 @@ import (
 // The step types the engine runs.
 const (
 	typeAgent    = "agent.run"
+	typeSandbox  = "agent.sandbox"
 	typeAction   = "connector.action"
 	typeApproval = "approval.wait"
 	typeNotify   = "run.notify"
@@ -90,6 +91,7 @@ func define[T any](name, title string, valid func(T) error, describe func(T) str
 // never changed.
 var stepTypes = vocabulary(
 	define(typeAgent, "Run an agent", agentSettings.valid, agentSettings.describe, runAgent),
+	define(typeSandbox, "Run sandboxed agents", sandboxAgentSettings.valid, sandboxAgentSettings.describe, runSandboxAgent),
 	define(typeAction, "Run a connector action", actionSettings.valid, actionSettings.describe, runAction),
 	define(typeApproval, "Wait for approval", approvalSettings.valid, approvalSettings.describe, runApprovalWait),
 	define(typeNotify, "Report the findings", notifySettings.valid, notifySettings.describe, runNotify),
@@ -410,5 +412,5 @@ func runFinish(_ Deps, rc *Context, _ *progress, _ string, s finishSettings) (St
 // holds reports whether a step type can propose an action judgement may hold
 // for approval.
 func holds(stepType string) bool {
-	return slices.Contains([]string{typeAgent, typeAction}, stepType)
+	return slices.Contains([]string{typeAgent, typeSandbox, typeAction}, stepType)
 }

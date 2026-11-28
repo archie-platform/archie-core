@@ -277,6 +277,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 		hear: hear, judge: judge, engine: engine, chat: talk, proposals: proposed, alerts: newAlerts(db, log, auditLog, hear),
 		notes: remember, auditLog: auditLog, db: db, bundleLog: log.With("module", "bundles"), live: live,
 	}.register(api)
+	endpoints := mountToolEndpoints(mux, log, auditLog)
 	mux.HandleFunc("/", unclaimed)
 
 	g := newGate(mux)
@@ -287,6 +288,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	return &binary{
 		db: db, conns: conns, gate: g, served: served, settings: settings,
 		ops: &operations{
+			endpoints: endpoints, endpointURL: toolEndpointURL(cfg.Listen),
 			log: log, checks: checks, settings: settings, conns: conns, engine: engine, hear: hear,
 			tell: tell, talk: talk, judge: judge, allow: allow, remember: remember, proposed: proposed,
 			disableCatalogueUpdates: cfg.Catalogue.DisableAutoUpdate,
@@ -295,6 +297,32 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 			},
 		},
 	}, nil
+}
+
+// sandboxToolsPath is where the per-run tool endpoints for sandboxed agents are
+// served.
+const sandboxToolsPath = "/sandbox/tools"
+
+// mountToolEndpoints serves the endpoints a sandboxed agent calls back with the
+// credential issued for its step. The sandbox backend rewrites the loopback
+// host of their URL to one the sandbox can reach.
+func mountToolEndpoints(mux *http.ServeMux, log *slog.Logger, auditLog *audit.Module) *runs.ToolEndpoints {
+	endpoints := runs.NewToolEndpoints(log.With("module", "runs"), auditLog)
+	mux.Handle(sandboxToolsPath, endpoints)
+	return endpoints
+}
+
+// toolEndpointURL is the address sandboxed agents call the tool endpoint at,
+// from the address the binary listens on.
+func toolEndpointURL(listen string) string {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return ""
+	}
+	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port) + sandboxToolsPath
 }
 
 // unclaimed answers a path no module registered. The dashboard is served
@@ -381,10 +409,11 @@ func newHealthChecks(db *sqlx.DB, draining *atomic.Bool) *health.Registry {
 	return checks
 }
 
-// close stops the sandbox host, connectors, and then the database.
+// close revokes the tool endpoints, stops the sandbox host, connectors, and then the database.
 func (b *binary) close(ctx context.Context) {
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
+	b.ops.endpoints.Close()
 	_ = b.conns.CloseSandbox(shutdownCtx)
 	b.conns.Close()
 	_ = b.db.Close()

@@ -53,8 +53,9 @@ func (s modelSettings) AgentProvider(context.Context, governance.Model) (chat.Pr
 	return s.model, chat.ModelInfo{}, nil
 }
 
-func (modelSettings) AttemptsPerRun(context.Context) (int, error)  { return 6, nil }
-func (modelSettings) Instructions(context.Context) (string, error) { return "", nil }
+func (modelSettings) AttemptsPerRun(context.Context) (int, error)      { return 6, nil }
+func (modelSettings) SandboxAgentsPerRun(context.Context) (int, error) { return 4, nil }
+func (modelSettings) Instructions(context.Context) (string, error)     { return "", nil }
 
 // TestTriageClassificationUsesPinnedModel checks that a resumed step returns
 // the same typed classification even if its model alias now resolves differently.

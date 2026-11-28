@@ -41,7 +41,7 @@ func namesModel(body, alias string) bool {
 		return false
 	}
 	for _, step := range doc.Steps {
-		if step.Type == typeAgent && sameModelAlias(step.Settings.Model, alias) {
+		if (step.Type == typeAgent || step.Type == typeSandbox) && sameModelAlias(step.Settings.Model, alias) {
 			return true
 		}
 	}

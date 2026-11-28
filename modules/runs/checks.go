@@ -105,14 +105,17 @@ func (c *checker) step(at string, s Step, mode RepositoryMode, earlier *refScope
 // resultFields are the result fields a step's type declares, or nil when it
 // declares none.
 func resultFields(s Step) map[string]bool {
-	if s.Type != typeAgent {
-		return nil
+	switch s.Type {
+	case typeAgent:
+		var settings agentSettings
+		if decodeSettings(s.Settings, &settings) != nil {
+			return nil
+		}
+		return settings.resultFields()
+	case typeSandbox:
+		return sandboxAgentSettings{}.resultFields()
 	}
-	var settings agentSettings
-	if decodeSettings(s.Settings, &settings) != nil {
-		return nil
-	}
-	return settings.resultFields()
+	return nil
 }
 
 // controls validates the common step settings: when, on_failure and retry.

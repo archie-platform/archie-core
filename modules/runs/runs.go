@@ -217,12 +217,20 @@ func (e *Engine) validateDocument(ctx context.Context, body string) (Document, e
 			return Document{}, err
 		}
 		problems = append(problems, found...)
-		if step.Type != typeAgent {
-			continue
-		}
 		var s agentSettings
-		if err := decodeSettings(step.Settings, &s); err != nil {
-			return Document{}, err
+		switch step.Type {
+		case typeAgent:
+			if err := decodeSettings(step.Settings, &s); err != nil {
+				return Document{}, err
+			}
+		case typeSandbox:
+			var sandboxed sandboxAgentSettings
+			if err := decodeSettings(step.Settings, &sandboxed); err != nil {
+				return Document{}, err
+			}
+			s.Model = sandboxed.Model
+		default:
+			continue
 		}
 		deps, err := e.steps()
 		if err != nil {

@@ -3892,6 +3892,9 @@ components:
         recurrence_threshold:
           format: int64
           type: integer
+        sandbox_agents_per_run:
+          format: int64
+          type: integer
         timing:
           $ref: "#/components/schemas/GovernanceTiming"
       required:
@@ -3905,6 +3908,7 @@ components:
         - timing
         - actions_per_run
         - actions_per_day
+        - sandbox_agents_per_run
       type: object
     GovernanceStepRequest:
       additionalProperties: false

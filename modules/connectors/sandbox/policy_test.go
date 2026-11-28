@@ -175,13 +175,13 @@ func TestPolicyActionClassStability(t *testing.T) {
 		Kind:     WorkloadAgent,
 		Task:     "run-1:step-1",
 		ToolSet:  []string{"prometheus.query", "host.disk_usage"},
-		Lifetime: 5 * time.Minute,
+		Lifetime: Duration(5 * time.Minute),
 	}
 	p2 := Policy{
 		Kind:     WorkloadAgent,
 		Task:     "run-2:step-9",
 		ToolSet:  []string{"host.disk_usage", "prometheus.query"},
-		Lifetime: 15 * time.Minute,
+		Lifetime: Duration(15 * time.Minute),
 	}
 	if p1.ActionClass(true) != p2.ActionClass(true) {
 		t.Fatalf("classes differ for identical policy shapes: %q vs %q", p1.ActionClass(true), p2.ActionClass(true))

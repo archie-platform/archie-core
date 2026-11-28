@@ -94,8 +94,9 @@ func (s investigateSettings) AgentProvider(context.Context, governance.Model) (c
 	return s.model, chat.ModelInfo{}, nil
 }
 
-func (investigateSettings) AttemptsPerRun(context.Context) (int, error)  { return 8, nil }
-func (investigateSettings) Instructions(context.Context) (string, error) { return "", nil }
+func (investigateSettings) AttemptsPerRun(context.Context) (int, error)      { return 8, nil }
+func (investigateSettings) SandboxAgentsPerRun(context.Context) (int, error) { return 4, nil }
+func (investigateSettings) Instructions(context.Context) (string, error)     { return "", nil }
 
 // EscalationPath waits long enough that the first attempt suspends, as a
 // person who has not answered yet does.

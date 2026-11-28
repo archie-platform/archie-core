@@ -81,6 +81,38 @@ type ToolEndpointRequest struct {
 	ReadOnly bool
 	// Lifetime optionally bounds how long the issued credential stays valid.
 	Lifetime time.Duration
+	// Group, when set, records this binding's calls in the journal it shares
+	// with the other bindings of a fanned-out step, instead of one of its own.
+	Group *EndpointGroup
+	// Local are built-in lookups the endpoint serves in addition to
+	// AllowedTools. They are not part of the judged tool set and must not
+	// change anything outside the step.
+	Local []LocalTool
+}
+
+// LocalTool is a lookup the run answers itself, such as handing the sandbox its
+// input or taking the result it returns.
+type LocalTool struct {
+	Name        string
+	Description string
+	Schema      jsontext.Value
+	Run         func(ctx context.Context, input jsontext.Value) (string, error)
+}
+
+// EndpointGroup is the journal that the bindings of one fanned-out step share.
+// Concurrent bindings can't each claim the run's next positions, so they take
+// them from one adapter that numbers every call.
+type EndpointGroup struct {
+	adapter *runAdapter
+}
+
+// NewEndpointGroup opens the shared journal for step.
+func NewEndpointGroup(ctx context.Context, rc *Context, step string) (*EndpointGroup, error) {
+	adapter, err := newRunAdapter(ctx, rc, step)
+	if err != nil {
+		return nil, err
+	}
+	return &EndpointGroup{adapter: adapter}, nil
 }
 
 // ToolEndpointBinding is one sandbox step's live MCP endpoint and credential.
@@ -133,7 +165,7 @@ func (t *ToolEndpoints) Bind(ctx context.Context, req ToolEndpointRequest) (*Too
 	if err != nil {
 		return nil, err
 	}
-	adapter, err := newRunAdapter(ctx, req.Context, req.Step)
+	adapter, err := endpointAdapter(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -150,6 +182,13 @@ func (t *ToolEndpoints) Bind(ctx context.Context, req ToolEndpointRequest) (*Too
 		return nil, err
 	}
 	return &ToolEndpointBinding{inner: inner}, nil
+}
+
+func endpointAdapter(ctx context.Context, req ToolEndpointRequest) (*runAdapter, error) {
+	if req.Group != nil {
+		return req.Group.adapter, nil
+	}
+	return newRunAdapter(ctx, req.Context, req.Step)
 }
 
 func resolveEndpointTools(req ToolEndpointRequest) ([]toolendpoint.ToolSpec, error) {
@@ -172,6 +211,20 @@ func resolveEndpointTools(req ToolEndpointRequest) ([]toolendpoint.ToolSpec, err
 		}
 		seen[spec.ToolName] = true
 		specs = append(specs, spec)
+	}
+	for _, l := range req.Local {
+		if seen[l.Name] {
+			return nil, fmt.Errorf("tool %q is already offered", l.Name)
+		}
+		seen[l.Name] = true
+		specs = append(specs, toolendpoint.ToolSpec{
+			ToolName: l.Name, Connector: "archie", Name: l.Name, Kind: connectors.KindLookup,
+			Description: l.Description, Schema: l.Schema, ReadOnly: true, TrustLevel: connectors.TrustUntrusted,
+			LocalLookup: func(ctx context.Context, input jsontext.Value) (string, bool, error) {
+				out, err := l.Run(ctx, input)
+				return out, err == nil, err
+			},
+		})
 	}
 	slices.SortFunc(specs, func(a, b toolendpoint.ToolSpec) int {
 		return cmp.Compare(a.ToolName, b.ToolName)

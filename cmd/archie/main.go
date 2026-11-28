@@ -36,7 +36,7 @@ func run() error {
 	newIdentity := flag.Bool("new-age-identity", false, "print a new age identity for age_identity and exit")
 	showVersion := buildinfo.RegisterVersionFlag("archie")
 	flag.Usage = func() {
-		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "usage: archie [flags]\n       archie migrate     apply database migrations and runtime grants\n       archie bootstrap   idempotently provision initial owner and SSO settings\n       archie rekey       rotate age sealing identities in one transaction\n       archie bundle      validate, export, diff, or apply promotion bundles\n       archie catalogue   generate keys or mirror extension catalogues offline\n       archie openapi     print the API's OpenAPI document")
+		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "usage: archie [flags]\n       archie migrate     apply database migrations and runtime grants\n       archie bootstrap   idempotently provision initial owner and SSO settings\n       archie rekey       rotate age sealing identities in one transaction\n       archie bundle      validate, export, diff, or apply promotion bundles\n       archie catalogue   generate keys or mirror extension catalogues offline\n       archie openapi     print the API's OpenAPI document\n       archie agent       run a sandboxed agent (started inside a sandbox, not by hand)")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -65,6 +65,10 @@ func run() error {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return archie.RunCatalogueCLI(ctx, flag.Args()[1:], os.Stdout)
+	case "agent":
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return runSandboxAgent(ctx)
 	case "openapi":
 		doc, err := archie.Document()
 		if err != nil {

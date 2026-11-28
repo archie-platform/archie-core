@@ -285,6 +285,8 @@ type Settings struct {
 	// ActionsPerRun and ActionsPerDay are the action budgets.
 	ActionsPerRun int `db:"actions_per_run"`
 	ActionsPerDay int `db:"actions_per_day"`
+	// SandboxAgentsPerRun is how many sandboxed agents one run may start.
+	SandboxAgentsPerRun int `db:"sandbox_agents_per_run"`
 }
 
 // Settings returns the organisation's settings; ok is false when none were
@@ -294,7 +296,7 @@ func (s *Store) Settings(ctx context.Context, orgID string) (Settings, bool, err
 	err := s.db.GetContext(ctx, &out, `
 		SELECT org_id, approval_deadline_ms, propose_autonomy_after, frozen, recurrence_threshold,
 			default_owner, escalation::text AS escalation, attempts_per_run,
-			timing::text AS timing, actions_per_run, actions_per_day
+			timing::text AS timing, actions_per_run, actions_per_day, sandbox_agents_per_run
 		FROM governance.settings WHERE org_id = $1`, orgID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Settings{}, false, nil
@@ -309,16 +311,17 @@ func (s *Store) Settings(ctx context.Context, orgID string) (Settings, bool, err
 func (s *Store) PutSettings(ctx context.Context, set Settings) error {
 	if _, err := s.db.NamedExecContext(ctx, `
 		INSERT INTO governance.settings (org_id, approval_deadline_ms, propose_autonomy_after, frozen, recurrence_threshold,
-			default_owner, escalation, attempts_per_run, timing, actions_per_run, actions_per_day)
+			default_owner, escalation, attempts_per_run, timing, actions_per_run, actions_per_day, sandbox_agents_per_run)
 		VALUES (:org_id, :approval_deadline_ms, :propose_autonomy_after, :frozen, :recurrence_threshold,
 			:default_owner, CAST(:escalation AS jsonb), :attempts_per_run,
-			CAST(:timing AS jsonb), :actions_per_run, :actions_per_day)
+			CAST(:timing AS jsonb), :actions_per_run, :actions_per_day, :sandbox_agents_per_run)
 		ON CONFLICT (org_id) DO UPDATE
 		SET approval_deadline_ms = EXCLUDED.approval_deadline_ms, propose_autonomy_after = EXCLUDED.propose_autonomy_after,
 			frozen = EXCLUDED.frozen, recurrence_threshold = EXCLUDED.recurrence_threshold,
 			default_owner = EXCLUDED.default_owner, escalation = EXCLUDED.escalation,
 			attempts_per_run = EXCLUDED.attempts_per_run, timing = EXCLUDED.timing,
-			actions_per_run = EXCLUDED.actions_per_run, actions_per_day = EXCLUDED.actions_per_day, updated_at = now()`, set); err != nil {
+			actions_per_run = EXCLUDED.actions_per_run, actions_per_day = EXCLUDED.actions_per_day,
+			sandbox_agents_per_run = EXCLUDED.sandbox_agents_per_run, updated_at = now()`, set); err != nil {
 		return fmt.Errorf("put settings: %w", err)
 	}
 	return nil
