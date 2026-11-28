@@ -65,7 +65,19 @@ ALTER TABLE connectors.packages
 ALTER TABLE connectors.installations
     ADD COLUMN package_version_id uuid REFERENCES connectors.package_versions (id) ON DELETE RESTRICT;
 
+-- A scripted package keeps its cursors and bookmarks here, per installation
+-- and organisation, through the state host function.
+CREATE TABLE connectors.package_state (
+    installation_id uuid NOT NULL REFERENCES connectors.installations (id) ON DELETE CASCADE,
+    org_id          text NOT NULL,
+    key             text NOT NULL,
+    value           jsonb NOT NULL,
+    updated_at      timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (installation_id, org_id, key)
+);
+
 -- +goose Down
+DROP TABLE connectors.package_state;
 ALTER TABLE connectors.installations DROP COLUMN package_version_id;
 ALTER TABLE connectors.packages
     ADD COLUMN path         text NOT NULL DEFAULT '',

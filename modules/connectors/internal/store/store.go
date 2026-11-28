@@ -746,3 +746,42 @@ func (s *Strings) Scan(src any) error {
 	}
 	return json.Unmarshal(raw, (*[]string)(s))
 }
+
+// PackageState is one installation's package state in one organisation. It
+// is what the state host function reads and writes.
+type PackageState struct {
+	db             *sqlx.DB
+	installationID uuid.UUID
+	orgID          string
+}
+
+// StateFor returns the package state of an installation in an organisation.
+func (s *Store) StateFor(installationID uuid.UUID, orgID string) *PackageState {
+	return &PackageState{db: s.db, installationID: installationID, orgID: orgID}
+}
+
+// Get returns the value stored under key.
+func (p *PackageState) Get(ctx context.Context, key string) ([]byte, bool, error) {
+	var value []byte
+	err := p.db.GetContext(ctx, &value, `SELECT value FROM connectors.package_state
+		WHERE installation_id = $1 AND org_id = $2 AND key = $3`, p.installationID, p.orgID, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read package state %q: %w", key, err)
+	}
+	return value, true, nil
+}
+
+// Put stores a JSON value under key.
+func (p *PackageState) Put(ctx context.Context, key string, value []byte) error {
+	if _, err := p.db.ExecContext(ctx, `
+		INSERT INTO connectors.package_state (installation_id, org_id, key, value)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (installation_id, org_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+		p.installationID, p.orgID, key, value); err != nil {
+		return fmt.Errorf("write package state %q: %w", key, err)
+	}
+	return nil
+}

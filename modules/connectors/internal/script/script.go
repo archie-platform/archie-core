@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime/metrics"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -134,10 +135,23 @@ func (e *Engine) Load(ctx context.Context, name, source string) (*Runtime, error
 	return r, nil
 }
 
-// Bind makes fn callable from the script as name. fn gets the context of the
-// call that is running, so a blocking host function stops at the same deadline.
+// Bind makes fn callable from the script as name, which may be dotted
+// ("state.get") to place it on an object. fn gets the context of the call that
+// is running, so a blocking host function stops at the same deadline.
 func (r *Runtime) Bind(name string, fn func(ctx context.Context, args []any) (any, error)) error {
-	return r.vm.Set(name, func(call sobek.FunctionCall) sobek.Value {
+	parts := strings.Split(name, ".")
+	holder := r.vm.GlobalObject()
+	for _, part := range parts[:len(parts)-1] {
+		next, ok := holder.Get(part).(*sobek.Object)
+		if !ok {
+			next = r.vm.NewObject()
+			if err := holder.Set(part, next); err != nil {
+				return err
+			}
+		}
+		holder = next
+	}
+	return holder.Set(parts[len(parts)-1], func(call sobek.FunctionCall) sobek.Value {
 		args := make([]any, len(call.Arguments))
 		for i, a := range call.Arguments {
 			args[i] = a.Export()
