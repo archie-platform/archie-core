@@ -117,14 +117,17 @@ type Installed struct {
 	Contract string `db:"contract"`
 	// VersionID and Version are the package version the installation runs:
 	// PinnedVersion when it is set, otherwise the package's default version.
-	VersionID     uuid.UUID      `db:"version_id"`
-	Version       string         `db:"version"`
-	PinnedVersion uuid.NullUUID  `db:"pinned_version_id"`
-	Path          string         `db:"path"`
-	SHA256        string         `db:"sha256"`
-	Egress        Strings        `db:"egress"`
-	Env           Strings        `db:"env"`
-	Settings      jsontext.Value `db:"settings"`
+	VersionID     uuid.UUID     `db:"version_id"`
+	Version       string        `db:"version"`
+	PinnedVersion uuid.NullUUID `db:"pinned_version_id"`
+	Path          string        `db:"path"`
+	SHA256        string        `db:"sha256"`
+	Egress        Strings       `db:"egress"`
+	// Dial is the ssh targets the administrator accepted for the installation,
+	// each with its pinned host key, as a JSON array.
+	Dial     []byte         `db:"dial"`
+	Env      Strings        `db:"env"`
+	Settings jsontext.Value `db:"settings"`
 	// Credentials maps a slot to a credential name, as a JSON object.
 	Credentials jsontext.Value `db:"credentials"`
 	// Args are a stdio MCP server's arguments; URL is an HTTP server's
@@ -165,7 +168,7 @@ func (i Installed) Owner() Owner { return Owner{Scope: i.Scope, OrgID: i.OrgID, 
 
 const installedColumns = `i.id, i.package_id, i.scope, i.org_id, i.person_id, i.name, p.name AS package_name,
 	p.contract, v.id AS version_id, v.version, i.package_version_id AS pinned_version_id, v.path, v.sha256,
-	i.egress, i.env, i.settings, i.credentials, i.args, i.url, i.tools, v.effects, v.capabilities, v.manifest, i.enabled,
+	i.egress, i.dial, i.env, i.settings, i.credentials, i.args, i.url, i.tools, v.effects, v.capabilities, v.manifest, i.enabled,
 	p.managed, p.display_name, p.description, v.declared, v.accepted, v.settings AS declared_settings`
 
 const installedFrom = ` FROM connectors.installations i JOIN connectors.packages p ON p.id = i.package_id
@@ -596,17 +599,18 @@ func upsertInstallation(ctx context.Context, tx *sqlx.Tx, in Installed) (uuid.UU
 	var id uuid.UUID
 	err := tx.GetContext(ctx, &id, `
 		INSERT INTO connectors.installations
-			(id, package_id, scope, org_id, person_id, name, settings, egress, env, credentials, args, url, tools, enabled,
+			(id, package_id, scope, org_id, person_id, name, settings, egress, dial, env, credentials, args, url, tools, enabled,
 			 package_version_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $16, $9, $10, $11, $12, $13, $14, $15)
 		ON CONFLICT (scope, org_id, person_id, name) DO UPDATE
 		SET package_id = EXCLUDED.package_id, package_version_id = EXCLUDED.package_version_id,
-		    settings = EXCLUDED.settings, egress = EXCLUDED.egress,
+		    settings = EXCLUDED.settings, egress = EXCLUDED.egress, dial = EXCLUDED.dial,
 		    env = EXCLUDED.env, credentials = EXCLUDED.credentials, args = EXCLUDED.args, url = EXCLUDED.url,
 		    tools = EXCLUDED.tools, enabled = EXCLUDED.enabled, updated_at = now()
 		RETURNING id`,
 		cmp.Or(in.ID, uuid.New()), in.PackageID, in.Scope, in.OrgID, in.PersonID, in.Name, orDefault(in.Settings, "{}"), in.Egress, in.Env,
-		orDefault(in.Credentials, "{}"), in.Args, in.URL, orDefault(in.Tools, "[]"), in.Enabled, in.PinnedVersion)
+		orDefault(in.Credentials, "{}"), in.Args, in.URL, orDefault(in.Tools, "[]"), in.Enabled, in.PinnedVersion,
+		orDefault(in.Dial, "[]"))
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("save installation %q: %w", in.Name, err)
 	}

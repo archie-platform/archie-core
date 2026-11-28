@@ -36,6 +36,7 @@ CREATE TABLE connectors.installations (
     name        text NOT NULL,
     settings    jsonb NOT NULL DEFAULT '{}',
     egress      jsonb NOT NULL DEFAULT '[]',
+    dial        jsonb NOT NULL DEFAULT '[]',
     env         jsonb NOT NULL DEFAULT '[]',
     credentials jsonb NOT NULL DEFAULT '{}',
     args        jsonb NOT NULL DEFAULT '[]',

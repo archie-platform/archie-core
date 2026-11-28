@@ -1218,6 +1218,12 @@ components:
           $ref: "#/components/schemas/CatalogueGrants"
         description:
           type: string
+        dial:
+          items:
+            $ref: "#/components/schemas/PkghostDialTarget"
+          type:
+            - array
+            - "null"
         digest:
           type: string
         display_name:
@@ -1308,6 +1314,7 @@ components:
         - state
         - digest
         - egress
+        - dial
         - env
         - settings
         - settings_schema
@@ -1406,6 +1413,13 @@ components:
             type: string
           description: Each credential slot and the credential, by name, that fills it
           type: object
+        dial:
+          description: The ssh targets a scripted package may open sessions to, each with its pinned host key. Only the instance grants them
+          items:
+            $ref: "#/components/schemas/PkghostDialTarget"
+          type:
+            - array
+            - "null"
         egress:
           description: Every host the extension may reach. An empty list grants no egress
           items:
@@ -4183,6 +4197,22 @@ components:
       required:
         - scope
         - "off"
+      type: object
+    PkghostDialTarget:
+      additionalProperties: false
+      properties:
+        host:
+          type: string
+        host_key:
+          type: string
+        port:
+          format: int64
+          type: integer
+        protocol:
+          type: string
+      required:
+        - host
+        - port
       type: object
     PolicyInputBody:
       additionalProperties: false

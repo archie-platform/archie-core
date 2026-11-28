@@ -13,6 +13,7 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/pkghost"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 )
 
@@ -36,25 +37,26 @@ type ExtensionView struct {
 	// installation off, and OverriddenBy names the scopes that did. CanOverride
 	// lists the scopes the caller may switch it off at, and is empty when the
 	// caller owns it or inherits nothing.
-	Editable       bool              `json:"editable"`
-	Overridden     bool              `json:"overridden"`
-	OverriddenBy   []string          `json:"overridden_by,omitempty" enum:"org,person"`
-	CanOverride    []string          `json:"can_override,omitempty" enum:"org,person"`
-	Contract       string            `json:"contract"`
-	Group          string            `json:"group" enum:"platform,integration,agent"`
-	State          string            `json:"state"`
-	Error          string            `json:"error,omitempty"`
-	Version        string            `json:"version,omitempty"`
-	Digest         string            `json:"digest"`
-	Path           string            `json:"path,omitempty"`
-	URL            string            `json:"url,omitempty"`
-	Args           []string          `json:"args,omitempty"`
-	Egress         []string          `json:"egress"`
-	Env            []string          `json:"env"`
-	Settings       map[string]string `json:"settings"`
-	SettingsSchema []Setting         `json:"settings_schema"`
-	Credentials    map[string]string `json:"credentials"`
-	Tools          jsontext.Value    `json:"tools,omitempty"`
+	Editable       bool                 `json:"editable"`
+	Overridden     bool                 `json:"overridden"`
+	OverriddenBy   []string             `json:"overridden_by,omitempty" enum:"org,person"`
+	CanOverride    []string             `json:"can_override,omitempty" enum:"org,person"`
+	Contract       string               `json:"contract"`
+	Group          string               `json:"group" enum:"platform,integration,agent"`
+	State          string               `json:"state"`
+	Error          string               `json:"error,omitempty"`
+	Version        string               `json:"version,omitempty"`
+	Digest         string               `json:"digest"`
+	Path           string               `json:"path,omitempty"`
+	URL            string               `json:"url,omitempty"`
+	Args           []string             `json:"args,omitempty"`
+	Egress         []string             `json:"egress"`
+	Dial           []pkghost.DialTarget `json:"dial"`
+	Env            []string             `json:"env"`
+	Settings       map[string]string    `json:"settings"`
+	SettingsSchema []Setting            `json:"settings_schema"`
+	Credentials    map[string]string    `json:"credentials"`
+	Tools          jsontext.Value       `json:"tools,omitempty"`
 	// Effects is an MCP server's declaration of its privileged effects; absent
 	// until declared.
 	Effects *ServerEffects `json:"effects,omitempty"`
@@ -144,20 +146,15 @@ func (m *Module) viewOf(a store.Installed, editable bool) (ExtensionView, error)
 	view := ExtensionView{
 		ID: a.ID, Name: a.Name, Package: a.PackageName, Scope: a.Scope, OwnerID: cmp.Or(a.OrgID, a.PersonID), Editable: editable,
 		Contract: a.Contract, Group: string(store.GroupOf(a.Contract)), Digest: a.SHA256, Tools: a.Tools,
-		Egress: []string{}, Env: []string{},
+		Egress: []string{}, Dial: []pkghost.DialTarget{}, Env: []string{},
 		Settings: map[string]string{}, Credentials: map[string]string{}, SettingsSchema: []Setting{},
 	}
 	if editable {
 		view.Path, view.URL, view.Args, view.Egress, view.Env = a.Path, a.URL, a.Args, a.Egress, a.Env
 	}
-	if len(a.Settings) > 0 && editable {
-		if err := json.Unmarshal(a.Settings, &view.Settings); err != nil {
-			return ExtensionView{}, fmt.Errorf("settings: %w", err)
-		}
-	}
-	if len(a.Credentials) > 0 && editable {
-		if err := json.Unmarshal(a.Credentials, &view.Credentials); err != nil {
-			return ExtensionView{}, fmt.Errorf("credentials: %w", err)
+	if editable {
+		if err := decodeConfiguration(a, &view); err != nil {
+			return ExtensionView{}, err
 		}
 	}
 	if len(a.Effects) > 0 {
@@ -287,4 +284,21 @@ func checkSettingValues(schema []Setting, stored []byte) error {
 	}
 	_, err := checkSettings(schema, values)
 	return err
+}
+
+// decodeConfiguration reads the parts of an installation only its managers see.
+func decodeConfiguration(a store.Installed, view *ExtensionView) error {
+	for _, f := range []struct {
+		name string
+		raw  []byte
+		into any
+	}{{"dial", a.Dial, &view.Dial}, {"settings", a.Settings, &view.Settings}, {"credentials", a.Credentials, &view.Credentials}} {
+		if len(f.raw) == 0 {
+			continue
+		}
+		if err := json.Unmarshal(f.raw, f.into); err != nil {
+			return fmt.Errorf("%s: %w", f.name, err)
+		}
+	}
+	return nil
 }

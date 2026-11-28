@@ -337,19 +337,20 @@ func (m *Module) newScriptedClient(ctx context.Context, a store.Installed, man *
 	return client, nil
 }
 
-// configureHostFunctions gives the host functions what the operator accepted
-// for this installation: the fetch hosts, the ssh targets and the settings.
+// configureHostFunctions gives the host functions what the administrator
+// accepted for this installation: the fetch hosts and the ssh targets, both
+// grants of the installation, and its settings.
 func configureHostFunctions(hf *pkghost.HostFunctions, man *pkghost.Manifest, a store.Installed, spec Spec) error {
 	if err := hf.AcceptHosts([]string(a.Egress)); err != nil {
 		return err
 	}
-	if raw := spec.Settings[pkghost.DialTargetsSetting]; raw != "" {
+	if len(a.Dial) > 0 {
 		var targets []pkghost.DialTarget
-		if err := json.Unmarshal([]byte(raw), &targets, json.RejectUnknownMembers(true)); err != nil {
-			return fmt.Errorf("setting %s: %w", pkghost.DialTargetsSetting, err)
+		if err := json.Unmarshal(a.Dial, &targets, json.RejectUnknownMembers(true)); err != nil {
+			return fmt.Errorf("accepted ssh targets: %w", err)
 		}
 		if err := hf.Accept(targets); err != nil {
-			return fmt.Errorf("setting %s: %w", pkghost.DialTargetsSetting, err)
+			return err
 		}
 	}
 	hf.UseSettings(spec.Settings)

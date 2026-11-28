@@ -16,6 +16,7 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/pkghost"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 	"github.com/archie-platform/archie-core/modules/governance"
 )
@@ -101,10 +102,11 @@ func (m *Module) listPackages(ctx context.Context, _ *struct{}) (*httpapi.Reply[
 
 // installationRequest is the configuration of one installation.
 type installationRequest struct {
-	Settings    map[string]string `json:"settings,omitzero"`
-	Egress      []string          `json:"egress,omitzero" doc:"Every host the extension may reach. An empty list grants no egress"`
-	Env         []string          `json:"env,omitzero" doc:"Host environment variables the extension may see; the instance's installations of the package bound them"`
-	Credentials map[string]string `json:"credentials,omitzero" doc:"Each credential slot and the credential, by name, that fills it"`
+	Settings    map[string]string    `json:"settings,omitzero"`
+	Egress      []string             `json:"egress,omitzero" doc:"Every host the extension may reach. An empty list grants no egress"`
+	Dial        []pkghost.DialTarget `json:"dial,omitzero" doc:"The ssh targets a scripted package may open sessions to, each with its pinned host key. Only the instance grants them"`
+	Env         []string             `json:"env,omitzero" doc:"Host environment variables the extension may see; the instance's installations of the package bound them"`
+	Credentials map[string]string    `json:"credentials,omitzero" doc:"Each credential slot and the credential, by name, that fills it"`
 	// Args, URL and Tools configure an MCP server.
 	Args    []string   `json:"args,omitzero"`
 	URL     string     `json:"url,omitzero"`
@@ -238,10 +240,14 @@ func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.I
 	} else if req.URL != "" || len(req.Args) > 0 || len(req.Tools) > 0 {
 		return nil, huma.NewError(http.StatusBadRequest, "only an MCP server takes a url, arguments or tools")
 	}
+	dial, err := acceptedDial(req.Dial)
+	if err != nil {
+		return nil, err
+	}
 	if err := checkGrants(a, req, installed); err != nil {
 		return nil, huma.NewError(http.StatusUnprocessableEntity, err.Error())
 	}
-	a.Settings, a.Credentials, a.Tools = settings, slots, tools
+	a.Settings, a.Credentials, a.Tools, a.Dial = settings, slots, tools, dial
 	a.Egress, a.Env, a.Args, a.URL, a.Enabled = req.Egress, req.Env, req.Args, req.URL, req.Enabled
 	persist := func(ctx context.Context, in store.Installed, caps jsontext.Value) (store.Installed, error) {
 		return m.store.SaveInstallation(ctx, in, caps)
@@ -251,7 +257,7 @@ func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.I
 	}
 	m.log.InfoContext(ctx, "installation saved", "audit", true, "action", "installation.save",
 		"installation", a.ID.String(), "scope", a.Scope, "package", a.PackageName)
-	m.emitAudit(ctx, "installation.save", "installation", a.ID.String(), map[string]any{"scope": a.Scope, "package": a.PackageName})
+	m.emitAudit(ctx, "installation.save", "installation", a.ID.String(), map[string]any{"scope": a.Scope, "package": a.PackageName, "egress": req.Egress, "dial": req.Dial})
 	view, err := m.viewOf(a, auth.manages(a.Owner()))
 	if err != nil {
 		return nil, huma.NewError(http.StatusInternalServerError, err.Error())
@@ -302,6 +308,9 @@ func checkAccepted(a store.Installed, req installationRequest) error {
 func checkGrants(a store.Installed, req installationRequest, installed []store.Installed) error {
 	if a.Scope == store.ScopeInstance {
 		return nil
+	}
+	if len(req.Dial) > 0 {
+		return fmt.Errorf("only the instance can grant ssh targets")
 	}
 	if slices.Contains(req.Egress, "*") || slices.Contains(req.Egress, "**") {
 		return fmt.Errorf("only the instance can grant unrestricted egress")
@@ -384,4 +393,19 @@ func inherits(inheritor, owner store.Owner) bool {
 		return owner.Scope == store.ScopeInstance || owner.Scope == store.ScopeOrg
 	}
 	return false
+}
+
+// acceptedDial checks the ssh targets an installation is granted and encodes
+// them for storage.
+func acceptedDial(targets []pkghost.DialTarget) ([]byte, error) {
+	for _, t := range targets {
+		if err := t.CheckAccepted(); err != nil {
+			return nil, huma.NewError(http.StatusUnprocessableEntity, err.Error())
+		}
+	}
+	raw, err := json.Marshal(targets, json.FormatNilSliceAsNull(false))
+	if err != nil {
+		return nil, huma.NewError(http.StatusBadRequest, err.Error())
+	}
+	return raw, nil
 }
