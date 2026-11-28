@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/memory/internal/store"
 )
 
@@ -114,6 +115,9 @@ type Module struct {
 	notes   noteStore
 	shared  sharedStore
 	deleted DeletionLog
+	// audited is the store's hook for recording note changes; nil in tests that
+	// replace the store.
+	audited interface{ UseAudit(audit.TxRecorder) }
 	// failures counts committed deletions whose record could not be written, and
 	// cleared counts the failures a reconcile has resolved. The instance is
 	// unhealthy while failures is ahead, which keeps a reconcile that started
@@ -127,7 +131,22 @@ type Module struct {
 // back.
 func NewModule(db *sqlx.DB, orgID string, log *slog.Logger, deleted DeletionLog) *Module {
 	s := store.New(db)
-	return &Module{orgID: orgID, log: log, ledger: s, notes: s, shared: s, deleted: deleted}
+	return &Module{orgID: orgID, log: log, ledger: s, notes: s, shared: s, deleted: deleted, audited: s}
+}
+
+// Recorder writes an audit event inside the transaction of the change it
+// records.
+type Recorder interface {
+	RecordTx(ctx context.Context, tx sqlx.ExecerContext, e audit.Event) (func(), error)
+}
+
+// UseAudit records every note created, changed, published or deleted through
+// r, in the transaction that makes the change. A deleted note is recorded by
+// id alone.
+func (m *Module) UseAudit(r Recorder) {
+	if m.audited != nil {
+		m.audited.UseAudit(r)
+	}
 }
 
 // UseProposals sends the root-cause fixes the module requests to p.
