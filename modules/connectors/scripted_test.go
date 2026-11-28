@@ -1,0 +1,74 @@
+package connectors
+
+import (
+	"encoding/json/jsontext"
+	"log/slog"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/archie-platform/archie-core/modules/connectors/internal/pkghost"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/script"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
+)
+
+const scriptedManifest = `{
+  "name": "demo", "version": "1.0.0",
+  "grants": {"secrets": ["token"]},
+  "events": [{"name": "ping", "schema": {"type": "object"}}],
+  "operations": [
+    {"name": "echo", "class": "lookup", "input": {"type": "object"}, "effect": {"read_only": true}},
+    {"name": "restart", "class": "action", "idempotent": true, "input": {"type": "object"},
+     "effect": {"reversibility": "recoverable", "summary": "restarts"}}
+  ],
+  "capabilities": {"intake": true},
+  "webhook": {"scheme": "bearer", "header": "Authorization", "prefix": "Bearer ", "secret": "token"}
+}`
+
+const scriptedSource = `
+function intake(req) { return [{type: "ping", source_event_id: "1", fields: {}}]; }
+function resolve(req) { return {target: {kind: "service", id: "web"}, effect: {}}; }
+function run(req) { return {output: req.operation + ":" + JSON.stringify(req.input)}; }
+`
+
+// TestScriptedInstallationServesAsAConnector guards the seam between the two
+// ways to run a package: a scripted installation opens as the same Connector a
+// go-plugin one does, so events, lookups and judged actions reach it unchanged,
+// .
+func TestScriptedInstallationServesAsAConnector(t *testing.T) {
+	m := &Module{scripts: script.New(script.DefaultLimits), log: slog.Default()}
+	man, err := pkghost.ParseManifest([]byte(scriptedManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := Spec{Secrets: map[string]string{"token": "tok"}}
+	client, err := m.newScriptedClient(t.Context(), store.Installed{ID: uuid.New(), PackageName: "demo"}, man, []byte(scriptedSource), spec, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := open(t.Context(), "demo", client, nil, spec.Secrets)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := len(c.Declarations()); got != 2 {
+		t.Fatalf("declared %d operations, want the lookup and the action", got)
+	}
+	events, err := c.Parse(t.Context(), []byte(`{}`), nil)
+	if err != nil || len(events) != 1 || events[0].Type != "ping" {
+		t.Fatalf("events = %+v, err = %v", events, err)
+	}
+	out, found, err := c.Lookup(t.Context(), "echo", jsontext.Value(`{"a":1}`))
+	if err != nil || !found || !strings.HasPrefix(out, "echo:") {
+		t.Fatalf("lookup = %q %v %v", out, found, err)
+	}
+	res, err := c.Resolve(t.Context(), "restart", jsontext.Value(`{}`))
+	if err != nil || res.Target.ID != "web" || res.Effect.Reversibility != Recoverable {
+		t.Fatalf("resolution = %+v, err = %v", res, err)
+	}
+	got, err := c.Invoke(t.Context(), Invocation{Action: "restart", Input: jsontext.Value(`{"host":"web"}`), IdempotencyKey: "k"})
+	if err != nil || !strings.HasPrefix(got, "restart:") {
+		t.Fatalf("invoke = %q, err = %v", got, err)
+	}
+}

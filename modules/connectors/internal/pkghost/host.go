@@ -101,6 +101,16 @@ func (p *Package) Intake(ctx context.Context, body []byte, headers map[string]st
 	if err := p.manifest.Webhook.Verify(body, headers, key); err != nil {
 		return nil, err
 	}
+	return p.IntakeVerified(ctx, body, headers)
+}
+
+// IntakeVerified passes a payload to the script's intake without verifying it,
+// for a caller that has already done so: the events module verifies each
+// source's deliveries before it parses them.
+func (p *Package) IntakeVerified(ctx context.Context, body []byte, headers map[string]string) ([]Event, error) {
+	if !p.manifest.Capabilities.Intake {
+		return nil, fmt.Errorf("intake: %w", ErrNotOffered)
+	}
 	in, err := json.Marshal(struct {
 		Payload string            `json:"payload"`
 		Headers map[string]string `json:"headers"`

@@ -141,6 +141,8 @@ type Installed struct {
 	// Capabilities is what a connector declared when it last loaded, as a JSON
 	// object. It is nil until then.
 	Capabilities []byte `db:"capabilities"`
+	// Manifest is a scripted package's manifest, nil for a binary.
+	Manifest []byte `db:"manifest"`
 	// Enabled says whether the installation runs. One that is not enabled is
 	// kept but never launched.
 	Enabled bool `db:"enabled"`
@@ -163,7 +165,7 @@ func (i Installed) Owner() Owner { return Owner{Scope: i.Scope, OrgID: i.OrgID, 
 
 const installedColumns = `i.id, i.package_id, i.scope, i.org_id, i.person_id, i.name, p.name AS package_name,
 	p.contract, v.id AS version_id, v.version, i.package_version_id AS pinned_version_id, v.path, v.sha256,
-	i.egress, i.env, i.settings, i.credentials, i.args, i.url, i.tools, v.effects, v.capabilities, i.enabled,
+	i.egress, i.env, i.settings, i.credentials, i.args, i.url, i.tools, v.effects, v.capabilities, v.manifest, i.enabled,
 	p.managed, p.display_name, p.description, v.declared, v.accepted, v.settings AS declared_settings`
 
 const installedFrom = ` FROM connectors.installations i JOIN connectors.packages p ON p.id = i.package_id
@@ -745,6 +747,18 @@ func (s *Strings) Scan(src any) error {
 		return errors.New("strings: unsupported column type")
 	}
 	return json.Unmarshal(raw, (*[]string)(s))
+}
+
+// Script returns a scripted package version's source.
+func (s *Store) Script(ctx context.Context, versionID uuid.UUID) ([]byte, error) {
+	var source []byte
+	if err := s.db.GetContext(ctx, &source, `SELECT script FROM connectors.package_versions WHERE id = $1`, versionID); err != nil {
+		return nil, fmt.Errorf("read package script: %w", err)
+	}
+	if len(source) == 0 {
+		return nil, errors.New("the package version holds no script")
+	}
+	return source, nil
 }
 
 // PackageState is one installation's package state in one organisation. It

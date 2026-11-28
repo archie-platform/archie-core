@@ -45,9 +45,11 @@ type Module struct {
 	sources       sourceStore
 	defaultSource store.Source
 	fetcher       *catalogue.Fetcher
-	// scripts compiles and runs package scripts.
-	scripts *script.Engine
-	pkgMu   sync.Mutex
+	// scripts compiles and runs package scripts; packages reads their source
+	// and keeps their state.
+	scripts  *script.Engine
+	packages scriptedStore
+	pkgMu    sync.Mutex
 	// archieRelease is the archie release catalogue versions are checked
 	// against; empty means the release this binary was built as.
 	archieRelease string
@@ -152,6 +154,12 @@ type installationStore interface {
 	DeleteInstallation(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
+// scriptedStore is what a scripted installation reads from the database.
+type scriptedStore interface {
+	Script(ctx context.Context, versionID uuid.UUID) ([]byte, error)
+	StateFor(installationID uuid.UUID, orgID string) *store.PackageState
+}
+
 // packageStore is where the packages the instance accepted are kept.
 type packageStore interface {
 	Packages(ctx context.Context) ([]store.Package, error)
@@ -202,7 +210,7 @@ func NewModule(db *sqlx.DB, log *slog.Logger, sealing Sealing, artifactDir strin
 	st := store.New(db)
 	return &Module{
 		host: NewHost(log), store: st, sealer: sealer, log: log,
-		sources: st, fetcher: catalogue.NewFetcher(artifactDir), scripts: script.New(script.DefaultLimits),
+		sources: st, fetcher: catalogue.NewFetcher(artifactDir), scripts: script.New(script.DefaultLimits), packages: st,
 		running: map[string]*Connector{}, engines: map[string]*Engine{}, guards: map[string]*Guard{}, failed: map[string]string{},
 		servers: map[string]*Server{}, stops: map[string]context.CancelFunc{},
 	}, nil
@@ -591,7 +599,12 @@ func (m *Module) launchWith(ctx context.Context, a store.Installed, save func(co
 	if a.Contract == store.ContractGuard {
 		return m.startGuard(ctx, a, spec)
 	}
-	c, err := m.host.Start(ctx, spec)
+	var c *Connector
+	if len(a.Manifest) > 0 {
+		c, err = m.startScripted(ctx, a, spec)
+	} else {
+		c, err = m.host.Start(ctx, spec)
+	}
 	if err != nil {
 		return m.fail(ctx, id, a.Name, err)
 	}
@@ -748,6 +761,11 @@ func (m *Module) release(id string) {
 	_, engine := m.engines[id]
 	_, guard := m.guards[id]
 	s, stop := m.servers[id], m.stops[id]
+	if c, ok := m.running[id]; ok {
+		if sc, scripted := c.client.(*scriptedClient); scripted {
+			defer sc.close()
+		}
+	}
 	delete(m.running, id)
 	delete(m.engines, id)
 	delete(m.guards, id)

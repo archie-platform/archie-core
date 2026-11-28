@@ -118,6 +118,11 @@ type DialTarget struct {
 // ProtocolSSH is the dial protocol core runs for the package.
 const ProtocolSSH = "ssh"
 
+// DialTargetsSetting is the installation setting that holds the ssh targets the
+// operator accepted, as a JSON list of DialTarget with their pinned host keys.
+// A manifest that grants ssh dial declares it.
+const DialTargetsSetting = "dial_targets"
+
 // EventType is one event the package may emit and the schema of its fields.
 type EventType struct {
 	Name   string         `json:"name"`
@@ -233,6 +238,9 @@ func (m *Manifest) checkGrants() error {
 	for _, d := range m.Grants.Dial {
 		if err := d.validate(false); err != nil {
 			return err
+		}
+		if d.Protocol == ProtocolSSH && !slices.ContainsFunc(m.Settings, func(s Setting) bool { return s.Key == DialTargetsSetting }) {
+			return fmt.Errorf("an ssh grant needs the %s setting, which holds the pinned host keys", DialTargetsSetting)
 		}
 	}
 	for _, s := range m.Grants.Secrets {

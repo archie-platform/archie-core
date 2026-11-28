@@ -22,6 +22,7 @@ import (
 
 const hostManifest = `{
   "name": "hostdemo", "version": "1.0.0",
+  "settings": [{"key": "dial_targets", "label": "Targets"}],
   "grants": {"hosts": ["api.example.com", "*.cdn.example.com"], "dial": [{"host": "relay.example.com", "port": 587}, {"host": "*", "port": 22, "protocol": "ssh"}],
              "secrets": ["token", "mac_key", "sign_key", "age_key", "ssh_key"]},
   "events": [{"name": "alert.opened", "schema": {"type": "object"}}],
