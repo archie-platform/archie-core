@@ -1,0 +1,5 @@
+{{.Dimension}}
+
+Target files: {{.TargetFiles}}
+
+{{template "operator-instructions" .Instructions}}Read the target files (and, if useful, the context files) in the snapshot and report every finding for this dimension. Quote the exact evidence for each finding; do not report anything you cannot point at in the code. Call report_findings exactly once (an empty array is a valid, complete report), then call finish with status "passed".

@@ -1,0 +1,168 @@
+syntax = "proto3";
+
+package state.v1;
+
+import "google/protobuf/timestamp.proto";
+
+message Identity {
+  string id = 1;
+  string kind = 2;
+  string display_name = 3;
+  string lifecycle = 4;
+  int64 version = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+// Task mirrors internal/domain/workflow.Task.
+message Task {
+  int64 id = 1;
+  string owner = 2;
+  string repo = 3;
+  int64 issue_number = 4;
+  string title = 5;
+  string body = 6;
+  string labels = 7;
+  string status = 8;
+  string workflow = 9;
+  // Retired: the per-task "current stage" column was overwritten as
+  // workflow.Run advanced and carried no history. step_executions is the
+  // durable per-step record now (docs/prds/execution-tree-state-machine.md);
+  // ListSteps is its read.
+  string stage = 10 [deprecated = true];
+  string branch = 11;
+  string plan = 12;
+  string notes = 13;
+  int64 pr_number = 14;
+  int64 tokens_used = 15;
+  int64 iterations = 16;
+  int64 attempt = 17;
+  string park_reason = 18;
+  int64 retry_count = 19;
+  int64 watch_comment_id = 20;
+  string source = 21;
+  string identity = 22;
+  string binding_id = 23;
+  int64 binding_version = 24;
+  google.protobuf.Timestamp created_at = 25;
+  google.protobuf.Timestamp updated_at = 26;
+  // review_payload is the JSON-encoded review unit the remediate workflow's
+  // current run must address (docs/prds/pr-review-remediation.md decision 4).
+  string review_payload = 27;
+  // The workflow pin: the exact definition version this run started with.
+  // It has to cross the wire for the daemon's digest guard to hold, because
+  // a retry reads the task back over this contract before deciding whether
+  // to reuse the pinned YAML (docs/prds/runtime-control-plane.md:95).
+  int64 workflow_definition_version = 28;
+  string workflow_definition_digest = 29;
+  string workflow_definition_yaml = 30;
+  // review_cursor is the poll backstop's high-water mark over forge review
+  // IDs for this task. It is separate from watch_comment_id (the review-
+  // comment cursor) because the two forge sequences are independent; one
+  // combined cursor would silently skip reviews once a larger comment ID
+  // landed (docs/prds/pr-review-remediation.md decision 2).
+  int64 review_cursor = 31;
+  // park_class is the producer-recorded answer to "what kind of
+  // intervention does this park need?" (taskstate.ParkClass:
+  // needs_decision, transient, terminal). Store-side normalization makes
+  // empty and unknown values needs_decision, so the class is advisory on
+  // the wire and authoritative only as recorded at the park site.
+  string park_class = 32;
+  // remediation_rounds counts review-triggered remediation rounds
+  // separately from retry_count, so an operator's manual retries no
+  // longer draw down the review-remediation budget (and vice versa).
+  int32 remediation_rounds = 33;
+  // inputs_json is the JSON object of workflow inputs a binding dispatch
+  // resolved (task.EncodeInputs); empty for a task no binding started.
+  string inputs_json = 34;
+  // org is the org the task belongs to, derived store-side from the task's
+  // identity when the row is written; a task of a single-operator install
+  // belongs to the default org (docs/prds/orgs-and-access.md).
+  string org = 35;
+  // The workflow.call linkage (docs/prds/workflow-calls.md): the task whose
+  // workflow.call step started this one (0 on a root run) and how many
+  // call hops this row is from that root. Columns default, so an older
+  // writer reads as a depth-0 root run.
+  int64 call_parent_task_id = 36;
+  int32 call_depth = 37;
+  // outputs_json is the JSON object of declared-output values this run wrote
+  // (task.EncodeOutputs), empty for a run that wrote none. The container's
+  // Update sends the whole row, so a column the message cannot carry is a
+  // column that write drops (docs/prds/workflow-call-outputs.md, "Storage and
+  // wire").
+  string outputs_json = 38;
+  // review_gate is the operator-approval gate's whole conversation with the
+  // operator (docs/prds/pr-review-operator-response.md): the offer the gate
+  // wrote before waiting, and the answer the response path filled in. It is
+  // opaque here -- internal/domain/workflow/prreview owns the encoding -- but
+  // it must cross so the dashboard can render the offer and the resumed run
+  // can read the answer.
+  string review_gate = 39;
+  // rereview_rounds counts granted operator re-reviews, capped by
+  // prreview.MaxRereviewRounds in the guarded response write. It is separate
+  // from retry_count and remediation_rounds for the same reason those are
+  // separate from each other.
+  int64 rereview_rounds = 40;
+  // retry_mode is the operator's worktree choice for the next dispatch
+  // (taskstate.RetryMode: refresh_onto_base, continue_pushed_work). The retry
+  // action writes it and the daemon's prepareWorkspace reads it, so it must
+  // cross the wire for a retry to land on the source the operator chose. The
+  // empty string reads as refresh_onto_base.
+  string retry_mode = 41;
+  // resume_from is the stage the next attempt starts at; empty runs every
+  // stage. resume_results are the step results (JSON) it starts with.
+  string resume_from = 42;
+  bytes resume_results = 43;
+  // origin names the conversation that created the task; empty for none.
+  string origin = 44;
+  // workspace is the workspace of its org the task belongs to; read-only
+  // here.
+  string workspace = 45;
+  // binding_signature and binding_addr are the signature result and address
+  // of the captured event that started a binding task.
+  string binding_signature = 46;
+  string binding_addr = 47;
+  // park_blocker names what a parked task is missing (taskstate.Blocker),
+  // recorded at the park site; empty when the park has no known fix.
+  string park_blocker = 48;
+  reserved 49;
+  reserved "plan_view";
+  // plan_document is the structured plan (JSON) plan was rendered from.
+  string plan_document = 50;
+  // handoff_from_task_id is the run that handed off to this one; 0 when none.
+  int64 handoff_from_task_id = 51;
+  // handoff_to_task_id is the run this one handed off to; 0 when none.
+  int64 handoff_to_task_id = 52;
+  // resume_history is the conversation (JSON) of a stage that stopped on its
+  // step budget, which the continuation starts from.
+  bytes resume_history = 53;
+}
+// Event mirrors internal/events.Event. Data is carried as a JSON object
+// string (matching the store's own on-disk representation) rather than
+// google.protobuf.Struct, to stay a direct mirror of the existing column.
+message Event {
+  int64 id = 1;
+  google.protobuf.Timestamp at = 2;
+  string kind = 3;
+  int64 task_id = 4;
+  string repo = 5;
+  int64 issue = 6;
+  string workflow = 7;
+  string stage = 8;
+  // attempt is the run this event belongs to. Zero means UNATTRIBUTED, not a
+  // first attempt: rows written before the field existed, and the deliberately
+  // task-agnostic producers, all carry zero. A reader must report those as
+  // unattributable rather than presenting them as one run.
+  int64 attempt = 11;
+  string detail = 9;
+  string data_json = 10;
+  // Attribution. actor_id is the identity that performed the action and
+  // actor_kind its kind, so a reader can tell an agent's action from a person's
+  // without resolving the identity. principal_id is the identity whose authority
+  // the action used, which is a different fact when an agent acts under a
+  // person's standing approval; empty means unattributed. All three must cross
+  // this boundary: a record whose attribution survives only in `detail` is not
+  // queryable, which is the attribution this design exists to replace.
+  string actor_id = 12;
+  string actor_kind = 13;
+  string principal_id = 14;
+}

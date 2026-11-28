@@ -1,0 +1,60 @@
+/archied
+/archie-agent
+/bin/
+/dist/
+.task/
+*.db
+.references/
+.env
+task.json
+
+config.production.toml
+.gotmp/
+
+# Scratch
+/tmp/
+.crew/
+.claude/
+.codex/
+.pi-subagents/
+.pi/
+.playwright-mcp/
+# Working screenshots from UI sessions.
+*.png
+
+# Frontend
+
+# air live-reload
+/.air/
+/tmp/
+
+.dolt/
+*.gate.lock*
+.mcp.json
+
+# gh CLI state (~/.local/state/gh) mistakenly created inside the tree
+.local/
+__pycache__/
+*.pyc
+
+# Locally-trusted development certificates (mkcert and friends). The private
+# key is generated per machine and must never be committed.
+*.pem
+*.key
+
+# Local symlink to the archipelago marketplace repo
+/archipelago
+.agents-run/
+/.pnpm-store/
+deployments/archie/.build/
+.codebase-memory/
+
+# Vale synced packages, dictionaries, and grammars (recreated by `vale sync`).
+# Local house rules (.vale/styles/Archie/) and vocabulary stay tracked.
+/.vale/styles/*
+!/.vale/styles/Archie/
+!/.vale/styles/config/
+/.vale/styles/config/*
+!/.vale/styles/config/vocabularies/
+/.vale/styles/config/vocabularies/*
+!/.vale/styles/config/vocabularies/Archie/

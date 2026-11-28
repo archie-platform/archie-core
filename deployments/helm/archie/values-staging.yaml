@@ -1,0 +1,55 @@
+# Staging stage overlay: mirrors production hardening and ingress isolation with its own DB and keys.
+
+image:
+  # Pin digest before promoting from dev to staging.
+  digest: ""
+
+config:
+  catalogue:
+    disableAutoUpdate: true
+  extensions:
+    requireRemote: true
+
+persistence:
+  size: "5Gi"
+
+resources:
+  requests:
+    cpu: "250m"
+    memory: "256Mi"
+  limits:
+    cpu: "1000m"
+    memory: "1Gi"
+
+ingress:
+  perimeter:
+    enabled: true
+    className: "external-nginx"
+    hosts:
+      - host: hooks.staging.archie.example.com
+        paths:
+          - /hooks
+          - /webhooks
+    tls:
+      - secretName: archie-staging-perimeter-tls
+        hosts:
+          - hooks.staging.archie.example.com
+  internal:
+    enabled: true
+    className: "internal-nginx"
+    hosts:
+      - host: archie.staging.internal.example.com
+    tls:
+      - secretName: archie-staging-internal-tls
+        hosts:
+          - archie.staging.internal.example.com
+
+networkPolicy:
+  enabled: true
+
+metrics:
+  serviceMonitor:
+    enabled: true
+
+podDisruptionBudget:
+  enabled: false

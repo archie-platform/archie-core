@@ -1,0 +1,89 @@
+# ==============================================================================
+# Single-Forge GitHub Deployment Example
+#
+# Manages multiple GitHub repositories using a single bot account and token.
+# One [forge] block applies to ALL [[repos]] entries below.
+# ==============================================================================
+
+work_dir = "~/.local/share/archie/work"
+state_dir = "~/.local/share/archie"   # NATS store, task logs
+# The State Store's PostgreSQL connection (PostgreSQL 18, required).
+# `docker compose up -d postgres` provides the local default; point it at
+# your own Postgres 18 server otherwise. The services serve as archie_runtime
+# and migrations run as archie_migrator; create both once with
+# `archie-state-store provision -h` (deployments/README.md).
+database_url = "postgres://archie_runtime:archie@127.0.0.1:5432/archie?sslmode=disable"
+migration_database_url = "postgres://archie_migrator:archie@127.0.0.1:5432/archie?sslmode=disable"
+poll_interval = "60s"
+label = "archie"
+bot_user = "archie-bot"
+bot_email = "archie-bot@users.noreply.github.com"
+
+# The Gateway Service owns conversational state and serves ChatContract over
+# gRPC. Run archie-gateway alongside archied and archie-ui (the dashboard
+# process dials it too) with this address.
+[services.gateway]
+target = "127.0.0.1:8585"
+
+# The State Store gRPC service owns the PostgreSQL task data. archied and
+# archie-gateway dial it here and never open those tables themselves.
+# This deployment runs the agent in containers, so the target is the Docker
+# bridge gateway (172.17.0.1) the container can reach. A non-loopback address
+# needs [tls]; see config.example.toml.
+[services.state]
+target = "172.17.0.1:9090"
+
+[forge]
+type = "github"
+host = "https://github.com"
+token = { engine = "env", key = "ARCHIE_GITHUB_TOKEN" }
+
+[dispatch]
+trigger = "assignee"      # "assignee", "label", or "either"
+ack_reaction = "eyes"    # Emoji reaction on issue pickup
+
+[models]
+triage  = "openai/gpt-6-luna"
+planner = "openai/gpt-6-luna"
+builder = "openai/gpt-6-luna"
+
+[providers.openai]
+class = "openai"
+api_key_env = "OPENAI_API_KEY"
+
+[nats]
+mode = "embedded"
+
+[containers]
+# Pinned to a verified digest -- archie-agent has no published semver tag
+# yet (a release publishes :latest and :sha-<commit>). See
+# deployments/systemd-user-service.md#6-pinning-the-archie-agent-image.
+image = "git.catlow.cloud/sam/archie-agent@sha256:<digest>"
+pull_policy = "missing"
+
+[budgets]
+max_steps = 60
+wall_clock = "30m"
+
+# List of repositories managed by this single GitHub forge configuration:
+[[repos]]
+owner = "my-org"
+name = "frontend-app"
+base = "main"
+ecosystem = "node"
+
+[[repos]]
+owner = "my-org"
+name = "backend-service"
+base = "main"
+ecosystem = "go"
+gate = [
+  ["go", "vet", "./..."],
+  ["go", "test", "./...", "-count=1"]
+]
+
+[[repos]]
+owner = "my-org"
+name = "shared-library"
+base = "main"
+ecosystem = "go"

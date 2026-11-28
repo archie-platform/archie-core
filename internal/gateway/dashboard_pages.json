@@ -1,0 +1,207 @@
+[
+  {
+    "path": "/",
+    "label": "Dashboard",
+    "description": "Health, what waits on a person, and recent runs."
+  },
+  {
+    "path": "/account",
+    "label": "Your account",
+    "description": "Password, recovery code, passkeys and personal API tokens."
+  },
+  {
+    "path": "/account/appearance",
+    "label": "Appearance",
+    "description": "Theme, density and motion."
+  },
+  {
+    "path": "/controls",
+    "label": "Controls",
+    "description": "Hard rules, change-request rules, guards and action types."
+  },
+  {
+    "path": "/controls/action-types",
+    "label": "Action types",
+    "description": "Approval levels each action type has earned."
+  },
+  {
+    "path": "/controls/guards",
+    "label": "Guards",
+    "description": "Guards that inspect actions before they run."
+  },
+  {
+    "path": "/events",
+    "label": "Events",
+    "description": "Received events, their sources, and the triggers that start workflows."
+  },
+  {
+    "path": "/events/inspector",
+    "label": "Inspector",
+    "description": "Captured webhooks and the event types they match."
+  },
+  {
+    "path": "/events/mappings",
+    "label": "Mappings",
+    "description": "Field mappings that name an event's fields."
+  },
+  {
+    "path": "/events/sources",
+    "label": "Sources",
+    "description": "Webhook and connector sources that deliver events."
+  },
+  {
+    "path": "/events/triggers",
+    "label": "Triggers",
+    "description": "Triggers that start workflows from events and schedules."
+  },
+  {
+    "path": "/memory",
+    "label": "Personal memory",
+    "description": "What Archie remembers for you, and the notes shared with the organisation."
+  },
+  {
+    "path": "/org",
+    "label": "Organisation",
+    "description": "Members, identities, connections, models and automation."
+  },
+  {
+    "path": "/org/alerts",
+    "label": "Alert webhook",
+    "description": "Webhook sources that receive alerts."
+  },
+  {
+    "path": "/org/approvals",
+    "label": "Approvals",
+    "description": "Default owner, escalation path, approval deadline and the approvals that earn an autonomy proposal."
+  },
+  {
+    "path": "/org/audit",
+    "label": "Audit log",
+    "description": "Append-only record of identity, access, workflow and governance events."
+  },
+  {
+    "path": "/org/connections",
+    "label": "Connections",
+    "description": "Extensions and the credentials they use."
+  },
+  {
+    "path": "/org/credential-bindings",
+    "label": "Credential bindings",
+    "description": "Credentials the organisation's extensions use."
+  },
+  {
+    "path": "/org/decisions",
+    "label": "Access decisions",
+    "description": "Access requests the policy chain allowed or refused, newest first."
+  },
+  {
+    "path": "/org/instructions",
+    "label": "Instructions",
+    "description": "Standing instructions given to every agent in the organisation."
+  },
+  {
+    "path": "/org/members",
+    "label": "Members",
+    "description": "People in the organisation and their roles."
+  },
+  {
+    "path": "/org/models",
+    "label": "Models",
+    "description": "The organisation's agent models and aliases."
+  },
+  {
+    "path": "/org/playbooks",
+    "label": "Playbooks",
+    "description": "Workflows and the events that start them."
+  },
+  {
+    "path": "/org/policies",
+    "label": "Policies",
+    "description": "Access rules for the organisation."
+  },
+  {
+    "path": "/org/schedules",
+    "label": "Schedules",
+    "description": "Time triggers that start workflows."
+  },
+  {
+    "path": "/org/workspaces",
+    "label": "Workspaces",
+    "description": "Groups of organisation work and resources."
+  },
+  {
+    "path": "/proposals",
+    "label": "Proposals",
+    "description": "Changes Archie proposes, with their evidence and the actions they take."
+  },
+  {
+    "path": "/runs",
+    "label": "Runs",
+    "description": "Workflow runs, their decision trails and waiting approvals."
+  },
+  {
+    "path": "/settings",
+    "label": "Instance",
+    "description": "Every instance-wide setting: models, prompts, connections, runtime and status."
+  },
+  {
+    "path": "/settings/authentication",
+    "label": "Authentication",
+    "description": "Instance URL, single sign-on providers and session lifetimes."
+  },
+  {
+    "path": "/settings/bundles",
+    "label": "Promotion bundles",
+    "description": "Export, diff and apply immutable environment bundles."
+  },
+  {
+    "path": "/settings/credentials",
+    "label": "Credentials",
+    "description": "Sealed credentials extensions and models use."
+  },
+  {
+    "path": "/settings/extensions",
+    "label": "Extensions",
+    "description": "Installed extensions, grants and the marketplace."
+  },
+  {
+    "path": "/settings/extensions/marketplace",
+    "label": "Extension marketplace",
+    "description": "Available extensions from the configured catalogue."
+  },
+  {
+    "path": "/settings/extensions/packages",
+    "label": "Extension packages",
+    "description": "Accepted extension packages by kind."
+  },
+  {
+    "path": "/settings/memory",
+    "label": "Shared memory",
+    "description": "Notes shared with everyone, the proposals waiting for review, and their published versions."
+  },
+  {
+    "path": "/settings/models",
+    "label": "Models",
+    "description": "Model aliases, their providers and the organisation's policy."
+  },
+  {
+    "path": "/settings/organisations",
+    "label": "Organisations",
+    "description": "The organisations on this instance, and which one is active."
+  },
+  {
+    "path": "/settings/secret-engines",
+    "label": "Secret engines",
+    "description": "Where secrets are read from: engines, their keys and health."
+  },
+  {
+    "path": "/settings/status",
+    "label": "Status",
+    "description": "Module, connector and runner health, and the running version."
+  },
+  {
+    "path": "/workflows",
+    "label": "Workflows",
+    "description": "Workflows and run history."
+  }
+]

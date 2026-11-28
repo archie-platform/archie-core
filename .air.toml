@@ -1,0 +1,24 @@
+# Live reload for the single archie binary during development. The dashboard
+# lives in archie-frontend and runs its own Vite server against this one.
+root = "."
+tmp_dir = ".air"
+
+[build]
+  cmd = "go build -o ./.air/archie ./cmd/archie"
+  # `bin` is deprecated in air; entrypoint is the current key.
+  entrypoint = "./.air/archie"
+  include_ext = ["go", "toml", "sql", "yaml", "cedar", "tmpl", "md"]
+  exclude_dir = ["bin", "docs", ".git", ".task", ".air", "tmp"]
+  exclude_regex = ["_test\\.go"]
+  stop_on_error = true
+  delay = 400
+
+[log]
+  time = true
+  # Only air's own build/restart lines. Without this it prints a "watching X"
+  # line per directory on every start, which buries Vite's output when both
+  # run in one terminal under `task dev`.
+  main_only = true
+
+[misc]
+  clean_on_exit = true

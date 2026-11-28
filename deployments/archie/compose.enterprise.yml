@@ -1,0 +1,80 @@
+# Hardened enterprise overlay for deployments/archie/compose.yml.
+# Usage: docker compose -f compose.yml -f compose.enterprise.yml up -d
+#
+# Ensure ./config.toml omits database.owner_url and ./secrets/* holds:
+#   - db_runtime_url (DML-only archie_app connection string)
+#   - db_owner_url (DDL archie_owner connection string, mounted only in archie-migrate)
+#   - age_identity (AGE-SECRET-KEY-1...)
+#   - admin_token_sha256 (hex SHA-256)
+
+services:
+  archie-migrate:
+    image: ${ARCHIE_IMAGE:-gcr.io/distroless/static-debian12:nonroot}
+    restart: "no"
+    user: "65532:65532"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["/archie/archie"]
+    command: ["-config", "", "migrate"]
+    environment:
+      HOME: /tmp
+      SSL_CERT_FILE: /etc/ssl/certs/enterprise-ca.crt
+      ARCHIE_DATABASE_URL_FILE: /run/secrets/db_runtime_url
+      ARCHIE_DATABASE_OWNER_URL_FILE: /run/secrets/db_owner_url
+    secrets:
+      - db_runtime_url
+      - db_owner_url
+    volumes:
+      - ./bin/archie:/archie/archie:ro
+      - ${ARCHIE_CA_BUNDLE:-./certs/enterprise-ca.crt}:/etc/ssl/certs/enterprise-ca.crt:ro
+    networks: [internal]
+    depends_on:
+      archie-db:
+        condition: service_healthy
+
+  archie:
+    image: ${ARCHIE_IMAGE:-gcr.io/distroless/static-debian12:nonroot}
+    user: "65532:65532"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./seccomp.json
+    environment:
+      HOME: /tmp
+      SSL_CERT_FILE: /etc/ssl/certs/enterprise-ca.crt
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,archie-db}
+      ARCHIE_DATABASE_URL_FILE: /run/secrets/db_runtime_url
+      ARCHIE_AGE_IDENTITY_FILE: /run/secrets/age_identity
+      ARCHIE_ADMIN_TOKEN_SHA256_FILE: /run/secrets/admin_token_sha256
+    secrets:
+      - db_runtime_url
+      - age_identity
+      - admin_token_sha256
+    volumes:
+      - ${ARCHIE_CA_BUNDLE:-./certs/enterprise-ca.crt}:/etc/ssl/certs/enterprise-ca.crt:ro
+    depends_on:
+      archie-db:
+        condition: service_healthy
+      archie-migrate:
+        condition: service_completed_successfully
+
+secrets:
+  db_runtime_url:
+    file: ./secrets/db_runtime_url
+  db_owner_url:
+    file: ./secrets/db_owner_url
+  age_identity:
+    file: ./secrets/age_identity
+  admin_token_sha256:
+    file: ./secrets/admin_token_sha256

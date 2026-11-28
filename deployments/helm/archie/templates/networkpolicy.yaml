@@ -1,0 +1,189 @@
+{{- if .Values.networkPolicy.enabled -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "archie.fullname" . }}-default-deny
+  labels:
+    {{- include "archie.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "archie.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "archie.fullname" . }}-allow
+  labels:
+    {{- include "archie.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "archie.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    {{- if .Values.ingress.perimeter.enabled }}
+    - ports:
+        - protocol: TCP
+          port: 8080
+      {{- if or .Values.networkPolicy.ingress.perimeter.namespaceSelector .Values.networkPolicy.ingress.perimeter.podSelector }}
+      from:
+        - {{- if .Values.networkPolicy.ingress.perimeter.namespaceSelector }}
+          namespaceSelector:
+            {{- toYaml .Values.networkPolicy.ingress.perimeter.namespaceSelector | nindent 12 }}
+          {{- end }}
+          {{- if .Values.networkPolicy.ingress.perimeter.podSelector }}
+          podSelector:
+            {{- toYaml .Values.networkPolicy.ingress.perimeter.podSelector | nindent 12 }}
+          {{- end }}
+      {{- end }}
+    {{- end }}
+    {{- if .Values.ingress.internal.enabled }}
+    - ports:
+        - protocol: TCP
+          port: 8080
+      {{- if or .Values.networkPolicy.ingress.internal.namespaceSelector .Values.networkPolicy.ingress.internal.podSelector }}
+      from:
+        - {{- if .Values.networkPolicy.ingress.internal.namespaceSelector }}
+          namespaceSelector:
+            {{- toYaml .Values.networkPolicy.ingress.internal.namespaceSelector | nindent 12 }}
+          {{- end }}
+          {{- if .Values.networkPolicy.ingress.internal.podSelector }}
+          podSelector:
+            {{- toYaml .Values.networkPolicy.ingress.internal.podSelector | nindent 12 }}
+          {{- end }}
+      {{- end }}
+    {{- end }}
+    {{- if .Values.metrics.serviceMonitor.enabled }}
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.metrics.port }}
+      {{- if or .Values.networkPolicy.ingress.metrics.namespaceSelector .Values.networkPolicy.ingress.metrics.podSelector }}
+      from:
+        - {{- if .Values.networkPolicy.ingress.metrics.namespaceSelector }}
+          namespaceSelector:
+            {{- toYaml .Values.networkPolicy.ingress.metrics.namespaceSelector | nindent 12 }}
+          {{- end }}
+          {{- if .Values.networkPolicy.ingress.metrics.podSelector }}
+          podSelector:
+            {{- toYaml .Values.networkPolicy.ingress.metrics.podSelector | nindent 12 }}
+          {{- end }}
+      {{- end }}
+    {{- end }}
+  egress:
+    # DNS resolution
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+      {{- if or .Values.networkPolicy.egress.dns.namespaceSelector .Values.networkPolicy.egress.dns.podSelector }}
+      to:
+        - {{- if .Values.networkPolicy.egress.dns.namespaceSelector }}
+          namespaceSelector:
+            {{- toYaml .Values.networkPolicy.egress.dns.namespaceSelector | nindent 12 }}
+          {{- end }}
+          {{- if .Values.networkPolicy.egress.dns.podSelector }}
+          podSelector:
+            {{- toYaml .Values.networkPolicy.egress.dns.podSelector | nindent 12 }}
+          {{- end }}
+      {{- end }}
+    # PostgreSQL / PgBouncer session pool
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.networkPolicy.egress.postgres.port }}
+      {{- if or .Values.networkPolicy.egress.postgres.cidrs .Values.networkPolicy.egress.postgres.namespaceSelector .Values.networkPolicy.egress.postgres.podSelector }}
+      to:
+        {{- range .Values.networkPolicy.egress.postgres.cidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+        {{- if or .Values.networkPolicy.egress.postgres.namespaceSelector .Values.networkPolicy.egress.postgres.podSelector }}
+        - {{- if .Values.networkPolicy.egress.postgres.namespaceSelector }}
+          namespaceSelector:
+            {{- toYaml .Values.networkPolicy.egress.postgres.namespaceSelector | nindent 12 }}
+          {{- end }}
+          {{- if .Values.networkPolicy.egress.postgres.podSelector }}
+          podSelector:
+            {{- toYaml .Values.networkPolicy.egress.postgres.podSelector | nindent 12 }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
+    # OIDC Identity Provider
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.networkPolicy.egress.oidc.port }}
+      {{- if .Values.networkPolicy.egress.oidc.cidrs }}
+      to:
+        {{- range .Values.networkPolicy.egress.oidc.cidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      {{- end }}
+    {{- if or .Values.proxy.httpsProxy .Values.proxy.httpProxy .Values.networkPolicy.egress.proxy.cidrs }}
+    # Corporate egress proxy
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.networkPolicy.egress.proxy.port }}
+      {{- if .Values.networkPolicy.egress.proxy.cidrs }}
+      to:
+        {{- range .Values.networkPolicy.egress.proxy.cidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+    {{- if or .Values.config.extensions.remote .Values.networkPolicy.egress.extensions.cidrs .Values.networkPolicy.egress.extensions.namespaceSelector .Values.networkPolicy.egress.extensions.podSelector }}
+    # Remote gRPC+mTLS extension endpoints
+    - ports:
+        {{- range .Values.networkPolicy.egress.extensions.ports }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+      {{- if or .Values.networkPolicy.egress.extensions.cidrs .Values.networkPolicy.egress.extensions.namespaceSelector .Values.networkPolicy.egress.extensions.podSelector }}
+      to:
+        {{- range .Values.networkPolicy.egress.extensions.cidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+        {{- if or .Values.networkPolicy.egress.extensions.namespaceSelector .Values.networkPolicy.egress.extensions.podSelector }}
+        - {{- if .Values.networkPolicy.egress.extensions.namespaceSelector }}
+          namespaceSelector:
+            {{- toYaml .Values.networkPolicy.egress.extensions.namespaceSelector | nindent 12 }}
+          {{- end }}
+          {{- if .Values.networkPolicy.egress.extensions.podSelector }}
+          podSelector:
+            {{- toYaml .Values.networkPolicy.egress.extensions.podSelector | nindent 12 }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+    {{- if or .Values.telemetry.otlpEndpoint .Values.networkPolicy.egress.otlp.cidrs .Values.networkPolicy.egress.otlp.namespaceSelector .Values.networkPolicy.egress.otlp.podSelector }}
+    # OpenTelemetry collector
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.networkPolicy.egress.otlp.port }}
+      {{- if or .Values.networkPolicy.egress.otlp.cidrs .Values.networkPolicy.egress.otlp.namespaceSelector .Values.networkPolicy.egress.otlp.podSelector }}
+      to:
+        {{- range .Values.networkPolicy.egress.otlp.cidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+        {{- if or .Values.networkPolicy.egress.otlp.namespaceSelector .Values.networkPolicy.egress.otlp.podSelector }}
+        - {{- if .Values.networkPolicy.egress.otlp.namespaceSelector }}
+          namespaceSelector:
+            {{- toYaml .Values.networkPolicy.egress.otlp.namespaceSelector | nindent 12 }}
+          {{- end }}
+          {{- if .Values.networkPolicy.egress.otlp.podSelector }}
+          podSelector:
+            {{- toYaml .Values.networkPolicy.egress.otlp.podSelector | nindent 12 }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+{{- end }}

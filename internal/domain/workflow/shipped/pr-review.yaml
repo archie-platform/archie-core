@@ -1,0 +1,11 @@
+id: pr-review
+identity: 6f129e29-0e26-5246-99bd-74cb4496203b
+inputs:
+  pr_number:
+    type: number
+    required: true
+  depth:
+    type: string
+    required: false
+steps:
+  - type: review.pr

@@ -1,0 +1,32 @@
+# OpenShift restricted-v2 SCC overlay: let OpenShift allocate namespace UIDs
+# and GID 0 rather than pinning UID/GID 65532.
+# Example:
+#   helm upgrade --install archie deployments/helm/archie \
+#     -f deployments/helm/archie/values-prod.yaml \
+#     -f deployments/helm/archie/values-openshift.yaml
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: null
+  runAsGroup: null
+  fsGroup: null
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: null
+  capabilities:
+    drop:
+      - ALL
+
+frontend:
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: null
+    runAsGroup: null
+    seccompProfile:
+      type: RuntimeDefault

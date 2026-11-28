@@ -1,0 +1,7 @@
+extends: existence
+message: "No em dashes. Use a comma, brackets, a colon, or a second sentence."
+level: error
+nonword: true
+scope: raw
+tokens:
+  - '\u2014'

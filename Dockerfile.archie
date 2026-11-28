@@ -1,0 +1,28 @@
+# Production single-binary image for cmd/archie.
+# Build: docker build -f Dockerfile.archie --build-arg VERSION=v1.0.0 -t archie:v1.0.0 .
+
+# ── builder ──
+FROM golang:1.27-trixie AS builder
+ARG VERSION=dev
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY . .
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath \
+    -ldflags "-s -w -X github.com/samcharles93/archie-core/internal/buildinfo.Version=${VERSION}" \
+    -o /usr/local/bin/archie ./cmd/archie
+
+# ── runtime ──
+FROM gcr.io/distroless/static-debian12:nonroot
+ARG VERSION=dev
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="archie" \
+      org.opencontainers.image.description="Event-driven agentic automation" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"
+
+COPY --from=builder /usr/local/bin/archie /archie
+EXPOSE 8080
+ENTRYPOINT ["/archie"]

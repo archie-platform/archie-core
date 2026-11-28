@@ -1,0 +1,28 @@
+# Keep the build context to source + go.mod/go.sum. Everything here either
+# bloats the context or invalidates the COPY layer on every unrelated change.
+.git
+.task
+.claude
+.codex
+.crew
+.agents
+.references
+bin/
+dist/
+docs/
+tmp/
+.playwright-mcp/
+# A trailing-slash pattern matches only the context root, so this is written to
+# match a node_modules at any depth; the agent image compiles Go, which needs
+# none of it.
+**/node_modules/
+
+# Stray host-built binaries committed at the repo root.
+/archied
+/archie-agent
+
+# Local config and secrets — never needed at build time.
+*.env
+.env*
+config.toml
+!config.example.toml

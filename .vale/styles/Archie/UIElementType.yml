@@ -1,0 +1,22 @@
+# Microsoft Writing Style Guide: "Don't include the type of UI element, such as
+# button or checkbox, unless including it adds needed clarity."
+extends: existence
+message: "Omit the UI element type after a bold label ('%s') unless it adds clarity."
+link: https://learn.microsoft.com/en-us/style-guide/procedures-instructions/describing-interactions-with-ui
+level: warning
+scope: raw
+nonword: true
+tokens:
+  - '\*\*[^*\n]{1,40}\*\*\s+(?:button|checkbox|check box|dropdown|drop-down|field|icon|link|menu|option|switch|tab|toggle)\b'
+
+tests:
+  - name: flags bold label followed by UI element type
+    input: |
+      Select the **Save** button and leave the **Shared secret** field blank.
+    want: |
+      1:12:Archie.UIElementType:Omit the UI element type after a bold label ('**Save** button') unless it adds clarity.
+      1:42:Archie.UIElementType:Omit the UI element type after a bold label ('**Shared secret** field') unless it adds clarity.
+  - name: allows bold UI label without element type
+    input: |
+      Select **Save** and leave **Shared secret** blank.
+    want: ""

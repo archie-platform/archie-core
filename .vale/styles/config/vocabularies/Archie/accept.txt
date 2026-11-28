@@ -1,0 +1,32 @@
+# Case-insensitive common terms (matched in any capitalisation)
+(?i)approvers?
+(?i)archipelago
+(?i)canonicalis(?:e[ds]?|ing)
+(?i)carina
+(?i)confirmers?
+(?i)fulfilment
+(?i)glassmorphism
+(?i)passkeys?
+(?i)reapprovals?
+(?i)redemptions?
+(?i)retags?
+(?i)undispatched
+(?i)unpushed
+(?i)wordmarks?
+(?i)worktrees?
+
+# Proper nouns, tools, and exact-case technical terms
+archied
+Catlow
+depguard
+gosec
+govulncheck
+hclog
+Huma
+Miessler
+Pdeathsig
+prbench
+Reka
+releaseupdate
+secretengine
+sqlc

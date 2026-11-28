@@ -1,0 +1,30 @@
+# archied — the archie daemon
+# Run via docker compose alongside NATS.
+
+FROM golang:1.27-trixie AS builder
+WORKDIR /src
+COPY go.mod go.sum ./
+# Cache mounts keep modules and compiled packages on the build daemon; without
+# them COPY . . makes every commit a cold compile.
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY . .
+ARG GATEWAY_VERSION=dev
+ARG RUNTIME_VERSION=dev
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build \
+    -ldflags "-X github.com/samcharles93/archie-core/internal/buildinfo.Version=${GATEWAY_VERSION} -X github.com/samcharles93/archie-core/internal/buildinfo.Runtime=${RUNTIME_VERSION} -X github.com/samcharles93/archie-core/internal/installtype.buildType=container" \
+    -o /usr/local/bin/archied ./cmd/archied/
+
+FROM debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates git && \
+    rm -rf /var/lib/apt/lists/*
+COPY --from=builder /usr/local/bin/archied /usr/local/bin/archied
+ARG GATEWAY_VERSION=dev
+ARG RUNTIME_VERSION=dev
+LABEL org.opencontainers.image.version="${GATEWAY_VERSION}"
+LABEL cloud.catlow.archie.runtime-version="${RUNTIME_VERSION}"
+
+
+ENTRYPOINT ["archied"]

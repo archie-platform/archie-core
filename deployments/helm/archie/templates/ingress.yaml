@@ -1,0 +1,82 @@
+{{- if .Values.ingress.perimeter.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "archie.fullname" . }}-perimeter
+  labels:
+    {{- include "archie.labels" . | nindent 4 }}
+    app.kubernetes.io/component: perimeter-ingress
+  {{- with .Values.ingress.perimeter.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .Values.ingress.perimeter.className }}
+  ingressClassName: {{ .Values.ingress.perimeter.className }}
+  {{- end }}
+  {{- with .Values.ingress.perimeter.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range .Values.ingress.perimeter.hosts }}
+    - host: {{ .host | quote }}
+      http:
+        paths:
+          {{- range .paths }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "archie.fullname" $ }}
+                port:
+                  name: http
+          {{- end }}
+    {{- end }}
+{{- end }}
+{{- if .Values.ingress.internal.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "archie.fullname" . }}-internal
+  labels:
+    {{- include "archie.labels" . | nindent 4 }}
+    app.kubernetes.io/component: internal-ingress
+  {{- with .Values.ingress.internal.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .Values.ingress.internal.className }}
+  ingressClassName: {{ .Values.ingress.internal.className }}
+  {{- end }}
+  {{- with .Values.ingress.internal.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range .Values.ingress.internal.hosts }}
+    - host: {{ .host | quote }}
+      http:
+        paths:
+          {{- range $.Values.ingress.internal.backendPaths }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "archie.fullname" $ }}
+                port:
+                  name: http
+          {{- end }}
+          {{- if $.Values.frontend.enabled }}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "archie.frontendFullname" $ }}
+                port:
+                  name: http
+          {{- end }}
+    {{- end }}
+{{- end }}

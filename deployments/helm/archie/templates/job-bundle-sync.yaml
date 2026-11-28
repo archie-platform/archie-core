@@ -1,0 +1,127 @@
+{{- if .Values.bundleSync.enabled -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "archie.fullname" . }}-bundle-sync
+  labels:
+    {{- include "archie.labels" . | nindent 4 }}
+  annotations:
+    {{- if .Values.bundleSync.hooks.helm }}
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": {{ .Values.bundleSync.hookWeight | quote }}
+    "helm.sh/hook-delete-policy": {{ .Values.bundleSync.hookDeletePolicy | quote }}
+    {{- end }}
+    {{- if .Values.bundleSync.hooks.argocd }}
+    "argocd.argoproj.io/hook": PostSync
+    "argocd.argoproj.io/hook-delete-policy": BeforeHookCreation
+    {{- end }}
+spec:
+  backoffLimit: {{ .Values.bundleSync.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.bundleSync.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "archie.labels" . | nindent 8 }}
+        app.kubernetes.io/component: bundle-sync
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: {{ include "archie.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (include "archie.compactYaml" .Values.podSecurityContext) }}
+      securityContext:
+        {{- . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: bundle-sync
+          image: {{ include "archie.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - "-config"
+            - ""
+            - "bundle"
+            - "apply"
+            - "--bundle"
+            - "/etc/archie/bundle/bundle.yaml"
+            {{- if .Values.bundleSync.bindings.enabled }}
+            - "--bindings"
+            - "/etc/archie/bindings/bindings.yaml"
+            {{- end }}
+            {{- if .Values.bundleSync.expectDigest }}
+            - "--expect-digest"
+            - {{ .Values.bundleSync.expectDigest | quote }}
+            {{- end }}
+            {{- if .Values.bundleSync.dryRun }}
+            - "--dry-run"
+            {{- end }}
+          {{- with (include "archie.compactYaml" .Values.securityContext) }}
+          securityContext:
+            {{- . | nindent 12 }}
+          {{- end }}
+          env:
+            - name: HOME
+              value: "/tmp"
+            # Uses only the DML runtime role (archie_app), never owner_url.
+            - name: ARCHIE_DATABASE_URL_FILE
+              value: /run/secrets/archie/{{ .Values.secrets.keys.databaseUrl }}
+            {{- if .Values.caBundle.enabled }}
+            - name: SSL_CERT_FILE
+              value: {{ .Values.caBundle.mountPath | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.bundleSync.resources | nindent 12 }}
+          volumeMounts:
+            - name: bundle
+              mountPath: /etc/archie/bundle/bundle.yaml
+              subPath: {{ .Values.bundleSync.bundleKey }}
+              readOnly: true
+            {{- if .Values.bundleSync.bindings.enabled }}
+            - name: bindings
+              mountPath: /etc/archie/bindings/bindings.yaml
+              subPath: {{ .Values.bundleSync.bindings.key }}
+              readOnly: true
+            {{- end }}
+            - name: runtime-secrets
+              mountPath: /run/secrets/archie
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.caBundle.enabled }}
+            - name: ca-bundle
+              mountPath: {{ .Values.caBundle.mountPath }}
+              subPath: {{ .Values.caBundle.key }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: bundle
+          configMap:
+            name: {{ default (printf "%s-bundle" (include "archie.fullname" .)) .Values.bundleSync.existingConfigMap }}
+        {{- if .Values.bundleSync.bindings.enabled }}
+        - name: bindings
+          configMap:
+            name: {{ default (default (printf "%s-bundle" (include "archie.fullname" .)) .Values.bundleSync.existingConfigMap) .Values.bundleSync.bindings.existingConfigMap }}
+        {{- end }}
+        - name: runtime-secrets
+          secret:
+            secretName: {{ .Values.secrets.existingSecret }}
+            defaultMode: 0400
+            items:
+              - key: {{ .Values.secrets.keys.databaseUrl }}
+                path: {{ .Values.secrets.keys.databaseUrl }}
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.caBundle.enabled }}
+        - name: ca-bundle
+          {{- if .Values.caBundle.existingSecret }}
+          secret:
+            secretName: {{ .Values.caBundle.existingSecret }}
+            defaultMode: 0444
+          {{- else }}
+          configMap:
+            name: {{ .Values.caBundle.existingConfigMap }}
+          {{- end }}
+        {{- end }}
+{{- end }}

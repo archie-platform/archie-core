@@ -1,0 +1,10 @@
+Review this conversation excerpt. List any durable facts, preferences or corrections about the user or their work that are worth remembering for future conversations. Do not include the flow of the conversation, anything already obvious from context, or one-off task details. Never record passwords, tokens, keys, recovery codes or other secrets, even when they appear in the excerpt.
+{{- with .Known}}
+
+These are already remembered. Do not list them again or restate them in other words. List only facts that are new, or that correct one of these:
+{{- range .}}
+- {{.}}
+{{- end}}
+{{- end}}
+
+Respond with ONLY a JSON array of short strings, one per fact. Respond with [] if nothing in this excerpt is worth keeping. No other text.

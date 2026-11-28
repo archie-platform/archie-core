@@ -1,0 +1,208 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "archie.fullname" . }}
+  labels:
+    {{- include "archie.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "archie.fullname" . }}
+  # Active-Passive HA in Enterprise v1 requires a single active replica.
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "archie.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "archie.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "archie.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (include "archie.compactYaml" .Values.podSecurityContext) }}
+      securityContext:
+        {{- . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: archie
+          image: {{ include "archie.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - "-config"
+            - "/etc/archie/config.toml"
+          {{- with (include "archie.compactYaml" .Values.securityContext) }}
+          securityContext:
+            {{- . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: {{ .Values.metrics.port }}
+              protocol: TCP
+          env:
+            - name: HOME
+              value: "/tmp"
+            - name: ARCHIE_DATABASE_URL_FILE
+              value: /run/secrets/archie/{{ .Values.secrets.keys.databaseUrl }}
+            - name: ARCHIE_AGE_IDENTITY_FILE
+              value: /run/secrets/archie/{{ .Values.secrets.keys.ageIdentity }}
+            - name: ARCHIE_ADMIN_TOKEN_SHA256_FILE
+              value: /run/secrets/archie/{{ .Values.secrets.keys.adminTokenSha256 }}
+            {{- if .Values.caBundle.enabled }}
+            - name: SSL_CERT_FILE
+              value: {{ .Values.caBundle.mountPath | quote }}
+            {{- end }}
+            {{- if .Values.proxy.httpsProxy }}
+            - name: HTTPS_PROXY
+              value: {{ .Values.proxy.httpsProxy | quote }}
+            {{- end }}
+            {{- if .Values.proxy.httpProxy }}
+            - name: HTTP_PROXY
+              value: {{ .Values.proxy.httpProxy | quote }}
+            {{- end }}
+            {{- if or .Values.proxy.httpsProxy .Values.proxy.httpProxy }}
+            - name: NO_PROXY
+              value: {{ .Values.proxy.noProxy | quote }}
+            {{- end }}
+            {{- if .Values.telemetry.otlpEndpoint }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.telemetry.otlpEndpoint | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /startupz
+              port: http
+            initialDelaySeconds: {{ .Values.probes.startup.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/archie/config.toml
+              subPath: config.toml
+              readOnly: true
+            - name: runtime-secrets
+              mountPath: /run/secrets/archie
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: state
+              mountPath: {{ .Values.config.stateDir }}
+            {{- if .Values.caBundle.enabled }}
+            - name: ca-bundle
+              mountPath: {{ .Values.caBundle.mountPath }}
+              subPath: {{ .Values.caBundle.key }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.config.extensions.tls.existingSecret }}
+            - name: extensions-tls
+              mountPath: {{ .Values.config.extensions.tls.mountPath }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.config.catalogue.authSecret }}
+            - name: catalogue-auth
+              mountPath: /run/secrets/archie-catalogue
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "archie.fullname" . }}-config
+        - name: runtime-secrets
+          secret:
+            secretName: {{ .Values.secrets.existingSecret }}
+            defaultMode: 0400
+            items:
+              - key: {{ .Values.secrets.keys.databaseUrl }}
+                path: {{ .Values.secrets.keys.databaseUrl }}
+              - key: {{ .Values.secrets.keys.ageIdentity }}
+                path: {{ .Values.secrets.keys.ageIdentity }}
+              - key: {{ .Values.secrets.keys.adminTokenSha256 }}
+                path: {{ .Values.secrets.keys.adminTokenSha256 }}
+        - name: tmp
+          emptyDir: {}
+        {{- if not .Values.persistence.enabled }}
+        - name: state
+          emptyDir: {}
+        {{- else if .Values.persistence.existingClaim }}
+        - name: state
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim }}
+        {{- end }}
+        {{- if .Values.caBundle.enabled }}
+        - name: ca-bundle
+          {{- if .Values.caBundle.existingSecret }}
+          secret:
+            secretName: {{ .Values.caBundle.existingSecret }}
+            defaultMode: 0444
+          {{- else }}
+          configMap:
+            name: {{ .Values.caBundle.existingConfigMap }}
+          {{- end }}
+        {{- end }}
+        {{- if .Values.config.extensions.tls.existingSecret }}
+        - name: extensions-tls
+          secret:
+            secretName: {{ .Values.config.extensions.tls.existingSecret }}
+            defaultMode: 0400
+        {{- end }}
+        {{- if .Values.config.catalogue.authSecret }}
+        - name: catalogue-auth
+          secret:
+            secretName: {{ .Values.config.catalogue.authSecret }}
+            defaultMode: 0400
+            items:
+              - key: {{ .Values.config.catalogue.authSecretKey }}
+                path: config.json
+        {{- end }}
+  {{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
+  volumeClaimTemplates:
+    - metadata:
+        name: state
+        labels:
+          {{- include "archie.labels" . | nindent 10 }}
+      spec:
+        accessModes:
+          {{- toYaml .Values.persistence.accessModes | nindent 10 }}
+        {{- if .Values.persistence.storageClass }}
+        storageClassName: {{ .Values.persistence.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size | quote }}
+  {{- end }}

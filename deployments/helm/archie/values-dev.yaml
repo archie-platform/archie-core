@@ -1,0 +1,32 @@
+# Development stage overlay: isolated non-prod database, key, and relaxed egress for local testing.
+
+image:
+  tag: "dev"
+  pullPolicy: IfNotPresent
+
+config:
+  catalogue:
+    disableAutoUpdate: false
+  extensions:
+    requireRemote: true
+
+persistence:
+  size: "2Gi"
+
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+
+networkPolicy:
+  enabled: false
+
+podDisruptionBudget:
+  enabled: false
+
+metrics:
+  serviceMonitor:
+    enabled: false

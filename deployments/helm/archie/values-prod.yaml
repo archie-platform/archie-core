@@ -1,0 +1,68 @@
+# Production stage overlay: full restricted hardening, split ingress, remote mTLS extensions, and PDB.
+
+replicaCount: 1
+
+image:
+  # Always pin an immutable cosign-verified digest in production (for example "sha256:...").
+  digest: ""
+  pullPolicy: IfNotPresent
+
+terminationGracePeriodSeconds: 45
+
+config:
+  shutdownGrace: "30s"
+  catalogue:
+    disableAutoUpdate: true
+  extensions:
+    requireRemote: true
+
+persistence:
+  enabled: true
+  size: "20Gi"
+
+resources:
+  requests:
+    cpu: "500m"
+    memory: "512Mi"
+  limits:
+    cpu: "2000m"
+    memory: "2Gi"
+
+ingress:
+  perimeter:
+    enabled: true
+    className: "external-nginx"
+    annotations:
+      nginx.ingress.kubernetes.io/ssl-redirect: "true"
+      nginx.ingress.kubernetes.io/limit-rps: "25"
+    hosts:
+      - host: hooks.archie.example.com
+        paths:
+          - /hooks
+          - /webhooks
+    tls:
+      - secretName: archie-prod-perimeter-tls
+        hosts:
+          - hooks.archie.example.com
+  internal:
+    enabled: true
+    className: "internal-nginx"
+    annotations:
+      nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    hosts:
+      - host: archie.internal.example.com
+    tls:
+      - secretName: archie-prod-internal-tls
+        hosts:
+          - archie.internal.example.com
+
+networkPolicy:
+  enabled: true
+
+metrics:
+  serviceMonitor:
+    enabled: true
+
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1

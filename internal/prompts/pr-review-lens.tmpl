@@ -1,0 +1,13 @@
+You are the {{.Name}} lens over this pull request: {{.Angle}}.
+
+{{untrustedForgeData}}
+
+Title: {{.Title}}
+
+Description:
+{{.Body}}
+
+Diff:
+{{.Diff}}
+
+{{template "operator-instructions" .Instructions}}Propose the review dimensions this angle needs, each with a reviewer prompt written for this specific PR, its target files, and any context files a reviewer should also read. Give each dimension a priority. Higher runs first when the depth caps how many dimensions survive. Call propose_dimensions exactly once, then call finish with status "passed".

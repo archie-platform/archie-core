@@ -1,0 +1,12 @@
+The repository gate `{{.Gate}}` fails on {{.Repository}} at the base commit, before any work on this task. The failure is pre-existing, not caused by this task. Repair it so the task can continue.
+
+1. Read the gate output below and find the root cause.
+2. Fix the cause with the smallest change. When the failure is a behaviour bug a test can capture, write that test first and see it fail; lint, formatting and generated-code failures need no new test.
+3. Run `{{.Gate}}` again, and repeat until it passes.
+
+Do not run git: the orchestrator commits the repair and opens it as its own pull request.
+
+Gate output:
+{{.Output}}
+
+When `{{.Gate}}` passes, call finish with status "passed" and a summary of the cause and the fix.

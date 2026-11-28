@@ -1,0 +1,506 @@
+// Package archie is the composition root of the single Archie binary. It loads
+// the bootstrap config, migrates and opens the database, and serves until the
+// context ends. Modules wire themselves in here as they land.
+package archie
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"sync/atomic"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+	"github.com/samcharles93/ai-sdk/runtime"
+
+	"github.com/samcharles93/archie-core/internal/buildinfo"
+	"github.com/samcharles93/archie-core/internal/platform/deletions"
+	"github.com/samcharles93/archie-core/internal/platform/health"
+	"github.com/samcharles93/archie-core/internal/platform/httpapi"
+	"github.com/samcharles93/archie-core/internal/platform/httpjson"
+	"github.com/samcharles93/archie-core/internal/platform/hub"
+	"github.com/samcharles93/archie-core/internal/platform/pg"
+	"github.com/samcharles93/archie-core/internal/platform/seal"
+	"github.com/samcharles93/archie-core/internal/platform/telemetry"
+	"github.com/samcharles93/archie-core/modules/approvals"
+	"github.com/samcharles93/archie-core/modules/audit"
+	"github.com/samcharles93/archie-core/modules/chat"
+	"github.com/samcharles93/archie-core/modules/connectors"
+	"github.com/samcharles93/archie-core/modules/deliveries"
+	"github.com/samcharles93/archie-core/modules/events"
+	"github.com/samcharles93/archie-core/modules/governance"
+	"github.com/samcharles93/archie-core/modules/judgement"
+	"github.com/samcharles93/archie-core/modules/memory"
+	"github.com/samcharles93/archie-core/modules/proposals"
+	"github.com/samcharles93/archie-core/modules/runs"
+	"github.com/samcharles93/archie-core/modules/system"
+)
+
+// deletionRecordRetry is how often an incomplete record of a committed deletion
+// is retried.
+const deletionRecordRetry = 30 * time.Second
+
+// Migrate applies embedded database migrations and grants runtime DML privileges
+// using database.owner_url, then exits.
+func Migrate(ctx context.Context, configPath string) error {
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "archie", "version", buildinfo.Version)
+	dbCfg, err := LoadMigrateConfig(configPath)
+	if err != nil {
+		return err
+	}
+	return pg.Migrate(ctx, log, dbCfg.OwnerURL, dbCfg.URL, schemas)
+}
+
+// Run boots the binary from the config at configPath and blocks until ctx ends
+// or the server fails.
+//
+// An instance whose owner setup has not committed serves the setup page and
+// nothing else: connectors, module routes, the shipped workflow and the worker
+// loops all wait for that transaction. Durable state says whether it has already
+// happened, so a restart reads that state and starts serving operations
+// immediately.
+func Run(ctx context.Context, configPath string) error {
+	shutdownTelemetry, err := telemetry.Setup(ctx, "archie", buildinfo.Version)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = shutdownTelemetry(context.WithoutCancel(ctx)) }()
+
+	log := slog.New(telemetry.NewLogHandler(slog.NewJSONHandler(os.Stdout, nil))).With("service", "archie", "version", buildinfo.Version)
+
+	cfg, err := LoadConfig(configPath)
+	if err != nil {
+		return err
+	}
+	db, err := pg.Open(ctx, cfg.Database.URL)
+	if err != nil {
+		return err
+	}
+	// The serve lock is taken before the schema is touched: a restore holds it
+	// exclusively for as long as it replaces the database and replays the
+	// deletions recorded outside it, and no process may migrate or serve during
+	// that window.
+	holdServe, err := pg.ClaimServe(ctx, db, pg.ServeLockName)
+	if err != nil {
+		_ = db.Close()
+		return fmt.Errorf("claim the database: %w", err)
+	}
+	defer holdServe()
+	// Nothing is served yet, so there is no readiness to report while this retries.
+	if err := prepareDatabase(ctx, log, cfg, db); err != nil {
+		_ = db.Close()
+		return err
+	}
+	var draining atomic.Bool
+	metrics := telemetry.NewMetrics()
+	b, err := wire(log, cfg, db, &draining, metrics) //nolint:contextcheck // the API's guard derives its context from each request
+	if err != nil {
+		_ = db.Close()
+		return err
+	}
+	defer b.close()
+
+	work, stop := context.WithCancel(ctx)
+	defer stop()
+
+	started := make(chan struct{})
+	go func() {
+		// Startup failures are retried, so only shutdown ends activation.
+		_ = activate(work, log, b.settings.AccountSetupRequired, b.settings.SetupDone(), b.ops, b.gate)
+		close(started)
+	}()
+
+	metricsErr := startMetricsServer(work, log, cfg.MetricsListen, cfg.ShutdownGrace, metrics)
+	serveErr := serve(work, log, cfg.Listen, cfg.ShutdownGrace, &draining, b.served)
+	stop()
+	<-started
+	if err := <-metricsErr; err != nil && serveErr == nil {
+		serveErr = err
+	}
+	// Every loop activation began has returned before the caller closes the
+	// connectors and the database.
+	b.ops.Wait()
+	return serveErr
+}
+
+func prepareDatabase(ctx context.Context, log *slog.Logger, cfg Config, db *sqlx.DB) error {
+	stage := stageMigrate
+	if cfg.Database.OwnerURL == "" {
+		stage = stageSchemaVerify
+	}
+	migrateOrVerify := func(ctx context.Context) error {
+		if cfg.Database.OwnerURL != "" {
+			return pg.Migrate(ctx, log, cfg.Database.OwnerURL, cfg.Database.URL, schemas)
+		}
+		return pg.VerifySchema(ctx, db)
+	}
+	if err := retryStartup(ctx, log, func(string) {}, stage, migrateOrVerify); err != nil {
+		return err
+	}
+	// A deletion whose record did not land is completed before anything serves:
+	// the database is the authority on what was deleted, the record outside it on
+	// what a restore can apply again.
+	if added, err := memory.Reconcile(ctx, db, cfg.StateDir); err != nil {
+		return fmt.Errorf("complete the record of deletions: %w", err)
+	} else if added > 0 {
+		log.WarnContext(ctx, "completed the record of deletions", "entries", added)
+	}
+	// The record is applied to whatever database is here before anything serves.
+	// A restore that replaced the database and then failed to apply the record
+	// leaves the notes it recorded behind, and those are the ones nobody may see
+	// again.
+	if applied, err := memory.ReapplyDeletions(ctx, db, cfg.StateDir); err != nil {
+		return fmt.Errorf("apply the record of deletions: %w", err)
+	} else if applied > 0 {
+		log.WarnContext(ctx, "applied the record of deletions", "notes", applied)
+	}
+	return nil
+}
+
+func startMetricsServer(ctx context.Context, log *slog.Logger, addr string, grace time.Duration, metrics *telemetry.Metrics) <-chan error {
+	ch := make(chan error, 1)
+	if addr == "" || metrics == nil {
+		ch <- nil
+		return ch
+	}
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", metrics.MetricsHandler())
+	go func() {
+		ch <- serve(ctx, log.With("component", "metrics"), addr, grace, nil, mux)
+	}()
+	return ch
+}
+
+// binary is a wired instance: the surface it serves, and what waits for owner
+// setup before it does any work.
+type binary struct {
+	db     *sqlx.DB
+	conns  *connectors.Module
+	gate   *gate
+	served http.Handler
+
+	settings *governance.Module
+	ops      *operations
+}
+
+// wire builds every module and registers its routes. Nothing operational
+// starts here: the routes are wired on a mux the gate holds back, and Start
+// brings them up once owner setup has committed.
+func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metrics *telemetry.Metrics) (*binary, error) {
+	checks := newHealthChecks(db, draining)
+
+	runtime.RegisterBuiltinClasses()
+	settings := governance.NewModule(db, log.With("module", "governance"), orgID)
+	mux := http.NewServeMux()
+	api := httpapi.New(mux, buildinfo.Version, settings.Authenticator(cfg.AdminTokenSHA256), settings)
+
+	conns, err := connectors.NewModule(db, log.With("module", "connectors"), connectors.Sealing{
+		Identity: cfg.AgeIdentity, Backups: cfg.AgeBackupRecipients,
+	}, filepath.Join(cfg.StateDir, "extensions"))
+	if err != nil {
+		return nil, err
+	}
+	if err := configureConnectors(conns, cfg); err != nil {
+		return nil, err
+	}
+	// A model's key is a credential id resolved through the sealed store in
+	// organisation scope with no person attached.
+	settings.UseCredentials(orgCredentials{conns: conns, orgID: string(governance.DefaultOrgID)})
+	// An account links a channel account on the connectors that can link.
+	settings.UseChannels(conns)
+	// A model's window comes from the published catalogue, cached under the
+	// state directory so a restart reads it from disk.
+	settings.UseModelCatalogue(filepath.Join(cfg.StateDir, "model-catalogue.json"))
+
+	sys := system.New(system.Bootstrap{
+		Listen: cfg.Listen, Database: DatabaseHost(cfg.Database.URL), Schemas: len(schemas),
+		AdminPrefix: cfg.AdminTokenSHA256[:8], AdminSet: cfg.AdminTokenSHA256 != "",
+		Sealing: cfg.AgeIdentity != "",
+	}, log.With("module", "system"))
+
+	live := hub.New()
+	// Messages go to the composer and to every accepted connector that delivers
+	// them.
+	tell := deliveries.NewModule(db, log.With("module", "deliveries"), orgID, live, conns)
+
+	engine := runs.New(db, log.With("module", "runs"), runs.Options{Owner: owner()})
+	// A run that starts, moves or ends tells every open dashboard to re-read.
+	engine.UseLive(live)
+	// A model alias a saved workflow names can't be deleted out from under it.
+	settings.UseWorkflowAliases(engine)
+	talk := chat.NewModule(db, log.With("module", "chat"), orgID, live)
+	// A workflow takes its context from the run handle, as a handler takes it
+	// from the request.
+	actionTypes := judgement.NewActionTypes(db, log.With("module", "judgement"), orgID)
+	// An approval request is carried by deliveries, and its answer wakes the run
+	// that is waiting on it.
+	allow := approvals.NewModule(db, log.With("module", "approvals"), orgID, tell, answers{chat: talk, runs: engine}, actionTypes, settings, settings)
+	// Approving an action that can't be undone needs a fresh passkey assertion.
+	allow.UseConfirmer(settings)
+	// A request that is raised, escalated or answered moves the same way a run
+	// does: the dashboard re-reads it.
+	allow.UseLive(live)
+	policies := judgement.NewPolicies(db, log.With("module", "judgement"), orgID)
+	// An answer a channel delivers is an event, and settles its request.
+	sealer, err := seal.New(cfg.AgeIdentity, cfg.AgeBackupRecipients)
+	if err != nil {
+		return nil, err
+	}
+	settings.UseSealer(sealer)
+	auditLog := audit.NewModule(db, log.With("module", "audit"), orgID)
+	hear := events.NewModule(db, log.With("module", "events"), orgID, sealer, conns, engine, allow, settings, tell)
+	hear.Routes(mux)
+	engine.UseReferrers(hear)
+	judge := newJudgement(db, log, conns, actionTypes, policies, settings, hear)
+	wireAuditAndChanges(log, auditLog, settings, allow, policies, conns, tell)
+	remember, err := wireMemory(db, log, cfg.StateDir, checks)
+	if err != nil {
+		return nil, err
+	}
+	proposed := proposals.NewModule(db, log.With("module", "proposals"), orgID, hear, engine, policies, judge)
+	// A cause that keeps recurring becomes a root-cause proposal.
+	remember.UseProposals(proposed)
+	// Approving an action that can't be undone needs a fresh passkey assertion.
+	proposed.UseConfirmer(settings)
+	sys.UseHealth(healthSources(checks, conns, engine, allow, settings, hear))
+	apiModules{
+		settings: settings, conns: conns, system: sys, tell: tell, allow: allow, actionTypes: actionTypes, policies: policies,
+		hear: hear, judge: judge, engine: engine, chat: talk, proposals: proposed,
+		notes: remember, auditLog: auditLog, db: db, bundleLog: log.With("module", "bundles"), live: live,
+	}.register(api)
+	mux.HandleFunc("/", unclaimed)
+
+	g := newGate(mux)
+	served := http.Handler(serveSurface(checks, g))
+	if metrics != nil {
+		served = metrics.Middleware(served)
+	}
+	return &binary{
+		db: db, conns: conns, gate: g, served: served, settings: settings,
+		ops: &operations{
+			log: log, checks: checks, settings: settings, conns: conns, engine: engine, hear: hear,
+			tell: tell, talk: talk, judge: judge, allow: allow, remember: remember, proposed: proposed,
+			disableCatalogueUpdates: cfg.Catalogue.DisableAutoUpdate,
+			completeRecord: func(ctx context.Context) (int, error) {
+				return memory.Reconcile(ctx, db, cfg.StateDir)
+			},
+		},
+	}, nil
+}
+
+// unclaimed answers a path no module registered. The dashboard is served
+// separately, so every such path is a JSON 404.
+func unclaimed(w http.ResponseWriter, _ *http.Request) {
+	httpjson.Error(w, http.StatusNotFound, "no such route")
+}
+
+func wireMemory(db *sqlx.DB, log *slog.Logger, stateDir string, checks *health.Registry) (*memory.Module, error) {
+	// The record of deletions outlives this process and its database, so the
+	// log exists before anything can be deleted: an instance that has run this
+	// release and lost its log is a different case from one that never deleted.
+	ledger := deletions.NewLog(deletions.Path(stateDir))
+	if err := ledger.Ensure(); err != nil {
+		return nil, fmt.Errorf("prepare the deletion record: %w", err)
+	}
+	remember := memory.NewModule(db, orgID, log.With("module", "memory"), ledger)
+	deletionCheck := func(context.Context) error {
+		if remember.RecordPending() {
+			return errors.New("a deletion is committed and its record is still being written")
+		}
+		return nil
+	}
+	checks.RegisterStartup("deletion record", deletionCheck)
+	checks.Register("deletion record", deletionCheck)
+	return remember, nil
+}
+
+func configureConnectors(conns *connectors.Module, cfg Config) error {
+	if cfg.Catalogue.Location != "" {
+		if err := conns.UseDefaultCatalogue(cfg.Catalogue.Location, cfg.Catalogue.PublicKey); err != nil {
+			return fmt.Errorf("default catalogue: %w", err)
+		}
+	}
+	if authCfg := cfg.Catalogue.Auth(); !authCfg.Empty() {
+		if err := conns.UseCatalogueAuth(authCfg); err != nil {
+			return fmt.Errorf("catalogue auth: %w", err)
+		}
+	}
+	if cfg.Extensions.RequireRemote || len(cfg.Extensions.Remote) > 0 {
+		if err := conns.UseRemotes(connectors.RemoteConfig{
+			RequireRemote: cfg.Extensions.RequireRemote,
+			TLS: connectors.RemoteTLS{
+				CAFile:   cfg.Extensions.CAFile,
+				CertFile: cfg.Extensions.CertFile,
+				KeyFile:  cfg.Extensions.KeyFile,
+			},
+			Endpoints: cfg.Extensions.Remote,
+		}); err != nil {
+			return fmt.Errorf("remote extensions: %w", err)
+		}
+	}
+	return nil
+}
+
+func newHealthChecks(db *sqlx.DB, draining *atomic.Bool) *health.Registry {
+	checks := health.NewRegistry()
+	checks.RegisterStartup("database", db.PingContext)
+	checks.Register("database", db.PingContext)
+	checks.Register("shutdown", func(context.Context) error {
+		if draining != nil && draining.Load() {
+			return errors.New("shutting down")
+		}
+		return nil
+	})
+	return checks
+}
+
+// close stops the connectors and then the database.
+func (b *binary) close() {
+	b.conns.Close()
+	_ = b.db.Close()
+}
+
+// orgCredentials confines every model-provider credential lookup to orgID with
+// no person attached, so a caller's personal credentials are never reachable.
+type orgCredentials struct {
+	conns *connectors.Module
+	orgID string
+}
+
+func (c orgCredentials) BearerTokenByID(ctx context.Context, id uuid.UUID) (string, error) {
+	return c.conns.BearerTokenByID(connectors.WithScope(ctx, connectors.Scope{OrgID: c.orgID}), id)
+}
+
+func (c orgCredentials) BearerCredentialName(ctx context.Context, id uuid.UUID) (string, bool, error) {
+	return c.conns.BearerCredentialName(connectors.WithScope(ctx, connectors.Scope{OrgID: c.orgID}), id)
+}
+
+func (c orgCredentials) BearerCredentialNames(ctx context.Context) (map[uuid.UUID]string, error) {
+	return c.conns.BearerCredentialNames(connectors.WithScope(ctx, connectors.Scope{OrgID: c.orgID}))
+}
+
+// answers wakes whatever asked for an approval: a chat turn, or else the run
+// waiting on it.
+type answers struct {
+	chat *chat.Module
+	runs *runs.Engine
+}
+
+func (a answers) Signal(ctx context.Context, id uuid.UUID, key string, payload jsontext.Value) error {
+	if ours, err := a.chat.Signal(ctx, id, key, payload); err != nil || ours {
+		return err
+	}
+	return a.runs.Signal(ctx, id, key, payload)
+}
+
+// newJudgement returns the judgement module with its hard rules, data guards
+// and change-request rules. A failed action tightens its action type.
+func newJudgement(db *sqlx.DB, log *slog.Logger, conns *connectors.Module, actionTypes *judgement.ActionTypes, policies *judgement.Policies, settings *governance.Module, heard judgement.Events) *judgement.Module {
+	guards := []judgement.Guard{
+		judgement.Impact{Lookup: judgement.RecordedFacts{Source: conns, Accounts: settings}, Defaults: settings},
+		judgement.Reversibility{},
+		judgement.Precedent{ActionTypes: actionTypes},
+		judgement.Provenance{Events: heard},
+		judgement.Timing{Calendar: settings},
+		judgement.Cost{Budgets: settings, Counts: judgement.NewSpend(db, orgID)},
+		judgement.Freeze{Freezes: settings},
+	}
+	judge := judgement.NewModule(db, log.With("module", "judgement"), orgID, conns, []judgement.HardRule{policies}, guards, actionTypes)
+	judge.UseExtensions(conns)
+	judge.UseChangeRules(policies)
+	return judge
+}
+
+func wireAuditAndChanges(
+	log *slog.Logger,
+	auditLog *audit.Module,
+	settings *governance.Module,
+	allow *approvals.Module,
+	policies *judgement.Policies,
+	conns *connectors.Module,
+	tell *deliveries.Module,
+) {
+	settings.UseAudit(func(ctx context.Context, e governance.AuditRecord) {
+		audit.Emit(ctx, auditLog, log, audit.Event{
+			Category: e.Category, Action: e.Action, ActorID: e.ActorID, ActorKind: e.ActorKind,
+			ResourceKind: e.ResourceKind, ResourceID: e.ResourceID, Outcome: e.Outcome, Detail: e.Detail,
+		})
+	})
+	allow.UseAudit(auditLog)
+	policies.UseAudit(auditLog)
+	conns.UseAudit(auditLog)
+	allow.UseChangeRequests(changeRequests{tell: tell})
+}
+
+type changeRequests struct {
+	tell *deliveries.Module
+}
+
+func (c changeRequests) Open(ctx context.Context, r approvals.Request) error {
+	return c.tell.OpenChangeRequest(ctx, deliveries.ChangeRequest{
+		RunID:            r.RunID,
+		RequestID:        r.ID,
+		Key:              r.Key,
+		ShortDescription: "Archie change: " + r.Connector + " " + r.Action,
+		Description:      r.Summary,
+	})
+}
+
+func (c changeRequests) Withdraw(ctx context.Context, r approvals.Request) error {
+	return c.tell.WithdrawChangeRequest(ctx, r.RunID, r.ID, r.Key, "the approval expired")
+}
+
+// orgID is the one organisation until hosting is multi-tenant.
+const orgID = "default"
+
+// schemas are the module schemas the runtime role is granted DML on.
+var schemas = []string{"runs", "connectors", "events", "governance", "deliveries", "judgement", "approvals", "memory", "alerts", "proposals", "chat", "audit"}
+
+// owner names this process in run leases.
+func owner() string {
+	host, err := os.Hostname()
+	if err != nil {
+		host = "archie"
+	}
+	return host + ":" + strconv.Itoa(os.Getpid())
+}
+
+func serve(ctx context.Context, log *slog.Logger, addr string, grace time.Duration, draining *atomic.Bool, handler http.Handler) error {
+	var lc net.ListenConfig
+	listener, err := lc.Listen(ctx, "tcp", addr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", addr, err)
+	}
+	server := &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		BaseContext:       func(net.Listener) context.Context { return ctx },
+	}
+	failed := make(chan error, 1)
+	go func() { failed <- server.Serve(listener) }()
+	log.InfoContext(ctx, "serving", "addr", listener.Addr().String())
+
+	select {
+	case err := <-failed:
+		return fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+	}
+	if draining != nil {
+		draining.Store(true)
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), grace)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("shut down: %w", err)
+	}
+	log.InfoContext(ctx, "stopped")
+	return nil
+}

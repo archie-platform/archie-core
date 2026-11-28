@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package state.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Event types. Insert and Update refuse an overlapping or malformed type.
+service EventTypeService {
+  rpc InsertEventType(InsertEventTypeRequest) returns (InsertEventTypeResponse);
+  rpc UpdateEventType(UpdateEventTypeRequest) returns (UpdateEventTypeResponse);
+  rpc DeleteEventType(DeleteEventTypeRequest) returns (DeleteEventTypeResponse);
+  rpc ListEventTypes(ListEventTypesRequest) returns (ListEventTypesResponse);
+}
+
+// EventTypeHeaderCondition mirrors internal/domain/eventtype.HeaderCondition.
+message EventTypeHeaderCondition {
+  string name = 1;
+  string value = 2;
+}
+// EventTypePayloadCondition mirrors internal/domain/eventtype.PayloadCondition.
+message EventTypePayloadCondition {
+  string path = 1;
+  string op = 2;
+  string value = 3;
+}
+// EventType mirrors internal/domain/eventtype.EventType. header_conditions and
+// payload_conditions are its rule; schema maps each payload path to its type.
+message EventType {
+  string id = 1;
+  string source = 2;
+  string name = 3;
+  repeated EventTypeHeaderCondition header_conditions = 4;
+  repeated EventTypePayloadCondition payload_conditions = 5;
+  map<string, string> schema = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  // workspace_id is its source's workspace; read-only here.
+  string workspace_id = 9;
+}
+message InsertEventTypeRequest { EventType event_type = 1; }
+message InsertEventTypeResponse { string id = 1; }
+message UpdateEventTypeRequest { EventType event_type = 1; }
+message UpdateEventTypeResponse {}
+message DeleteEventTypeRequest { string id = 1; }
+message DeleteEventTypeResponse {}
+message ListEventTypesRequest {}
+message ListEventTypesResponse { repeated EventType event_types = 1; }

@@ -1,0 +1,7 @@
+{
+  "required_topology": {
+    "units": ["archie-state-store", "archie-gateway", "archie-ui", "archie-messaging", "archied"],
+    "binaries": ["archie-agent"],
+    "config_sections": ["services.state", "services.gateway"]
+  }
+}

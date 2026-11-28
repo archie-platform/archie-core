@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "archie.fullname" . }}-config
+  labels:
+    {{- include "archie.labels" . | nindent 4 }}
+data:
+  config.toml: |
+    listen = {{ .Values.config.listen | quote }}
+    {{- if .Values.metrics.enabled }}
+    metrics_listen = {{ printf "0.0.0.0:%v" .Values.metrics.port | quote }}
+    {{- end }}
+    state_dir = {{ .Values.config.stateDir | quote }}
+    shutdown_grace = {{ .Values.config.shutdownGrace | quote }}
+    {{- if .Values.config.ageBackupRecipients }}
+    age_backup_recipients = [
+    {{- range $i, $r := .Values.config.ageBackupRecipients }}
+      {{ $r | quote }}{{ if lt $i (sub (len $.Values.config.ageBackupRecipients) 1) }},{{ end }}
+    {{- end }}
+    ]
+    {{- end }}
+
+    [catalogue]
+    disable_auto_update = {{ .Values.config.catalogue.disableAutoUpdate }}
+    {{- if .Values.config.catalogue.location }}
+    location = {{ .Values.config.catalogue.location | quote }}
+    {{- end }}
+    {{- if .Values.config.catalogue.publicKey }}
+    public_key = {{ .Values.config.catalogue.publicKey | quote }}
+    {{- end }}
+    {{- if .Values.config.catalogue.authSecret }}
+    auth_file = "/run/secrets/archie-catalogue/config.json"
+    {{- end }}
+
+    [extensions]
+    require_remote = {{ .Values.config.extensions.requireRemote }}
+    {{- if .Values.config.extensions.tls.existingSecret }}
+    ca_file = {{ printf "%s/ca.crt" .Values.config.extensions.tls.mountPath | quote }}
+    cert_file = {{ printf "%s/tls.crt" .Values.config.extensions.tls.mountPath | quote }}
+    key_file = {{ printf "%s/tls.key" .Values.config.extensions.tls.mountPath | quote }}
+    {{- end }}
+    {{- range $name, $ep := .Values.config.extensions.remote }}
+
+    [extensions.remote.{{ $name }}]
+    address = {{ $ep.address | quote }}
+    {{- if $ep.serverName }}
+    server_name = {{ $ep.serverName | quote }}
+    {{- end }}
+    {{- end }}
+  {{- if and .Values.bootstrap.enabled .Values.bootstrap.publicUrl }}
+  bootstrap.toml: |
+    public_url = {{ .Values.bootstrap.publicUrl | quote }}
+    {{- if .Values.bootstrap.trustedProxies }}
+    trusted_proxies = [
+    {{- range $i, $p := .Values.bootstrap.trustedProxies }}
+      {{ $p | quote }}{{ if lt $i (sub (len $.Values.bootstrap.trustedProxies) 1) }},{{ end }}
+    {{- end }}
+    ]
+    {{- end }}
+
+    [owner]
+    email = {{ .Values.bootstrap.owner.email | quote }}
+    display_name = {{ .Values.bootstrap.owner.displayName | quote }}
+
+    {{- if .Values.bootstrap.oidc.issuer }}
+    [oidc]
+    issuer = {{ .Values.bootstrap.oidc.issuer | quote }}
+    audience = {{ .Values.bootstrap.oidc.audience | quote }}
+    client_id = {{ .Values.bootstrap.oidc.clientId | quote }}
+    {{- end }}
+  {{- end }}

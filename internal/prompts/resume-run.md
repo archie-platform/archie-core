@@ -1,0 +1,1 @@
+An earlier run of this stage stopped at its step budget, and an approval let it continue. Its conversation follows and its edits are already in the worktree. Continue from where it stopped; do not start over.

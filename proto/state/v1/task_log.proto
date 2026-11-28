@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package state.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// One task attempt's persisted log. Task log files live in the state
+// directory this process owns, so the dashboard reads them over this contract
+// rather than opening them itself
+// (deployments/README.md).
+service TaskLogService {
+  rpc ReadTaskLog(ReadTaskLogRequest) returns (ReadTaskLogResponse);
+  // StreamTaskLogContent returns one attempt's log verbatim, one chunk per
+  // message, for a download. A log file is unbounded input (it rotates at
+  // DefaultMaxSizeMB), so a unary response would exceed gRPC's 4MiB message
+  // cap on a real log -- the same reason ListCaptures was superseded by
+  // StreamCaptures.
+  rpc StreamTaskLogContent(StreamTaskLogContentRequest) returns (stream StreamTaskLogContentResponse);
+}
+
+// TaskLogEntry mirrors internal/logging.Entry: one decoded log line. fields
+// carries every remaining key as a JSON object string, the same way Event
+// carries its data, so structured context survives the hop without this
+// contract having to know what a call site attached.
+message TaskLogEntry {
+  int64 id = 1;
+  google.protobuf.Timestamp time = 2;
+  string level = 3;
+  string msg = 4;
+  string fields_json = 5;
+}
+// ReadTaskLog returns a page of one task attempt's decoded log. attempt is the
+// attempt the caller resolved (the dashboard sends the task's current attempt
+// when the request omitted one). levels, component, contains, since and until
+// carry the whole query the logging package's Tail accepts -- the wire mirrors
+// that query rather than a subset of it, so a filter cannot silently stop
+// working by crossing the boundary. limit is caller-capped
+// (docs/prds/state-store-contract.md §8: the log cap is 2000).
+message ReadTaskLogRequest {
+  int64 task_id = 1;
+  int64 attempt = 2;
+  int64 limit = 3;
+  repeated string levels = 4;
+  string component = 5;
+  string contains = 6;
+  google.protobuf.Timestamp since = 7;
+  google.protobuf.Timestamp until = 8;
+  // stage filters on an entry's own "stage" field. Only entries a stage
+  // tagged carry one -- agent and tool output is logged without a stage, so a
+  // stage filter narrows the file rather than covering it. Empty means any.
+  string stage = 9;
+  // before_id is the byte-offset cursor a previous page returned as cursor: the
+  // read returns the most recent matching entries ending at or before it. Zero
+  // reads the tail, which is the page the dashboard opens on.
+  int64 before_id = 10;
+}
+// found=false is not an error: the task has no log file for that attempt.
+// That is a different condition from a process that cannot read logs at all
+// (codes.Unavailable), and the dashboard reports them differently.
+message ReadTaskLogResponse {
+  repeated TaskLogEntry entries = 1;
+  bool truncated = 2;
+  int64 attempt = 3;
+  bool found = 4;
+  repeated string components = 5;
+  // file is the path read, so the page can name where the log came from. It
+  // is the state directory's own layout, reported to an already-authenticated
+  // operator; no caller is expected to open it.
+  string file = 6;
+  // more_available reports matching entries did not fit in this page; cursor
+  // is the before_id for the next older one. truncated is separate: it means
+  // the log is larger than the readable scan window, so its oldest entries
+  // cannot be reached by paging at all.
+  bool more_available = 7;
+  int64 cursor = 8;
+}
+// StreamTaskLogContent returns one attempt's log verbatim, for a download. The
+// bytes are the file's own JSONL, not a re-encoding of it: this contract
+// transports the log, it does not restate the format. found=false, with no
+// chunks, means the attempt has no log file -- not an error.
+message StreamTaskLogContentRequest {
+  int64 task_id = 1;
+  int64 attempt = 2;
+}
+message StreamTaskLogContentResponse {
+  bytes chunk = 1;
+  int64 attempt = 2;
+  bool found = 3;
+}

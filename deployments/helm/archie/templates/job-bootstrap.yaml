@@ -1,0 +1,109 @@
+{{- if .Values.bootstrap.enabled -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "archie.fullname" . }}-bootstrap
+  labels:
+    {{- include "archie.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": {{ .Values.bootstrap.hookWeight | quote }}
+    "helm.sh/hook-delete-policy": {{ .Values.bootstrap.hookDeletePolicy | quote }}
+spec:
+  backoffLimit: {{ .Values.bootstrap.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.bootstrap.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "archie.labels" . | nindent 8 }}
+        app.kubernetes.io/component: bootstrap
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: {{ include "archie.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (include "archie.compactYaml" .Values.podSecurityContext) }}
+      securityContext:
+        {{- . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: bootstrap
+          image: {{ include "archie.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - "-config"
+            - ""
+            - "-spec"
+            - "/etc/archie/bootstrap.toml"
+            - "bootstrap"
+          {{- with (include "archie.compactYaml" .Values.securityContext) }}
+          securityContext:
+            {{- . | nindent 12 }}
+          {{- end }}
+          env:
+            - name: HOME
+              value: "/tmp"
+            - name: ARCHIE_DATABASE_URL_FILE
+              value: /run/secrets/archie/{{ .Values.secrets.keys.databaseUrl }}
+            - name: ARCHIE_BOOTSTRAP_OWNER_PASSWORD_FILE
+              value: /run/secrets/archie-bootstrap/{{ .Values.bootstrap.owner.passwordSecretKey }}
+            {{- if .Values.caBundle.enabled }}
+            - name: SSL_CERT_FILE
+              value: {{ .Values.caBundle.mountPath | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.bootstrap.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/archie/bootstrap.toml
+              subPath: bootstrap.toml
+              readOnly: true
+            - name: runtime-secrets
+              mountPath: /run/secrets/archie
+              readOnly: true
+            - name: bootstrap-secrets
+              mountPath: /run/secrets/archie-bootstrap
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.caBundle.enabled }}
+            - name: ca-bundle
+              mountPath: {{ .Values.caBundle.mountPath }}
+              subPath: {{ .Values.caBundle.key }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "archie.fullname" . }}-config
+        - name: runtime-secrets
+          secret:
+            secretName: {{ .Values.secrets.existingSecret }}
+            defaultMode: 0400
+            items:
+              - key: {{ .Values.secrets.keys.databaseUrl }}
+                path: {{ .Values.secrets.keys.databaseUrl }}
+        - name: bootstrap-secrets
+          secret:
+            secretName: {{ .Values.bootstrap.owner.passwordSecretName }}
+            defaultMode: 0400
+            items:
+              - key: {{ .Values.bootstrap.owner.passwordSecretKey }}
+                path: {{ .Values.bootstrap.owner.passwordSecretKey }}
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.caBundle.enabled }}
+        - name: ca-bundle
+          {{- if .Values.caBundle.existingSecret }}
+          secret:
+            secretName: {{ .Values.caBundle.existingSecret }}
+            defaultMode: 0444
+          {{- else }}
+          configMap:
+            name: {{ .Values.caBundle.existingConfigMap }}
+          {{- end }}
+        {{- end }}
+{{- end }}
