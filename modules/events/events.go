@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -33,6 +34,7 @@ import (
 	"github.com/archie-platform/archie-core/modules/approvals"
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/events/internal/expr"
 	"github.com/archie-platform/archie-core/modules/events/internal/mapping"
 	"github.com/archie-platform/archie-core/modules/events/internal/match"
 	"github.com/archie-platform/archie-core/modules/events/internal/store"
@@ -55,6 +57,9 @@ type Connectors interface {
 type Runs interface {
 	Start(ctx context.Context, req runs.StartRequest) (uuid.UUID, error)
 	CheckTrigger(ctx context.Context, orgID string, workflow uuid.UUID) error
+	CheckTriggerWithInputs(ctx context.Context, orgID string, workflow uuid.UUID, supplied ...string) error
+	WorkflowInputs(ctx context.Context, orgID string, workflow uuid.UUID) (map[string]runs.InputSpec, error)
+	WorkflowActionClasses(ctx context.Context, orgID string, workflow uuid.UUID) ([]string, error)
 	WorkflowName(ctx context.Context, orgID string, workflow uuid.UUID) (string, error)
 	Cancel(ctx context.Context, orgID string, id uuid.UUID) error
 }
@@ -825,35 +830,212 @@ const (
 	fired
 )
 
-// fire starts the run trigger t asks for when e matches its filter, and
-// records the dispatch.
+// fire starts the run trigger t asks for when e matches its filter and CEL
+// condition, and records the dispatch.
 func (m *Module) fire(ctx context.Context, tx *sqlx.Tx, e store.Event, t store.Trigger, alert *alerts.Alert) (outcome, error) {
-	var filter map[string]string
-	if err := json.Unmarshal(t.Filter, &filter); err != nil {
-		return notMatched, fmt.Errorf("trigger %s filter: %w", t.ID, err)
-	}
-	if !alertStateMatches(filter, alert) {
-		return notMatched, nil
-	}
-	delete(filter, alertStateFilter)
-	if !match.Fields(e.Fields, filter) {
-		return notMatched, nil
-	}
-	input, mapped, why, err := m.inputFor(ctx, tx, e, t)
-	if err != nil {
-		return noRun, err
-	}
-	if why == nil {
-		var runID uuid.UUID
-		runID, why, err = m.startRun(ctx, e, t, input)
+	var mappingRow *store.Mapping
+	if t.MappingID.Valid {
+		row, err := store.MappingIn(ctx, tx, e.OrgID, t.MappingID.UUID)
 		if err != nil {
 			return noRun, err
 		}
-		if why == nil {
-			return fired, m.recordStarted(ctx, tx, e, t, runID, mapped, alert)
+		mappingRow = &row
+	}
+	var specs map[string]runs.InputSpec
+	if m.runs != nil && len(t.Inputs) > 0 && string(t.Inputs) != "{}" {
+		if s, err := m.runs.WorkflowInputs(ctx, e.OrgID, t.WorkflowID); err == nil {
+			specs = s
 		}
 	}
-	return noRun, recordNoRun(ctx, tx, e, t, why)
+	eval := m.evaluateTrigger(ctx, e, t, mappingRow, alert, specs)
+	if !eval.matched {
+		if eval.why != nil {
+			return noRun, recordNoRun(ctx, tx, e, t, eval.why)
+		}
+		return notMatched, nil
+	}
+	if eval.why == nil {
+		var runID uuid.UUID
+		var err error
+		runID, eval.why, err = m.startRun(ctx, e, t, eval.input)
+		if err != nil {
+			return noRun, err
+		}
+		if eval.why == nil {
+			return fired, m.recordStarted(ctx, tx, e, t, runID, eval.mapped, alert)
+		}
+	}
+	return noRun, recordNoRun(ctx, tx, e, t, eval.why)
+}
+
+type triggerEvalResult struct {
+	matched      bool
+	input        jsontext.Value
+	mappedInputs map[string]any
+	mapped       bool
+	why          *noRunReason
+}
+
+// evaluateTrigger checks filter and CEL `when`, resolves any mapping and CEL
+// workflow `inputs`, and returns either the encoded run input or why no run
+// could start. Used by both live dispatch and dry-run preview.
+func (m *Module) evaluateTrigger(ctx context.Context, e store.Event, t store.Trigger, mappingRow *store.Mapping, alert *alerts.Alert, specs map[string]runs.InputSpec) triggerEvalResult {
+	if why, ok := matchTriggerFilter(e, t, alert); why != nil || !ok {
+		return triggerEvalResult{why: why}
+	}
+	mappingFields, mappedValues, mappingFailures, why := resolveTriggerMapping(mappingRow, e.Body)
+	if why != nil {
+		return triggerEvalResult{matched: true, why: why}
+	}
+	env := expr.NewEnv(mappingFields...)
+	celCtx := celContextFor(e, mappedValues, alert)
+	matched, why := m.evalTriggerCondition(ctx, env, celCtx, e, t, mappingRow, mappingFailures)
+	if !matched {
+		return triggerEvalResult{matched: false, why: why}
+	}
+	if why != nil {
+		return triggerEvalResult{matched: true, why: why}
+	}
+	if len(mappingFailures) > 0 {
+		return triggerEvalResult{matched: true, why: &noRunReason{outcome: store.OutcomeFailed, Code: reasonMappingMismatch, Mapping: mappingRow.Name, Failures: mappingFailures}}
+	}
+	extra, why := evalTriggerInputs(env, celCtx, t.Inputs, specs)
+	if why != nil {
+		return triggerEvalResult{matched: true, why: why}
+	}
+	var mappedForInput map[string]any
+	mapped := false
+	if mappingRow != nil {
+		mappedForInput = mappedValues
+		mapped = true
+	}
+	return triggerEvalResult{
+		matched:      true,
+		input:        runInputWith(e, mappedForInput, extra),
+		mappedInputs: extra,
+		mapped:       mapped,
+	}
+}
+
+func matchTriggerFilter(e store.Event, t store.Trigger, alert *alerts.Alert) (*noRunReason, bool) {
+	var filter map[string]string
+	if len(t.Filter) > 0 {
+		if err := json.Unmarshal(t.Filter, &filter); err != nil {
+			return &noRunReason{outcome: store.OutcomeFailed, Code: reasonConditionError, Detail: fmt.Sprintf("trigger %s filter: %v", t.ID, err)}, false
+		}
+	}
+	if !alertStateMatches(filter, alert) {
+		return nil, false
+	}
+	delete(filter, alertStateFilter)
+	return nil, match.Fields(e.Fields, filter)
+}
+
+func resolveTriggerMapping(mappingRow *store.Mapping, body []byte) ([]mapping.Field, map[string]any, []mapping.Failure, *noRunReason) {
+	if mappingRow == nil {
+		return nil, nil, nil, nil
+	}
+	var fields []mapping.Field
+	if err := json.Unmarshal(mappingRow.Fields, &fields); err != nil {
+		return nil, nil, nil, &noRunReason{outcome: store.OutcomeFailed, Code: reasonMappingMismatch, Mapping: mappingRow.Name, Detail: err.Error()}
+	}
+	values, failures := mapping.Resolve(fields, body)
+	return fields, values, failures, nil
+}
+
+func (m *Module) evalTriggerCondition(ctx context.Context, env *expr.Env, celCtx expr.Context, e store.Event, t store.Trigger, mappingRow *store.Mapping, failures []mapping.Failure) (bool, *noRunReason) {
+	if strings.TrimSpace(t.When) == "" {
+		return true, nil
+	}
+	prg, err := env.CompileCondition(t.When)
+	if err != nil {
+		return true, &noRunReason{outcome: store.OutcomeFailed, Code: reasonConditionError, Detail: err.Error()}
+	}
+	ok, err := env.EvalBool(prg, celCtx)
+	if err == nil {
+		return ok, nil
+	}
+	if len(failures) > 0 && mappingRow != nil {
+		return true, &noRunReason{outcome: store.OutcomeFailed, Code: reasonMappingMismatch, Mapping: mappingRow.Name, Failures: failures}
+	}
+	if m != nil && m.log != nil {
+		m.log.WarnContext(ctx, "trigger condition evaluation failed", "trigger", t.ID, "event", e.ID, "error", err)
+	}
+	return false, nil
+}
+
+func evalTriggerInputs(env *expr.Env, celCtx expr.Context, raw jsontext.Value, specs map[string]runs.InputSpec) (map[string]any, *noRunReason) {
+	var inputExprs map[string]string
+	if len(raw) > 0 && string(raw) != "null" {
+		if err := json.Unmarshal(raw, &inputExprs); err != nil {
+			return nil, &noRunReason{outcome: store.OutcomeFailed, Code: reasonInputMappingFailed, Detail: err.Error()}
+		}
+	}
+	if len(inputExprs) == 0 {
+		return nil, nil
+	}
+	extra := make(map[string]any, len(inputExprs))
+	for _, name := range slices.Sorted(maps.Keys(inputExprs)) {
+		val, err := evalOneTriggerInput(env, celCtx, name, inputExprs[name], specs)
+		if err != nil {
+			return nil, &noRunReason{outcome: store.OutcomeFailed, Code: reasonInputMappingFailed, Detail: err.Error()}
+		}
+		extra[name] = val
+	}
+	return extra, nil
+}
+
+func evalOneTriggerInput(env *expr.Env, celCtx expr.Context, name, rawExpr string, specs map[string]runs.InputSpec) (any, error) {
+	wantType := ""
+	if spec, ok := specs[name]; ok {
+		wantType = spec.Type
+	}
+	prg, err := env.CompileInput(rawExpr, wantType)
+	if err != nil {
+		return nil, fmt.Errorf("input %q: %w", name, err)
+	}
+	val, err := env.Eval(prg, celCtx)
+	if err != nil {
+		return nil, fmt.Errorf("input %q: %w", name, err)
+	}
+	if !expr.ValueFitsWorkflowType(val, wantType) {
+		return nil, fmt.Errorf("input %q value does not match workflow type %s", name, wantType)
+	}
+	return val, nil
+}
+
+func celContextFor(e store.Event, mappedValues map[string]any, alert *alerts.Alert) expr.Context {
+	eventDoc := map[string]any{
+		"id":                  e.ID.String(),
+		"source_id":           "",
+		"declared_event_type": e.DeclaredEventType,
+		"fields":              expr.DecodeJSONMap(e.Fields),
+		"payload":             expr.DecodeJSONMap(e.Body),
+		"received_at":         e.ReceivedAt,
+	}
+	if e.SourceID.Valid {
+		eventDoc["source_id"] = e.SourceID.UUID.String()
+	}
+	if e.OccurredAt.Valid {
+		eventDoc["occurred_at"] = e.OccurredAt.Time
+	}
+	if e.EventTypeID.Valid {
+		eventDoc["event_type_id"] = e.EventTypeID.UUID.String()
+	}
+	var alertDoc map[string]any
+	if alert != nil {
+		alertDoc = map[string]any{
+			"id":    alert.ID.String(),
+			"state": alert.State,
+		}
+	}
+	norm := expr.NormalizeForCEL(mappedValues)
+	return expr.Context{
+		Event:  eventDoc,
+		Mapped: norm,
+		Alert:  alertDoc,
+		Values: norm,
+	}
 }
 
 // recordStarted records the run trigger t started for e, and counts the match
@@ -939,18 +1121,19 @@ func (m *Module) Origin(ctx context.Context, runID uuid.UUID) (runs.Origin, bool
 }
 
 func runInput(e store.Event) jsontext.Value {
-	return runInputWith(e, nil)
+	return runInputWith(e, nil, nil)
 }
 
-// runInputWith is the run input for e, with the values a mapping read from its
-// payload under "mapped" when there are any.
-func runInputWith(e store.Event, mapped map[string]any) jsontext.Value {
+// runInputWith is the run input for e, with mapped payload values under
+// "mapped" and any trigger-mapped workflow inputs merged at the top level.
+func runInputWith(e store.Event, mapped, extra map[string]any) jsontext.Value {
 	doc := map[string]any{"event": map[string]any{
 		"id": e.ID, "source_id": e.SourceID.UUID, "declared_event_type": e.DeclaredEventType, "fields": e.Fields, "occurred_at": e.OccurredAt.Time,
 	}}
 	if mapped != nil {
 		doc["mapped"] = mapped
 	}
+	maps.Copy(doc, extra)
 	input, err := json.Marshal(doc)
 	if err != nil {
 		return jsontext.Value("null")
@@ -960,9 +1143,11 @@ func runInputWith(e store.Event, mapped map[string]any) jsontext.Value {
 
 // Codes for why a trigger that matched an event started no run.
 const (
-	reasonMappingMismatch  = "mapping_mismatch"
-	reasonAccessDenied     = "access_denied"
-	reasonWorkflowDisabled = "workflow_disabled"
+	reasonMappingMismatch    = "mapping_mismatch"
+	reasonConditionError     = "condition_error"
+	reasonInputMappingFailed = "input_mapping_failed"
+	reasonAccessDenied       = "access_denied"
+	reasonWorkflowDisabled   = "workflow_disabled"
 )
 
 // noRunReason explains why a trigger matched an event but started no run. It
@@ -991,32 +1176,10 @@ func (m *Module) workflowName(ctx context.Context, id uuid.UUID) string {
 	return name
 }
 
-// inputFor builds the run input for trigger t. For a trigger with a mapping,
-// the mapping is applied to the event's payload. When a field the mapping
-// requires is missing or has the wrong shape, no run starts and the failure is
-// recorded on the event.
-func (m *Module) inputFor(ctx context.Context, tx *sqlx.Tx, e store.Event, t store.Trigger) (input jsontext.Value, mapped bool, failure *noRunReason, err error) {
-	if !t.MappingID.Valid {
-		return runInput(e), false, nil, nil
-	}
-	row, err := store.MappingIn(ctx, tx, e.OrgID, t.MappingID.UUID)
-	if err != nil {
-		return nil, false, nil, err
-	}
-	return applyMapping(e, row)
-}
-
 // applyMapping applies the mapping row to the event's payload.
 func applyMapping(e store.Event, row store.Mapping) (input jsontext.Value, mapped bool, failure *noRunReason, err error) {
-	var fields []mapping.Field
-	if err := json.Unmarshal(row.Fields, &fields); err != nil {
-		return nil, false, nil, fmt.Errorf("mapping %q fields: %w", row.Name, err)
-	}
-	values, failures := mapping.Resolve(fields, e.Body)
-	if len(failures) > 0 {
-		return nil, false, &noRunReason{outcome: store.OutcomeFailed, Code: reasonMappingMismatch, Mapping: row.Name, Failures: failures}, nil
-	}
-	return runInputWith(e, values), true, nil, nil
+	res := (&Module{}).evaluateTrigger(context.Background(), e, store.Trigger{MappingID: uuid.NullUUID{UUID: row.ID, Valid: true}}, &row, nil, nil)
+	return res.input, res.mapped, res.why, nil
 }
 
 func newToken() (string, error) {

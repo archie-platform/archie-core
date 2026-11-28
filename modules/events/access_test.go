@@ -209,6 +209,18 @@ func (*startRecorder) Cancel(context.Context, string, uuid.UUID) error { return 
 
 func (*startRecorder) CheckTrigger(context.Context, string, uuid.UUID) error { return nil }
 
+func (*startRecorder) CheckTriggerWithInputs(context.Context, string, uuid.UUID, ...string) error {
+	return nil
+}
+
+func (*startRecorder) WorkflowInputs(context.Context, string, uuid.UUID) (map[string]runs.InputSpec, error) {
+	return nil, nil
+}
+
+func (*startRecorder) WorkflowActionClasses(context.Context, string, uuid.UUID) ([]string, error) {
+	return nil, nil
+}
+
 func (*startRecorder) WorkflowName(context.Context, string, uuid.UUID) (string, error) {
 	return "triage", nil
 }

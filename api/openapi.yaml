@@ -451,6 +451,21 @@ components:
         - op
         - name
       type: object
+    ArtefactsDependency:
+      additionalProperties: false
+      properties:
+        environment:
+          type: string
+        kind:
+          type: string
+        owner:
+          type: string
+        ref:
+          type: string
+      required:
+        - kind
+        - ref
+      type: object
     AuditEvent:
       additionalProperties: false
       properties:
@@ -1983,8 +1998,17 @@ components:
     EditInputBody:
       additionalProperties: false
       properties:
+        end_condition: {}
+        inputs:
+          additionalProperties:
+            type: string
+          type: object
         name:
           type: string
+        owner:
+          type:
+            - string
+            - "null"
         policy:
           description: Cedar policy text added when the proposal is approved
           type: string
@@ -1993,6 +2017,19 @@ components:
             - hard_rules
             - change_request
           type: string
+        purpose:
+          type:
+            - string
+            - "null"
+        review_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        when:
+          type:
+            - string
+            - "null"
         workflow:
           description: The workflow document
           type: string
@@ -2132,6 +2169,70 @@ components:
         - outcome
         - trigger_id
         - trigger
+      type: object
+    EventsDryRunMatch:
+      additionalProperties: false
+      properties:
+        declared_event_type:
+          type: string
+        event_id:
+          type: string
+        failure:
+          type: string
+        inputs:
+          additionalProperties: {}
+          type: object
+        received_at:
+          format: date-time
+          type: string
+        run_input: {}
+        source_id:
+          type: string
+      required:
+        - event_id
+        - declared_event_type
+        - received_at
+      type: object
+    EventsDryRunOverrideBody:
+      additionalProperties: false
+      properties:
+        filter:
+          additionalProperties:
+            type: string
+          type: object
+        inputs:
+          additionalProperties:
+            type: string
+          type: object
+        limit:
+          format: int64
+          maximum: 500
+          minimum: 1
+          type: integer
+        when:
+          type:
+            - string
+            - "null"
+      type: object
+    EventsDryRunPreview:
+      additionalProperties: false
+      properties:
+        evaluated:
+          format: int64
+          type: integer
+        events:
+          items:
+            $ref: "#/components/schemas/EventsDryRunMatch"
+          type:
+            - array
+            - "null"
+        matched:
+          format: int64
+          type: integer
+      required:
+        - evaluated
+        - matched
+        - events
       type: object
     EventsEventDetail:
       additionalProperties: false
@@ -2475,58 +2576,63 @@ components:
       additionalProperties: false
       properties:
         declared_event_type:
-          description: The event kind declared by the connector that fires it; fixed when every is set
           type: string
-        disabled:
-          type: boolean
         event_type_id:
-          description: Fire only for events identified as this event type of the source
-          format: uuid
           type: string
-        every:
-          description: Fire on an interval instead of on events, such as 1h
-          examples:
-            - 1h
-          type: string
-        expected_version:
-          description: Latest version edited from, for optimistic concurrency
-          format: int64
-          minimum: 0
-          type:
-            - integer
-            - "null"
         filter:
           additionalProperties:
             type: string
-          description: Event fields that must match exactly
+          type: object
+        group_id:
+          type: string
+        inputs:
+          additionalProperties:
+            type: string
           type: object
         mapping_id:
-          description: A mapping of the event type that reads the payload into the run's input under mapped
-          format: uuid
           type: string
-        name:
-          description: Lowercase letters, digits and hyphens, unique among the triggers
-          type: string
-        owner:
-          description: Who owns this trigger; required to publish
-          type: string
-        pending:
-          description: Save the trigger waiting for approval; it fires once a person approves it
-          type: boolean
-        purpose:
-          description: One sentence describing why this trigger exists; required to publish
-          type: string
+        schedule_every_seconds:
+          format: int64
+          type:
+            - integer
+            - "null"
         source_id:
-          description: The source whose events fire it; none when every is set
-          format: uuid
+          type: string
+        when:
           type: string
         workflow_id:
-          description: The workflow each match runs
-          format: uuid
           type: string
       required:
-        - name
         - workflow_id
+      type: object
+    EventsTriggerDraftView:
+      additionalProperties: false
+      properties:
+        artefact_id:
+          type: string
+        base_version:
+          format: int64
+          type: integer
+        body:
+          $ref: "#/components/schemas/EventsTriggerBody"
+        name:
+          type: string
+        revision:
+          format: int64
+          type: integer
+        updated_at:
+          format: date-time
+          type: string
+        updated_by:
+          type: string
+      required:
+        - artefact_id
+        - name
+        - body
+        - base_version
+        - revision
+        - updated_by
+        - updated_at
       type: object
     EventsTriggerRun:
       additionalProperties: false
@@ -2555,8 +2661,15 @@ components:
       properties:
         declared_event_type:
           type: string
+        dependencies:
+          items:
+            $ref: "#/components/schemas/ArtefactsDependency"
+          type:
+            - array
+            - "null"
         enabled:
           type: boolean
+        end_condition: {}
         event_type_id:
           type: string
         every:
@@ -2567,6 +2680,10 @@ components:
           type: object
         id:
           type: string
+        inputs:
+          additionalProperties:
+            type: string
+          type: object
         mapping_id:
           type: string
         name:
@@ -2575,6 +2692,11 @@ components:
           type: string
         purpose:
           type: string
+        review_at:
+          format: date-time
+          type:
+            - string
+            - "null"
         source:
           type: string
         source_id:
@@ -2590,6 +2712,8 @@ components:
         version:
           format: int64
           type: integer
+        when:
+          type: string
         workflow:
           type: string
         workflow_id:
@@ -2604,6 +2728,79 @@ components:
         - enabled
         - status
         - unsigned
+      type: object
+    EventsTriggerWriteBody:
+      additionalProperties: false
+      properties:
+        declared_event_type:
+          description: The event kind declared by the connector that fires it; fixed when every is set
+          type: string
+        disabled:
+          type: boolean
+        end_condition:
+          description: Optional JSON condition that retires this trigger when met
+        event_type_id:
+          description: Fire only for events identified as this event type of the source
+          format: uuid
+          type: string
+        every:
+          description: Fire on an interval instead of on events, such as 1h
+          examples:
+            - 1h
+          type: string
+        expected_version:
+          description: Latest version edited from, for optimistic concurrency
+          format: int64
+          minimum: 0
+          type:
+            - integer
+            - "null"
+        filter:
+          additionalProperties:
+            type: string
+          description: Event fields that must match exactly
+          type: object
+        inputs:
+          additionalProperties:
+            type: string
+          description: Optional CEL expressions mapping event or mapped fields onto workflow inputs
+          type: object
+        mapping_id:
+          description: A mapping of the event type that reads the payload into the run's input under mapped
+          format: uuid
+          type: string
+        name:
+          description: Lowercase letters, digits and hyphens, unique among the triggers
+          type: string
+        owner:
+          description: Who owns this trigger; required to publish
+          type: string
+        pending:
+          description: Save the trigger waiting for approval; it fires once a person approves it
+          type: boolean
+        purpose:
+          description: One sentence describing why this trigger exists; required to publish
+          type: string
+        review_at:
+          description: Optional date when this trigger is reviewed
+          format: date-time
+          type:
+            - string
+            - "null"
+        source_id:
+          description: The source whose events fire it; none when every is set
+          format: uuid
+          type: string
+        when:
+          description: Optional CEL boolean condition evaluated over the event
+          type: string
+        workflow_id:
+          description: The workflow each match runs
+          format: uuid
+          type: string
+      required:
+        - name
+        - workflow_id
       type: object
     EventtypeHeaderCondition:
       additionalProperties: false
@@ -4289,6 +4486,39 @@ components:
         - capture_id
         - fields
       type: object
+    PreviewTriggerInputBody:
+      additionalProperties: false
+      properties:
+        declared_event_type:
+          type: string
+        event_type_id:
+          format: uuid
+          type: string
+        filter:
+          additionalProperties:
+            type: string
+          type: object
+        inputs:
+          additionalProperties:
+            type: string
+          type: object
+        limit:
+          format: int64
+          maximum: 500
+          minimum: 1
+          type: integer
+        mapping_id:
+          format: uuid
+          type: string
+        source_id:
+          format: uuid
+          type: string
+        when:
+          type: string
+        workflow_id:
+          format: uuid
+          type: string
+      type: object
     ProposalsActionView:
       additionalProperties: false
       properties:
@@ -4347,21 +4577,38 @@ components:
     ProposalsTrigger:
       additionalProperties: false
       properties:
+        artefact_id:
+          type: string
         declared_event_type:
           type: string
         dry_event_id:
           type: string
+        dry_preview:
+          $ref: "#/components/schemas/EventsDryRunPreview"
         dry_run:
           $ref: "#/components/schemas/RunsDryReport"
+        end_condition: {}
         filter: {}
+        findings:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         group_id:
           type: string
+        inputs:
+          additionalProperties:
+            type: string
+          type: object
         installed_version:
           format: int64
           type:
             - integer
             - "null"
         name:
+          type: string
+        owner:
           type: string
         policy:
           type: string
@@ -4370,7 +4617,16 @@ components:
             - hard_rules
             - change_request
           type: string
+        purpose:
+          type: string
+        review_at:
+          format: date-time
+          type:
+            - string
+            - "null"
         source_id:
+          type: string
+        when:
           type: string
         workflow:
           type: string
@@ -4473,6 +4729,12 @@ components:
         - proposed_by_id
         - created_at
       type: object
+    ProposeGroupInputBody:
+      additionalProperties: false
+      properties:
+        origin_run_id:
+          type: string
+      type: object
     ProposeInputBody:
       additionalProperties: false
       properties:
@@ -4532,6 +4794,52 @@ components:
           type:
             - array
             - "null"
+      type: object
+    PutTriggerDraftInputBody:
+      additionalProperties: false
+      properties:
+        declared_event_type:
+          type: string
+        end_condition: {}
+        event_type_id:
+          format: uuid
+          type: string
+        filter:
+          additionalProperties:
+            type: string
+          type: object
+        inputs:
+          additionalProperties:
+            type: string
+          type: object
+        mapping_id:
+          format: uuid
+          type: string
+        owner:
+          type: string
+        purpose:
+          type: string
+        review_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        revision:
+          description: Latest draft revision seen, 0 when creating a new draft
+          format: int64
+          minimum: 0
+          type: integer
+        source_id:
+          format: uuid
+          type: string
+        when:
+          type: string
+        workflow_id:
+          format: uuid
+          type: string
+      required:
+        - revision
+        - workflow_id
       type: object
     PutWorkflowInputBody:
       additionalProperties: false
@@ -8032,6 +8340,11 @@ paths:
           schema:
             format: uuid
             type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProposeGroupInputBody"
       responses:
         "200":
           content:
@@ -10991,7 +11304,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/EventsTriggerBody"
+              $ref: "#/components/schemas/EventsTriggerWriteBody"
         required: true
       responses:
         "201":
@@ -11007,6 +11320,31 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Add a trigger
+      tags:
+        - Events
+  /api/triggers/preview:
+    post:
+      operationId: preview-trigger
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewTriggerInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsDryRunPreview"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Dry-run a candidate trigger condition and input mapping against stored events
       tags:
         - Events
   /api/triggers/{id}:
@@ -11031,6 +11369,31 @@ paths:
       summary: Delete a trigger
       tags:
         - Events
+    get:
+      operationId: get-trigger
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsTriggerView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get a trigger with its CEL condition, input mapping and artefact record
+      tags:
+        - Events
     put:
       operationId: put-trigger
       parameters:
@@ -11044,7 +11407,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/EventsTriggerBody"
+              $ref: "#/components/schemas/EventsTriggerWriteBody"
         required: true
       responses:
         "200":
@@ -11125,6 +11488,115 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: List the dispatches of a trigger
+      tags:
+        - Events
+  /api/triggers/{id}/draft:
+    delete:
+      operationId: discard-trigger-draft
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Discard a trigger's unpublished draft
+      tags:
+        - Events
+    get:
+      operationId: get-trigger-draft
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsTriggerDraftView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get a trigger's unpublished draft
+      tags:
+        - Events
+    put:
+      operationId: put-trigger-draft
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutTriggerDraftInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsTriggerDraftView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Save a trigger's unpublished draft
+      tags:
+        - Events
+  /api/triggers/{id}/dry-run:
+    post:
+      operationId: dry-run-trigger
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventsDryRunOverrideBody"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsDryRunPreview"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Dry-run a trigger or its draft against stored events
       tags:
         - Events
   /api/triggers/{id}/pause:

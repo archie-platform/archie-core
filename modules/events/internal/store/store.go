@@ -130,6 +130,8 @@ type Trigger struct {
 	SourceID          uuid.NullUUID  `db:"source_id"`
 	DeclaredEventType string         `db:"declared_event_type"`
 	Filter            jsontext.Value `db:"filter"`
+	When              string         `db:"when_expr"`
+	Inputs            jsontext.Value `db:"inputs"`
 	WorkflowID        uuid.UUID      `db:"workflow_id"`
 	// ScheduleEverySeconds is the interval a scheduled trigger fires on; it
 	// is null for a trigger that fires on events.
@@ -142,7 +144,7 @@ type Trigger struct {
 	MappingID   uuid.NullUUID `db:"mapping_id"`
 }
 
-const triggerColumns = `id, org_id, source_id, declared_event_type, filter, workflow_id,
+const triggerColumns = `id, org_id, source_id, declared_event_type, filter, when_expr, inputs, workflow_id,
 	event_type_id, mapping_id, schedule_every_s, schedule_since`
 
 // Store is the events module's Postgres store.
@@ -408,15 +410,21 @@ func (s *Store) UpsertTrigger(ctx context.Context, t Trigger) error {
 }
 
 func upsertTrigger(ctx context.Context, tx *sqlx.Tx, t Trigger) error {
+	if len(t.Filter) == 0 || string(t.Filter) == "null" {
+		t.Filter = jsontext.Value(`{}`)
+	}
+	if len(t.Inputs) == 0 || string(t.Inputs) == "null" {
+		t.Inputs = jsontext.Value(`{}`)
+	}
 	res, err := tx.NamedExecContext(ctx, `
-		INSERT INTO events.triggers (id, org_id, source_id, declared_event_type, filter, workflow_id,
+		INSERT INTO events.triggers (id, org_id, source_id, declared_event_type, filter, when_expr, inputs, workflow_id,
 		                             event_type_id, mapping_id, schedule_every_s, schedule_since)
-		VALUES (:id, :org_id, :source_id, :declared_event_type, :filter, :workflow_id,
+		VALUES (:id, :org_id, :source_id, :declared_event_type, :filter, :when_expr, :inputs, :workflow_id,
 		        :event_type_id, :mapping_id,
 		        CAST(:schedule_every_s AS integer), CASE WHEN CAST(:schedule_every_s AS integer) IS NULL THEN NULL ELSE now() END)
 		ON CONFLICT (id) DO UPDATE
 		SET source_id = EXCLUDED.source_id, declared_event_type = EXCLUDED.declared_event_type,
-		    filter = EXCLUDED.filter, workflow_id = EXCLUDED.workflow_id,
+		    filter = EXCLUDED.filter, when_expr = EXCLUDED.when_expr, inputs = EXCLUDED.inputs, workflow_id = EXCLUDED.workflow_id,
 		    event_type_id = EXCLUDED.event_type_id, mapping_id = EXCLUDED.mapping_id,
 		    schedule_since = CASE
 		        WHEN EXCLUDED.schedule_every_s IS NULL THEN NULL
@@ -476,6 +484,27 @@ func (s *Store) Recent(ctx context.Context, orgID, person string, f EventFilter)
 		  AND ($5::boolean IS NULL OR matched = $5)
 		ORDER BY received_at DESC LIMIT $6`, orgID, person, f.SourceID, f.DeclaredEventType, f.Matched, f.Limit); err != nil {
 		return nil, fmt.Errorf("list events: %w", err)
+	}
+	return out, nil
+}
+
+// PreviewEvents returns recent non-echo events visible to person for trigger
+// dry-run previewing, including their fields, body and identified event type.
+func (s *Store) PreviewEvents(ctx context.Context, orgID, person string, sourceID uuid.NullUUID, declaredEventType string, limit int) ([]Event, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	var out []Event
+	if err := s.db.SelectContext(ctx, &out, `
+		SELECT id, org_id, source_id, declared_event_type, source_event_id, link_key, linked_to, fields, body,
+		       occurred_at, received_at, matched, dispatched_at, own, origin_run_id, group_key, group_filter,
+		       event_type_id
+		FROM events.events
+		WHERE org_id = $1 AND NOT own AND `+visibleSource+`
+		  AND ($3::uuid IS NULL OR source_id = $3)
+		  AND ($4 = '' OR declared_event_type = $4)
+		ORDER BY received_at DESC, id LIMIT $5`, orgID, person, sourceID, declaredEventType, limit); err != nil {
+		return nil, fmt.Errorf("list preview events: %w", err)
 	}
 	return out, nil
 }
