@@ -41,6 +41,9 @@ type operations struct {
 	allow    *approvals.Module
 	remember *memory.Module
 	proposed *proposals.Module
+	// endpoints serves the tool endpoints sandboxed agents call, at endpointURL.
+	endpoints   *runs.ToolEndpoints
+	endpointURL string
 	// disableCatalogueUpdates skips periodic catalogue polling in air-gapped stages.
 	disableCatalogueUpdates bool
 	// completeRecord finishes the record of a committed deletion whose entry could
@@ -71,7 +74,8 @@ func (o *operations) Start(ctx context.Context) error {
 	o.engine.Use(runs.Deps{
 		Settings: o.settings, Toolbox: o.conns, Judge: o.judge, Approver: o.allow,
 		Proposals: o.proposed, Notifier: o.tell, Messenger: o.tell, Memory: o.remember, Capabilities: o.conns,
-		Access: checked,
+		Access:    checked,
+		Sandboxes: o.conns, Endpoints: o.endpoints, EndpointURL: o.endpointURL,
 	})
 	if err := installStarter(ctx, o.engine); err != nil {
 		return err

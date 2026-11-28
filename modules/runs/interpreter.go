@@ -39,6 +39,8 @@ type Settings interface {
 	EscalationPath(ctx context.Context, owner string, needAuthority bool) ([]governance.PathStep, error)
 	RecurrenceThreshold(ctx context.Context) (int, error)
 	AttemptsPerRun(ctx context.Context) (int, error)
+	// SandboxAgentsPerRun is how many sandboxed agents one run may start.
+	SandboxAgentsPerRun(ctx context.Context) (int, error)
 }
 
 // Toolbox is where a workflow finds the connector lookups and actions and the
@@ -113,6 +115,12 @@ type Deps struct {
 	// execute, for the principal acting or else the workload principal. With
 	// none, no run starts or executes.
 	Access governance.Authorizer
+	// Sandboxes, Endpoints and EndpointURL run the sandboxed agent steps: the
+	// host the judged sandboxes live in, the per-run tool endpoints they call
+	// back to, and the URL that endpoint is served at.
+	Sandboxes   Sandboxes
+	Endpoints   *ToolEndpoints
+	EndpointURL string
 }
 
 // Workflow is a document ready to run: the code that executes its steps for
@@ -152,6 +160,9 @@ type progress struct {
 	agent        *AgentResult
 	memory       bool
 	remembered   bool
+	// sandboxAgents counts the sandboxed agents the run has started or
+	// planned, against the organisation's per-run limit.
+	sandboxAgents int
 	// sequences are the approvals that cover later steps, each until it stops.
 	sequences []*sequence
 	// last is the summary of the most recent step. A run that completes every
@@ -272,17 +283,26 @@ func stepFailed(err error) bool {
 
 func agentUse(doc Document) (aliases []string, withMemory bool) {
 	for _, s := range doc.Steps {
-		if s.Type != typeAgent {
+		var settings agentSettings
+		switch s.Type {
+		case typeAgent:
+			if decodeSettings(s.Settings, &settings) != nil {
+				continue
+			}
+		case typeSandbox:
+			var sandboxed sandboxAgentSettings
+			if decodeSettings(s.Settings, &sandboxed) != nil {
+				continue
+			}
+			settings.Model = sandboxed.Model
+		default:
 			continue
 		}
-		var settings agentSettings
-		if decodeSettings(s.Settings, &settings) == nil {
-			alias := modelAlias(settings.Model)
-			if !slices.Contains(aliases, alias) {
-				aliases = append(aliases, alias)
-			}
-			withMemory = withMemory || settings.Memory
+		alias := modelAlias(settings.Model)
+		if !slices.Contains(aliases, alias) {
+			aliases = append(aliases, alias)
 		}
+		withMemory = withMemory || settings.Memory
 	}
 	return aliases, withMemory
 }

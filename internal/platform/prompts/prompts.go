@@ -12,6 +12,12 @@ import (
 //go:embed agent.md
 var agent string
 
+//go:embed sandbox_agent.md
+var sandboxAgent string
+
+//go:embed sandbox_agent_task.md
+var sandboxAgentTask string
+
 //go:embed follow_through.md
 var followThrough string
 
@@ -28,6 +34,13 @@ func FollowThrough() string { return followThrough }
 // Agent is how every agent step of a workflow works. The workflow's
 // instructions and the step's mission follow it.
 func Agent() string { return agent }
+
+// SandboxAgent is how a sandboxed agent step works. The workflow's
+// instructions and the step's mission follow it.
+func SandboxAgent() string { return sandboxAgent }
+
+// SandboxAgentTask is the user message a sandboxed agent starts from.
+func SandboxAgentTask() string { return sandboxAgentTask }
 
 // RecordCause is the system prompt of the turn that files an investigation's
 // cause in Archie's memory.

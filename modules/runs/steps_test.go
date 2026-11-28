@@ -109,6 +109,7 @@ func (onePersonPath) EscalationPath(context.Context, string, bool) ([]governance
 
 func (onePersonPath) RecurrenceThreshold(context.Context) (int, error) { return 0, nil }
 func (onePersonPath) AttemptsPerRun(context.Context) (int, error)      { return 1, nil }
+func (onePersonPath) SandboxAgentsPerRun(context.Context) (int, error) { return 4, nil }
 func (onePersonPath) Instructions(context.Context) (string, error)     { return "", nil }
 
 type notices struct{ sent []deliveries.Notification }

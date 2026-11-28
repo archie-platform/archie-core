@@ -240,7 +240,7 @@ func (h *Host) prepareSpec(
 		Env:       req.Policy.Env,
 		ToolSet:   req.Policy.ToolSet,
 		Workspace: req.Policy.Workspace,
-		Lifetime:  req.Policy.Lifetime,
+		Lifetime:  time.Duration(req.Policy.Lifetime),
 		Network: sandbox.NetworkPolicy{
 			ToolEndpoint:   req.Endpoints.ToolEndpoint,
 			Services:       req.Endpoints.Services,

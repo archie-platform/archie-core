@@ -18,6 +18,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/app/agentworker"
 	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
 	"github.com/archie-platform/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/sandboxagent"
 )
 
 type workerRunner func(context.Context, agentworker.Settings, *slog.Logger) error
@@ -27,6 +28,11 @@ func main() {
 }
 
 func run() int {
+	if sandboxagent.Enabled(os.Getenv) {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return runSandboxAgent(ctx, os.Stderr)
+	}
 	return runCommand(os.Args[1:], os.Getenv, os.Stderr, agentworker.Run)
 }
 

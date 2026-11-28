@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -28,8 +29,34 @@ type Policy struct {
 	Egress      []EgressRule        `json:"egress,omitzero"`
 	Credentials []CredentialRequest `json:"credentials,omitzero"`
 	Workspace   WorkspaceSpec       `json:"workspace,omitzero"`
-	Lifetime    time.Duration       `json:"lifetime,omitzero"`
+	Lifetime    Duration            `json:"lifetime,omitzero"`
 	Environment string              `json:"environment,omitzero"`
+}
+
+// Duration is a time.Duration that travels in a policy as a Go duration string
+// such as "10m". encoding/json/v2 has no default representation for a bare
+// time.Duration.
+//
+//nolint:recvcheck // marshalling a policy by value needs a value receiver, and unmarshalling a pointer receiver
+type Duration time.Duration
+
+// MarshalJSONTo writes d as a duration string.
+func (d Duration) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return enc.WriteToken(jsontext.String(time.Duration(d).String()))
+}
+
+// UnmarshalJSONFrom reads a duration string.
+func (d *Duration) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	var raw string
+	if err := json.UnmarshalDecode(dec, &raw); err != nil {
+		return err
+	}
+	parsed, err := time.ParseDuration(raw)
+	if err != nil {
+		return fmt.Errorf("duration %q: %w", raw, err)
+	}
+	*d = Duration(parsed)
+	return nil
 }
 
 // CredentialRequest asks the sandbox host to expose a named credential from
