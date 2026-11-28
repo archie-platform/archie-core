@@ -3,7 +3,6 @@ package container
 import (
 	"context"
 	"fmt"
-	"net/netip"
 
 	"github.com/moby/moby/client"
 )
@@ -42,21 +41,4 @@ func resolveHostGateway(
 		}
 	}
 	return "", fmt.Errorf("docker network %q has no usable IPv4 host gateway for task containers", networkName)
-}
-
-// ContainerAddrs is every address container id holds on its networks.
-func (p *Pool) ContainerAddrs(ctx context.Context, id string) ([]netip.Addr, error) {
-	inspected, err := p.cli.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
-	if err != nil {
-		return nil, fmt.Errorf("inspect container %s: %w", id, err)
-	}
-	var addrs []netip.Addr
-	if settings := inspected.Container.NetworkSettings; settings != nil {
-		for _, endpoint := range settings.Networks {
-			if endpoint != nil && endpoint.IPAddress.IsValid() {
-				addrs = append(addrs, endpoint.IPAddress)
-			}
-		}
-	}
-	return addrs, nil
 }

@@ -21,10 +21,15 @@ import (
 	"github.com/archie-platform/archie-core/internal/events"
 	"github.com/archie-platform/archie-core/internal/forge"
 	"github.com/archie-platform/archie-core/internal/logging"
-	"github.com/archie-platform/archie-core/internal/storage"
 	"github.com/archie-platform/archie-core/internal/taskstate"
 	"github.com/archie-platform/archie-core/internal/worktree"
+	"github.com/archie-platform/archie-core/modules/connectors/sandbox"
 )
+
+// StorageCleaner removes expired persistent sandbox storage.
+type StorageCleaner interface {
+	CleanupExpired(ctx context.Context, ttl time.Duration) (int, error)
+}
 
 // TaskTransport publishes discovered work, collects it back, and asks a worker
 // to run a task. The daemon's TaskBus runs on it.
@@ -101,12 +106,11 @@ type Daemon struct {
 	// AgentStatus records agent versions for update verification.
 	AgentStatus *AgentStatus
 
-	// Runtime runs each task's agent in a fresh isolated container. Nil means
+	// Runtime runs each task's agent in an isolated sandbox. Nil means
 	// autonomous execution is unavailable and process parks tasks.
-	Runtime TaskRuntime
-	// Storage is the pluggable storage backend for container mounts.
-	// A runnable task requires it; acquireTaskContainer parks on nil.
-	Storage storage.Backend
+	Runtime sandbox.Backend
+	// Storage optionally expires persistent repository storage on a schedule.
+	Storage StorageCleaner
 	// IssuePoller discovers forge issues and publishes them as tasks.
 	IssuePoller *IssuePoller
 	// PackageAuthorities bounds the tools a package workflow's run is offered.

@@ -57,6 +57,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/storage"
 	"github.com/archie-platform/archie-core/internal/webui"
 	"github.com/archie-platform/archie-core/internal/worktree"
+	"github.com/archie-platform/archie-core/modules/connectors/sandbox"
 )
 
 // boot is the mutable wiring state assembled by the run() composition
@@ -160,7 +161,7 @@ type boot struct {
 	containerPool *container.Pool
 	// taskRuntime is what task agents run in: the container pool, or an
 	// OpenShell gateway's sandboxes. Nil parks every task.
-	taskRuntime daemon.TaskRuntime
+	taskRuntime sandbox.Backend
 	// sandboxes provisions each task container's isolated network and runs
 	// the egress relay that is its only way out.
 	sandboxes *egress.Networks
@@ -543,7 +544,7 @@ func (b *boot) setupContainers(ctx context.Context) func() {
 	b.containerPool = containerPool
 	b.sandboxes = sandboxes
 	b.storeBackend = storeBackend
-	b.taskRuntime = daemon.DockerRuntime(containerPool)
+	b.taskRuntime = newDockerSandboxBackend(containerPool, storeBackend, b.log)
 	if b.cfg.Containers.Runtime != config.RuntimeOpenShell {
 		return closeDocker
 	}
@@ -553,7 +554,7 @@ func (b *boot) setupContainers(ctx context.Context) func() {
 		b.taskRuntime = nil
 		return closeDocker
 	}
-	b.taskRuntime = daemon.OpenShellRuntime(rt)
+	b.taskRuntime = newOpenShellSandboxBackend(rt, storeBackend, b.log)
 	settings := b.cfg.Containers.OpenShell
 	bindings := runCredentialResolver{runs: b.stateStoreGrants.Client, models: b.taskModels, config: b.cfgHolder, secrets: b.secrets, credentials: b.credentialWatch}
 	egress := newOpenShellModelEgress(client, settings.Workspace, b.cfg.Instance, b.secrets, bindings, b.log)

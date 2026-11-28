@@ -44,5 +44,6 @@ func TestStoppingOnly(t *testing.T) {
 
 type closedContainer struct{ exited chan struct{} }
 
+func (closedContainer) ID() string                { return "closed" }
 func (c closedContainer) Exited() <-chan struct{} { return c.exited }
 func (closedContainer) ExitDetail() string        { return "" }

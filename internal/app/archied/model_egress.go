@@ -13,7 +13,6 @@ import (
 	"github.com/archie-platform/archie-core/internal/daemon"
 	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
 	"github.com/archie-platform/archie-core/internal/secret"
-	"github.com/archie-platform/archie-core/internal/storage"
 )
 
 const modelProxyCAPath = "/opt/archie/egress-ca.pem"
@@ -82,8 +81,9 @@ func (m modelEgress) Open(_ context.Context, token, org string, providers map[st
 	}
 	env = append(env, egress.ProxyEnv(token, modelProxyCAPath)...)
 	return daemon.ModelSession{
-		Env:    append(env, egress.ModelProxyEnvFor(m.addr, token, hosts, modelProxyCAPath)...),
-		Mounts: []storage.Mount{{Type: storage.MountTypeBind, Source: m.caFile, Destination: modelProxyCAPath, Shared: true}},
+		Env:               append(env, egress.ModelProxyEnvFor(m.addr, token, hosts, modelProxyCAPath)...),
+		CAFileHostPath:    m.caFile,
+		CAFileSandboxPath: modelProxyCAPath,
 	}, nil
 }
 
