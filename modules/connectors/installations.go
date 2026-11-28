@@ -100,8 +100,8 @@ func (m *Module) listPackages(ctx context.Context, _ *struct{}) (*httpapi.Reply[
 	return httpapi.OK(out), nil
 }
 
-// installationRequest is the configuration of one installation.
-type installationRequest struct {
+// InstallationRequest is the configuration of one installation.
+type InstallationRequest struct {
 	Settings    map[string]string    `json:"settings,omitzero"`
 	Egress      []string             `json:"egress,omitzero" doc:"Every host the extension may reach. An empty list grants no egress"`
 	Dial        []pkghost.DialTarget `json:"dial,omitzero" doc:"The ssh targets a scripted package may open sessions to, each with its pinned host key. Only the instance grants them"`
@@ -122,13 +122,13 @@ type createInstallationInput struct {
 		Package string `json:"package" doc:"The accepted package to install"`
 		Name    string `json:"name,omitzero" doc:"What a binding calls the installation. Default: the package's name"`
 		Scope   string `json:"scope" enum:"instance,org,person" doc:"Who owns the installation: the instance, the caller's organisation or the caller"`
-		installationRequest
+		InstallationRequest
 	}
 }
 
 type updateInstallationInput struct {
 	ID   uuid.UUID `path:"id"`
-	Body installationRequest
+	Body InstallationRequest
 }
 
 func (m *Module) createInstallation(ctx context.Context, in *createInstallationInput) (*httpapi.Reply[ExtensionView], error) {
@@ -173,7 +173,7 @@ func (m *Module) createInstallation(ctx context.Context, in *createInstallationI
 	if a, err = pinVersion(a, pv, req.Version); err != nil {
 		return nil, err
 	}
-	return m.saveInstallation(ctx, auth, a, req.installationRequest, installed, false, store.Installed{})
+	return m.saveInstallation(ctx, auth, a, req.InstallationRequest, installed, false, store.Installed{})
 }
 
 func (m *Module) updateInstallation(ctx context.Context, in *updateInstallationInput) (*httpapi.Reply[ExtensionView], error) {
@@ -216,7 +216,7 @@ func pinVersion(a store.Installed, pv packageVersions, version string) (store.In
 }
 
 // saveInstallation applies req to a, checks it, starts it and stores it.
-func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.Installed, req installationRequest, installed []store.Installed, hadPrevious bool, previous store.Installed) (*httpapi.Reply[ExtensionView], error) {
+func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.Installed, req InstallationRequest, installed []store.Installed, hadPrevious bool, previous store.Installed) (*httpapi.Reply[ExtensionView], error) {
 	if err := checkAccepted(a, req); err != nil {
 		return nil, err
 	}
@@ -283,7 +283,7 @@ func (m *Module) packagesAndInstallations(ctx context.Context) ([]store.Package,
 // instance accepted for that version: the version must be accepted, and the
 // installation may reach only accepted hosts, see only accepted environment
 // variables and fill only accepted credential slots.
-func checkAccepted(a store.Installed, req installationRequest) error {
+func checkAccepted(a store.Installed, req InstallationRequest) error {
 	if !a.Managed {
 		return nil
 	}
@@ -305,7 +305,7 @@ func checkAccepted(a store.Installed, req installationRequest) error {
 // checkGrants limits organisation and personal installations to environment
 // variables granted to the package at instance scope. Only an instance
 // installation can request unrestricted egress.
-func checkGrants(a store.Installed, req installationRequest, installed []store.Installed) error {
+func checkGrants(a store.Installed, req InstallationRequest, installed []store.Installed) error {
 	if a.Scope == store.ScopeInstance {
 		return nil
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/pkghost"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 	"github.com/archie-platform/archie-core/modules/governance"
@@ -39,13 +40,20 @@ func (m *Module) AcceptPackage(ctx context.Context, manifest, source []byte, by 
 	if err != nil {
 		return store.Package{}, store.Version{}, fmt.Errorf("manifest: %w", err)
 	}
+	accepted, err := json.Marshal(catalogue.Grants{Egress: mf.Grants.Hosts, Credentials: mf.Grants.Secrets}.Normalised())
+	if err != nil {
+		return store.Package{}, store.Version{}, fmt.Errorf("grants: %w", err)
+	}
 	sum := sha256.New()
 	sum.Write(canonical)
 	sum.Write([]byte{0})
 	sum.Write(source)
 	return m.store.RegisterPackage(ctx,
 		store.Package{Name: mf.Name, Contract: store.ContractConnector, DisplayName: mf.DisplayName, Description: mf.Description},
-		store.Version{Version: mf.Version, SHA256: hex.EncodeToString(sum.Sum(nil)), Manifest: canonical, Script: source},
+		store.Version{
+			Version: mf.Version, SHA256: hex.EncodeToString(sum.Sum(nil)), Manifest: canonical, Script: source,
+			Accepted: accepted, AcceptedByID: by,
+		},
 		by)
 }
 
