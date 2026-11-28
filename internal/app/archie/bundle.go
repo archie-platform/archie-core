@@ -27,14 +27,15 @@ import (
 	"github.com/archie-platform/archie-core/internal/platform/pg"
 	"github.com/archie-platform/archie-core/internal/platform/stableid"
 	"github.com/archie-platform/archie-core/modules/audit"
+	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/governance"
 	"github.com/archie-platform/archie-core/modules/judgement"
 	"github.com/archie-platform/archie-core/modules/runs"
 )
 
 // BundleSchemaVersion is the schema version written to and accepted by
-// promotion bundles.
-const BundleSchemaVersion = "archie.bundle/v1"
+// promotion bundles. Version 2 added the extension versions a stage ran.
+const BundleSchemaVersion = "archie.bundle/v2"
 
 const (
 	bundleAdvisoryLockKey = "archie.bundle.owner"
@@ -42,14 +43,26 @@ const (
 )
 
 // Bundle is a portable declarative snapshot of an organisation's workflows,
-// non-shipped org access policies, judgement rules, and action-type metadata.
+// non-shipped org access policies, judgement rules, and action-type metadata,
+// together with the extension versions the exporting stage ran.
 type Bundle struct {
 	SchemaVersion  string              `yaml:"schema_version"`
 	ExportedAt     time.Time           `yaml:"exported_at"`
+	Extensions     []BundlePackage     `yaml:"extensions"`
 	Workflows      []BundleWorkflow    `yaml:"workflows"`
 	AccessPolicies []governance.Policy `yaml:"access_policies"`
 	JudgementRules BundleJudgement     `yaml:"judgement_rules"`
 	ActionTypes    []BundleActionType  `yaml:"action_types"`
+}
+
+// BundlePackage is one extension the exporting stage installed: the version it
+// runs by default there and that version's binary digest. Every installed
+// package is recorded, not only the ones a workflow names, because an agent
+// calls connectors as tools while it runs.
+type BundlePackage struct {
+	Name    string `yaml:"name"`
+	Version string `yaml:"version"`
+	Digest  string `yaml:"digest"`
 }
 
 // BundleWorkflow is a portable workflow definition without stage-local IDs.
@@ -121,18 +134,28 @@ type ActionTypeChange struct {
 	Details     []string `json:"details,omitzero"`
 }
 
+// PackageVersionChange describes a package default-version difference.
+type PackageVersionChange struct {
+	Op   DiffOp `json:"op"`
+	Name string `json:"name"`
+	From string `json:"from,omitzero"`
+	To   string `json:"to,omitzero"`
+}
+
 // BundleDiff describes the changes required to reach a desired Bundle from the
 // current Bundle.
 type BundleDiff struct {
-	Workflows      []WorkflowChange     `json:"workflows,omitzero"`
-	AccessPolicies []AccessPolicyChange `json:"access_policies,omitzero"`
-	JudgementRules []RuleChange         `json:"judgement_rules,omitzero"`
-	ActionTypes    []ActionTypeChange   `json:"action_types,omitzero"`
+	Extensions     []PackageVersionChange `json:"extensions,omitzero"`
+	Workflows      []WorkflowChange       `json:"workflows,omitzero"`
+	AccessPolicies []AccessPolicyChange   `json:"access_policies,omitzero"`
+	JudgementRules []RuleChange           `json:"judgement_rules,omitzero"`
+	ActionTypes    []ActionTypeChange     `json:"action_types,omitzero"`
 }
 
 // Empty reports whether d contains no changes.
 func (d BundleDiff) Empty() bool {
-	return len(d.Workflows) == 0 &&
+	return len(d.Extensions) == 0 &&
+		len(d.Workflows) == 0 &&
 		len(d.AccessPolicies) == 0 &&
 		len(d.JudgementRules) == 0 &&
 		len(d.ActionTypes) == 0
@@ -144,6 +167,18 @@ func (d BundleDiff) Format() string {
 		return "no changes\n"
 	}
 	var b strings.Builder
+	for _, c := range d.Extensions {
+		fmt.Fprintf(&b, "%s package %s", opSymbol(c.Op), c.Name)
+		switch {
+		case c.Op == DiffUpdate:
+			fmt.Fprintf(&b, " %s -> %s", c.From, c.To)
+		case c.To != "":
+			fmt.Fprintf(&b, " %s", c.To)
+		case c.From != "":
+			fmt.Fprintf(&b, " %s", c.From)
+		}
+		b.WriteByte('\n')
+	}
 	for _, c := range d.Workflows {
 		fmt.Fprintf(&b, "%s workflow %s", opSymbol(c.Op), c.Name)
 		if len(c.Details) > 0 {
@@ -186,11 +221,15 @@ func (b Bundle) Canonical() Bundle {
 	out := Bundle{
 		SchemaVersion:  b.SchemaVersion,
 		ExportedAt:     b.ExportedAt,
+		Extensions:     slices.Clone(b.Extensions),
 		Workflows:      slices.Clone(b.Workflows),
 		AccessPolicies: slices.Clone(b.AccessPolicies),
 		JudgementRules: b.JudgementRules,
 		ActionTypes:    slices.Clone(b.ActionTypes),
 	}
+	slices.SortFunc(out.Extensions, func(a, c BundlePackage) int {
+		return strings.Compare(a.Name, c.Name)
+	})
 	slices.SortFunc(out.Workflows, func(a, c BundleWorkflow) int {
 		return strings.Compare(a.Name, c.Name)
 	})
@@ -291,7 +330,10 @@ func decodeStrictYAML(raw []byte, target any) error {
 // ValidateBundle validates b without touching the database.
 func ValidateBundle(b Bundle) error {
 	if b.SchemaVersion != BundleSchemaVersion {
-		return fmt.Errorf("unsupported bundle schema_version %q (want %q)", b.SchemaVersion, BundleSchemaVersion)
+		return fmt.Errorf("unsupported bundle schema_version %q (want %q): export the bundle again with this version of archie", b.SchemaVersion, BundleSchemaVersion)
+	}
+	if err := validateBundleExtensions(b.Extensions); err != nil {
+		return err
 	}
 	if err := validateBundleWorkflows(b.Workflows); err != nil {
 		return err
@@ -322,6 +364,20 @@ func ValidateBundleFile(bundlePath, bindingsPath string) (Bundle, error) {
 		}
 	}
 	return b, nil
+}
+
+func validateBundleExtensions(packages []BundlePackage) error {
+	seen := make(map[string]bool, len(packages))
+	for _, p := range packages {
+		if strings.TrimSpace(p.Name) == "" || strings.TrimSpace(p.Version) == "" || strings.TrimSpace(p.Digest) == "" {
+			return fmt.Errorf("extension %q: name, version and digest are required", p.Name)
+		}
+		if seen[p.Name] {
+			return fmt.Errorf("extension %q: duplicate package in bundle", p.Name)
+		}
+		seen[p.Name] = true
+	}
+	return nil
 }
 
 func validateBundleWorkflows(workflows []BundleWorkflow) error {
@@ -557,15 +613,41 @@ func compareActionTypeKey(a, b actionTypeKey) int {
 	return 0
 }
 
-// DiffBundle compares current and desired deterministically across workflows,
-// access policies, judgement rules, and action types.
+// DiffBundle compares current and desired deterministically across extension
+// versions, workflows, access policies, judgement rules, and action types.
 func DiffBundle(current, desired Bundle) BundleDiff {
 	return BundleDiff{
+		Extensions:     diffExtensions(current.Extensions, desired.Extensions),
 		Workflows:      diffWorkflows(current.Workflows, desired.Workflows),
 		AccessPolicies: diffAccessPolicies(current.AccessPolicies, desired.AccessPolicies),
 		JudgementRules: diffJudgementRules(current.JudgementRules, desired.JudgementRules),
 		ActionTypes:    diffActionTypes(current.ActionTypes, desired.ActionTypes),
 	}
+}
+
+func diffExtensions(current, desired []BundlePackage) []PackageVersionChange {
+	curMap := make(map[string]string, len(current))
+	for _, p := range current {
+		curMap[p.Name] = p.Version
+	}
+	desMap := make(map[string]string, len(desired))
+	for _, p := range desired {
+		desMap[p.Name] = p.Version
+	}
+	var out []PackageVersionChange
+	for _, name := range unionKeys(curMap, desMap) {
+		curVer, inCur := curMap[name]
+		desVer, inDes := desMap[name]
+		switch {
+		case !inCur && inDes:
+			out = append(out, PackageVersionChange{Op: DiffAdd, Name: name, To: desVer})
+		case inCur && !inDes:
+			out = append(out, PackageVersionChange{Op: DiffRemove, Name: name, From: curVer})
+		case curVer != desVer:
+			out = append(out, PackageVersionChange{Op: DiffUpdate, Name: name, From: curVer, To: desVer})
+		}
+	}
+	return out
 }
 
 func diffWorkflows(current, desired []BundleWorkflow) []WorkflowChange {
@@ -821,6 +903,11 @@ func applyBundleDB(ctx context.Context, db *sqlx.DB, log *slog.Logger, desired B
 		return BundleDiff{}, err
 	}
 	diff := DiffBundle(current, desired)
+	// The versions the bundle records are refused before the first write, so a
+	// refusal leaves both the declarative state and the defaults as they were.
+	if err := applyExtensions(ctx, txExtensions{q: tx}, desired.Extensions, dryRun); err != nil {
+		return BundleDiff{}, err
+	}
 	if !dryRun && !diff.Empty() {
 		if err := applyBundleTx(ctx, tx, desired); err != nil {
 			return BundleDiff{}, err
@@ -838,6 +925,7 @@ func applyBundleDB(ctx context.Context, db *sqlx.DB, log *slog.Logger, desired B
 			Outcome:      "success",
 			Detail: map[string]any{
 				"stage":                   stage,
+				"extensions_changed":      len(diff.Extensions),
 				"workflows_changed":       len(diff.Workflows),
 				"access_policies_changed": len(diff.AccessPolicies),
 				"judgement_rules_changed": len(diff.JudgementRules),
@@ -903,13 +991,35 @@ func readBundle(ctx context.Context, q sqlx.QueryerContext) (Bundle, error) {
 	if err != nil {
 		return Bundle{}, err
 	}
+	extensions, err := readBundleExtensions(ctx, q)
+	if err != nil {
+		return Bundle{}, err
+	}
 	return Bundle{
 		SchemaVersion:  BundleSchemaVersion,
+		Extensions:     extensions,
 		Workflows:      workflows,
 		AccessPolicies: policies,
 		JudgementRules: BundleJudgement{HardRules: hardRules, ChangeRequest: changeRules},
 		ActionTypes:    actionTypes,
 	}.Canonical(), nil
+}
+
+// readBundleExtensions reads the default version and digest of every installed
+// package, so a bundle records the extensions this stage runs even when no
+// workflow names them.
+func readBundleExtensions(ctx context.Context, q sqlx.QueryerContext) ([]BundlePackage, error) {
+	versions, err := connectors.Versions(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]BundlePackage, 0, len(versions))
+	for _, v := range versions {
+		if v.Default {
+			out = append(out, BundlePackage{Name: v.Name, Version: v.Version, Digest: v.Digest})
+		}
+	}
+	return out, nil
 }
 
 type dbWorkflowRow struct {
@@ -1306,6 +1416,7 @@ func logBundleApply(ctx context.Context, log *slog.Logger, stage string, dryRun 
 		"stage", stage,
 		"dry_run", dryRun,
 		"empty", diff.Empty(),
+		"extensions_changed", len(diff.Extensions),
 		"workflows_changed", len(diff.Workflows),
 		"access_policies_changed", len(diff.AccessPolicies),
 		"judgement_rules_changed", len(diff.JudgementRules),

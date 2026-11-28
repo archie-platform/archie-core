@@ -62,6 +62,9 @@ func TestBundleYAMLRoundTripAndAutonomyExclusion(t *testing.T) {
 	want := Bundle{
 		SchemaVersion: BundleSchemaVersion,
 		ExportedAt:    exportedAt,
+		Extensions: []BundlePackage{
+			{Name: "github", Version: "2.0.0", Digest: "sha256:9f2c4a"},
+		},
 		Workflows: []BundleWorkflow{
 			{Name: "triage.alert", Body: validWorkflowYAML, Enabled: true},
 		},
@@ -250,6 +253,10 @@ func TestParseBundleRejectsInvalidInputs(t *testing.T) {
 func TestDiffBundleDeterministic(t *testing.T) {
 	current := Bundle{
 		SchemaVersion: BundleSchemaVersion,
+		Extensions: []BundlePackage{
+			{Name: "github", Version: "1.0.0", Digest: "sha256:1111"},
+			{Name: "oldpkg", Version: "1.0.0", Digest: "sha256:3333"},
+		},
 		Workflows: []BundleWorkflow{
 			{Name: "z.wf", Body: "repository: none\r\nsteps:\r\n  - type: run.notify\r\n", Enabled: true},
 			{Name: "a.wf", Body: validWorkflowYAML, Enabled: true},
@@ -270,6 +277,10 @@ func TestDiffBundleDeterministic(t *testing.T) {
 	// Identical aside from slice order and CRLF -> Empty().
 	sameReordered := Bundle{
 		SchemaVersion: BundleSchemaVersion,
+		Extensions: []BundlePackage{
+			{Name: "oldpkg", Version: "1.0.0", Digest: "sha256:3333"},
+			{Name: "github", Version: "1.0.0", Digest: "sha256:1111"},
+		},
 		Workflows: []BundleWorkflow{
 			{Name: "old.wf", Body: validWorkflowYAML, Enabled: false},
 			{Name: "a.wf", Body: validWorkflowYAML, Enabled: true},
@@ -292,6 +303,10 @@ func TestDiffBundleDeterministic(t *testing.T) {
 
 	desired := Bundle{
 		SchemaVersion: BundleSchemaVersion,
+		Extensions: []BundlePackage{
+			{Name: "github", Version: "2.0.0", Digest: "sha256:2222"},
+			{Name: "newpkg", Version: "1.0.0", Digest: "sha256:4444"},
+		},
 		Workflows: []BundleWorkflow{
 			{Name: "z.wf", Body: "repository: none\nsteps:\n  - type: run.notify\n", Enabled: false},
 			{Name: "b.wf", Body: validWorkflowYAML, Enabled: true},
@@ -316,7 +331,10 @@ func TestDiffBundleDeterministic(t *testing.T) {
 		t.Fatal("expected non-empty diff")
 	}
 
-	const wantFormatted = `+ workflow b.wf
+	const wantFormatted = `~ package github 1.0.0 -> 2.0.0
++ package newpkg 1.0.0
+- package oldpkg 1.0.0
++ workflow b.wf
 - workflow old.wf
 ~ workflow z.wf (enabled)
 + access_policy p-add

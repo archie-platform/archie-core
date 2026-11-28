@@ -197,8 +197,11 @@ func (a *bundleAPI) apply(ctx context.Context, in *bundleApplyInput) (*httpapi.R
 	}
 	d, err := a.store.ApplyBundle(ctx, desired, stage, in.Body.DryRun)
 	if err != nil {
-		if errors.Is(err, governance.ErrPolicyLockout) {
+		switch {
+		case errors.Is(err, governance.ErrPolicyLockout):
 			return nil, huma.Error409Conflict(err.Error())
+		case errors.Is(err, errExtensionsRefused):
+			return nil, huma.Error422UnprocessableEntity(err.Error())
 		}
 		a.log.ErrorContext(ctx, "apply bundle", "error", err)
 		return nil, huma.Error500InternalServerError("couldn't apply bundle")
