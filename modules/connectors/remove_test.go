@@ -23,6 +23,8 @@ import (
 type fakeRegistry struct {
 	installed map[string]store.Installed
 	creds     []store.Credential
+	pkgs      []store.Package
+	versions  []store.Version
 }
 
 func (f *fakeRegistry) List(context.Context) ([]store.Installed, error) {
@@ -35,9 +37,9 @@ func (f *fakeRegistry) List(context.Context) ([]store.Installed, error) {
 
 func (f *fakeRegistry) Overrides(context.Context) ([]store.Override, error) { return nil, nil }
 
-func (f *fakeRegistry) Packages(context.Context) ([]store.Package, error) { return nil, nil }
+func (f *fakeRegistry) Packages(context.Context) ([]store.Package, error) { return f.pkgs, nil }
 
-func (f *fakeRegistry) Versions(context.Context) ([]store.Version, error) { return nil, nil }
+func (f *fakeRegistry) Versions(context.Context) ([]store.Version, error) { return f.versions, nil }
 
 func (f *fakeRegistry) RegisterVersion(_ context.Context, p store.Package, v store.Version, _ string, _ int64, _ time.Time) (store.Package, store.Version, error) {
 	return p, v, nil

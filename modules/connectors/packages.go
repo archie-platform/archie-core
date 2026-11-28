@@ -58,6 +58,34 @@ func (p packageVersions) version(name string) (store.Version, bool) {
 	return p.versions[i], true
 }
 
+// rollbackVersion returns the highest accepted version below the default, or
+// empty when there is none.
+func (p packageVersions) rollbackVersion() string {
+	def, ok := p.defaultVersion()
+	if !ok {
+		return ""
+	}
+	best := ""
+	for _, v := range p.versions {
+		if len(v.Accepted) == 0 || !catalogue.Newer(def.Version, v.Version) {
+			continue
+		}
+		if best == "" || catalogue.Newer(v.Version, best) {
+			best = v.Version
+		}
+	}
+	return best
+}
+
+// requireListedCompatible applies requireCompatible to a package installed
+// from the catalogue. A package accepted by path has no catalogue entry.
+func (m *Module) requireListedCompatible(ctx context.Context, pv packageVersions, version string) error {
+	if !pv.pkg.Managed {
+		return nil
+	}
+	return m.requireCompatible(ctx, pv.pkg.Name, version)
+}
+
 // defaultVersion returns the version installations run unless they pin one.
 func (p packageVersions) defaultVersion() (store.Version, bool) {
 	i := slices.IndexFunc(p.versions, func(v store.Version) bool { return v.ID == p.pkg.DefaultVersion.UUID })
@@ -111,6 +139,9 @@ func (m *Module) register(ctx context.Context, source catalogueSnapshot, entry c
 	if !slices.Contains(catalogueContracts, entry.Contract) {
 		return store.Package{}, store.Version{}, huma.NewError(http.StatusUnprocessableEntity,
 			fmt.Sprintf("%s serves contract %q, which a catalogue doesn't install", entry.Name, entry.Contract))
+	}
+	if err := incompatible(entry.Name, v, m.archieVersion()); err != nil {
+		return store.Package{}, store.Version{}, err
 	}
 	path, digest, err := m.fetcher.FetchVersion(ctx, entry.Name, source.location, v)
 	if err != nil {
@@ -500,6 +531,9 @@ func (m *Module) acceptVersion(ctx context.Context, in *acceptVersionInput) (*ht
 	if !ok {
 		return nil, errNoVersion(in.Name, in.Version)
 	}
+	if err := m.requireListedCompatible(ctx, pv, ver.Version); err != nil {
+		return nil, err
+	}
 	accepted, err := m.acceptGrants(ctx, ver, in.Body)
 	if err != nil {
 		return nil, m.packageError(ctx, err)
@@ -641,6 +675,9 @@ func (m *Module) updateOne(ctx context.Context, doc catalogue.Document, source c
 	latest, ok := entry.Latest()
 	def, hasDefault := pv.defaultVersion()
 	if !ok || (hasDefault && !catalogue.Newer(latest.Version, def.Version)) {
+		return nil
+	}
+	if !latest.CompatibleWith(m.archieVersion()) {
 		return nil
 	}
 	ver, err := m.offer(ctx, doc, source, pv, latest.Version)
