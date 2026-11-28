@@ -5,7 +5,7 @@ here changes a decision. If a rule stops changing decisions, delete it.
 
 ## What this is
 
-**archie-core** is event-driven agentic automation. It matches an event (an
+**archie-core** is event-driven intelligent automation. It matches an event (an
 alert, a webhook, a schedule, a chat message, an issue) to a workflow. The
 workflow runs an agent, and archie-core judges every action before it runs. The
 result lands somewhere for review or action. A repository is an optional input

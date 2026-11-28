@@ -19,7 +19,7 @@ FROM gcr.io/distroless/static-debian12:nonroot
 ARG VERSION=dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="archie" \
-      org.opencontainers.image.description="Event-driven agentic automation" \
+      org.opencontainers.image.description="Event-driven intelligent automation" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 

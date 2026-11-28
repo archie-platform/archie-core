@@ -1,6 +1,6 @@
 ---
 name: Archie
-description: Event-driven Agentic Automation
+description: Event-driven Intelligent Automation
 colors:
   signal-sage: "#51a580"
   signal-sage-deep: "#2e795a"

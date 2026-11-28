@@ -1,6 +1,6 @@
 apiVersion: v2
 name: archie
-description: Event-driven agentic automation platform with pre-action governance and isolated extension execution.
+description: Event-driven intelligent automation platform with pre-action governance and isolated extension execution.
 type: application
 version: 0.1.0
 appVersion: "1.0.0"

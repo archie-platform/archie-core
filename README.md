@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-**Event-driven Agentic Automation**
+**Event-driven Intelligent Automation**
 
 Archie connects events from your systems to agents that can investigate, reason,
 and act. Define what an event means, map its data into a workflow, and give that
