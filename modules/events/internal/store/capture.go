@@ -369,7 +369,7 @@ func (s *Store) DeleteSource(ctx context.Context, orgID string, id uuid.UUID) er
 	tg := target{orgID: orgID, kind: kindSource, id: id, action: actionDelete, read: readSourceWithTypes(orgID, id)}
 	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
 		var triggers int
-		if err := tx.GetContext(ctx, &triggers, `SELECT count(*) FROM events.triggers WHERE org_id = $1 AND source_id = $2 AND deleted_at IS NULL`, orgID, id); err != nil {
+		if err := tx.GetContext(ctx, &triggers, `SELECT count(*) FROM events.triggers WHERE org_id = $1 AND source_id = $2`, orgID, id); err != nil {
 			return fmt.Errorf("check triggers of source: %w", err)
 		}
 		if triggers > 0 {
@@ -395,43 +395,18 @@ func (s *Store) MappedTriggers(ctx context.Context, orgID string, sourceID uuid.
 	var n int
 	if err := s.db.GetContext(ctx, &n, `
 		SELECT count(*) FROM events.triggers
-		WHERE org_id = $1 AND source_id = $2 AND mapping_id IS NOT NULL AND deleted_at IS NULL`, orgID, sourceID); err != nil {
+		WHERE org_id = $1 AND source_id = $2 AND mapping_id IS NOT NULL`, orgID, sourceID); err != nil {
 		return 0, fmt.Errorf("count mapped triggers: %w", err)
 	}
 	return n, nil
 }
 
-// SetTriggerState changes whether a live trigger is approved and enabled, and
-// reports whether it exists.
-func (s *Store) SetTriggerState(ctx context.Context, orgID string, id uuid.UUID, approved, enabled bool) (bool, error) {
-	found := false
-	tg := target{orgID: orgID, kind: kindTrigger, id: id, action: actionUpdate, read: readTrigger(orgID, id)}
-	err := s.audited(ctx, tg, func(tx *sqlx.Tx) error {
-		res, err := tx.ExecContext(ctx, `
-			UPDATE events.triggers SET approved = $3, enabled = $4, updated_at = now()
-			WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL`, orgID, id, approved, enabled)
-		if err != nil {
-			return fmt.Errorf("save trigger: %w", err)
-		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("save trigger: %w", err)
-		}
-		if n != 1 {
-			return errUnchanged
-		}
-		found = true
-		return nil
-	})
-	return found, err
-}
-
-// Trigger returns one live trigger.
+// Trigger returns one trigger kind row.
 func (s *Store) Trigger(ctx context.Context, orgID string, id uuid.UUID) (Trigger, error) {
 	var t Trigger
 	err := s.db.GetContext(ctx, &t, `
 		SELECT `+triggerColumns+`
-		FROM events.triggers WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL`, orgID, id)
+		FROM events.triggers WHERE org_id = $1 AND id = $2`, orgID, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Trigger{}, ErrNotFound
 	}
@@ -441,29 +416,17 @@ func (s *Store) Trigger(ctx context.Context, orgID string, id uuid.UUID) (Trigge
 	return t, nil
 }
 
-// TriggerNamed returns the id of the live trigger with the name.
-func (s *Store) TriggerNamed(ctx context.Context, orgID, name string) (uuid.UUID, error) {
-	var id uuid.UUID
-	err := s.db.GetContext(ctx, &id, `
-		SELECT id FROM events.triggers WHERE org_id = $1 AND name = $2 AND deleted_at IS NULL`, orgID, name)
-	if errors.Is(err, sql.ErrNoRows) {
-		return uuid.Nil, ErrNotFound
-	}
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("read trigger: %w", err)
-	}
-	return id, nil
-}
-
-// DeleteTrigger marks a trigger deleted and clears its source, event type and
-// mapping. Runs it already started and their dispatch records stay.
-func (s *Store) DeleteTrigger(ctx context.Context, orgID string, id uuid.UUID) error {
+// ClearTriggerRefs clears a retired trigger's source, event type, mapping and
+// schedule fields so it stops blocking deletes while keeping its row for
+// historical dispatches.
+func (s *Store) ClearTriggerRefs(ctx context.Context, orgID string, id uuid.UUID) error {
 	tg := target{orgID: orgID, kind: kindTrigger, id: id, action: actionDelete, read: readTrigger(orgID, id)}
 	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
 		res, err := tx.ExecContext(ctx, `
 			UPDATE events.triggers
-			SET deleted_at = now(), enabled = false, source_id = NULL, event_type_id = NULL, mapping_id = NULL, updated_at = now()
-			WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL`, orgID, id)
+			SET source_id = NULL, event_type_id = NULL, mapping_id = NULL,
+			    schedule_every_s = NULL, schedule_since = NULL, updated_at = now()
+			WHERE org_id = $1 AND id = $2`, orgID, id)
 		if err != nil {
 			return fmt.Errorf("delete trigger: %w", err)
 		}

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -40,6 +41,7 @@ import (
 	"github.com/archie-platform/archie-core/modules/judgement"
 	"github.com/archie-platform/archie-core/modules/memory"
 	"github.com/archie-platform/archie-core/modules/proposals"
+	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
 	"github.com/archie-platform/archie-core/modules/runs"
 	"github.com/archie-platform/archie-core/modules/system"
 )
@@ -266,9 +268,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 		return nil, err
 	}
 	proposed := proposals.NewModule(db, log.With("module", "proposals"), orgID, hear, engine, policies, judge)
-	// A recurring cause becomes a root-cause proposal; every change commits with its audit row.
-	wireProposalsAndAudit(auditLog, engine, talk, proposed, remember)
-	// Approving an action that can't be undone needs a fresh passkey assertion.
+	wireProposalsAndAudit(auditLog, engine, talk, proposed, remember, hear, policies, actionTypes)
 	proposed.UseConfirmer(settings)
 	sys.UseHealth(healthSources(checks, conns, engine, allow, settings, hear))
 	apiModules{
@@ -439,10 +439,10 @@ func wireAuditAndChanges(
 	allow.UseChangeRequests(changeRequests{tell: tell})
 }
 
-// wireProposalsAndAudit sends recurring causes to proposals, and makes every
-// change the runs, chat, proposals and memory modules make commit with its
-// audit row.
-func wireProposalsAndAudit(auditLog *audit.Module, engine *runs.Engine, talk *chat.Module, proposed *proposals.Module, remember *memory.Module) {
+// wireProposalsAndAudit connects the shared artefact store, sends recurring
+// causes to proposals, and makes every change commit with its audit row.
+func wireProposalsAndAudit(auditLog *audit.Module, engine *runs.Engine, talk *chat.Module, proposed *proposals.Module, remember *memory.Module, hear *events.Module, policies *judgement.Policies, actionTypes *judgement.ActionTypes) {
+	wireArtefacts(proposed, engine, hear, policies, actionTypes)
 	remember.UseProposals(proposed)
 	engine.UseAudit(auditLog)
 	talk.UseAudit(auditLog)
@@ -526,4 +526,41 @@ func newAlerts(db *sqlx.DB, log *slog.Logger, auditLog *audit.Module, hear *even
 	m.UseAudit(auditLog)
 	hear.UseAlerts(m)
 	return m
+}
+
+// wireArtefacts connects the shared artefact store and publish judgement gate
+// to the runs and events modules.
+func wireArtefacts(proposed *proposals.Module, engine *runs.Engine, hear *events.Module, policies *judgement.Policies, actionTypes *judgement.ActionTypes) {
+	proposed.UsePublishJudge(&artefacts.PolicyJudge{
+		HardRules: []judgement.HardRule{policies},
+		Ceiling:   actionClassCeiling(actionTypes),
+	})
+	engine.UseArtefacts(proposed.Artefacts())
+	hear.UseArtefacts(proposed.Artefacts())
+}
+
+// actionClassCeiling parses an action class string ("connector:action[:target_kind[:environment]]")
+// and looks up its autonomy ceiling in actionTypes.
+func actionClassCeiling(actionTypes *judgement.ActionTypes) artefacts.ClassCeiling {
+	if actionTypes == nil {
+		return nil
+	}
+	return func(ctx context.Context, class string) (judgement.Level, bool, error) {
+		parts := strings.Split(class, ":")
+		if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+			return judgement.ProposeAndWait, true, nil
+		}
+		at := judgement.ActionType{Connector: parts[0], Action: parts[1]}
+		if len(parts) > 2 {
+			at.TargetKind = parts[2]
+		}
+		if len(parts) > 3 {
+			at.Environment = parts[3]
+		}
+		level, _, err := actionTypes.Level(ctx, at, false)
+		if err != nil {
+			return 0, false, err
+		}
+		return level, true, nil
+	}
 }

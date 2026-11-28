@@ -121,34 +121,28 @@ const (
 	Unsigned      = "unsigned"
 )
 
-// Trigger starts a workflow for events of one type from one source whose
-// fields match its filter.
+// Trigger is the trigger kind row in events.triggers. Its name, active state,
+// retirement, versions and draft live in proposals.artefacts under the same id.
 type Trigger struct {
 	ID    uuid.UUID `db:"id"`
 	OrgID string    `db:"org_id"`
-	// Name is the trigger's label, unique among the organisation's live
-	// triggers.
-	Name string `db:"name"`
 	// SourceID is null for a scheduled trigger, which has no source.
 	SourceID          uuid.NullUUID  `db:"source_id"`
 	DeclaredEventType string         `db:"declared_event_type"`
 	Filter            jsontext.Value `db:"filter"`
 	WorkflowID        uuid.UUID      `db:"workflow_id"`
-	Enabled           bool           `db:"enabled"`
 	// ScheduleEverySeconds is the interval a scheduled trigger fires on; it
 	// is null for a trigger that fires on events.
 	ScheduleEverySeconds sql.NullInt64 `db:"schedule_every_s"`
 	// ScheduleSince is when the schedule began or last changed.
 	ScheduleSince sql.NullTime `db:"schedule_since"`
-	// Approved says a person accepted the trigger; it fires only once approved
-	// and enabled. EventTypeID restricts it to events identified as that type,
+	// EventTypeID restricts the trigger to events identified as that type,
 	// MappingID reads the event's payload for the run.
-	Approved    bool          `db:"approved"`
 	EventTypeID uuid.NullUUID `db:"event_type_id"`
 	MappingID   uuid.NullUUID `db:"mapping_id"`
 }
 
-const triggerColumns = `id, org_id, name, source_id, declared_event_type, filter, workflow_id, enabled, approved,
+const triggerColumns = `id, org_id, source_id, declared_event_type, filter, workflow_id,
 	event_type_id, mapping_id, schedule_every_s, schedule_since`
 
 // Store is the events module's Postgres store.
@@ -351,18 +345,19 @@ func SetEventPayload(ctx context.Context, tx *sqlx.Tx, e Event) error {
 	return nil
 }
 
-// Triggers returns the armed triggers that fire for one source and declared
-// event type, and for the custom type the event was identified as, if any. A
-// schedule tick has no source and matches the triggers that have none.
+// Triggers returns the candidate triggers that match one source and declared
+// event type, and the custom type the event was identified as, if any. The
+// caller filters to live, published, active trigger artefacts.
 func Triggers(ctx context.Context, tx *sqlx.Tx, orgID string, sourceID uuid.NullUUID, declaredEventType string, typeID uuid.NullUUID) ([]Trigger, error) {
 	var out []Trigger
 	if err := tx.SelectContext(ctx, &out, `
 		SELECT `+triggerColumns+`
 		FROM events.triggers
-		WHERE org_id = $1 AND deleted_at IS NULL AND source_id IS NOT DISTINCT FROM $2
+		WHERE org_id = $1 AND (source_id IS NOT NULL OR schedule_every_s IS NOT NULL)
+		  AND source_id IS NOT DISTINCT FROM $2
 		  AND (declared_event_type = $3 OR declared_event_type = '')
-		  AND enabled AND approved AND (event_type_id IS NULL OR event_type_id = $4)
-		ORDER BY name`,
+		  AND (event_type_id IS NULL OR event_type_id = $4)
+		ORDER BY id`,
 		orgID, sourceID, declaredEventType, typeID); err != nil {
 		return nil, fmt.Errorf("read triggers: %w", err)
 	}
@@ -406,9 +401,7 @@ func RecordNoRun(ctx context.Context, tx *sqlx.Tx, eventID, triggerID uuid.UUID,
 	return nil
 }
 
-// UpsertTrigger creates the trigger t.ID names, or replaces it. It returns
-// ErrExists when a live trigger already has the name, and ErrNotFound when the
-// trigger was deleted.
+// UpsertTrigger creates the trigger kind row t.ID names, or replaces it.
 func (s *Store) UpsertTrigger(ctx context.Context, t Trigger) error {
 	tg := target{orgID: t.OrgID, kind: kindTrigger, id: t.ID, read: readTrigger(t.OrgID, t.ID)}
 	return s.audited(ctx, tg, func(tx *sqlx.Tx) error { return upsertTrigger(ctx, tx, t) })
@@ -416,22 +409,22 @@ func (s *Store) UpsertTrigger(ctx context.Context, t Trigger) error {
 
 func upsertTrigger(ctx context.Context, tx *sqlx.Tx, t Trigger) error {
 	res, err := tx.NamedExecContext(ctx, `
-		INSERT INTO events.triggers (id, org_id, name, source_id, declared_event_type, filter, workflow_id, enabled,
-		                             approved, event_type_id, mapping_id, schedule_every_s, schedule_since)
-		VALUES (:id, :org_id, :name, :source_id, :declared_event_type, :filter, :workflow_id, :enabled,
-		        :approved, :event_type_id, :mapping_id,
+		INSERT INTO events.triggers (id, org_id, source_id, declared_event_type, filter, workflow_id,
+		                             event_type_id, mapping_id, schedule_every_s, schedule_since)
+		VALUES (:id, :org_id, :source_id, :declared_event_type, :filter, :workflow_id,
+		        :event_type_id, :mapping_id,
 		        CAST(:schedule_every_s AS integer), CASE WHEN CAST(:schedule_every_s AS integer) IS NULL THEN NULL ELSE now() END)
 		ON CONFLICT (id) DO UPDATE
-		SET name = EXCLUDED.name, source_id = EXCLUDED.source_id, declared_event_type = EXCLUDED.declared_event_type,
-		    filter = EXCLUDED.filter, workflow_id = EXCLUDED.workflow_id, enabled = EXCLUDED.enabled,
-		    approved = EXCLUDED.approved, event_type_id = EXCLUDED.event_type_id, mapping_id = EXCLUDED.mapping_id,
+		SET source_id = EXCLUDED.source_id, declared_event_type = EXCLUDED.declared_event_type,
+		    filter = EXCLUDED.filter, workflow_id = EXCLUDED.workflow_id,
+		    event_type_id = EXCLUDED.event_type_id, mapping_id = EXCLUDED.mapping_id,
 		    schedule_since = CASE
 		        WHEN EXCLUDED.schedule_every_s IS NULL THEN NULL
 		        WHEN events.triggers.schedule_every_s IS NOT DISTINCT FROM EXCLUDED.schedule_every_s
 		            THEN events.triggers.schedule_since
 		        ELSE now() END,
 		    schedule_every_s = EXCLUDED.schedule_every_s, updated_at = now()
-		WHERE events.triggers.org_id = EXCLUDED.org_id AND events.triggers.deleted_at IS NULL`, t)
+		WHERE events.triggers.org_id = EXCLUDED.org_id`, t)
 	if err != nil {
 		return fmt.Errorf("save trigger: %w", classify(err))
 	}
@@ -441,14 +434,15 @@ func upsertTrigger(ctx context.Context, tx *sqlx.Tx, t Trigger) error {
 	return nil
 }
 
-// ScheduledTriggers returns the enabled triggers that fire on an interval.
+// ScheduledTriggers returns the triggers that fire on an interval. The caller
+// filters to live, published, active trigger artefacts.
 func (s *Store) ScheduledTriggers(ctx context.Context, orgID string) ([]Trigger, error) {
 	var out []Trigger
 	if err := s.db.SelectContext(ctx, &out, `
 		SELECT `+triggerColumns+`
 		FROM events.triggers
-		WHERE org_id = $1 AND deleted_at IS NULL AND enabled AND approved AND schedule_every_s IS NOT NULL
-		ORDER BY name`, orgID); err != nil {
+		WHERE org_id = $1 AND schedule_every_s IS NOT NULL
+		ORDER BY id`, orgID); err != nil {
 		return nil, fmt.Errorf("read schedules: %w", err)
 	}
 	return out, nil
@@ -514,25 +508,27 @@ type TriggerRun struct {
 	Reason    jsontext.Value `db:"reason"`
 }
 
-// RunsForEvent returns the dispatches of every trigger for an event.
+// RunsForEvent returns the dispatches of every trigger for an event. The
+// caller resolves trigger names from the artefacts store.
 func (s *Store) RunsForEvent(ctx context.Context, orgID string, id uuid.UUID) ([]TriggerRun, error) {
 	var out []TriggerRun
 	if err := s.db.SelectContext(ctx, &out, `
-		SELECT d.trigger_id, t.name AS trigger, d.run_id, d.outcome, d.reason FROM events.dispatches d
+		SELECT d.trigger_id, '' AS trigger, d.run_id, d.outcome, d.reason FROM events.dispatches d
 		JOIN events.events e ON e.id = d.event_id
-		JOIN events.triggers t ON t.id = d.trigger_id
-		WHERE e.org_id = $1 AND d.event_id = $2 ORDER BY t.name, d.trigger_id`, orgID, id); err != nil {
+		WHERE e.org_id = $1 AND d.event_id = $2 ORDER BY d.created_at, d.trigger_id`, orgID, id); err != nil {
 		return nil, fmt.Errorf("read event runs: %w", err)
 	}
 	return out, nil
 }
 
-// AllTriggers returns every live trigger of the organisation, enabled or not.
+// AllTriggers returns every non-retired trigger kind row of the organisation.
 func (s *Store) AllTriggers(ctx context.Context, orgID string) ([]Trigger, error) {
 	var out []Trigger
 	if err := s.db.SelectContext(ctx, &out, `
 		SELECT `+triggerColumns+`
-		FROM events.triggers WHERE org_id = $1 AND deleted_at IS NULL ORDER BY name`, orgID); err != nil {
+		FROM events.triggers
+		WHERE org_id = $1 AND (source_id IS NOT NULL OR schedule_every_s IS NOT NULL)
+		ORDER BY id`, orgID); err != nil {
 		return nil, fmt.Errorf("list triggers: %w", err)
 	}
 	return out, nil
@@ -557,7 +553,7 @@ func (s *Store) OriginOf(ctx context.Context, orgID string, runID uuid.UUID) (Or
 	var o Origin
 	err := s.db.GetContext(ctx, &o, `
 		WITH o AS (
-			SELECT d.event_id, t.id AS trigger_id, t.name AS trigger, t.filter
+			SELECT d.event_id, t.id AS trigger_id, '' AS trigger, t.filter
 			FROM events.dispatches d JOIN events.triggers t ON t.id = d.trigger_id
 			WHERE d.run_id = $2
 			UNION ALL

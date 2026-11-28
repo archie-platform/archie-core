@@ -1786,6 +1786,12 @@ components:
         name:
           description: Lowercase letters and digits, joined by dots or hyphens
           type: string
+        owner:
+          description: Who owns this workflow; required to publish
+          type: string
+        purpose:
+          description: One sentence describing why this workflow exists; required to publish
+          type: string
       required:
         - name
       type: object
@@ -2418,6 +2424,13 @@ components:
           examples:
             - 1h
           type: string
+        expected_version:
+          description: Latest version edited from, for optimistic concurrency
+          format: int64
+          minimum: 0
+          type:
+            - integer
+            - "null"
         filter:
           additionalProperties:
             type: string
@@ -2430,9 +2443,15 @@ components:
         name:
           description: Lowercase letters, digits and hyphens, unique among the triggers
           type: string
+        owner:
+          description: Who owns this trigger; required to publish
+          type: string
         pending:
           description: Save the trigger waiting for approval; it fires once a person approves it
           type: boolean
+        purpose:
+          description: One sentence describing why this trigger exists; required to publish
+          type: string
         source_id:
           description: The source whose events fire it; none when every is set
           format: uuid
@@ -2488,6 +2507,10 @@ components:
           type: string
         name:
           type: string
+        owner:
+          type: string
+        purpose:
+          type: string
         source:
           type: string
         source_id:
@@ -2500,6 +2523,9 @@ components:
           type: string
         unsigned:
           type: boolean
+        version:
+          format: int64
+          type: integer
         workflow:
           type: string
         workflow_id:
@@ -4296,6 +4322,8 @@ components:
             - "null"
         answered_by_id:
           type: string
+        artefact_id:
+          type: string
         change: {}
         created_at:
           format: date-time
@@ -4305,6 +4333,7 @@ components:
           type: string
         kind:
           enum:
+            - artefact
             - root_cause_fix
             - trigger
             - workflow_change
@@ -4435,6 +4464,12 @@ components:
           format: int64
           minimum: 0
           type: integer
+        owner:
+          description: Who owns this workflow; required if not already set
+          type: string
+        purpose:
+          description: One sentence describing why this workflow exists; required if not already set
+          type: string
       required:
         - body
       type: object
@@ -4540,6 +4575,38 @@ components:
         from:
           description: The step to retry from, by id or as the trail names it; by default the step that parked the run
           type: string
+      type: object
+    RevertTriggerInputBody:
+      additionalProperties: false
+      properties:
+        expected_version:
+          format: int64
+          minimum: 1
+          type:
+            - integer
+            - "null"
+        version:
+          description: The past version whose body to publish as the next version
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
+      type: object
+    RevertWorkflowInputBody:
+      additionalProperties: false
+      properties:
+        expected_version:
+          format: int64
+          minimum: 1
+          type: integer
+        version:
+          description: The past version whose body to publish as the next version
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
       type: object
     RollbackInputBody:
       additionalProperties: false
@@ -5000,6 +5067,10 @@ components:
           type: string
         name:
           type: string
+        owner:
+          type: string
+        purpose:
+          type: string
         version:
           format: int64
           type: integer
@@ -5059,6 +5130,10 @@ components:
         id:
           type: string
         name:
+          type: string
+        owner:
+          type: string
+        purpose:
           type: string
         steps:
           items:
@@ -11024,6 +11099,38 @@ paths:
       summary: Return a paused trigger to waiting for approval
       tags:
         - Events
+  /api/triggers/{id}/revert:
+    post:
+      operationId: revert-trigger
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevertTriggerInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsTriggerView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Publish a new trigger version reverted from an earlier version
+      tags:
+        - Events
   /api/workflow-drafts:
     get:
       operationId: list-workflow-drafts
@@ -11407,6 +11514,38 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Rename a workflow; its runs, triggers and callers refer to it by id and are unchanged
+      tags:
+        - Workflows
+  /api/workflows/{id}/revert:
+    post:
+      operationId: revert-workflow
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevertWorkflowInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunsWorkflowView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Publish a new workflow version reverted from an earlier version
       tags:
         - Workflows
   /api/workflows/{id}/runs:

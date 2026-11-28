@@ -142,9 +142,14 @@ func (m *Module) captureDispatches(ctx context.Context, in *idInput) (*httpapi.R
 	if err != nil {
 		return nil, huma.Error500InternalServerError("couldn't read the runs of the capture", err)
 	}
+	triggerNames := m.triggerNames(ctx)
 	out := make([]dispatchView, 0, len(runs))
 	for _, r := range runs {
-		out = append(out, dispatchView{EventID: id, RunID: runIDOf(r.RunID), Outcome: r.Outcome, Reason: r.Reason, TriggerID: r.TriggerID, Trigger: r.Trigger})
+		name := r.Trigger
+		if name == "" {
+			name = triggerNames[r.TriggerID]
+		}
+		out = append(out, dispatchView{EventID: id, RunID: runIDOf(r.RunID), Outcome: r.Outcome, Reason: r.Reason, TriggerID: r.TriggerID, Trigger: name})
 	}
 	return httpapi.OK(out), nil
 }

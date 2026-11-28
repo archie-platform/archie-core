@@ -37,6 +37,7 @@ import (
 	"github.com/archie-platform/archie-core/modules/events/internal/match"
 	"github.com/archie-platform/archie-core/modules/events/internal/store"
 	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
 	"github.com/archie-platform/archie-core/modules/runs"
 )
 
@@ -116,6 +117,7 @@ type Module struct {
 	afterCommit  []func()
 	orgID        string
 	store        *store.Store
+	artefacts    *artefacts.Store
 	mappingStore mappingStore
 	reader       sourceReader
 	inserter     eventInserter
@@ -724,7 +726,11 @@ func (m *Module) dispatch(tx *sqlx.Tx, e store.Event) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	triggers, err := store.Triggers(ctx, tx, e.OrgID, e.SourceID, e.DeclaredEventType, e.EventTypeID)
+	candidates, err := store.Triggers(ctx, tx, e.OrgID, e.SourceID, e.DeclaredEventType, e.EventTypeID)
+	if err != nil {
+		return false, err
+	}
+	triggers, err := m.armedTriggers(ctx, e.OrgID, candidates)
 	if err != nil {
 		return false, err
 	}
@@ -922,9 +928,13 @@ func (m *Module) Origin(ctx context.Context, runID uuid.UUID) (runs.Origin, bool
 	if err != nil || !ok {
 		return runs.Origin{}, ok, err
 	}
+	trigger := o.Trigger
+	if trigger == "" && o.TriggerID.Valid {
+		trigger = m.triggerName(ctx, o.TriggerID.UUID)
+	}
 	return runs.Origin{
 		EventID: o.EventID, SourceID: o.SourceID.UUID, Source: o.Source, DeclaredEventType: o.DeclaredEventType, Fields: o.Fields,
-		ReceivedAt: o.ReceivedAt, TriggerID: o.TriggerID.UUID, Trigger: o.Trigger, Filter: o.Filter,
+		ReceivedAt: o.ReceivedAt, TriggerID: o.TriggerID.UUID, Trigger: trigger, Filter: o.Filter,
 	}, true, nil
 }
 

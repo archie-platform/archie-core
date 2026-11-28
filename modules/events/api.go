@@ -19,6 +19,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/platform/httpjson"
 	"github.com/archie-platform/archie-core/modules/events/internal/store"
 	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
 	"github.com/archie-platform/archie-core/modules/runs"
 )
 
@@ -228,6 +229,8 @@ func (m *Module) setHMAC(src *store.Source, set SourceSettings, stored *store.So
 // triggerBody is a trigger as the API saves it.
 type triggerBody struct {
 	Name              string            `json:"name" doc:"Lowercase letters, digits and hyphens, unique among the triggers"`
+	Owner             string            `json:"owner,omitzero" doc:"Who owns this trigger; required to publish"`
+	Purpose           string            `json:"purpose,omitzero" doc:"One sentence describing why this trigger exists; required to publish"`
 	SourceID          string            `json:"source_id,omitzero" format:"uuid" doc:"The source whose events fire it; none when every is set"`
 	DeclaredEventType string            `json:"declared_event_type,omitzero" doc:"The event kind declared by the connector that fires it; fixed when every is set"`
 	Filter            map[string]string `json:"filter,omitzero" doc:"Event fields that must match exactly"`
@@ -236,9 +239,10 @@ type triggerBody struct {
 	Every             string            `json:"every,omitzero" doc:"Fire on an interval instead of on events, such as 1h" example:"1h"`
 	// EventTypeID restricts the trigger to events identified as that event
 	// type, and MappingID reads their payload for the run.
-	EventTypeID string `json:"event_type_id,omitzero" format:"uuid" doc:"Fire only for events identified as this event type of the source"`
-	MappingID   string `json:"mapping_id,omitzero" format:"uuid" doc:"A mapping of the event type that reads the payload into the run's input under mapped"`
-	Pending     bool   `json:"pending,omitzero" doc:"Save the trigger waiting for approval; it fires once a person approves it"`
+	EventTypeID     string `json:"event_type_id,omitzero" format:"uuid" doc:"Fire only for events identified as this event type of the source"`
+	MappingID       string `json:"mapping_id,omitzero" format:"uuid" doc:"A mapping of the event type that reads the payload into the run's input under mapped"`
+	Pending         bool   `json:"pending,omitzero" doc:"Save the trigger waiting for approval; it fires once a person approves it"`
+	ExpectedVersion *int   `json:"expected_version,omitzero" minimum:"0" doc:"Latest version edited from, for optimistic concurrency"`
 }
 
 type createTriggerInput struct {
@@ -263,50 +267,116 @@ func parseEvery(raw string) (sql.NullInt64, error) {
 }
 
 func (m *Module) createTrigger(ctx context.Context, in *createTriggerInput) (*httpapi.Reply[triggerView], error) {
-	return m.saveTrigger(ctx, store.Trigger{ID: uuid.New(), Approved: true}, in.Body)
+	id := uuid.New()
+	return m.saveTrigger(ctx, nil, id, in.Body)
 }
 
 // putTrigger changes a trigger, including its name.
 func (m *Module) putTrigger(ctx context.Context, in *putTriggerInput) (*httpapi.Reply[triggerView], error) {
-	t, err := m.visibleTrigger(ctx, in.ID)
+	rec, err := m.visibleTrigger(ctx, in.ID)
 	if err != nil {
 		return nil, err
 	}
-	return m.saveTrigger(ctx, t, in.Body)
+	return m.saveTrigger(ctx, &rec, rec.artefact.ID, in.Body)
 }
 
-// saveTrigger writes req over the trigger current describes; a new trigger's
-// current has only its id and approval set.
-func (m *Module) saveTrigger(ctx context.Context, current store.Trigger, req triggerBody) (*httpapi.Reply[triggerView], error) {
-	t, err := m.triggerOf(ctx, current, req)
+// saveTrigger writes req over an existing trigger or creates a new one through
+// the artefacts store and events.triggers kind table.
+func (m *Module) saveTrigger(ctx context.Context, existing *triggerRecord, id uuid.UUID, req triggerBody) (*httpapi.Reply[triggerView], error) {
+	if err := m.requireArtefacts(); err != nil {
+		return nil, huma.Error500InternalServerError("couldn't save the trigger", err)
+	}
+	t, err := m.triggerOf(ctx, id, req)
 	if err != nil {
 		return nil, err
 	}
-	switch err := m.store.UpsertTrigger(ctx, t); {
-	case errors.Is(err, store.ErrExists):
-		return nil, huma.Error409Conflict("a trigger named " + req.Name + " already exists")
-	case errors.Is(err, store.ErrNotFound):
-		return nil, huma.Error404NotFound("no such trigger")
-	case err != nil:
-		return nil, huma.Error500InternalServerError("couldn't save the trigger", err)
+	body, err := encodeTriggerBody(t)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("couldn't encode the trigger", err)
 	}
-	view, err := m.viewOfTrigger(ctx, t)
+	if err := m.persistTrigger(ctx, existing, t, body, req); err != nil {
+		return nil, triggerArtefactHTTPError(err, req.Name)
+	}
+	rec, err := m.loadTriggerRecord(ctx, id)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("couldn't read the trigger", err)
+	}
+	view, err := m.viewOfTrigger(ctx, rec)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("couldn't read the trigger", err)
 	}
 	return httpapi.OK(view), nil
 }
 
-// triggerOf checks req and returns the trigger it describes. A change keeps
-// the trigger's approval unless it asks to wait for a new one.
-func (m *Module) triggerOf(ctx context.Context, current store.Trigger, req triggerBody) (store.Trigger, error) {
+func (m *Module) persistTrigger(ctx context.Context, existing *triggerRecord, t store.Trigger, body jsontext.Value, req triggerBody) error {
+	active := !req.Disabled && !req.Pending
+	by := caller(ctx)
+	if existing == nil {
+		if _, err := m.artefacts.Create(ctx, artefacts.CreateRequest{
+			ID: t.ID, OrgID: m.orgID, Kind: artefacts.KindTrigger, Name: req.Name,
+			Owner: req.Owner, Purpose: req.Purpose, Active: active,
+		}); err != nil {
+			return err
+		}
+		if err := m.finishTriggerWrite(ctx, t, body, by, req, active); err != nil {
+			_ = m.artefacts.Retire(ctx, m.orgID, t.ID)
+			return err
+		}
+		return nil
+	}
+	if err := m.updateTriggerMeta(ctx, existing.artefact, req); err != nil {
+		return err
+	}
+	return m.finishTriggerWrite(ctx, t, body, by, req, active)
+}
+
+func (m *Module) updateTriggerMeta(ctx context.Context, cur artefacts.Artefact, req triggerBody) error {
+	var u artefacts.MetaUpdate
+	changed := false
+	if req.Name != cur.Name {
+		u.Name, changed = &req.Name, true
+	}
+	if req.Owner != "" && req.Owner != cur.Owner {
+		u.Owner, changed = &req.Owner, true
+	}
+	if req.Purpose != "" && req.Purpose != cur.Purpose {
+		u.Purpose, changed = &req.Purpose, true
+	}
+	if !changed {
+		return nil
+	}
+	_, err := m.artefacts.UpdateMeta(ctx, m.orgID, cur.ID, u)
+	return err
+}
+
+func (m *Module) finishTriggerWrite(ctx context.Context, t store.Trigger, body jsontext.Value, by string, req triggerBody, active bool) error {
+	if req.Pending {
+		if err := m.putDraftOver(ctx, t.ID, body, by); err != nil {
+			return err
+		}
+		if err := m.artefacts.SetActive(ctx, m.orgID, t.ID, false); err != nil {
+			return err
+		}
+		return m.store.UpsertTrigger(ctx, t)
+	}
+	if _, err := m.artefacts.Publish(ctx, artefacts.PublishRequest{
+		OrgID: m.orgID, ID: t.ID, Body: body, AuthorID: by,
+		ExpectedVersion: req.ExpectedVersion, Owner: req.Owner, Purpose: req.Purpose, Active: &active,
+	}); err != nil {
+		return err
+	}
+	return m.store.UpsertTrigger(ctx, t)
+}
+
+// triggerOf checks req and returns the trigger kind row it describes.
+func (m *Module) triggerOf(ctx context.Context, id uuid.UUID, req triggerBody) (store.Trigger, error) {
 	every, err := parseEvery(req.Every)
 	if err != nil {
 		return store.Trigger{}, err
 	}
 	if every.Valid {
 		req.SourceID, req.DeclaredEventType = "", scheduleType
-		req.Filter = scheduleFilter(current.ID)
+		req.Filter = scheduleFilter(id)
 	}
 	if !validName.MatchString(req.Name) || (req.SourceID == "" && !every.Valid) || (req.DeclaredEventType == "" && req.EventTypeID == "") || req.WorkflowID == "" {
 		return store.Trigger{}, huma.Error400BadRequest("a trigger needs a lowercase name, a workflow, and either a source and event type or an every interval")
@@ -328,8 +398,8 @@ func (m *Module) triggerOf(ctx context.Context, current store.Trigger, req trigg
 		return store.Trigger{}, huma.Error400BadRequest(err.Error())
 	}
 	return store.Trigger{
-		ID: current.ID, OrgID: m.orgID, Name: req.Name, SourceID: sourceID, DeclaredEventType: req.DeclaredEventType,
-		Filter: filter, WorkflowID: workflow, Enabled: !req.Disabled, Approved: current.Approved && !req.Pending,
+		ID: id, OrgID: m.orgID, SourceID: sourceID, DeclaredEventType: req.DeclaredEventType,
+		Filter: filter, WorkflowID: workflow,
 		EventTypeID: typeID, MappingID: mappingID, ScheduleEverySeconds: every,
 	}, nil
 }
@@ -580,8 +650,11 @@ func viewOfSource(src store.Source) (sourceView, error) {
 
 // triggerView is a trigger as the API returns it.
 type triggerView struct {
-	ID   uuid.UUID `json:"id"`
-	Name string    `json:"name"`
+	ID      uuid.UUID `json:"id"`
+	Name    string    `json:"name"`
+	Owner   string    `json:"owner,omitzero"`
+	Purpose string    `json:"purpose,omitzero"`
+	Version int       `json:"version,omitzero"`
 	// SourceID is empty for a scheduled trigger. Source is the source's label.
 	SourceID          string            `json:"source_id,omitempty"`
 	Source            string            `json:"source,omitempty"`
@@ -601,23 +674,19 @@ type triggerView struct {
 	Unsigned bool `json:"unsigned"`
 }
 
-func statusOf(t store.Trigger) string {
-	switch {
-	case !t.Approved:
-		return "pending_approval"
-	case !t.Enabled:
-		return "paused"
+// viewOfTrigger is the API's form of a stored trigger record. Unsigned is set
+// by the caller, which knows the sources.
+func viewOfTrigger(rec triggerRecord) (triggerView, error) {
+	t := rec.row
+	a := rec.artefact
+	view := triggerView{
+		ID: a.ID, Name: a.Name, Owner: a.Owner, Purpose: a.Purpose, Version: a.CurrentVersion,
+		DeclaredEventType: t.DeclaredEventType, WorkflowID: t.WorkflowID, Enabled: a.Active,
+		Filter: map[string]string{}, Status: rec.status(),
 	}
-	return "armed"
-}
-
-// viewOfTrigger is the API's form of a stored trigger. Unsigned is set by the
-// caller, which knows the sources.
-func viewOfTrigger(t store.Trigger) (triggerView, error) {
-	view := triggerView{ID: t.ID, Name: t.Name, DeclaredEventType: t.DeclaredEventType, WorkflowID: t.WorkflowID, Enabled: t.Enabled, Filter: map[string]string{}, Status: statusOf(t)}
 	if len(t.Filter) > 0 {
 		if err := json.Unmarshal(t.Filter, &view.Filter); err != nil {
-			return view, fmt.Errorf("filter of %s: %w", t.Name, err)
+			return view, fmt.Errorf("filter of %s: %w", a.Name, err)
 		}
 	}
 	if t.ScheduleEverySeconds.Valid {
@@ -636,14 +705,14 @@ func viewOfTrigger(t store.Trigger) (triggerView, error) {
 }
 
 // viewOfTrigger returns a trigger with whether its source is unsigned.
-func (m *Module) viewOfTrigger(ctx context.Context, t store.Trigger) (triggerView, error) {
-	view, err := viewOfTrigger(t)
+func (m *Module) viewOfTrigger(ctx context.Context, rec triggerRecord) (triggerView, error) {
+	view, err := viewOfTrigger(rec)
 	if err != nil {
 		return view, err
 	}
-	view.Workflow = m.workflowName(ctx, t.WorkflowID)
-	if t.SourceID.Valid {
-		if src, err := m.store.Source(ctx, m.orgID, t.SourceID.UUID); err == nil {
+	view.Workflow = m.workflowName(ctx, rec.row.WorkflowID)
+	if rec.row.SourceID.Valid {
+		if src, err := m.store.Source(ctx, m.orgID, rec.row.SourceID.UUID); err == nil {
 			view.Source, view.Unsigned = src.Label, src.Verification == store.None
 		}
 	}
@@ -651,10 +720,31 @@ func (m *Module) viewOfTrigger(ctx context.Context, t store.Trigger) (triggerVie
 }
 
 func (m *Module) triggers(ctx context.Context, _ *struct{}) (*httpapi.Reply[[]triggerView], error) {
-	triggers, err := m.store.AllTriggers(ctx, m.orgID)
+	if err := m.requireArtefacts(); err != nil {
+		return nil, huma.Error500InternalServerError("couldn't list triggers", err)
+	}
+	arts, err := m.artefacts.List(ctx, artefacts.ListFilter{OrgID: m.orgID, Kind: artefacts.KindTrigger})
+	if err != nil {
+		m.log.ErrorContext(ctx, "list trigger artefacts", "error", err)
+		return nil, huma.Error500InternalServerError("couldn't list triggers")
+	}
+	drafts, err := m.artefacts.Drafts(ctx, m.orgID, artefacts.KindTrigger)
+	if err != nil {
+		m.log.ErrorContext(ctx, "list trigger drafts", "error", err)
+		return nil, huma.Error500InternalServerError("couldn't list triggers")
+	}
+	drafted := make(map[uuid.UUID]bool, len(drafts))
+	for _, d := range drafts {
+		drafted[d.ArtefactID] = true
+	}
+	rows, err := m.store.AllTriggers(ctx, m.orgID)
 	if err != nil {
 		m.log.ErrorContext(ctx, "list triggers", "error", err)
 		return nil, huma.Error500InternalServerError("couldn't list triggers")
+	}
+	byID := make(map[uuid.UUID]store.Trigger, len(rows))
+	for _, r := range rows {
+		byID[r.ID] = r
 	}
 	sources, err := m.store.SourcesFor(ctx, m.orgID, caller(ctx))
 	if err != nil {
@@ -665,16 +755,20 @@ func (m *Module) triggers(ctx context.Context, _ *struct{}) (*httpapi.Reply[[]tr
 	for _, src := range sources {
 		visible[src.ID] = src
 	}
-	out := make([]triggerView, 0, len(triggers))
-	for _, t := range triggers {
+	out := make([]triggerView, 0, len(arts))
+	for _, a := range arts {
+		t, ok := byID[a.ID]
+		if !ok {
+			continue
+		}
 		src, seen := visible[t.SourceID.UUID]
 		if t.SourceID.Valid && !seen {
 			continue
 		}
-		view, err := viewOfTrigger(t)
+		view, err := viewOfTrigger(triggerRecord{artefact: a, row: t, hasDraft: drafted[a.ID]})
 		if err != nil {
-			m.log.ErrorContext(ctx, "read trigger", "trigger", t.ID, "error", err)
-			return nil, huma.Error500InternalServerError("couldn't read the filter of " + t.Name)
+			m.log.ErrorContext(ctx, "read trigger", "trigger", a.ID, "error", err)
+			return nil, huma.Error500InternalServerError("couldn't read the filter of " + a.Name)
 		}
 		view.Source, view.Unsigned = src.Label, src.Verification == store.None
 		view.Workflow = m.workflowName(ctx, t.WorkflowID)
@@ -777,8 +871,13 @@ func (m *Module) event(ctx context.Context, in *eventInput) (*httpapi.Reply[even
 	if len(view.Body) == 0 || !view.Body.IsValid() {
 		view.Body = jsontext.Value("null")
 	}
+	triggerNames := m.triggerNames(ctx)
 	for _, run := range runs {
-		view.Runs = append(view.Runs, triggerRun{TriggerID: run.TriggerID, Trigger: run.Trigger, RunID: runIDOf(run.RunID), Outcome: run.Outcome, Reason: run.Reason})
+		name := run.Trigger
+		if name == "" {
+			name = triggerNames[run.TriggerID]
+		}
+		view.Runs = append(view.Runs, triggerRun{TriggerID: run.TriggerID, Trigger: name, RunID: runIDOf(run.RunID), Outcome: run.Outcome, Reason: run.Reason})
 	}
 	return httpapi.OK(view), nil
 }

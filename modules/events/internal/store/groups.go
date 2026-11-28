@@ -72,7 +72,7 @@ func (s *Store) Groups(ctx context.Context, orgID, person string, limit int) ([]
 		FROM events.groups g
 		WHERE g.org_id = $1 AND `+visibleSource+` AND NOT EXISTS (
 			SELECT 1 FROM events.triggers t
-			WHERE t.org_id = g.org_id AND t.deleted_at IS NULL AND t.source_id = g.source_id
+			WHERE t.org_id = g.org_id AND t.source_id = g.source_id
 			  AND t.declared_event_type = g.declared_event_type AND t.filter = g.filter)
 		ORDER BY g.last_seen DESC LIMIT $3`, orgID, person, limit); err != nil {
 		return nil, fmt.Errorf("list groups: %w", err)

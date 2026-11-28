@@ -52,7 +52,7 @@ func namesModel(body, alias string) bool {
 // agent step the named model, in name order. The caller is a setting that
 // would otherwise make them fail at their agent step.
 func (e *Engine) WorkflowsUsingModel(ctx context.Context, orgID, alias string) ([]string, error) {
-	values, err := e.db.Workflows(ctx, orgID)
+	values, err := e.wf.Workflows(ctx, orgID)
 	if err != nil {
 		return nil, err
 	}

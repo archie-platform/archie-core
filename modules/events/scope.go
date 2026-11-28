@@ -10,6 +10,7 @@ import (
 
 	"github.com/archie-platform/archie-core/modules/events/internal/store"
 	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
 )
 
 // caller is the person a request acts for. A source owned by a person is
@@ -42,28 +43,28 @@ func (m *Module) canUse(ctx context.Context, id uuid.UUID) (bool, error) {
 	return src.VisibleTo(caller(ctx)), nil
 }
 
-// visibleTrigger reads a trigger the caller may see. A trigger on someone
+// visibleTrigger reads a live trigger the caller may see. A trigger on someone
 // else's person source reads as missing.
-func (m *Module) visibleTrigger(ctx context.Context, rawID string) (store.Trigger, error) {
+func (m *Module) visibleTrigger(ctx context.Context, rawID string) (triggerRecord, error) {
 	id, err := uuid.Parse(rawID)
 	if err != nil {
-		return store.Trigger{}, huma.Error400BadRequest("a trigger id is a UUID")
+		return triggerRecord{}, huma.Error400BadRequest("a trigger id is a UUID")
 	}
-	t, err := m.store.Trigger(ctx, m.orgID, id)
-	if errors.Is(err, store.ErrNotFound) {
-		return t, huma.Error404NotFound("no such trigger")
+	rec, err := m.loadTriggerRecord(ctx, id)
+	if errors.Is(err, artefacts.ErrNotFound) || errors.Is(err, store.ErrNotFound) {
+		return triggerRecord{}, huma.Error404NotFound("no such trigger")
 	}
 	if err != nil {
-		return t, huma.Error500InternalServerError("couldn't read the trigger", err)
+		return triggerRecord{}, huma.Error500InternalServerError("couldn't read the trigger", err)
 	}
-	if t.SourceID.Valid {
-		ok, err := m.canUse(ctx, t.SourceID.UUID)
+	if rec.row.SourceID.Valid {
+		ok, err := m.canUse(ctx, rec.row.SourceID.UUID)
 		if err != nil {
-			return t, huma.Error500InternalServerError("couldn't read the trigger", err)
+			return triggerRecord{}, huma.Error500InternalServerError("couldn't read the trigger", err)
 		}
 		if !ok {
-			return t, huma.Error404NotFound("no such trigger")
+			return triggerRecord{}, huma.Error404NotFound("no such trigger")
 		}
 	}
-	return t, nil
+	return rec, nil
 }

@@ -235,7 +235,7 @@ func TestTriggersStartRunsAsTheWorkload(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			starts := &startRecorder{err: tt.err}
 			m := &Module{runs: starts, log: slog.New(slog.DiscardHandler)}
-			_, why, err := m.startRun(t.Context(), store.Event{ID: uuid.New(), OrgID: "default"}, store.Trigger{Name: "t", WorkflowID: uuid.New()}, nil)
+			_, why, err := m.startRun(t.Context(), store.Event{ID: uuid.New(), OrgID: "default"}, store.Trigger{ID: uuid.New(), WorkflowID: uuid.New()}, nil)
 			var outcome string
 			if why != nil {
 				outcome = why.outcome

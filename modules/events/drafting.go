@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/archie-platform/archie-core/modules/events/internal/store"
+	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
 )
 
 // Group is a set of unmatched events that share a key, with the trigger it
@@ -78,11 +79,17 @@ func (m *Module) Replayed(ctx context.Context, eventID uuid.UUID, label string, 
 // TriggerNamed returns the id of the live trigger with the name, if there is
 // one.
 func (m *Module) TriggerNamed(ctx context.Context, name string) (uuid.UUID, bool, error) {
-	id, err := m.store.TriggerNamed(ctx, m.orgID, name)
-	if errors.Is(err, store.ErrNotFound) {
+	if err := m.requireArtefacts(); err != nil {
+		return uuid.Nil, false, err
+	}
+	a, err := m.artefacts.ByName(ctx, m.orgID, artefacts.KindTrigger, name)
+	if errors.Is(err, artefacts.ErrNotFound) {
 		return uuid.Nil, false, nil
 	}
-	return id, err == nil, err
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	return a.ID, true, nil
 }
 
 // TriggerSpec is an event trigger to save. The caller chooses its ID, so
@@ -90,17 +97,26 @@ func (m *Module) TriggerNamed(ctx context.Context, name string) (uuid.UUID, bool
 type TriggerSpec struct {
 	ID                uuid.UUID
 	Name              string
+	Owner             string
+	Purpose           string
 	SourceID          uuid.UUID
 	DeclaredEventType string
 	Filter            map[string]string
 	// WorkflowID is the workflow the trigger starts.
-	WorkflowID uuid.UUID
+	WorkflowID  uuid.UUID
+	AuthorID    string
+	ApprovalID  *uuid.UUID
+	OriginRunID *uuid.UUID
 }
 
-// SaveTrigger creates or replaces an event trigger.
+// SaveTrigger creates or replaces an event trigger and publishes it as an
+// artefact version.
 func (m *Module) SaveTrigger(ctx context.Context, t TriggerSpec) error {
 	if t.ID == uuid.Nil || !validName.MatchString(t.Name) || t.SourceID == uuid.Nil || t.DeclaredEventType == "" || t.WorkflowID == uuid.Nil {
 		return fmt.Errorf("a trigger needs an id, a lowercase name, a source, a declared event type and a workflow")
+	}
+	if err := m.requireArtefacts(); err != nil {
+		return err
 	}
 	if err := m.runs.CheckTrigger(ctx, m.orgID, t.WorkflowID); err != nil {
 		return err
@@ -109,8 +125,34 @@ func (m *Module) SaveTrigger(ctx context.Context, t TriggerSpec) error {
 	if err != nil {
 		return fmt.Errorf("encode filter: %w", err)
 	}
-	return m.store.UpsertTrigger(ctx, store.Trigger{
-		ID: t.ID, OrgID: m.orgID, Name: t.Name, SourceID: uuid.NullUUID{UUID: t.SourceID, Valid: true}, DeclaredEventType: t.DeclaredEventType,
-		Filter: filter, WorkflowID: t.WorkflowID, Enabled: true, Approved: true,
-	})
+	row := store.Trigger{
+		ID: t.ID, OrgID: m.orgID, SourceID: uuid.NullUUID{UUID: t.SourceID, Valid: true},
+		DeclaredEventType: t.DeclaredEventType, Filter: filter, WorkflowID: t.WorkflowID,
+	}
+	body, err := encodeTriggerBody(row)
+	if err != nil {
+		return err
+	}
+	if _, err := m.artefacts.Ensure(ctx, artefacts.CreateRequest{
+		ID: t.ID, OrgID: m.orgID, Kind: artefacts.KindTrigger, Name: t.Name,
+		Owner: t.Owner, Purpose: t.Purpose, Active: true,
+		OriginRunID: t.OriginRunID, OriginApprovalID: t.ApprovalID,
+	}); err != nil {
+		return err
+	}
+	active := true
+	author := t.AuthorID
+	if author == "" {
+		author = t.Owner
+	}
+	if _, err := m.artefacts.Publish(ctx, artefacts.PublishRequest{
+		OrgID: m.orgID, ID: t.ID, Body: body, AuthorID: author,
+		ApprovalID: t.ApprovalID, Owner: t.Owner, Purpose: t.Purpose, Active: &active,
+	}); err != nil {
+		return err
+	}
+	if m.store != nil {
+		return m.store.UpsertTrigger(ctx, row)
+	}
+	return nil
 }

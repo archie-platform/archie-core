@@ -283,15 +283,30 @@ func (m *Module) publishTrigger(ctx context.Context, p store.Proposal) error {
 			return fmt.Errorf("add the policy: %w", err)
 		}
 	}
-	workflow, version, err := m.workflows.Install(ctx, m.orgID, c.Name, c.Workflow, by)
+	approvalID := p.ID
+	owner := by
+	purpose := p.Summary
+	if purpose == "" {
+		purpose = c.summarize()
+	}
+	workflow, version, err := m.workflows.InstallWithMeta(ctx, m.orgID, c.Name, c.Workflow, by, runs.WorkflowMeta{
+		Owner: owner, Purpose: purpose, ApprovalID: &approvalID,
+	})
 	if err != nil {
 		return fmt.Errorf("install the workflow: %w", err)
 	}
 	if err := m.store.PatchApproved(ctx, m.orgID, p.ID, map[string]any{"installed_version": version}); err != nil {
 		return err
 	}
+	var originRun *uuid.UUID
+	if p.OriginRunID.Valid {
+		id := p.OriginRunID.UUID
+		originRun = &id
+	}
 	if err := m.groups.SaveTrigger(ctx, events.TriggerSpec{
-		ID: c.TriggerID, Name: c.Name, SourceID: c.SourceID, DeclaredEventType: c.DeclaredEventType, Filter: c.Filter, WorkflowID: workflow,
+		ID: c.TriggerID, Name: c.Name, Owner: owner, Purpose: purpose,
+		SourceID: c.SourceID, DeclaredEventType: c.DeclaredEventType, Filter: c.Filter, WorkflowID: workflow,
+		AuthorID: by, ApprovalID: &approvalID, OriginRunID: originRun,
 	}); err != nil {
 		return fmt.Errorf("save the trigger: %w", err)
 	}

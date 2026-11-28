@@ -21,6 +21,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/platform/hub"
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
 	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
@@ -74,9 +75,10 @@ type runStarter interface {
 // Engine starts, executes and resumes runs.
 type Engine struct {
 	db *store.Store
-	// defs is the stored workflows; it is db except in tests.
+	wf *workflowStore
+	// defs is the stored workflows; it is wf except in tests.
 	defs definitions
-	// queue starts runs; it is db except in tests.
+	// queue starts runs; it is wf except in tests.
 	queue runQueue
 	// cancel stops a run and writes its trail entry; it is db except in tests.
 	cancel canceller
@@ -94,10 +96,30 @@ type Engine struct {
 	load func(ctx context.Context, run store.Run) (Workflow, error)
 }
 
-// New returns an engine on db.
+// New returns an engine on db. Call UseArtefacts before using workflow storage.
 func New(db *sqlx.DB, log *slog.Logger, opts Options) *Engine {
 	s := store.New(db)
-	return newEngine(s, s, log, opts)
+	wf := newWorkflowStore(s, nil)
+	e := newEngine(s, wf, log, opts)
+	e.wf = wf
+	e.defs = wf
+	e.queue = wf
+	return e
+}
+
+// UseArtefacts attaches the shared artefacts store that holds workflow
+// identities, versions and drafts.
+func (e *Engine) UseArtefacts(a *artefacts.Store) {
+	if e.wf == nil {
+		e.wf = newWorkflowStore(e.db, a)
+		e.defs = e.wf
+		e.queue = e.wf
+		if e.work == nil {
+			e.work = e.wf
+		}
+		return
+	}
+	e.wf.art = a
 }
 
 // UseLive publishes a note on the hub whenever a run moves, so a mounted view
@@ -136,7 +158,8 @@ func newEngine(db *store.Store, work runWork, log *slog.Logger, opts Options) *E
 	if opts.Owner == "" {
 		opts.Owner = "archie"
 	}
-	e := &Engine{db: db, defs: db, queue: db, cancel: db, work: work, log: log, opts: opts}
+	wf := newWorkflowStore(db, nil)
+	e := &Engine{db: db, wf: wf, defs: wf, queue: wf, cancel: db, work: work, log: log, opts: opts}
 	e.load = e.loadDocument
 	return e
 }
@@ -164,14 +187,20 @@ func (e *Engine) steps() (Deps, error) {
 // version already is. It returns the workflow's id and the version in force. A
 // body that doesn't validate is stored as nothing.
 func (e *Engine) Install(ctx context.Context, orgID, name, body, by string) (uuid.UUID, int, error) {
+	return e.InstallWithMeta(ctx, orgID, name, body, by, WorkflowMeta{Owner: by, Purpose: "Workflow " + name})
+}
+
+// InstallWithMeta installs a workflow with explicit artefact metadata (owner,
+// purpose, approval).
+func (e *Engine) InstallWithMeta(ctx context.Context, orgID, name, body, by string, meta WorkflowMeta) (uuid.UUID, int, error) {
 	id, err := e.WorkflowNamed(ctx, orgID, name)
 	if errors.Is(err, ErrNoWorkflow) {
-		id, err = e.Create(ctx, orgID, name)
+		id, err = e.CreateWithMeta(ctx, orgID, name, meta.Owner, meta.Purpose)
 	}
 	if err != nil {
 		return uuid.Nil, 0, err
 	}
-	version, err := e.Publish(ctx, orgID, id, body, by, nil)
+	version, err := e.PublishWithMeta(ctx, orgID, id, body, by, meta, nil)
 	return id, version, err
 }
 
@@ -237,7 +266,7 @@ func modelProblem(err error, alias string) (string, bool) {
 // WorkflowNamed returns the id of the workflow called name. It returns
 // ErrNoWorkflow when no workflow that isn't deleted has the name.
 func (e *Engine) WorkflowNamed(ctx context.Context, orgID, name string) (uuid.UUID, error) {
-	w, err := e.db.Named(ctx, orgID, name)
+	w, err := e.wf.Named(ctx, orgID, name)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -246,7 +275,7 @@ func (e *Engine) WorkflowNamed(ctx context.Context, orgID, name string) (uuid.UU
 
 // WorkflowName returns the name of a workflow, deleted or not.
 func (e *Engine) WorkflowName(ctx context.Context, orgID string, id uuid.UUID) (string, error) {
-	w, err := e.db.Identity(ctx, orgID, id)
+	w, err := e.wf.Identity(ctx, orgID, id)
 	if err != nil {
 		return "", err
 	}
@@ -342,7 +371,7 @@ func newRun(ctx context.Context, finder workflowFinder, req StartRequest) (store
 // doesn't exist, or one that requires an input a trigger doesn't supply. A
 // trigger supplies only the event that fired it.
 func (e *Engine) CheckTrigger(ctx context.Context, orgID string, id uuid.UUID) error {
-	w, err := e.db.Workflow(ctx, orgID, id, 0)
+	w, err := e.wf.Workflow(ctx, orgID, id, 0)
 	refuse := func(format string, args ...any) error {
 		return &InvalidError{Problems: []Problem{{Path: "workflow_id", Message: fmt.Sprintf(format, args...)}}}
 	}
@@ -437,6 +466,11 @@ func (e *Engine) claimAndExecute(ctx context.Context) (bool, error) {
 	run, ok, err := e.work.Claim(ctx, e.opts.Owner, token, e.opts.LeaseTTL)
 	if err != nil || !ok {
 		return false, err
+	}
+	if run.Workflow == "" && run.WorkflowID != uuid.Nil && e.wf != nil && e.wf.art != nil {
+		if name, nerr := e.WorkflowName(ctx, run.OrgID, run.WorkflowID); nerr == nil {
+			run.Workflow = name
+		}
 	}
 	if err := e.mayExecute(ctx, run); err != nil {
 		return e.refuseClaim(ctx, run, token, err)
@@ -544,7 +578,7 @@ func (e *Engine) loadDocument(ctx context.Context, run store.Run) (Workflow, err
 		}
 		body = o.Document
 	} else {
-		w, err := e.db.Workflow(ctx, run.OrgID, run.WorkflowID, run.Version)
+		w, err := e.wf.Workflow(ctx, run.OrgID, run.WorkflowID, run.Version)
 		if err != nil {
 			return nil, fmt.Errorf("workflow %q version %d: %w", run.Workflow, run.Version, err)
 		}

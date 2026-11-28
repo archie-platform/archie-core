@@ -156,7 +156,7 @@ func messageProblems(caps connectors.Capabilities, ok bool, index int, step Step
 // It runs when a connector's declarations change, so a saved workflow can't
 // silently keep calling something the connector no longer declares.
 func (e *Engine) RecheckConnector(ctx context.Context, orgID, connector string, caps connectors.Capabilities) error {
-	stored, err := e.db.Workflows(ctx, orgID)
+	stored, err := e.wf.Workflows(ctx, orgID)
 	if err != nil {
 		return fmt.Errorf("list workflows: %w", err)
 	}

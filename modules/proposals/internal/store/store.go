@@ -31,6 +31,7 @@ type Proposal struct {
 	ID          uuid.UUID      `db:"id"`
 	OrgID       string         `db:"org_id"`
 	Kind        string         `db:"kind"`
+	ArtefactID  uuid.NullUUID  `db:"artefact_id"`
 	State       string         `db:"state"`
 	Needs       string         `db:"needs"`
 	Title       string         `db:"title"`
@@ -69,7 +70,7 @@ type Action struct {
 	SettledAt      sql.NullTime   `db:"settled_at"`
 }
 
-const proposalColumns = `id, org_id, kind, state, needs, title, summary, evidence, change, target_kind, target_id,
+const proposalColumns = `id, org_id, kind, artefact_id, state, needs, title, summary, evidence, change, target_kind, target_id,
 	base_version, to_jsonb(prompted_by) AS prompted_by, origin_run_id, run_id, proposed_by_id, created_at,
 	answered_by_id, answered_at, answer_reason, published_at`
 
@@ -129,12 +130,12 @@ func (s *Store) Create(ctx context.Context, p Proposal, actions []Action) (bool,
 	created := false
 	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
 		res, err := tx.ExecContext(ctx, `
-			INSERT INTO proposals.proposals (id, org_id, kind, state, needs, title, summary, evidence, change,
+			INSERT INTO proposals.proposals (id, org_id, kind, artefact_id, state, needs, title, summary, evidence, change,
 				target_kind, target_id, base_version, prompted_by, origin_run_id, proposed_by_id)
-			VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, $8, $9, $10, $11,
-				ARRAY(SELECT jsonb_array_elements_text($12::jsonb)::uuid), $13, $14)
+			VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9, $10, $11, $12,
+				ARRAY(SELECT jsonb_array_elements_text($13::jsonb)::uuid), $14, $15)
 			ON CONFLICT DO NOTHING`,
-			p.ID, p.OrgID, p.Kind, p.Needs, p.Title, p.Summary, p.Evidence, p.Change,
+			p.ID, p.OrgID, p.Kind, p.ArtefactID, p.Needs, p.Title, p.Summary, p.Evidence, p.Change,
 			p.TargetKind, p.TargetID, p.BaseVersion, string(p.PromptedBy), p.OriginRunID, p.ProposedByID)
 		if err != nil {
 			return fmt.Errorf("create proposal: %w", err)

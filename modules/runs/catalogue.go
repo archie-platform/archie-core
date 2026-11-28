@@ -78,7 +78,13 @@ func (e *ReferencedError) Error() string {
 
 // Create adds a workflow called name, with no versions, and returns its id.
 func (e *Engine) Create(ctx context.Context, orgID, name string) (uuid.UUID, error) {
-	return e.db.CreateWorkflow(ctx, orgID, name)
+	return e.CreateWithMeta(ctx, orgID, name, "", "")
+}
+
+// CreateWithMeta adds a workflow called name with initial owner and purpose,
+// with no versions, and returns its id.
+func (e *Engine) CreateWithMeta(ctx context.Context, orgID, name, owner, purpose string) (uuid.UUID, error) {
+	return e.wf.CreateWorkflow(ctx, orgID, name, owner, purpose)
 }
 
 // shippedNamespace derives the ids of the workflows that ship with the binary.
@@ -98,23 +104,24 @@ func ShippedID(orgID, name string) uuid.UUID {
 // returns the version in force, 0 for a deleted workflow.
 func (e *Engine) InstallShipped(ctx context.Context, orgID, name, body, by string) (int, error) {
 	id := ShippedID(orgID, name)
-	if err := e.db.EnsureWorkflow(ctx, orgID, id, name); err != nil {
+	purpose := "Shipped " + name + " workflow"
+	if err := e.wf.EnsureWorkflow(ctx, orgID, id, name, by, purpose); err != nil {
 		return 0, fmt.Errorf("create shipped workflow %q: %w", name, err)
 	}
-	w, err := e.db.Identity(ctx, orgID, id)
+	w, err := e.wf.Identity(ctx, orgID, id)
 	if err != nil {
 		return 0, err
 	}
 	if w.Deleted {
 		return 0, nil
 	}
-	return e.Publish(ctx, orgID, id, body, by, nil)
+	return e.PublishWithMeta(ctx, orgID, id, body, by, WorkflowMeta{Owner: by, Purpose: purpose}, nil)
 }
 
 // Rename gives a workflow a new name. Its runs, triggers and the versions of
 // other workflows that call it refer to it by id, so they are unchanged.
 func (e *Engine) Rename(ctx context.Context, orgID string, id uuid.UUID, name string) error {
-	return e.db.Rename(ctx, orgID, id, name)
+	return e.wf.Rename(ctx, orgID, id, name)
 }
 
 // Publish stores body as the next version of a workflow and discards its
@@ -123,6 +130,12 @@ func (e *Engine) Rename(ctx context.Context, orgID string, id uuid.UUID, name st
 // validate, or that calls a workflow no workflow is named, is stored as
 // nothing.
 func (e *Engine) Publish(ctx context.Context, orgID string, id uuid.UUID, body, by string, expected *int) (int, error) {
+	return e.PublishWithMeta(ctx, orgID, id, body, by, WorkflowMeta{}, expected)
+}
+
+// PublishWithMeta stores body as the next version of a workflow, supplying
+// artefact owner, purpose and approval metadata.
+func (e *Engine) PublishWithMeta(ctx context.Context, orgID string, id uuid.UUID, body, by string, meta WorkflowMeta, expected *int) (int, error) {
 	doc, err := e.validateDocument(ctx, body)
 	if err != nil {
 		return 0, err
@@ -131,7 +144,17 @@ func (e *Engine) Publish(ctx context.Context, orgID string, id uuid.UUID, body, 
 	if err != nil {
 		return 0, err
 	}
-	return e.publish(ctx, orgID, id, body, calls, by, expected)
+	return e.publishMeta(ctx, orgID, id, body, calls, by, meta, expected)
+}
+
+// Revert publishes a new version of a workflow carrying targetVersion's body
+// and recording reverted_from on the artefact version.
+func (e *Engine) Revert(ctx context.Context, orgID string, id uuid.UUID, targetVersion int, by string, approvalID *uuid.UUID, expected *int) (int, error) {
+	w, err := e.wf.RevertWorkflow(ctx, orgID, id, targetVersion, by, approvalID, expected)
+	if err != nil {
+		return 0, err
+	}
+	return w.Version, nil
 }
 
 // checkDocument reports what Publish would refuse in body before anything is
@@ -172,6 +195,10 @@ func (e *Engine) resolveCalls(ctx context.Context, orgID string, doc Document) (
 }
 
 func (e *Engine) publish(ctx context.Context, orgID string, id uuid.UUID, body string, calls store.Calls, by string, expected *int) (int, error) {
+	return e.publishMeta(ctx, orgID, id, body, calls, by, WorkflowMeta{}, expected)
+}
+
+func (e *Engine) publishMeta(ctx context.Context, orgID string, id uuid.UUID, body string, calls store.Calls, by string, meta WorkflowMeta, expected *int) (int, error) {
 	latest, err := e.defs.Workflow(ctx, orgID, id, 0)
 	if err != nil && !errors.Is(err, store.ErrNoWorkflow) {
 		return 0, err
@@ -181,7 +208,12 @@ func (e *Engine) publish(ctx context.Context, orgID string, id uuid.UUID, body s
 	}
 	version := latest.Version
 	if version == 0 || normalise(latest.Body) != normalise(body) || !maps.Equal(latest.Calls, calls) {
-		w, err := e.defs.AddWorkflow(ctx, orgID, id, body, calls, by, expected)
+		var w store.Workflow
+		if (meta.Owner != "" || meta.Purpose != "" || meta.ApprovalID != nil) && e.wf != nil && e.defs == e.wf {
+			w, err = e.wf.AddWorkflowMeta(ctx, orgID, id, body, calls, by, meta, expected)
+		} else {
+			w, err = e.defs.AddWorkflow(ctx, orgID, id, body, calls, by, expected)
+		}
 		if err != nil {
 			return 0, err
 		}

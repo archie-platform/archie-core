@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
@@ -70,6 +72,11 @@ func (e *Engine) LastFailed(ctx context.Context, orgID string) (*RunView, error)
 	s, ok, err := e.db.LastFailed(ctx, orgID)
 	if err != nil || !ok {
 		return nil, err
+	}
+	if s.Workflow == "" && s.WorkflowID != uuid.Nil {
+		if name, nerr := e.WorkflowName(ctx, orgID, s.WorkflowID); nerr == nil {
+			s.Workflow = name
+		}
 	}
 	v := view(s, nil)
 	return &v, nil

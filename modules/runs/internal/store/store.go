@@ -227,7 +227,7 @@ func (s *Store) Claim(ctx context.Context, owner string, token uuid.UUID, ttl ti
 			ORDER BY created_at
 			FOR UPDATE SKIP LOCKED
 			LIMIT 1)
-		RETURNING r.id, r.org_id, r.workflow_id, COALESCE((SELECT name FROM runs.workflows WHERE id = r.workflow_id), '') AS workflow, r.workflow_version, r.input, r.attempts, r.dry, r.overlay, r.call_depth`, token, owner, ttl.Seconds())
+		RETURNING r.id, r.org_id, r.workflow_id, '' AS workflow, r.workflow_version, r.input, r.attempts, r.dry, r.overlay, r.call_depth`, token, owner, ttl.Seconds())
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, false, nil
 	}
@@ -650,7 +650,7 @@ type Recorded struct {
 func (s *Store) Recent(ctx context.Context, orgID string, workflow uuid.NullUUID, limit int) ([]Summary, error) {
 	var out []Summary
 	if err := s.db.SelectContext(ctx, &out, `
-		SELECT r.id, r.workflow_id, COALESCE(w.name, '') AS workflow, r.workflow_version, r.state, r.attempts, r.error, r.detail, r.created_at, r.finished_at, r.dry FROM runs.runs r LEFT JOIN runs.workflows w ON w.id = r.workflow_id
+		SELECT r.id, r.workflow_id, '' AS workflow, r.workflow_version, r.state, r.attempts, r.error, r.detail, r.created_at, r.finished_at, r.dry FROM runs.runs r
 		WHERE r.org_id = $1 AND NOT r.dry AND ($3::uuid IS NULL OR r.workflow_id = $3) ORDER BY r.created_at DESC LIMIT $2`, orgID, limit, workflow); err != nil {
 		return nil, fmt.Errorf("list runs: %w", err)
 	}
@@ -662,9 +662,9 @@ func (s *Store) Recent(ctx context.Context, orgID string, workflow uuid.NullUUID
 func (s *Store) Detail(ctx context.Context, orgID string, id uuid.UUID) (Detail, bool, error) {
 	var d Detail
 	err := s.db.GetContext(ctx, &d, `
-		SELECT r.id, r.workflow_id, COALESCE(w.name, '') AS workflow, r.workflow_version, r.state, r.attempts, r.error, r.detail, r.created_at, r.finished_at, r.dry, r.input,
+		SELECT r.id, r.workflow_id, '' AS workflow, r.workflow_version, r.state, r.attempts, r.error, r.detail, r.created_at, r.finished_at, r.dry, r.input,
 		    coalesce(r.result, 'null') AS result, r.overlay
-		FROM runs.runs r LEFT JOIN runs.workflows w ON w.id = r.workflow_id WHERE r.org_id = $1 AND r.id = $2`, orgID, id)
+		FROM runs.runs r WHERE r.org_id = $1 AND r.id = $2`, orgID, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Detail{}, false, nil
 	}
@@ -742,7 +742,7 @@ func (s *Store) Counts(ctx context.Context, orgID string) (map[string]int, error
 func (s *Store) LastFailed(ctx context.Context, orgID string) (Summary, bool, error) {
 	var out Summary
 	err := s.db.GetContext(ctx, &out, `
-		SELECT r.id, r.workflow_id, COALESCE(w.name, '') AS workflow, r.workflow_version, r.state, r.attempts, r.error, r.detail, r.created_at, r.finished_at, r.dry FROM runs.runs r LEFT JOIN runs.workflows w ON w.id = r.workflow_id
+		SELECT r.id, r.workflow_id, '' AS workflow, r.workflow_version, r.state, r.attempts, r.error, r.detail, r.created_at, r.finished_at, r.dry FROM runs.runs r
 		WHERE r.org_id = $1 AND NOT r.dry AND r.state = 'failed'
 		ORDER BY coalesce(r.finished_at, r.created_at) DESC LIMIT 1`, orgID)
 	if errors.Is(err, sql.ErrNoRows) {

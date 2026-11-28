@@ -17,6 +17,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/modules/events/internal/store"
 	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
 )
 
 // registerSourceSettings adds the operations that change one setting of a
@@ -39,6 +40,7 @@ func (m *Module) registerSourceSettings(api huma.API) {
 	httpapi.Register(api, admin(governance.ActionApprove, governance.KindTrigger), op("approve-trigger", http.MethodPost, "/api/triggers/{id}/approve", "Arm a trigger that waits for approval"), m.approveTrigger)
 	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), op("pause-trigger", http.MethodPost, "/api/triggers/{id}/pause", "Stop a trigger firing"), m.pauseTrigger)
 	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), op("resume-trigger", http.MethodPost, "/api/triggers/{id}/resume", "Return a paused trigger to waiting for approval"), m.resumeTrigger)
+	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), op("revert-trigger", http.MethodPost, "/api/triggers/{id}/revert", "Publish a new trigger version reverted from an earlier version"), m.revertTrigger)
 	httpapi.Register(api, admin(governance.ActionDelete, governance.KindTrigger), op("delete-trigger", http.MethodDelete, "/api/triggers/{id}", "Delete a trigger"), m.deleteTrigger)
 	httpapi.Register(api, admin(governance.ActionRead, governance.KindTrigger), op("list-trigger-dispatches", http.MethodGet, "/api/triggers/{id}/dispatches", "List the dispatches of a trigger"), m.triggerDispatches)
 }
@@ -306,50 +308,121 @@ type triggerInput struct {
 	ID string `path:"id" format:"uuid"`
 }
 
-// moveTrigger changes a trigger's state when it is in one of from, and refuses
-// otherwise.
-func (m *Module) moveTrigger(ctx context.Context, id string, allowed func(store.Trigger) bool, refusal string, approved, enabled bool) (*httpapi.Reply[triggerView], error) {
-	t, err := m.visibleTrigger(ctx, id)
+func (m *Module) approveTrigger(ctx context.Context, in *triggerInput) (*httpapi.Reply[triggerView], error) {
+	rec, err := m.visibleTrigger(ctx, in.ID)
 	if err != nil {
 		return nil, err
 	}
-	if !allowed(t) {
-		return nil, huma.Error409Conflict(refusal)
+	if rec.status() != "pending_approval" {
+		return nil, huma.Error409Conflict("the trigger isn't waiting for approval")
 	}
-	if _, err := m.store.SetTriggerState(ctx, m.orgID, t.ID, approved, enabled); err != nil {
+	body, err := encodeTriggerBody(rec.row)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("couldn't encode the trigger", err)
+	}
+	if d, derr := m.artefacts.Draft(ctx, m.orgID, rec.artefact.ID); derr == nil {
+		body = d.Body
+	}
+	approvalID := uuid.New()
+	active := true
+	if _, err := m.artefacts.Publish(ctx, artefacts.PublishRequest{
+		OrgID: m.orgID, ID: rec.artefact.ID, Body: body, AuthorID: caller(ctx),
+		ApprovalID: &approvalID, Active: &active,
+	}); err != nil {
+		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
+	}
+	row, err := triggerRowFromBody(m.orgID, rec.artefact.ID, body)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("couldn't decode the trigger", err)
+	}
+	if err := m.store.UpsertTrigger(ctx, row); err != nil {
 		return nil, huma.Error500InternalServerError("couldn't save the trigger", err)
 	}
-	t.Approved, t.Enabled = approved, enabled
-	view, err := m.viewOfTrigger(ctx, t)
+	return m.triggerReply(ctx, rec.artefact.ID)
+}
+
+func (m *Module) pauseTrigger(ctx context.Context, in *triggerInput) (*httpapi.Reply[triggerView], error) {
+	rec, err := m.visibleTrigger(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if rec.status() != "armed" {
+		return nil, huma.Error409Conflict("only an armed trigger can be paused")
+	}
+	if err := m.artefacts.SetActive(ctx, m.orgID, rec.artefact.ID, false); err != nil {
+		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
+	}
+	return m.triggerReply(ctx, rec.artefact.ID)
+}
+
+// resumeTrigger returns a paused trigger to waiting for approval, so a person
+// approves it again before it fires.
+func (m *Module) resumeTrigger(ctx context.Context, in *triggerInput) (*httpapi.Reply[triggerView], error) {
+	rec, err := m.visibleTrigger(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if rec.status() != "paused" {
+		return nil, huma.Error409Conflict("only a paused trigger can be resumed")
+	}
+	body, err := encodeTriggerBody(rec.row)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("couldn't encode the trigger", err)
+	}
+	if err := m.putDraftOver(ctx, rec.artefact.ID, body, caller(ctx)); err != nil {
+		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
+	}
+	return m.triggerReply(ctx, rec.artefact.ID)
+}
+
+type revertTriggerInput struct {
+	ID   string `path:"id" format:"uuid"`
+	Body struct {
+		Version         int  `json:"version" minimum:"1" doc:"The past version whose body to publish as the next version"`
+		ExpectedVersion *int `json:"expected_version,omitzero" minimum:"1"`
+	}
+}
+
+func (m *Module) revertTrigger(ctx context.Context, in *revertTriggerInput) (*httpapi.Reply[triggerView], error) {
+	rec, err := m.visibleTrigger(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	reverted, err := m.RevertTrigger(ctx, rec.artefact.ID, in.Body.Version, caller(ctx), nil, in.Body.ExpectedVersion)
+	if err != nil {
+		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
+	}
+	view, err := m.viewOfTrigger(ctx, reverted)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("couldn't read the trigger", err)
 	}
 	return httpapi.OK(view), nil
 }
 
-func (m *Module) approveTrigger(ctx context.Context, in *triggerInput) (*httpapi.Reply[triggerView], error) {
-	return m.moveTrigger(ctx, in.ID, func(t store.Trigger) bool { return !t.Approved }, "the trigger isn't waiting for approval", true, true)
+func (m *Module) triggerReply(ctx context.Context, id uuid.UUID) (*httpapi.Reply[triggerView], error) {
+	rec, err := m.loadTriggerRecord(ctx, id)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("couldn't read the trigger", err)
+	}
+	view, err := m.viewOfTrigger(ctx, rec)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("couldn't read the trigger", err)
+	}
+	return httpapi.OK(view), nil
 }
 
-func (m *Module) pauseTrigger(ctx context.Context, in *triggerInput) (*httpapi.Reply[triggerView], error) {
-	return m.moveTrigger(ctx, in.ID, func(t store.Trigger) bool { return t.Approved && t.Enabled }, "only an armed trigger can be paused", true, false)
-}
-
-// resumeTrigger returns a paused trigger to waiting for approval, so a person
-// approves it again before it fires.
-func (m *Module) resumeTrigger(ctx context.Context, in *triggerInput) (*httpapi.Reply[triggerView], error) {
-	return m.moveTrigger(ctx, in.ID, func(t store.Trigger) bool { return t.Approved && !t.Enabled }, "only a paused trigger can be resumed", false, true)
-}
-
-// deleteTrigger removes a trigger. It cascades to nothing: the runs it already
+// deleteTrigger retires a trigger. It cascades to nothing: the runs it already
 // started continue, and the dispatch records that link them to their events
 // still name the trigger. Its name is free for a new trigger.
 func (m *Module) deleteTrigger(ctx context.Context, in *triggerInput) (*struct{}, error) {
-	t, err := m.visibleTrigger(ctx, in.ID)
+	rec, err := m.visibleTrigger(ctx, in.ID)
 	if err != nil {
 		return nil, err
 	}
-	err = m.store.DeleteTrigger(ctx, m.orgID, t.ID)
+	if err := m.artefacts.Retire(ctx, m.orgID, rec.artefact.ID); err != nil {
+		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
+	}
+	err = m.store.ClearTriggerRefs(ctx, m.orgID, rec.artefact.ID)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return nil, huma.Error404NotFound("no such trigger")
@@ -365,17 +438,17 @@ type triggerDispatchesInput struct {
 }
 
 func (m *Module) triggerDispatches(ctx context.Context, in *triggerDispatchesInput) (*httpapi.Reply[[]dispatchView], error) {
-	t, err := m.visibleTrigger(ctx, in.ID)
+	rec, err := m.visibleTrigger(ctx, in.ID)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := m.store.DispatchesOf(ctx, m.orgID, t.ID, in.Limit)
+	rows, err := m.store.DispatchesOf(ctx, m.orgID, rec.artefact.ID, in.Limit)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("couldn't list the runs of the trigger", err)
 	}
 	out := make([]dispatchView, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, dispatchView{EventID: r.EventID, RunID: runIDOf(r.RunID), Outcome: r.Outcome, Reason: r.Reason, TriggerID: t.ID, Trigger: t.Name, CreatedAt: r.CreatedAt})
+		out = append(out, dispatchView{EventID: r.EventID, RunID: runIDOf(r.RunID), Outcome: r.Outcome, Reason: r.Reason, TriggerID: rec.artefact.ID, Trigger: rec.artefact.Name, CreatedAt: r.CreatedAt})
 	}
 	return httpapi.OK(out), nil
 }

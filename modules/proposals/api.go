@@ -61,9 +61,10 @@ func (m *Module) Register(api huma.API) {
 
 // View is the API representation of a proposal.
 type View struct {
-	ID    uuid.UUID `json:"id"`
-	Kind  string    `json:"kind" enum:"root_cause_fix,trigger,workflow_change,ceiling_raise,policy_change"`
-	State string    `json:"state" enum:"pending,approved,rejected,published,superseded,withdrawn"`
+	ID         uuid.UUID  `json:"id"`
+	Kind       string     `json:"kind" enum:"artefact,root_cause_fix,trigger,workflow_change,ceiling_raise,policy_change"`
+	ArtefactID *uuid.UUID `json:"artefact_id,omitzero"`
+	State      string     `json:"state" enum:"pending,approved,rejected,published,superseded,withdrawn"`
 	// Needs is who must approve: the owner, or a person with authority over
 	// policies.
 	Needs    string         `json:"needs" enum:"owner,authority"`
@@ -146,6 +147,9 @@ func (m *Module) view(ctx context.Context, p store.Proposal, actions []store.Act
 	}
 	if err := unmarshalIDs(p.PromptedBy, &v.PromptedBy); err != nil {
 		return View{}, err
+	}
+	if p.ArtefactID.Valid {
+		v.ArtefactID = &p.ArtefactID.UUID
 	}
 	if p.RunID.Valid {
 		v.RunID = &p.RunID.UUID

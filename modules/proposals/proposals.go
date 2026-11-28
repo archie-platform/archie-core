@@ -27,12 +27,14 @@ import (
 	"github.com/archie-platform/archie-core/modules/governance"
 	"github.com/archie-platform/archie-core/modules/judgement"
 	"github.com/archie-platform/archie-core/modules/memory"
+	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
 	"github.com/archie-platform/archie-core/modules/proposals/internal/store"
 	"github.com/archie-platform/archie-core/modules/runs"
 )
 
 // The kinds of proposal.
 const (
+	KindArtefact       = "artefact"
 	KindRootCauseFix   = "root_cause_fix"
 	KindTrigger        = "trigger"
 	KindWorkflowChange = "workflow_change"
@@ -94,6 +96,7 @@ type Groups interface {
 // Workflows installs workflow documents, starts runs and manages dry runs.
 type Workflows interface {
 	Install(ctx context.Context, orgID, name, body, by string) (uuid.UUID, int, error)
+	InstallWithMeta(ctx context.Context, orgID, name, body, by string, meta runs.WorkflowMeta) (uuid.UUID, int, error)
 	WorkflowNamed(ctx context.Context, orgID, name string) (uuid.UUID, error)
 	Start(ctx context.Context, req runs.StartRequest) (uuid.UUID, error)
 	StartDry(ctx context.Context, req runs.DryRequest) (uuid.UUID, error)
@@ -114,10 +117,11 @@ type Judge interface {
 	ForRun(ctx context.Context, runID uuid.UUID) ([]judgement.Decision, error)
 }
 
-// Module holds one organisation's proposals.
+// Module holds one organisation's proposals and shared artefact base.
 type Module struct {
 	orgID     string
 	store     *store.Store
+	artefacts *artefacts.Store
 	groups    Groups
 	workflows Workflows
 	policies  Policies
@@ -129,7 +133,22 @@ type Module struct {
 
 // NewModule returns the proposals module for orgID.
 func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, g Groups, w Workflows, p Policies, j Judge) *Module {
-	return &Module{orgID: orgID, store: store.New(db), groups: g, workflows: w, policies: p, judge: j, log: log}
+	st := store.New(db)
+	return &Module{
+		orgID: orgID, store: st, artefacts: artefacts.NewWithStore(st),
+		groups: g, workflows: w, policies: p, judge: j, log: log,
+	}
+}
+
+// Artefacts returns the proposals module's shared artefacts store API.
+func (m *Module) Artefacts() *artefacts.Store { return m.artefacts }
+
+// UsePublishJudge configures the judgement gate evaluated when publishing an
+// artefact version.
+func (m *Module) UsePublishJudge(j artefacts.PublishJudge) {
+	if m.artefacts != nil {
+		m.artefacts.UseJudge(j)
+	}
 }
 
 // Recorder writes an audit event inside the transaction of the change it
@@ -181,10 +200,11 @@ func (m *Module) confirmed(ctx context.Context, id uuid.UUID, a *approvals.Asser
 
 // NewProposal is a change to propose and the actions it will take.
 type NewProposal struct {
-	Kind     string
-	Title    string
-	Summary  string
-	Evidence jsontext.Value
+	Kind       string
+	ArtefactID *uuid.UUID
+	Title      string
+	Summary    string
+	Evidence   jsontext.Value
 	// Change is what approving the proposal writes: for a workflow change the
 	// name and workflow, for a policy change the policy kind and policy, for a
 	// root-cause fix the cause.
@@ -234,8 +254,12 @@ func (m *Module) Propose(ctx context.Context, n NewProposal) (View, error) {
 	if len(evidence) == 0 {
 		evidence = jsontext.Value(`{}`)
 	}
+	var artefactID uuid.NullUUID
+	if n.ArtefactID != nil && *n.ArtefactID != uuid.Nil {
+		artefactID = uuid.NullUUID{UUID: *n.ArtefactID, Valid: true}
+	}
 	p := store.Proposal{
-		ID: id, OrgID: m.orgID, Kind: n.Kind, Needs: needs, Title: n.Title, Summary: n.Summary,
+		ID: id, OrgID: m.orgID, Kind: n.Kind, ArtefactID: artefactID, Needs: needs, Title: n.Title, Summary: n.Summary,
 		Evidence: evidence, Change: change, TargetKind: n.TargetKind, TargetID: n.TargetID,
 		PromptedBy: promptedBy, OriginRunID: uuid.NullUUID{UUID: n.OriginRunID, Valid: n.OriginRunID != uuid.Nil},
 		ProposedByID: n.ProposedByID,
@@ -558,11 +582,24 @@ func (m *Module) publishWorkflow(ctx context.Context, p store.Proposal) error {
 	var c struct {
 		Name     string `json:"name"`
 		Workflow string `json:"workflow"`
+		Owner    string `json:"owner"`
+		Purpose  string `json:"purpose"`
 	}
 	if err := json.Unmarshal(p.Change, &c); err != nil {
 		return fmt.Errorf("read the workflow change: %w", err)
 	}
-	if _, _, err := m.workflows.Install(ctx, m.orgID, c.Name, c.Workflow, p.AnsweredByID.String); err != nil {
+	owner := c.Owner
+	if owner == "" {
+		owner = p.AnsweredByID.String
+	}
+	purpose := c.Purpose
+	if purpose == "" {
+		purpose = p.Summary
+	}
+	approvalID := p.ID
+	if _, _, err := m.workflows.InstallWithMeta(ctx, m.orgID, c.Name, c.Workflow, p.AnsweredByID.String, runs.WorkflowMeta{
+		Owner: owner, Purpose: purpose, ApprovalID: &approvalID,
+	}); err != nil {
 		return fmt.Errorf("install the workflow: %w", err)
 	}
 	return nil

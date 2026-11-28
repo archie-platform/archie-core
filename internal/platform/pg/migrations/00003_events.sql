@@ -95,32 +95,26 @@ CREATE TABLE events.mappings (
     updated_at      timestamptz NOT NULL DEFAULT now()
 );
 
--- A trigger is identified by its id, fixed when it is created; its name is a
--- label that can change. A deleted trigger keeps its row, so its dispatches
--- still show what started them, and its name can be given to a new trigger.
--- Deleting it clears its source, event type and mapping, so it doesn't stop
--- them being deleted. declared_event_type holds the event kind declared by the
--- connector (or a built-in kind), matched by value, and is not a reference to
+-- A trigger is the kind table for trigger artefacts; its name, active state,
+-- retirement, versions and draft live in proposals.artefacts under the same id.
+-- A retired trigger keeps its row so its dispatches stay valid, while clearing
+-- its source, event type and mapping so it doesn't block deleting them.
+-- declared_event_type holds the event kind declared by the connector (or a
+-- built-in kind), matched by value, and is not a reference to
 -- events.event_types.
 CREATE TABLE events.triggers (
     id                  uuid PRIMARY KEY,
     org_id              text NOT NULL,
-    name                text NOT NULL,
     source_id           uuid REFERENCES events.sources (id),
     declared_event_type text NOT NULL,
     filter              jsonb NOT NULL DEFAULT '{}',
     workflow_id         uuid NOT NULL,
-    enabled             boolean NOT NULL DEFAULT true,
     updated_at          timestamptz NOT NULL DEFAULT now(),
     schedule_every_s    integer CHECK (schedule_every_s >= 60),
     schedule_since      timestamptz,
-    approved            boolean NOT NULL DEFAULT true,
     event_type_id       uuid REFERENCES events.event_types (id) ON DELETE RESTRICT,
-    mapping_id          uuid REFERENCES events.mappings (id) ON DELETE RESTRICT,
-    deleted_at          timestamptz,
-    CHECK (deleted_at IS NOT NULL OR (source_id IS NULL) = (schedule_every_s IS NOT NULL))
+    mapping_id          uuid REFERENCES events.mappings (id) ON DELETE RESTRICT
 );
-CREATE UNIQUE INDEX triggers_live_name ON events.triggers (org_id, name) WHERE (deleted_at IS NULL);
 
 CREATE TABLE events.dispatches (
     event_id   uuid NOT NULL REFERENCES events.events (id),

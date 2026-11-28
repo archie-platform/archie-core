@@ -218,13 +218,10 @@ func readSourceWithTypes(orgID string, id uuid.UUID) func(context.Context, *sqlx
 
 type triggerView struct {
 	ID                   uuid.UUID      `json:"id"`
-	Name                 string         `json:"name"`
 	SourceID             *uuid.UUID     `json:"source_id,omitzero"`
 	DeclaredEventType    string         `json:"declared_event_type,omitzero"`
 	Filter               jsontext.Value `json:"filter,omitzero"`
 	WorkflowID           uuid.UUID      `json:"workflow_id"`
-	Enabled              bool           `json:"enabled"`
-	Approved             bool           `json:"approved"`
 	EventTypeID          *uuid.UUID     `json:"event_type_id,omitzero"`
 	MappingID            *uuid.UUID     `json:"mapping_id,omitzero"`
 	ScheduleEverySeconds *int64         `json:"schedule_every_seconds,omitzero"`
@@ -236,7 +233,7 @@ func readTrigger(orgID string, id uuid.UUID) func(context.Context, *sqlx.Tx) (sn
 		var t Trigger
 		err := tx.GetContext(ctx, &t, `
 			SELECT `+triggerColumns+` FROM events.triggers
-			WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE`, orgID, id)
+			WHERE org_id = $1 AND id = $2 FOR UPDATE`, orgID, id)
 		if errors.Is(err, sql.ErrNoRows) {
 			return snapshot{}, nil
 		}
@@ -244,8 +241,8 @@ func readTrigger(orgID string, id uuid.UUID) func(context.Context, *sqlx.Tx) (sn
 			return snapshot{}, fmt.Errorf("read trigger: %w", err)
 		}
 		v := triggerView{
-			ID: t.ID, Name: t.Name, SourceID: nullableUUID(t.SourceID), DeclaredEventType: t.DeclaredEventType,
-			Filter: t.Filter, WorkflowID: t.WorkflowID, Enabled: t.Enabled, Approved: t.Approved,
+			ID: t.ID, SourceID: nullableUUID(t.SourceID), DeclaredEventType: t.DeclaredEventType,
+			Filter: t.Filter, WorkflowID: t.WorkflowID,
 			EventTypeID: nullableUUID(t.EventTypeID), MappingID: nullableUUID(t.MappingID),
 		}
 		if t.ScheduleEverySeconds.Valid {

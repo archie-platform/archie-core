@@ -35,7 +35,11 @@ func dueSlot(now, since time.Time, every time.Duration) (time.Time, bool) {
 // is part of the source event id, so a restart or a second process storing the
 // same slot conflicts instead of firing twice.
 func (m *Module) tick(ctx context.Context, now time.Time) error {
-	triggers, err := m.store.ScheduledTriggers(ctx, m.orgID)
+	candidates, err := m.store.ScheduledTriggers(ctx, m.orgID)
+	if err != nil {
+		return err
+	}
+	triggers, err := m.armedTriggers(ctx, m.orgID, candidates)
 	if err != nil {
 		return err
 	}

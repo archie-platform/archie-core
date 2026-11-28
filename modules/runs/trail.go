@@ -209,6 +209,7 @@ func (a *runAPI) retry(ctx context.Context, in *retryRunInput) (*httpapi.Reply[R
 	if err != nil || !ok {
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the run")
 	}
+	a.engine.fillRunWorkflowName(ctx, a.orgID, &d.Summary)
 	return httpapi.OK(view(d.Summary, d.Result)), nil
 }
 
@@ -233,6 +234,7 @@ func (a *runAPI) cancel(ctx context.Context, in *cancelRunInput) (*httpapi.Reply
 	if err != nil || !ok {
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the run")
 	}
+	a.engine.fillRunWorkflowName(ctx, a.orgID, &d.Summary)
 	return httpapi.OK(view(d.Summary, d.Result)), nil
 }
 
@@ -277,8 +279,12 @@ func (a *runAPI) recent(ctx context.Context, in *recentRunsInput) (*httpapi.Repl
 	if err != nil {
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't list runs")
 	}
+	names, _ := a.engine.wf.WorkflowNames(ctx, a.orgID)
 	views := make([]RunView, 0, len(runs))
 	for _, s := range runs {
+		if s.Workflow == "" && s.WorkflowID != uuid.Nil {
+			s.Workflow = names[s.WorkflowID]
+		}
 		views = append(views, view(s, nil))
 	}
 	filtered, err := httpapi.Filter(in.SysQuery, runFilterFields, views)
@@ -300,6 +306,7 @@ func (a *runAPI) trail(ctx context.Context, in *runInput) (*httpapi.Reply[Trail]
 	case !ok:
 		return nil, huma.NewError(http.StatusNotFound, "no such run")
 	}
+	a.engine.fillRunWorkflowName(ctx, a.orgID, &d.Summary)
 	steps, err := a.db.RecordedSteps(ctx, id)
 	if err != nil {
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the run's steps")
@@ -346,7 +353,7 @@ func (a *runAPI) definition(ctx context.Context, d store.Detail) (string, bool) 
 		o, err := readOverlay(d.Overlay)
 		return o.documentOr(), err == nil
 	}
-	w, err := a.db.Workflow(ctx, a.orgID, d.WorkflowID, d.Version)
+	w, err := a.engine.wf.Workflow(ctx, a.orgID, d.WorkflowID, d.Version)
 	return w.Body, err == nil
 }
 
@@ -526,8 +533,12 @@ func (e *Engine) Recent(ctx context.Context, orgID string, limit int) ([]RunView
 	if err != nil {
 		return nil, err
 	}
+	names, _ := e.wf.WorkflowNames(ctx, orgID)
 	out := make([]RunView, 0, len(runs))
 	for _, s := range runs {
+		if s.Workflow == "" && s.WorkflowID != uuid.Nil {
+			s.Workflow = names[s.WorkflowID]
+		}
 		out = append(out, view(s, nil))
 	}
 	return out, nil
@@ -539,5 +550,15 @@ func (e *Engine) Run(ctx context.Context, orgID string, id uuid.UUID) (RunView, 
 	if err != nil || !ok {
 		return RunView{}, ok, err
 	}
+	e.fillRunWorkflowName(ctx, orgID, &d.Summary)
 	return view(d.Summary, d.Result), true, nil
+}
+
+func (e *Engine) fillRunWorkflowName(ctx context.Context, orgID string, s *store.Summary) {
+	if s.Workflow != "" || s.WorkflowID == uuid.Nil || e.wf == nil || e.wf.art == nil {
+		return
+	}
+	if name, err := e.WorkflowName(ctx, orgID, s.WorkflowID); err == nil {
+		s.Workflow = name
+	}
 }

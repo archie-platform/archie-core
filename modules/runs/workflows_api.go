@@ -15,6 +15,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/internal/platform/stableid"
 	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
 	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
@@ -22,6 +23,8 @@ import (
 type WorkflowView struct {
 	ID        uuid.UUID `json:"id"`
 	Name      string    `json:"name"`
+	Owner     string    `json:"owner,omitzero"`
+	Purpose   string    `json:"purpose,omitzero"`
 	Version   int       `json:"version"`
 	Body      string    `json:"body"`
 	CreatedBy string    `json:"created_by"`
@@ -33,7 +36,11 @@ type WorkflowView struct {
 }
 
 func workflowView(w store.Workflow) WorkflowView {
-	v := WorkflowView{ID: w.ID, Name: w.Name, Version: w.Version, Body: w.Body, CreatedBy: w.CreatedBy, CreatedAt: w.CreatedAt, Steps: []string{}, Enabled: !w.Disabled}
+	v := WorkflowView{
+		ID: w.ID, Name: w.Name, Owner: w.Owner, Purpose: w.Purpose,
+		Version: w.Version, Body: w.Body, CreatedBy: w.CreatedBy, CreatedAt: w.CreatedAt,
+		Steps: []string{}, Enabled: !w.Disabled,
+	}
 	if doc, err := ParseDocument(w.Body); err == nil {
 		v.Steps = doc.Describe()
 	}
@@ -124,6 +131,10 @@ func (e *Engine) registerWorkflows(api huma.API, orgID string) {
 		OperationID: "put-workflow", Method: http.MethodPut, Path: "/api/workflows/{id}",
 		Summary: "Publish a workflow document as its next version", Tags: tags,
 	}, a.put)
+	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
+		OperationID: "revert-workflow", Method: http.MethodPost, Path: "/api/workflows/{id}/revert",
+		Summary: "Publish a new workflow version reverted from an earlier version", Tags: tags,
+	}, a.revert)
 	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionDelete, governance.KindWorkflow), huma.Operation{
 		OperationID: "delete-workflow", Method: http.MethodDelete, Path: "/api/workflows/{id}",
 		Summary: "Delete a workflow, unless a trigger or another workflow still refers to it", Tags: tags,
@@ -187,7 +198,7 @@ var workflowFilterFields = httpapi.Fields[WorkflowView]{
 }
 
 func (a *workflowAPI) list(ctx context.Context, in *listWorkflowsInput) (*httpapi.Reply[[]WorkflowView], error) {
-	stored, err := a.e.db.Workflows(ctx, a.orgID)
+	stored, err := a.e.wf.Workflows(ctx, a.orgID)
 	if err != nil {
 		return nil, a.fail(ctx, "list the workflows", err)
 	}
@@ -230,7 +241,7 @@ func (a *workflowAPI) get(ctx context.Context, in *workflowInput) (*httpapi.Repl
 }
 
 func (a *workflowAPI) view(ctx context.Context, id uuid.UUID, version int) (*httpapi.Reply[WorkflowView], error) {
-	w, err := a.e.db.Workflow(ctx, a.orgID, id, version)
+	w, err := a.e.wf.Workflow(ctx, a.orgID, id, version)
 	switch {
 	case errors.Is(err, store.ErrNoWorkflow), err == nil && w.Deleted:
 		return nil, huma.Error404NotFound("no such workflow")
@@ -244,6 +255,8 @@ func (a *workflowAPI) view(ctx context.Context, id uuid.UUID, version int) (*htt
 type WorkflowIdentity struct {
 	ID      uuid.UUID `json:"id"`
 	Name    string    `json:"name"`
+	Owner   string    `json:"owner,omitzero"`
+	Purpose string    `json:"purpose,omitzero"`
 	Enabled bool      `json:"enabled"`
 	// Version is the version published with the workflow, 0 when none was.
 	Version int `json:"version"`
@@ -251,8 +264,10 @@ type WorkflowIdentity struct {
 
 type createWorkflowInput struct {
 	Body struct {
-		Name string `json:"name" doc:"Lowercase letters and digits, joined by dots or hyphens"`
-		Body string `json:"body,omitempty" doc:"The first version's workflow document, as YAML; the workflow is created unpublished without one"`
+		Name    string `json:"name" doc:"Lowercase letters and digits, joined by dots or hyphens"`
+		Owner   string `json:"owner,omitempty" doc:"Who owns this workflow; required to publish"`
+		Purpose string `json:"purpose,omitempty" doc:"One sentence describing why this workflow exists; required to publish"`
+		Body    string `json:"body,omitempty" doc:"The first version's workflow document, as YAML; the workflow is created unpublished without one"`
 	}
 }
 
@@ -267,17 +282,19 @@ func (a *workflowAPI) create(ctx context.Context, in *createWorkflowInput) (*htt
 			return nil, a.publishError(ctx, err)
 		}
 	}
-	id, err := a.e.Create(ctx, a.orgID, in.Body.Name)
+	id, err := a.e.CreateWithMeta(ctx, a.orgID, in.Body.Name, in.Body.Owner, in.Body.Purpose)
 	switch {
 	case errors.Is(err, ErrNameTaken):
 		return nil, huma.Error409Conflict("another workflow has that name")
 	case err != nil:
 		return nil, a.fail(ctx, "create the workflow", err)
 	}
-	out := WorkflowIdentity{ID: id, Name: in.Body.Name, Enabled: true}
+	out := WorkflowIdentity{ID: id, Name: in.Body.Name, Owner: in.Body.Owner, Purpose: in.Body.Purpose, Enabled: true}
 	if in.Body.Body != "" {
 		zero := 0
-		version, err := a.e.Publish(ctx, a.orgID, id, in.Body.Body, governance.CallerID(ctx), &zero)
+		version, err := a.e.PublishWithMeta(ctx, a.orgID, id, in.Body.Body, governance.CallerID(ctx), WorkflowMeta{
+			Owner: in.Body.Owner, Purpose: in.Body.Purpose,
+		}, &zero)
 		if err != nil {
 			if derr := a.e.defs.DeleteWorkflow(ctx, a.orgID, id); derr != nil {
 				a.e.log.WarnContext(ctx, "remove workflow whose first version was refused", "workflow", id, "error", derr)
@@ -316,12 +333,12 @@ func (a *workflowAPI) rename(ctx context.Context, in *renameInput) (*httpapi.Rep
 }
 
 func (a *workflowAPI) identity(ctx context.Context, id uuid.UUID) (*httpapi.Reply[WorkflowIdentity], error) {
-	w, err := a.e.db.Identity(ctx, a.orgID, id)
+	w, err := a.e.wf.Identity(ctx, a.orgID, id)
 	if err != nil {
 		return nil, a.fail(ctx, "read the workflow", err)
 	}
-	out := WorkflowIdentity{ID: w.ID, Name: w.Name, Enabled: !w.Disabled}
-	if latest, err := a.e.db.Workflow(ctx, a.orgID, id, 0); err == nil {
+	out := WorkflowIdentity{ID: w.ID, Name: w.Name, Owner: w.Owner, Purpose: w.Purpose, Enabled: !w.Disabled}
+	if latest, err := a.e.wf.Workflow(ctx, a.orgID, id, 0); err == nil {
 		out.Version = latest.Version
 	}
 	return httpapi.OK(out), nil
@@ -330,7 +347,9 @@ func (a *workflowAPI) identity(ctx context.Context, id uuid.UUID) (*httpapi.Repl
 type putWorkflowInput struct {
 	ID   string `path:"id" format:"uuid"`
 	Body struct {
-		Body string `json:"body" doc:"The workflow document, as YAML"`
+		Body    string `json:"body" doc:"The workflow document, as YAML"`
+		Owner   string `json:"owner,omitempty" doc:"Who owns this workflow; required if not already set"`
+		Purpose string `json:"purpose,omitempty" doc:"One sentence describing why this workflow exists; required if not already set"`
 		// ExpectedVersion makes the save refuse unless the latest version is
 		// this one, so an editor can't publish over a version it never saw.
 		ExpectedVersion *int `json:"expected_version,omitempty" minimum:"0" doc:"The latest version the document was edited from, 0 for a workflow not yet published; the save is refused with 409 when another is stored"`
@@ -342,7 +361,29 @@ func (a *workflowAPI) put(ctx context.Context, in *putWorkflowInput) (*httpapi.R
 	if err != nil {
 		return nil, err
 	}
-	version, err := a.e.Publish(ctx, a.orgID, id, in.Body.Body, governance.CallerID(ctx), in.Body.ExpectedVersion)
+	version, err := a.e.PublishWithMeta(ctx, a.orgID, id, in.Body.Body, governance.CallerID(ctx), WorkflowMeta{
+		Owner: in.Body.Owner, Purpose: in.Body.Purpose,
+	}, in.Body.ExpectedVersion)
+	if err != nil {
+		return nil, a.publishError(ctx, err)
+	}
+	return a.view(ctx, id, version)
+}
+
+type revertWorkflowInput struct {
+	ID   string `path:"id" format:"uuid"`
+	Body struct {
+		Version         int  `json:"version" minimum:"1" doc:"The past version whose body to publish as the next version"`
+		ExpectedVersion *int `json:"expected_version,omitempty" minimum:"1"`
+	}
+}
+
+func (a *workflowAPI) revert(ctx context.Context, in *revertWorkflowInput) (*httpapi.Reply[WorkflowView], error) {
+	id, err := workflowID(in.ID)
+	if err != nil {
+		return nil, err
+	}
+	version, err := a.e.Revert(ctx, a.orgID, id, in.Body.Version, governance.CallerID(ctx), nil, in.Body.ExpectedVersion)
 	if err != nil {
 		return nil, a.publishError(ctx, err)
 	}
@@ -360,6 +401,10 @@ func (a *workflowAPI) publishError(ctx context.Context, err error) error {
 		return huma.Error409Conflict("the workflow has another version than the one this was edited from; reload it before publishing")
 	case errors.Is(err, store.ErrNoWorkflow):
 		return huma.Error404NotFound("no such workflow")
+	case errors.Is(err, artefacts.ErrOwnerRequired), errors.Is(err, artefacts.ErrPurposeRequired):
+		return huma.Error422UnprocessableEntity(err.Error())
+	case errors.Is(err, artefacts.ErrPublishRefused):
+		return huma.Error403Forbidden(err.Error())
 	}
 	return a.fail(ctx, "save the workflow", err)
 }
@@ -455,7 +500,7 @@ func (a *workflowAPI) startError(ctx context.Context, err error) error {
 }
 
 func (a *workflowAPI) drafts(ctx context.Context, _ *emptyInput) (*httpapi.Reply[[]DraftView], error) {
-	stored, err := a.e.db.Drafts(ctx, a.orgID)
+	stored, err := a.e.wf.Drafts(ctx, a.orgID)
 	if err != nil {
 		return nil, a.fail(ctx, "list the drafts", err)
 	}
@@ -471,7 +516,7 @@ func (a *workflowAPI) draft(ctx context.Context, in *idInput) (*httpapi.Reply[Dr
 	if err != nil {
 		return nil, err
 	}
-	d, err := a.e.db.Draft(ctx, a.orgID, id)
+	d, err := a.e.wf.Draft(ctx, a.orgID, id)
 	switch {
 	case errors.Is(err, store.ErrNoDraft):
 		return nil, huma.Error404NotFound("the workflow has no draft")
@@ -496,7 +541,7 @@ func (a *workflowAPI) putDraft(ctx context.Context, in *putDraftInput) (*httpapi
 	if err != nil {
 		return nil, err
 	}
-	d, err := a.e.db.PutDraft(ctx, a.orgID, id, in.Body.Body, governance.CallerID(ctx), in.Body.Revision)
+	d, err := a.e.wf.PutDraft(ctx, a.orgID, id, in.Body.Body, governance.CallerID(ctx), in.Body.Revision)
 	switch {
 	case errors.Is(err, store.ErrNoWorkflow):
 		return nil, huma.Error404NotFound("no such workflow")
@@ -513,7 +558,7 @@ func (a *workflowAPI) discardDraft(ctx context.Context, in *idInput) (*struct{},
 	if err != nil {
 		return nil, err
 	}
-	had, err := a.e.db.DeleteDraft(ctx, a.orgID, id)
+	had, err := a.e.wf.DeleteDraft(ctx, a.orgID, id)
 	switch {
 	case err != nil:
 		return nil, a.fail(ctx, "discard the draft", err)
@@ -528,7 +573,7 @@ func (a *workflowAPI) testDraft(ctx context.Context, in *runWorkflowInput) (*htt
 	if err != nil {
 		return nil, err
 	}
-	d, err := a.e.db.Draft(ctx, a.orgID, id)
+	d, err := a.e.wf.Draft(ctx, a.orgID, id)
 	switch {
 	case errors.Is(err, store.ErrNoDraft):
 		return nil, huma.Error404NotFound("the workflow has no draft to test")
@@ -547,7 +592,7 @@ func (a *workflowAPI) testDraft(ctx context.Context, in *runWorkflowInput) (*htt
 }
 
 func (a *workflowAPI) stats(ctx context.Context, _ *emptyInput) (*httpapi.Reply[[]WorkflowStats], error) {
-	counted, err := a.e.db.Stats(ctx, a.orgID)
+	counted, err := a.e.wf.Stats(ctx, a.orgID)
 	if err != nil {
 		return nil, a.fail(ctx, "count the workflows' runs", err)
 	}

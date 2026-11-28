@@ -30,6 +30,7 @@ import (
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/governance"
 	"github.com/archie-platform/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
 	"github.com/archie-platform/archie-core/modules/runs"
 )
 
@@ -1027,23 +1028,26 @@ type dbWorkflowRow struct {
 	Name    string    `db:"name"`
 	Enabled bool      `db:"enabled"`
 	Version int       `db:"version"`
-	Body    string    `db:"body"`
-	Calls   []byte    `db:"calls"`
+	Body    []byte    `db:"body"`
 }
 
 func readWorkflows(ctx context.Context, q sqlx.QueryerContext, org string) ([]BundleWorkflow, error) {
 	var rows []dbWorkflowRow
 	if err := sqlx.SelectContext(ctx, q, &rows, `
-		SELECT DISTINCT ON (w.name) w.id, w.name, w.enabled, v.version, v.body, v.calls
-		FROM runs.workflows w
-		JOIN runs.workflow_versions v ON v.workflow_id = w.id
-		WHERE w.org_id = $1 AND w.deleted_at IS NULL
-		ORDER BY w.name, v.version DESC`, org); err != nil {
+		SELECT DISTINCT ON (a.name) a.id, a.name, a.active AS enabled, v.version, v.body
+		FROM proposals.artefacts a
+		JOIN proposals.artefact_versions v ON v.artefact_id = a.id
+		WHERE a.org_id = $1 AND a.kind = $2 AND a.retired_at IS NULL
+		ORDER BY a.name, v.version DESC`, org, artefacts.KindWorkflow); err != nil {
 		return nil, fmt.Errorf("read workflows: %w", err)
 	}
 	out := make([]BundleWorkflow, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, BundleWorkflow{Name: r.Name, Body: r.Body, Enabled: r.Enabled})
+		var body runs.WorkflowBody
+		if err := json.Unmarshal(r.Body, &body); err != nil {
+			return nil, fmt.Errorf("decode workflow %q: %w", r.Name, err)
+		}
+		out = append(out, BundleWorkflow{Name: r.Name, Body: body.YAML, Enabled: r.Enabled})
 	}
 	return out, nil
 }
@@ -1155,8 +1159,8 @@ type liveWorkflowMeta struct {
 func applyWorkflowsTx(ctx context.Context, tx *sqlx.Tx, org string, workflows []BundleWorkflow) error {
 	var live []liveWorkflowMeta
 	if err := tx.SelectContext(ctx, &live, `
-		SELECT id, name, enabled FROM runs.workflows
-		WHERE org_id = $1 AND deleted_at IS NULL`, org); err != nil {
+		SELECT id, name, active AS enabled FROM proposals.artefacts
+		WHERE org_id = $1 AND kind = $2 AND retired_at IS NULL`, org, artefacts.KindWorkflow); err != nil {
 		return fmt.Errorf("list workflows: %w", err)
 	}
 	byName := make(map[string]liveWorkflowMeta, len(live)+len(workflows))
@@ -1169,20 +1173,27 @@ func applyWorkflowsTx(ctx context.Context, tx *sqlx.Tx, org string, workflows []
 		}
 		id := uuid.New()
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO runs.workflows (id, org_id, name, enabled) VALUES ($1, $2, $3, $4)`,
-			id, org, w.Name, w.Enabled); err != nil {
+			INSERT INTO proposals.artefacts (id, org_id, scope, kind, name, owner, purpose, active)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			id, org, artefacts.ScopeOrg, artefacts.KindWorkflow, w.Name,
+			string(governance.SystemID), "Managed by configuration bundle", w.Enabled); err != nil {
 			return fmt.Errorf("create workflow %q: %w", w.Name, err)
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO runs.workflows (id, org_id) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING`,
+			id, org); err != nil {
+			return fmt.Errorf("create workflow kind row %q: %w", w.Name, err)
 		}
 		byName[w.Name] = liveWorkflowMeta{ID: id, Name: w.Name, Enabled: w.Enabled}
 	}
 
 	var latest []dbWorkflowRow
 	if err := tx.SelectContext(ctx, &latest, `
-		SELECT DISTINCT ON (w.name) w.id, w.name, w.enabled, v.version, v.body, v.calls
-		FROM runs.workflows w
-		JOIN runs.workflow_versions v ON v.workflow_id = w.id
-		WHERE w.org_id = $1 AND w.deleted_at IS NULL
-		ORDER BY w.name, v.version DESC`, org); err != nil {
+		SELECT DISTINCT ON (a.name) a.id, a.name, a.active AS enabled, v.version, v.body
+		FROM proposals.artefacts a
+		JOIN proposals.artefact_versions v ON v.artefact_id = a.id
+		WHERE a.org_id = $1 AND a.kind = $2 AND a.retired_at IS NULL
+		ORDER BY a.name, v.version DESC`, org, artefacts.KindWorkflow); err != nil {
 		return fmt.Errorf("read workflow versions: %w", err)
 	}
 	latestByName := make(map[string]dbWorkflowRow, len(latest))
@@ -1207,30 +1218,39 @@ func applyOneWorkflowTx(ctx context.Context, tx *sqlx.Tx, org string, w BundleWo
 	if err != nil {
 		return fmt.Errorf("workflow %q: %w", w.Name, err)
 	}
-	var prevCalls map[string]uuid.UUID
-	if len(latest.Calls) > 0 {
-		if err := json.Unmarshal(latest.Calls, &prevCalls); err != nil {
-			return fmt.Errorf("workflow %q calls: %w", w.Name, err)
+	var prev runs.WorkflowBody
+	if len(latest.Body) > 0 {
+		if err := json.Unmarshal(latest.Body, &prev); err != nil {
+			return fmt.Errorf("workflow %q body: %w", w.Name, err)
 		}
 	}
-	if latest.Version == 0 || normaliseBundleText(latest.Body) != normaliseBundleText(w.Body) || !maps.Equal(prevCalls, calls) {
-		callsRaw, err := json.Marshal(calls)
+	if latest.Version == 0 || normaliseBundleText(prev.YAML) != normaliseBundleText(w.Body) || !maps.Equal(prev.Calls, calls) {
+		bodyRaw, err := json.Marshal(runs.WorkflowBody{YAML: w.Body, Calls: calls}, json.Deterministic(true))
 		if err != nil {
-			return fmt.Errorf("workflow %q encode calls: %w", w.Name, err)
+			return fmt.Errorf("workflow %q encode body: %w", w.Name, err)
 		}
+		sum := sha256.Sum256(bodyRaw)
+		nextVersion := latest.Version + 1
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO runs.workflow_versions (workflow_id, version, body, calls, created_by)
+			INSERT INTO proposals.artefact_versions (artefact_id, version, body, digest, author_id)
 			VALUES ($1, $2, $3, $4, $5)`,
-			meta.ID, latest.Version+1, w.Body, callsRaw, string(governance.SystemID)); err != nil {
+			meta.ID, nextVersion, bodyRaw, sum[:], string(governance.SystemID)); err != nil {
 			return fmt.Errorf("publish workflow %q: %w", w.Name, err)
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM runs.workflow_drafts WHERE workflow_id = $1`, meta.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE proposals.artefacts SET current_version = $3, updated_at = now()
+			WHERE org_id = $1 AND id = $2 AND retired_at IS NULL`,
+			org, meta.ID, nextVersion); err != nil {
+			return fmt.Errorf("update workflow %q version: %w", w.Name, err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM proposals.artefact_drafts WHERE artefact_id = $1`, meta.ID); err != nil {
 			return fmt.Errorf("discard draft for %q: %w", w.Name, err)
 		}
 	}
 	if meta.Enabled != w.Enabled {
 		if _, err := tx.ExecContext(ctx, `
-			UPDATE runs.workflows SET enabled = $3 WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL`,
+			UPDATE proposals.artefacts SET active = $3, updated_at = now()
+			WHERE org_id = $1 AND id = $2 AND retired_at IS NULL`,
 			org, meta.ID, w.Enabled); err != nil {
 			return fmt.Errorf("update workflow %q enabled: %w", w.Name, err)
 		}
