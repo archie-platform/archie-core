@@ -113,8 +113,8 @@ func TestOpenShellModelEgressHoldsKeysOnTheGateway(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(session.Env) != 0 || len(session.Mounts) != 0 {
-				t.Fatalf("session carries env %v mounts %v, want none: the gateway sets placeholders", session.Env, session.Mounts)
+			if len(session.Env) != 0 || session.CAFileHostPath != "" {
+				t.Fatalf("session carries env %v ca %q, want none: the gateway sets placeholders", session.Env, session.CAFileHostPath)
 			}
 			if len(session.Providers) != len(tc.wantHosts) {
 				t.Fatalf("session providers = %+v, want hosts %v", session.Providers, tc.wantHosts)

@@ -6,8 +6,8 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/config"
 	"github.com/archie-platform/archie-core/internal/domain/workflow"
-	"github.com/archie-platform/archie-core/internal/storage"
 	"github.com/archie-platform/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/modules/connectors/sandbox"
 )
 
 // ModelEgress opens a task's egress session. A Docker container holds a
@@ -47,20 +47,13 @@ func (d *Daemon) taskConfig(ctx context.Context, task *workflow.Task) (config.Co
 }
 
 // ModelSession is what a task's agent needs to call its model providers:
-// environment and mounts for the Docker egress proxy, or the gateway
+// environment and proxy CA paths for the Docker egress proxy, or the gateway
 // providers an OpenShell sandbox attaches.
 type ModelSession struct {
-	Env       []string
-	Mounts    []storage.Mount
-	Providers []ModelProvider
-}
-
-// ModelProvider is a credentialed provider on an OpenShell gateway and the
-// host its key may be sent to.
-type ModelProvider struct {
-	Gateway string
-	Host    string
-	Port    int
+	Env               []string
+	CAFileHostPath    string
+	CAFileSandboxPath string
+	Providers         []sandbox.ModelProvider
 }
 
 // openModelEgress opens task's egress session, or refuses: provider keys

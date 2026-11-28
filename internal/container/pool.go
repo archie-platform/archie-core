@@ -14,7 +14,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -58,45 +57,6 @@ func (c *Container) ExitDetail() string {
 	default:
 		return ""
 	}
-}
-
-// TaskPayload is the boot-time brief written to /data/worktree/.git/task.json
-// before the container starts.
-type TaskPayload struct {
-	ID       int64    `json:"id"`
-	Owner    string   `json:"owner"`
-	Repo     string   `json:"repo"`
-	Number   int      `json:"issue_number"`
-	Title    string   `json:"title"`
-	Body     string   `json:"body"`
-	Labels   []string `json:"labels"`
-	Workflow string   `json:"workflow"`
-	Branch   string   `json:"branch,omitempty"`
-	Plan     string   `json:"plan,omitempty"`
-	// Inputs are the workflow inputs a binding assigned, as structured data.
-	Inputs map[string]any `json:"inputs,omitempty"`
-}
-
-// WriteTaskJSON writes the task payload to <workspace>/.git/task.json, where
-// it is never committed.
-func WriteTaskJSON(workspace string, payload TaskPayload) error {
-	if workspace == "" {
-		return fmt.Errorf("task.json: empty workspace path")
-	}
-	if info, err := os.Stat(workspace); err != nil {
-		return fmt.Errorf("task.json: workspace %s: %w", workspace, err)
-	} else if !info.IsDir() {
-		return fmt.Errorf("task.json: workspace %s is not a directory", workspace)
-	}
-	data, err := json.Marshal(payload)
-	if err != nil {
-		return err
-	}
-	gitDir := filepath.Join(workspace, ".git")
-	if err := os.MkdirAll(gitDir, 0o700); err != nil {
-		return fmt.Errorf("task.json: %w", err)
-	}
-	return os.WriteFile(filepath.Join(gitDir, "task.json"), data, 0o644) //nolint:gosec // G306: the task container reads its brief as another user.
 }
 
 // SandboxNetworks provisions one isolated network per task container. The

@@ -21,6 +21,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
 	"github.com/archie-platform/archie-core/internal/infrastructure/openshell"
 	"github.com/archie-platform/archie-core/internal/secret"
+	"github.com/archie-platform/archie-core/modules/connectors/sandbox"
 )
 
 const (
@@ -82,26 +83,26 @@ func (m *openShellModelEgress) Open(ctx context.Context, token, org string, prov
 	return session, nil
 }
 
-func (m *openShellModelEgress) openProvider(ctx context.Context, token, org, name, keyEnv string, p config.Provider) (daemon.ModelProvider, error) {
+func (m *openShellModelEgress) openProvider(ctx context.Context, token, org, name, keyEnv string, p config.Provider) (sandbox.ModelProvider, error) {
 	host, port, err := providerEndpoint(p)
 	if err != nil {
-		return daemon.ModelProvider{}, fmt.Errorf("provider %q: %w", name, err)
+		return sandbox.ModelProvider{}, fmt.Errorf("provider %q: %w", name, err)
 	}
 	if keyEnv == "" {
 		// Nothing for the gateway to hold: the sandbox only needs the host.
-		return daemon.ModelProvider{Host: host, Port: port}, nil
+		return sandbox.ModelProvider{Host: host, Port: port}, nil
 	}
 	key, err := m.key(ctx, token, org, name, p)
 	if err != nil {
-		return daemon.ModelProvider{}, err
+		return sandbox.ModelProvider{}, err
 	}
 	profile, err := m.ensureProfile(ctx, keyEnv, p.Class)
 	if err != nil {
-		return daemon.ModelProvider{}, fmt.Errorf("provider %q: %w", name, err)
+		return sandbox.ModelProvider{}, fmt.Errorf("provider %q: %w", name, err)
 	}
 	gateway, err := m.providerName()
 	if err != nil {
-		return daemon.ModelProvider{}, err
+		return sandbox.ModelProvider{}, err
 	}
 	// Recorded before the create so a call that fails after the gateway
 	// accepted it is still deleted.
@@ -113,9 +114,9 @@ func (m *openShellModelEgress) openProvider(ctx context.Context, token, org, nam
 
 		Spec: v1.ProviderSpec{Credentials: map[string]string{keyEnv: key}},
 	}); err != nil {
-		return daemon.ModelProvider{}, fmt.Errorf("provider %q: create gateway provider: %w", name, err)
+		return sandbox.ModelProvider{}, fmt.Errorf("provider %q: create gateway provider: %w", name, err)
 	}
-	return daemon.ModelProvider{Gateway: gateway, Host: host, Port: port}, nil
+	return sandbox.ModelProvider{Gateway: gateway, Host: host, Port: port}, nil
 }
 
 // key is the real key for provider name: its api_key_ref, or the org's

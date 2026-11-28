@@ -14,9 +14,9 @@ import (
 	"github.com/archie-platform/archie-core/internal/domain/workflow"
 	workflowtask "github.com/archie-platform/archie-core/internal/domain/workflow/task"
 	"github.com/archie-platform/archie-core/internal/forge"
-	"github.com/archie-platform/archie-core/internal/storage"
 	"github.com/archie-platform/archie-core/internal/taskstate"
 	"github.com/archie-platform/archie-core/internal/worktree"
+	"github.com/archie-platform/archie-core/modules/connectors/sandbox"
 )
 
 // repoHub is the per-task repository surface the pipeline resolves through.
@@ -84,7 +84,17 @@ func (d *Daemon) process(ctx context.Context, task *workflow.Task, hold *taskHol
 	if !ok {
 		return
 	}
-	defer d.Runtime.Release(ctx, ctr)
+	released := false
+	releaseSandbox := func() {
+		if released {
+			return
+		}
+		released = true
+		if _, err := d.Runtime.Release(ctx, ctr); err != nil {
+			d.Log.WarnContext(ctx, "sandbox hand-back failed", "task", task.ID, "err", err)
+		}
+	}
+	defer releaseSandbox()
 	defer revokeCredential()
 
 	// Run the whole task in archie-agent, which calls back to the daemon for
@@ -95,7 +105,8 @@ func (d *Daemon) process(ctx context.Context, task *workflow.Task, hold *taskHol
 	stopWatch()
 	stopLimit()
 
-	d.teardownStorage(ctx, task, repo, workDir)
+	revokeCredential()
+	releaseSandbox()
 	d.cleanupTerminalTaskWorktree(ctx, task, trees)
 }
 
@@ -156,13 +167,7 @@ func (d *Daemon) prepareWorkspace(ctx context.Context, task *workflow.Task, tree
 		return "", false
 	}
 	// Every task gets an independent full clone.
-	prepare := func() (string, string, error) {
-		return trees.Prepare(ctx, task.Owner, task.Repo, repo.BaseBranch(), task.IssueNumber, task.Title, task.Body, task.Labels, target)
-	}
-	dir, branch, err := prepare()
-	if d.reownDenied(ctx, trees.Dir(task.Owner, task.Repo, task.IssueNumber), err) {
-		dir, branch, err = prepare()
-	}
+	dir, branch, err := trees.Prepare(ctx, task.Owner, task.Repo, repo.BaseBranch(), task.IssueNumber, task.Title, task.Body, task.Labels, target)
 	if err != nil {
 		reason := "worktree prepare failed: " + err.Error()
 		if target != worktree.Fresh {
@@ -252,23 +257,6 @@ func (d *Daemon) worktreeHoldsUncapturedWork(ctx context.Context, trees *worktre
 		return true
 	}
 	return false
-}
-
-// teardownStorage runs after the workflow completes. The Docker backend is
-// a no-op; future backends (temp volumes, NFS leases) use this hook.
-func (d *Daemon) teardownStorage(ctx context.Context, task *workflow.Task, repo config.Repo, workDir string) {
-	if d.Storage == nil {
-		return
-	}
-	if err := d.Storage.Teardown(ctx, storage.TaskRef{
-		WorktreeDir:       workDir,
-		Ecosystem:         repo.Ecosystem,
-		PersistentStorage: repo.PersistentStorage,
-		Owner:             task.Owner,
-		Repo:              task.Repo,
-	}); err != nil {
-		d.Log.WarnContext(ctx, "storage teardown failed", "task", task.ID, "err", err)
-	}
 }
 
 func (d *Daemon) cleanupExpiredStorage(ctx context.Context) error {
@@ -402,28 +390,9 @@ func (d *Daemon) RemoveWorktree(task *workflow.Task) error {
 	return d.cleanupWorktree(ctx, trees, task.Owner, task.Repo, task.IssueNumber)
 }
 
-// cleanupWorktree removes a task's clone, first handing back any root-owned
-// files a killed container left in it.
-func (d *Daemon) cleanupWorktree(ctx context.Context, trees *worktree.Manager, owner, repo string, issue int) error {
-	err := trees.Cleanup(owner, repo, issue)
-	if d.reownDenied(ctx, trees.Dir(owner, repo, issue), err) {
-		return trees.Cleanup(owner, repo, issue)
-	}
-	return err
-}
-
-// reownDenied repairs dir when err says the daemon was refused access to it,
-// and reports whether the caller should retry. A SIGKILLed task container
-// leaves root-owned files that only a container can chown back.
-func (d *Daemon) reownDenied(ctx context.Context, dir string, err error) bool {
-	if err == nil || !errors.Is(err, fs.ErrPermission) || d.Runtime == nil {
-		return false
-	}
-	if rerr := d.Runtime.Reown(ctx, dir, os.Getuid(), os.Getgid()); rerr != nil {
-		d.Log.WarnContext(ctx, "worktree ownership repair failed", "dir", dir, "err", rerr)
-		return false
-	}
-	return true
+// cleanupWorktree removes a task's clone.
+func (d *Daemon) cleanupWorktree(_ context.Context, trees *worktree.Manager, owner, repo string, issue int) error {
+	return trees.Cleanup(owner, repo, issue)
 }
 
 // A clone waits, holding its slot, until the work volume has minCloneSpace
@@ -442,7 +411,7 @@ const (
 // withContainerExit derives a context cancelled when exited closes. A dead
 // container never answers its taskrun request, so without this the request
 // blocks forever and the task row stays running.
-func withContainerExit(ctx context.Context, ctr TaskContainer) (context.Context, func()) {
+func withContainerExit(ctx context.Context, ctr sandbox.Instance) (context.Context, func()) {
 	runCtx, cancel := context.WithCancelCause(ctx)
 	go func() {
 		select {

@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"go.opentelemetry.io/otel"
@@ -17,27 +18,26 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/agentexec"
 	"github.com/archie-platform/archie-core/internal/config"
-	"github.com/archie-platform/archie-core/internal/container"
 	"github.com/archie-platform/archie-core/internal/domain/workflow"
 	"github.com/archie-platform/archie-core/internal/eventbus"
 	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/infrastructure/agentboot"
 	agentnats "github.com/archie-platform/archie-core/internal/infrastructure/agenttransport/nats"
-	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
-	"github.com/archie-platform/archie-core/internal/storage"
 	"github.com/archie-platform/archie-core/internal/taskrun"
 	"github.com/archie-platform/archie-core/internal/taskstate"
+	"github.com/archie-platform/archie-core/modules/connectors/sandbox"
 )
 
-// acquireTaskContainer prepares and acquires the sandbox container for a
-// task, reporting false when it could not -- having already parked the
-// task and logged why. The caller releases the container it returns.
+// acquireTaskContainer prepares and acquires the sandbox for a task, reporting
+// false when it could not -- having already parked the task and logged why.
+// The caller releases the sandbox instance it returns.
 func (d *Daemon) acquireTaskContainer(
 	ctx context.Context,
 	task *workflow.Task,
 	repo config.Repo,
 	workDir string,
 	profile config.AgentProfile,
-) (TaskContainer, string, func(), bool) {
+) (sandbox.Instance, string, func(), bool) {
 	park := func(reason string, err error) {
 		d.Log.ErrorContext(ctx, reason, "err", err)
 		d.parkBlockedTask(ctx, task, reason+": "+err.Error(), taskstate.ParkTransient, parkBlocker(err))
@@ -48,66 +48,102 @@ func (d *Daemon) acquireTaskContainer(
 		return nil, "", nil, false
 	}
 
-	// Guard: Storage may be nil if the daemon was wired incorrectly. In
-	// normal operation, Storage is always set when Runtime is set.
-	if d.Storage == nil {
-		d.Log.ErrorContext(ctx, "storage backend is nil  --  cannot acquire container")
-		d.parkRunningTask(ctx, task, "storage backend not configured", taskstate.ParkTransient)
-		return nil, "", nil, false
-	}
-
-	mounts, err := d.Storage.Setup(ctx, storage.TaskRef{
-		WorktreeDir:       workDir,
-		Ecosystem:         repo.Ecosystem,
-		PersistentStorage: repo.PersistentStorage,
-		Owner:             task.Owner,
-		Repo:              task.Repo,
-	})
-	if err != nil {
-		park("storage setup failed", err)
-		return nil, "", nil, false
-	}
-
 	credential, revokeCredential, err := d.runCredential(ctx, task)
 	if err != nil {
-		d.teardownStorage(ctx, task, repo, workDir)
 		park("run credential failed", err)
 		return nil, "", nil, false
 	}
 
 	hosts := d.taskEgressHosts(ctx, profile)
+	egressRules, err := taskEgressRules(hosts)
+	if err != nil {
+		revokeCredential()
+		park("egress policy failed", err)
+		return nil, "", nil, false
+	}
+
 	model, closeModel, err := d.openModelEgress(ctx, task, credential, hosts)
 	if err != nil {
 		revokeCredential()
-		d.teardownStorage(ctx, task, repo, workDir)
 		park("model egress failed", err)
 		return nil, "", nil, false
 	}
-	revokeRun := revokeCredential
-	revokeCredential = func() { closeModel(); revokeRun() }
+	revokeRun := sync.OnceFunc(func() {
+		closeModel()
+		revokeCredential()
+	})
 
-	ctr, err := d.Runtime.Acquire(ctx, TaskLaunch{
-		Image:  profile.Image,
-		Mounts: append(mounts, model.Mounts...),
-		// The agent may run as root in its container, so its commits land
-		// owned by UID 0 on the host. The daemon's UID/GID let it hand the
-		// worktree back before the daemon reads it to push.
-		Env:       append([]string{fmt.Sprintf("WORKTREE_UID=%d", os.Getuid()), fmt.Sprintf("WORKTREE_GID=%d", os.Getgid())}, model.Env...),
-		Worker:    d.workerEndpoints(credential),
-		Providers: model.Providers,
-		Hosts:     hosts,
+	env, err := parseEnvEntries(model.Env)
+	if err != nil {
+		revokeRun()
+		park("model egress env failed", err)
+		return nil, "", nil, false
+	}
+
+	inst, err := d.Runtime.Acquire(ctx, sandbox.Spec{
+		Image: profile.Image,
+		Kind:  sandbox.WorkloadAgent,
+		Task:  fmt.Sprintf("task-%d", task.ID),
+		Env:   env,
+		Workspace: sandbox.WorkspaceSpec{
+			Path:       workDir,
+			HostOwner:  &sandbox.HostOwner{UID: os.Getuid(), GID: os.Getgid()},
+			Owner:      task.Owner,
+			Repo:       task.Repo,
+			Ecosystem:  repo.Ecosystem,
+			Persistent: repo.PersistentStorage,
+			Ref:        task.Branch,
+			Base:       repo.BaseBranch(),
+		},
+		Network: sandbox.NetworkPolicy{
+			Services:           d.workerEndpoints(credential),
+			ModelProviders:     model.Providers,
+			Egress:             egressRules,
+			ProxyCAHostPath:    model.CAFileHostPath,
+			ProxyCASandboxPath: model.CAFileSandboxPath,
+		},
 	})
 	if err != nil {
-		revokeCredential()
-		// Roll back the storage we just set up: the mounts were created
-		// for this task but no container will use them. Leaking them until
-		// a later TTL sweep is not acceptable on a backend that allocates
-		// real resources (volumes, NFS leases).
-		d.teardownStorage(ctx, task, repo, workDir)
+		revokeRun()
 		park("container acquire failed", err)
 		return nil, "", nil, false
 	}
-	return ctr, credential, revokeCredential, true
+	return inst, credential, revokeRun, true
+}
+
+func parseEnvEntries(entries []string) (map[string]string, error) {
+	if len(entries) == 0 {
+		return nil, nil
+	}
+	out := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		key, value, ok := strings.Cut(entry, "=")
+		if !ok || key == "" {
+			return nil, fmt.Errorf("environment entry %q is not KEY=value", entry)
+		}
+		out[key] = value
+	}
+	return out, nil
+}
+
+func taskEgressRules(hosts []string) ([]sandbox.EgressRule, error) {
+	if len(hosts) == 0 {
+		return nil, nil
+	}
+	rules := make([]sandbox.EgressRule, 0, len(hosts))
+	for _, entry := range hosts {
+		host, port, err := config.EgressHost(entry)
+		if err != nil {
+			return nil, err
+		}
+		rules = append(rules, sandbox.EgressRule{
+			Host:              host,
+			Port:              port,
+			Protocol:          "rest",
+			AllowEncodedSlash: true,
+		})
+	}
+	return rules, nil
 }
 
 // workerEndpoints are NATS and the State Store as the daemon reaches them,
@@ -115,13 +151,22 @@ func (d *Daemon) acquireTaskContainer(
 // the daemon connected with at startup, not live config: a reloaded [nats]
 // section must not point new containers at a server the daemon is not
 // publishing on.
-func (d *Daemon) workerEndpoints(stateStoreToken string) egress.Endpoints {
-	return egress.Endpoints{
-		NATS:            d.ConnectedNATS.URL,
-		StateStore:      d.ConnectedStateStore.URL,
-		StateStoreToken: stateStoreToken,
-		StateStoreCA:    d.ConnectedStateStore.CA,
+func (d *Daemon) workerEndpoints(stateStoreToken string) []sandbox.ServiceEndpoint {
+	endpoints := []sandbox.ServiceEndpoint{{
+		Name:           "nats",
+		URL:            d.ConnectedNATS.URL,
+		SkipTLSInspect: true,
+	}}
+	if d.ConnectedStateStore.URL != "" {
+		endpoints = append(endpoints, sandbox.ServiceEndpoint{
+			Name:           "state-store",
+			URL:            d.ConnectedStateStore.URL,
+			Token:          stateStoreToken,
+			CAPEM:          d.ConnectedStateStore.CA,
+			SkipTLSInspect: true,
+		})
 	}
+	return endpoints
 }
 
 // taskEgressHosts are the hosts a task's tools may reach beyond archie: the
@@ -323,9 +368,9 @@ func (d *Daemon) captureAttemptConfig(ctx context.Context, task *workflow.Task, 
 	d.emit(ctx, event)
 }
 
-// writeTaskBrief writes task.json, the container's boot-time brief.
+// writeTaskBrief writes task.json, the sandbox's boot-time brief.
 func writeTaskBrief(workDir string, task *workflow.Task) error {
-	return container.WriteTaskJSON(workDir, container.TaskPayload{
+	return agentboot.WriteTaskJSON(workDir, agentboot.TaskPayload{
 		ID: task.ID, Owner: task.Owner, Repo: task.Repo,
 		Number: task.IssueNumber, Title: task.Title, Body: task.Body,
 		Labels:   strings.Split(task.Labels, ","),

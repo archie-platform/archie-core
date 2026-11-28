@@ -137,6 +137,9 @@ type Sandbox struct {
 	done   chan struct{}
 }
 
+// ID returns the gateway sandbox name.
+func (s *Sandbox) ID() string { return s.name }
+
 // Exited closes when the agent stops running for any reason: it exited, the
 // sandbox failed or was removed, or it reached its maximum uptime.
 func (s *Sandbox) Exited() <-chan struct{} { return s.exited }
@@ -221,12 +224,6 @@ func (r *Runtime) Release(ctx context.Context, s *Sandbox) {
 	<-s.done
 	r.remove(ctx, s.name)
 	r.log.InfoContext(ctx, "sandbox released", "sandbox", s.name)
-}
-
-// Reown is not available: the daemon cannot run a privileged container on
-// the gateway to chown files back.
-func (r *Runtime) Reown(context.Context, string, int, int) error {
-	return errors.New("the openshell runtime cannot repair file ownership; the sandbox user must match the daemon's")
 }
 
 // Sweep removes the sandboxes a previous daemon of this instance left behind.
