@@ -29,6 +29,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/platform/pg"
 	"github.com/archie-platform/archie-core/internal/platform/seal"
 	"github.com/archie-platform/archie-core/internal/platform/telemetry"
+	"github.com/archie-platform/archie-core/modules/alerts"
 	"github.com/archie-platform/archie-core/modules/approvals"
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/chat"
@@ -272,7 +273,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	sys.UseHealth(healthSources(checks, conns, engine, allow, settings, hear))
 	apiModules{
 		settings: settings, conns: conns, system: sys, tell: tell, allow: allow, actionTypes: actionTypes, policies: policies,
-		hear: hear, judge: judge, engine: engine, chat: talk, proposals: proposed,
+		hear: hear, judge: judge, engine: engine, chat: talk, proposals: proposed, alerts: newAlerts(db, log, auditLog, hear),
 		notes: remember, auditLog: auditLog, db: db, bundleLog: log.With("module", "bundles"), live: live,
 	}.register(api)
 	mux.HandleFunc("/", unclaimed)
@@ -516,4 +517,13 @@ func serve(ctx context.Context, log *slog.Logger, addr string, grace time.Durati
 	}
 	log.InfoContext(ctx, "stopped")
 	return nil
+}
+
+// newAlerts returns the alerts module, which follows the alerts the events
+// module's sources declare and audits every change.
+func newAlerts(db *sqlx.DB, log *slog.Logger, auditLog *audit.Module, hear *events.Module) *alerts.Module {
+	m := alerts.NewModule(db, log.With("module", "alerts"), orgID)
+	m.UseAudit(auditLog)
+	hear.UseAlerts(m)
+	return m
 }

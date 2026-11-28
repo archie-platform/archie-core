@@ -21,6 +21,129 @@ components:
       required:
         - role
       type: object
+    AlertsAlert:
+      additionalProperties: false
+      properties:
+        acknowledged_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        acknowledged_by_id:
+          type: string
+        id:
+          type: string
+        key:
+          type: string
+        labels: {}
+        opened_at:
+          format: date-time
+          type: string
+        opened_event_id:
+          type: string
+        resolved_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        resolved_event_id:
+          type: string
+        run_id:
+          type: string
+        severity:
+          enum:
+            - critical
+            - high
+            - medium
+            - low
+            - info
+          type: string
+        source_id:
+          type: string
+        state:
+          enum:
+            - open
+            - acknowledged
+            - resolved
+            - suppressed
+          type: string
+        summary:
+          type: string
+        suppressed_until:
+          format: date-time
+          type:
+            - string
+            - "null"
+        target_id:
+          type: string
+        target_kind:
+          type: string
+        title:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - source_id
+        - key
+        - state
+        - severity
+        - title
+        - target_kind
+        - target_id
+        - labels
+        - opened_event_id
+        - opened_at
+        - updated_at
+      type: object
+    AlertsRule:
+      additionalProperties: false
+      properties:
+        default_severity:
+          description: Used when the severity path is empty or holds another value
+          enum:
+            - critical
+            - high
+            - medium
+            - low
+            - info
+          type: string
+        key_path:
+          description: Path of the source's own identifier for the condition; a repeat or a resolve finds the open alert by it
+          type: string
+        labels_path:
+          description: Path of an object kept as the alert's labels
+          type: string
+        open_type:
+          description: The event type that opens or refreshes an alert
+          type: string
+        resolve_type:
+          description: The event type that resolves it
+          type: string
+        severity_path:
+          type: string
+        source_id:
+          type: string
+        summary_path:
+          type: string
+        target_kind:
+          type: string
+        target_path:
+          description: Path of the ID of what the alert is about
+          type: string
+        title_path:
+          type: string
+      required:
+        - source_id
+        - open_type
+        - resolve_type
+        - key_path
+        - title_path
+        - default_severity
+        - target_kind
+        - target_path
+      type: object
     AnswerInputBody:
       additionalProperties: false
       properties:
@@ -4395,6 +4518,49 @@ components:
       required:
         - version
       type: object
+    RuleInputBody:
+      additionalProperties: false
+      properties:
+        default_severity:
+          enum:
+            - critical
+            - high
+            - medium
+            - low
+            - info
+          type: string
+        key_path:
+          minLength: 1
+          type: string
+        labels_path:
+          type: string
+        open_type:
+          minLength: 1
+          type: string
+        resolve_type:
+          minLength: 1
+          type: string
+        severity_path:
+          type: string
+        summary_path:
+          type: string
+        target_kind:
+          minLength: 1
+          type: string
+        target_path:
+          minLength: 1
+          type: string
+        title_path:
+          minLength: 1
+          type: string
+      required:
+        - open_type
+        - resolve_type
+        - key_path
+        - title_path
+        - target_kind
+        - target_path
+      type: object
     RunWorkflowInputBody:
       additionalProperties: false
       properties:
@@ -5158,6 +5324,16 @@ components:
       required:
         - label
       type: object
+    SuppressInputBody:
+      additionalProperties: false
+      properties:
+        until:
+          description: When the alert is open again if it hasn't resolved
+          format: date-time
+          type: string
+      required:
+        - until
+      type: object
     SystemBootstrap:
       additionalProperties: false
       properties:
@@ -5880,6 +6056,261 @@ paths:
       summary: Reset an action type to its default level
       tags:
         - Controls
+  /api/alert-rules:
+    get:
+      operationId: list-alert-rules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/AlertsRule"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List how each source's events become alerts
+      tags:
+        - Alerts
+  /api/alert-rules/{source}:
+    delete:
+      operationId: delete-alert-rule
+      parameters:
+        - in: path
+          name: source
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Stop a source's events opening alerts
+      tags:
+        - Alerts
+    put:
+      operationId: put-alert-rule
+      parameters:
+        - description: The source's ID
+          in: path
+          name: source
+          required: true
+          schema:
+            description: The source's ID
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertsRule"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Declare how a source's events open and resolve alerts
+      tags:
+        - Alerts
+  /api/alerts:
+    get:
+      operationId: list-alerts
+      parameters:
+        - description: Only alerts in this state
+          explode: false
+          in: query
+          name: state
+          schema:
+            description: Only alerts in this state
+            enum:
+              - open
+              - acknowledged
+              - resolved
+              - suppressed
+            type: string
+        - explode: false
+          in: query
+          name: severity
+          schema:
+            enum:
+              - critical
+              - high
+              - medium
+              - low
+              - info
+            type: string
+        - description: Only alerts from this source
+          explode: false
+          in: query
+          name: source
+          schema:
+            description: Only alerts from this source
+            format: uuid
+            type: string
+        - explode: false
+          in: query
+          name: target_kind
+          schema:
+            type: string
+        - description: Only alerts about this target ID
+          explode: false
+          in: query
+          name: target
+          schema:
+            description: Only alerts about this target ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/AlertsAlert"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List alerts, newest first
+      tags:
+        - Alerts
+  /api/alerts/{id}:
+    get:
+      operationId: get-alert
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertsAlert"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get an alert
+      tags:
+        - Alerts
+  /api/alerts/{id}/acknowledge:
+    post:
+      operationId: acknowledge-alert
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertsAlert"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Record that the signed-in person is working an open alert
+      tags:
+        - Alerts
+  /api/alerts/{id}/reopen:
+    post:
+      operationId: reopen-alert
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertsAlert"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Return an acknowledged or suppressed alert to open
+      tags:
+        - Alerts
+  /api/alerts/{id}/suppress:
+    post:
+      operationId: suppress-alert
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuppressInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertsAlert"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Silence an unresolved alert until a time
+      tags:
+        - Alerts
   /api/approvals:
     get:
       operationId: list-approvals

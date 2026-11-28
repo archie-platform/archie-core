@@ -104,6 +104,7 @@ const (
 	KindProposal     ResourceKind = "proposal"
 	KindDelivery     ResourceKind = "delivery"
 	KindIncident     ResourceKind = "incident"
+	KindAlert        ResourceKind = "alert"
 	KindMemory       ResourceKind = "memory"
 	KindSettings     ResourceKind = "settings"
 	KindInstance     ResourceKind = "instance"

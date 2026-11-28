@@ -10,6 +10,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/internal/platform/hub"
+	"github.com/archie-platform/archie-core/modules/alerts"
 	"github.com/archie-platform/archie-core/modules/approvals"
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/chat"
@@ -39,6 +40,7 @@ type apiModules struct {
 	engine      *runs.Engine
 	chat        *chat.Module
 	proposals   *proposals.Module
+	alerts      *alerts.Module
 	notes       *memory.Module
 	auditLog    *audit.Module
 	db          *sqlx.DB
@@ -62,6 +64,7 @@ func (m apiModules) register(api huma.API) {
 	m.judge.Register(api)
 	m.engine.Register(api, orgID, m.hear, m.judge, m.allow)
 	m.proposals.Register(api)
+	m.alerts.Register(api)
 	m.chat.Register(api)
 	// The memory routes are served once the root wires the module, which it
 	// does after the modules that read it are built.
@@ -93,7 +96,7 @@ func emptyAPI(auth httpapi.Authenticator, authz httpapi.Authorizer) (*http.Serve
 		settings: settings, conns: &connectors.Module{}, system: &system.Module{},
 		tell: &deliveries.Module{}, allow: &approvals.Module{}, actionTypes: &judgement.ActionTypes{},
 		policies: &judgement.Policies{}, hear: &events.Module{}, judge: &judgement.Module{},
-		engine: &runs.Engine{}, chat: &chat.Module{}, proposals: &proposals.Module{},
+		engine: &runs.Engine{}, chat: &chat.Module{}, proposals: &proposals.Module{}, alerts: &alerts.Module{},
 		notes: &memory.Module{}, auditLog: &audit.Module{}, bundleLog: slog.New(slog.DiscardHandler), live: hub.New(),
 	}.register(api)
 	return mux, api

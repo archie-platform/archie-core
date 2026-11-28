@@ -29,6 +29,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/archie-platform/archie-core/internal/platform/httpjson"
+	"github.com/archie-platform/archie-core/modules/alerts"
 	"github.com/archie-platform/archie-core/modules/approvals"
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors"
@@ -96,8 +97,21 @@ const (
 // listenRetry is how long a listener waits after its stream breaks.
 const listenRetry = 5 * time.Second
 
+// Alerts follows the alerts a source's events open and resolve.
+type Alerts interface {
+	Observe(ctx context.Context, tx *sqlx.Tx, e alerts.Event) (*alerts.Alert, func(), error)
+}
+
+// UseAlerts makes dispatch open and resolve alerts for sources that declare
+// them.
+func (m *Module) UseAlerts(a Alerts) { m.alerts = a }
+
 // Module hears events for one organisation.
 type Module struct {
+	alerts Alerts
+	// afterCommit holds what the event being dispatched asks to run once its
+	// transaction commits.
+	afterCommit  []func()
 	orgID        string
 	store        *store.Store
 	mappingStore mappingStore
@@ -442,7 +456,12 @@ func (m *Module) Work(ctx context.Context) {
 		found, err := m.store.Dispatch(ctx, m.dispatch)
 		if err != nil {
 			m.log.ErrorContext(ctx, "dispatch event", "error", err)
+			m.afterCommit = nil
 		}
+		for _, done := range m.afterCommit {
+			done()
+		}
+		m.afterCommit = nil
 		if found && err == nil {
 			continue
 		}
@@ -699,6 +718,9 @@ func (m *Module) dispatch(tx *sqlx.Tx, e store.Event) (bool, error) {
 	if err != nil || linked {
 		return false, err
 	}
+	if err := m.observeAlert(ctx, tx, e); err != nil {
+		return false, err
+	}
 	triggers, err := store.Triggers(ctx, tx, e.OrgID, e.SourceID, e.DeclaredEventType, e.EventTypeID)
 	if err != nil {
 		return false, err
@@ -720,6 +742,22 @@ func (m *Module) dispatch(tx *sqlx.Tx, e store.Event) (bool, error) {
 		return false, m.noteUnmatched(ctx, tx, e)
 	}
 	return matched, nil
+}
+
+// observeAlert lets the alerts module open or resolve the alert e describes.
+func (m *Module) observeAlert(ctx context.Context, tx *sqlx.Tx, e store.Event) error {
+	if m.alerts == nil || !e.SourceID.Valid {
+		return nil
+	}
+	_, done, err := m.alerts.Observe(ctx, tx, alerts.Event{
+		ID: e.ID, OrgID: e.OrgID, SourceID: e.SourceID.UUID, DeclaredType: e.DeclaredEventType,
+		Fields: e.Fields, OccurredAt: e.OccurredAt.Time, Own: e.Own,
+	})
+	if err != nil {
+		return fmt.Errorf("follow alert for event %s: %w", e.ID, err)
+	}
+	m.afterCommit = append(m.afterCommit, done)
+	return nil
 }
 
 func (m *Module) dispatchBuiltin(ctx context.Context, tx *sqlx.Tx, e store.Event) (bool, error) {

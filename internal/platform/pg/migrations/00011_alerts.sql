@@ -34,5 +34,26 @@ CREATE UNIQUE INDEX alerts_one_unresolved ON alerts.alerts (org_id, source_id, k
 CREATE INDEX alerts_by_state ON alerts.alerts (org_id, state, opened_at DESC);
 CREATE INDEX alerts_by_target ON alerts.alerts (org_id, target_kind, target_id, opened_at DESC);
 
+-- A rule declares how one source's events become alerts: which event types open
+-- and resolve one, and the payload paths that hold its key, title, severity and
+-- target. Core knows no vendor's alert format; the operator names the paths.
+CREATE TABLE alerts.rules (
+    org_id           text NOT NULL,
+    source_id        uuid NOT NULL,
+    open_type        text NOT NULL,
+    resolve_type     text NOT NULL,
+    key_path         text NOT NULL,
+    title_path       text NOT NULL,
+    summary_path     text NOT NULL DEFAULT '',
+    severity_path    text NOT NULL DEFAULT '',
+    default_severity text NOT NULL DEFAULT 'medium' CHECK (default_severity IN ('critical', 'high', 'medium', 'low', 'info')),
+    target_kind      text NOT NULL,
+    target_path      text NOT NULL,
+    labels_path      text NOT NULL DEFAULT '',
+    updated_at       timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (org_id, source_id),
+    CHECK (open_type <> resolve_type)
+);
+
 -- +goose Down
 DROP SCHEMA alerts CASCADE;
