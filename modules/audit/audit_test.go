@@ -235,7 +235,7 @@ func TestAuditRoutesRequireReadAuditPermission(t *testing.T) {
 
 	authz := &stubAuthz{allow: false}
 	mux := http.NewServeMux()
-	api := httpapi.New(mux, "test", stubAuth{principal: governance.SharedTokenOwner()}, authz)
+	api := httpapi.New(mux, "test", stubAuth{principal: governance.SharedTokenOwner()}, authz, nil)
 	m.Register(api)
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/audit/events", nil)

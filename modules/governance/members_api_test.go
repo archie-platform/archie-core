@@ -82,7 +82,7 @@ func memberRoutes(dir *fakeDirectory) *memberAPI {
 // viewer or developer who reached a write would let them reassign roles or
 // rewrite the access policies.
 func TestAccessWritesNeedTheirGrant(t *testing.T) {
-	api := httpapi.New(http.NewServeMux(), "test", nil, nil)
+	api := httpapi.New(http.NewServeMux(), "test", nil, nil, nil)
 	(&Module{}).RegisterAccess(api)
 
 	engine := NewEngine(ShippedOrgPolicies(DefaultOrgID))

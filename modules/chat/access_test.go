@@ -357,7 +357,7 @@ func chatServer(t *testing.T, session, turn uuid.UUID) *httptest.Server {
 		wake: make(chan struct{}, 1), running: map[uuid.UUID]context.CancelFunc{},
 	}
 	mux := http.NewServeMux()
-	m.Register(httpapi.New(mux, "test", headerAuth{}, allowAll{}))
+	m.Register(httpapi.New(mux, "test", headerAuth{}, allowAll{}, nil))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv

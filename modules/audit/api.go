@@ -52,14 +52,14 @@ type eventsBody struct {
 // Register adds the Cedar-gated audit query and export routes.
 func (m *Module) Register(api huma.API) {
 	tags := []string{"Audit"}
-	httpapi.Register(api, httpapi.Authorized(governance.ActionReadAudit, governance.KindAudit), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionReadAudit, governance.KindAudit).Sensitive(), huma.Operation{
 		OperationID: "list-audit-events",
 		Method:      http.MethodGet,
 		Path:        "/api/audit/events",
 		Summary:     "List append-only audit events",
 		Tags:        tags,
 	}, m.listEvents)
-	httpapi.Register(api, httpapi.Authorized(governance.ActionReadAudit, governance.KindAudit), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionReadAudit, governance.KindAudit).Sensitive(), huma.Operation{
 		OperationID: "export-audit-events",
 		Method:      http.MethodGet,
 		Path:        "/api/audit/events/export",

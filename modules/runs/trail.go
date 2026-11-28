@@ -170,7 +170,7 @@ func (e *Engine) Register(api huma.API, orgID string, origins Origins, decisions
 		OperationID: "list-runs", Method: http.MethodGet, Path: "/api/runs",
 		Summary: "List recent runs", Tags: tags,
 	}, a.recent)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindRun), huma.Operation{
+	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindRun).Sensitive(), huma.Operation{
 		OperationID: "get-run", Method: http.MethodGet, Path: "/api/runs/{id}",
 		Summary: "Get a run's decision trail", Tags: tags,
 	}, a.trail)

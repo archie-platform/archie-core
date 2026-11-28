@@ -87,7 +87,7 @@ func RegisterBundleAPI(api huma.API, db *sqlx.DB, log *slog.Logger) {
 func registerBundleRoutes(api huma.API, store bundleStore, log *slog.Logger) {
 	a := &bundleAPI{store: store, log: log}
 	tags := []string{"Bundles"}
-	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSettings).Sensitive(), huma.Operation{
 		OperationID: "export-bundle", Method: http.MethodGet, Path: "/api/bundles/export",
 		Summary: "Export a deterministic promotion bundle", Tags: tags,
 	}, a.export)
