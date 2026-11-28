@@ -40,5 +40,4 @@ steps:
       if_empty: complete
   - type: repo.open-pr
     settings:
-      review: true
       body: "{{ steps.build.summary }}"

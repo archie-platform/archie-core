@@ -131,15 +131,8 @@ type TaskContext struct {
 	Calls task.Caller
 	// Messenger sends message.send steps' text. Nil fails those steps.
 	Messenger Messenger
-	// PRSource fetches pull requests for the pr-review workflow. Nil fails those
-	// stages.
-	PRSource PRSource
-	// prReview is the pr-review workflow's cross-stage scratch state (see
-	// prreview_stages.go). Pipeline-private state has no business being read
-	// or set outside its own stages.
-	prReview *prReviewState
-	Bus      *events.Bus // nil-safe via Emit
-	Log      *slog.Logger
+	Bus       *events.Bus // nil-safe via Emit
+	Log       *slog.Logger
 	// SkillBody is the Markdown body of the loaded SKILL.md for this
 	// workflow's matching skill, injected into agent context. Empty
 	// when no skill is found (backward compatible).

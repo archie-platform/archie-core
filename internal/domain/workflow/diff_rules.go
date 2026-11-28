@@ -10,7 +10,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/archie-platform/archie-core/internal/domain/workflow/prreview"
+	"github.com/archie-platform/archie-core/internal/domain/workflow/unidiff"
 )
 
 // DiffRulesStepName is the step type that matches declarative rules against
@@ -338,7 +338,7 @@ type diffLine struct {
 // addedDiffLines returns the lines a unified diff adds, with their file path
 // and new-file line number, using the prreview diff parser.
 func addedDiffLines(diff string) []diffLine {
-	added := prreview.AddedLines(prreview.ParseDiff(diff))
+	added := unidiff.AddedLines(unidiff.ParseDiff(diff))
 	lines := make([]diffLine, 0, len(added))
 	for _, line := range added {
 		lines = append(lines, diffLine{Path: line.Path, Line: line.Line, Text: line.Text})

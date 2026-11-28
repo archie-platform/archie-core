@@ -24,7 +24,6 @@ hclog
 Huma
 Miessler
 Pdeathsig
-prbench
 Reka
 releaseupdate
 secretengine

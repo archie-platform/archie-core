@@ -43,23 +43,9 @@ func (d *Daemon) acquireTaskContainer(
 		d.parkBlockedTask(ctx, task, reason+": "+err.Error(), taskstate.ParkTransient, parkBlocker(err))
 	}
 
-	// Resolve the PR number from inputs before the brief is written.
-	if task.Workflow == "pr-review" {
-		task.PRNumber = task.EffectivePRNumber()
-	}
-
 	if err := writeTaskBrief(workDir, task); err != nil {
 		park("task.json write failed", err)
 		return nil, "", nil, false
-	}
-
-	// Fetch the pull request with the daemon's forge credential into workDir,
-	// so the container reads it without credentials.
-	if task.Workflow == "pr-review" {
-		if err := prefetchPRReview(ctx, d.forgeFor(ctx, task), task.Owner, task.Repo, task.PRNumber, workDir); err != nil {
-			park("pr-review prefetch failed", err)
-			return nil, "", nil, false
-		}
 	}
 
 	// Guard: Storage may be nil if the daemon was wired incorrectly. In

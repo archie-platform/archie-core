@@ -96,43 +96,6 @@ func BaselineFix(gate, repository, output string) string {
 	return render("baseline-fix.tmpl", struct{ Gate, Repository, Output string }{gate, repository, output})
 }
 
-// PRBenchmarkJudge is the system prompt that scores a reviewer against known
-// defects.
-func PRBenchmarkJudge() string { return read("pr-benchmark-judge.md") }
-
-// PRReviewAIScore asks whether a pull request's description reads as written
-// by an AI assistant.
-func PRReviewAIScore(title, body, commits string) string {
-	return render("pr-review-ai-score.tmpl", struct{ Title, Body, Commits string }{title, body, commits})
-}
-
-// PRReviewAnatomy asks for a short narrative of a pull request.
-func PRReviewAnatomy(title, body, diff string) string {
-	return render("pr-review-anatomy.tmpl", struct{ Title, Body, Diff string }{title, body, diff})
-}
-
-// Lens is one angle the review takes over a pull request.
-type Lens struct {
-	Name, Angle string
-}
-
-// PRReviewLenses are the angles that propose review dimensions.
-func PRReviewLenses() []Lens {
-	return []Lens{
-		{Name: "behaviour", Angle: "where the old and new code diverge for any input: API contracts, concurrency and state, security, error handling, data flow"},
-		{Name: "mechanics", Angle: "whether the code runs at the language and framework level: types, signatures and every caller, decorators and middleware, framework contracts, imports"},
-		{Name: "fit", Angle: "patterns, complexity, abstraction, test adequacy, documentation that no longer matches, dependencies, migration completeness"},
-	}
-}
-
-// PRReviewLens asks one lens to propose review dimensions. instructions are
-// the operator's re-review instructions, empty for none.
-func PRReviewLens(lens Lens, title, body, diff, instructions string) string {
-	return render("pr-review-lens.tmpl", struct {
-		Name, Angle, Title, Body, Diff, Instructions string
-	}{lens.Name, lens.Angle, title, body, diff, instructions})
-}
-
 // ProjectScopedRules confines a task agent's discovery to its workspace, with
 // any extra rules the task adds on their own line.
 func ProjectScopedRules(workspace, extra string) string {
@@ -140,20 +103,4 @@ func ProjectScopedRules(workspace, extra string) string {
 		extra = ""
 	}
 	return render("project-scoped-rules.tmpl", struct{ Workspace, Extra string }{workspace, extra})
-}
-
-// PRReviewAdversary has the adversary confirm or challenge each finding, with
-// the listing it references by index.
-func PRReviewAdversary(skepticism, findings string) string {
-	return render("pr-review-adversary.tmpl", struct{ Skepticism, Findings string }{skepticism, findings})
-}
-
-// PRReviewReviewer asks a reviewer to report findings for one dimension.
-func PRReviewReviewer(dimension, targetFiles, instructions string) string {
-	return render("pr-review-reviewer.tmpl", struct{ Dimension, TargetFiles, Instructions string }{dimension, targetFiles, instructions})
-}
-
-// PRReviewPolish asks for a review comment's wording to be tightened.
-func PRReviewPolish(title, body string) string {
-	return render("pr-review-polish.tmpl", struct{ Title, Body string }{title, body})
 }

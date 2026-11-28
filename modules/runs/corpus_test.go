@@ -47,7 +47,6 @@ func TestCorpusChecksAsItsStepTypesLand(t *testing.T) {
 			want: slices.Concat(notYet("repo.prepare", "repo.tooling", "gate.repository", "repo.commit", "repo.open-pr"),
 				agentLater("gate")),
 		},
-		{name: "pr-review waits for review steps", file: "pr-review", want: notYet("review.pr")},
 		{
 			name: "remediate waits for review and repository steps", file: "remediate",
 			want: slices.Concat(notYet("review.start-round", "repo.prepare", "repo.commit", "review.reply"), agentLater("gate")),

@@ -327,23 +327,6 @@ func TestForgePromptsMarkUntrustedData(t *testing.T) {
 			wantNotice: true,
 		},
 		{
-			name:       "pr review ai score",
-			render:     func() string { return prompts.PRReviewAIScore("PR title", "PR body", "commit msg") },
-			wantNotice: true,
-		},
-		{
-			name:       "pr review anatomy",
-			render:     func() string { return prompts.PRReviewAnatomy("PR title", "PR body", "diff --git a/x b/x") },
-			wantNotice: true,
-		},
-		{
-			name: "pr review lens",
-			render: func() string {
-				return prompts.PRReviewLens(prompts.PRReviewLenses()[0], "PR title", "PR body", "diff --git a/x b/x", "")
-			},
-			wantNotice: true,
-		},
-		{
 			name: "forge commit message keeps raw task title",
 			render: func() string {
 				var node yaml.Node

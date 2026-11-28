@@ -8,10 +8,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Review step types: reviewing a pull request, and answering a review of
-// archie's own.
+// Review step types: answering a review of archie's own pull request.
 const (
-	ReviewPRStepName    = "review.pr"
 	ReviewRoundStepName = "review.start-round"
 	ReviewReplyStepName = "review.reply"
 )
@@ -19,41 +17,9 @@ const (
 // ReviewStepTypes contributes the review step types.
 func ReviewStepTypes() []StepType {
 	return []StepType{
-		{Name: ReviewPRStepName, Title: "Review pull request", Factory: newReviewPRStage, Settings: reviewPRSettings{}},
 		{Name: ReviewRoundStepName, Title: "Start review round", Factory: newReviewRoundStage},
 		{Name: ReviewReplyStepName, Title: "Reply to review", Factory: newReviewReplyStage, Settings: reviewReplySettings{}},
 	}
-}
-
-// reviewPRSettings are off by default: the pipeline is recall-first and
-// posts automatically unless the workflow opts into either.
-type reviewPRSettings struct {
-	PrecisionGate     bool `yaml:"precision_gate" doc:"Drop findings not worth posting before verification."`
-	ApproveBeforePost bool `yaml:"approve_before_post" doc:"Wait for operator approval before posting findings."`
-}
-
-// newReviewPRStage runs the whole review pipeline on the task's pull request:
-// intake, anatomy, lenses, review, precision gate, verification, coverage,
-// synthesis, operator approval, merge gate and output. Its phases share
-// private state, so they run as one step.
-func newReviewPRStage(settings yaml.Node) (Stage, error) {
-	s, err := decodeSettings[reviewPRSettings](ReviewPRStepName, settings)
-	if err != nil {
-		return Stage{}, err
-	}
-	phases := prReviewStandaloneStages(s)
-	return Stage{Name: ReviewPRStepName, Run: func(ctx context.Context, tc *TaskContext) error {
-		defer removePRSnapshot(tc)
-		for _, phase := range phases {
-			if err := phase.Run(ctx, tc); err != nil {
-				return fmt.Errorf("%s (%s): %w", ReviewPRStepName, phase.Name, err)
-			}
-			if tc.Outcome.Status != "" {
-				return nil
-			}
-		}
-		return nil
-	}}, nil
 }
 
 // newReviewRoundStage opens one remediation round: it refuses a review

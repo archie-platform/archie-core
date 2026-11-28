@@ -1,12 +1,8 @@
-// Package prreview is the deterministic part of the PR review pipeline: diff
-// parsing, clustering, blast radius, evidence, scoring and the review event.
-package prreview
+// Package unidiff parses unified diffs into files, hunks and positioned lines.
+package unidiff
 
 import (
-	"fmt"
-	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -68,8 +64,6 @@ type FileChange struct {
 	// PreviousPath is the pre-change path of a rename, empty otherwise.
 	PreviousPath string
 	Status       FileStatus
-	// Language is the file's language by extension, empty when the extension
-	// is not one this package knows.
 	Language     string
 	LinesAdded   int
 	LinesRemoved int
@@ -83,35 +77,6 @@ type AddedLine struct {
 	Line int
 	Text string
 }
-
-// DiffStats is the size and shape of a change, from which intake picks a
-// review depth.
-type DiffStats struct {
-	TotalFiles       int
-	TotalAdditions   int
-	TotalDeletions   int
-	FilesAdded       int
-	FilesModified    int
-	FilesRemoved     int
-	FilesRenamed     int
-	FilesTypeChanged int
-	TestFilesChanged int
-	// A change that touches no non-test file reports its own test count rather
-	// than dividing by zero.
-	TestToCodeRatio float64
-}
-
-// Cluster is a group of changed files that belong together.
-type Cluster struct {
-	ID              string
-	Name            string
-	Files           []string
-	PrimaryLanguage string
-}
-
-// rootClusterName is the cluster of the files at the repository root, which
-// have no directory to be named after.
-const rootClusterName = "root"
 
 const (
 	gitFilePrefix = "diff --git "
@@ -433,7 +398,6 @@ func (f *fileInProgress) close() FileChange {
 	if f.oldPath != "" && f.oldPath != change.Path {
 		change.PreviousPath = f.oldPath
 	}
-	change.Language = language(change.Path)
 	return change
 }
 
@@ -546,154 +510,4 @@ func AddedLines(files []FileChange) []AddedLine {
 		}
 	}
 	return added
-}
-
-// SummarizeFiles computes the aggregate statistics of a parsed change.
-func SummarizeFiles(files []FileChange) DiffStats {
-	stats := DiffStats{TotalFiles: len(files)}
-	for _, file := range files {
-		stats.TotalAdditions += file.LinesAdded
-		stats.TotalDeletions += file.LinesRemoved
-		switch file.Status {
-		case FileAdded:
-			stats.FilesAdded++
-		case FileRemoved:
-			stats.FilesRemoved++
-		case FileRenamed:
-			stats.FilesRenamed++
-		case FileTypeChanged:
-			stats.FilesTypeChanged++
-		default:
-			stats.FilesModified++
-		}
-		if isTestFile(file.Path) {
-			stats.TestFilesChanged++
-		}
-	}
-
-	codeFiles := max(stats.TotalFiles-stats.TestFilesChanged, 1)
-	stats.TestToCodeRatio = float64(stats.TestFilesChanged) / float64(codeFiles)
-	return stats
-}
-
-// ClusterFiles groups changed files by the directory they live in, the
-// cheapest grouping that puts a Go package, a Python module directory or a
-// feature folder in one cluster. Files at the repository root form one cluster.
-func ClusterFiles(files []FileChange) []Cluster {
-	byDirectory := map[string][]FileChange{}
-	directories := make([]string, 0, len(files))
-	for _, file := range files {
-		directory := ""
-		if slash := strings.LastIndexByte(file.Path, '/'); slash >= 0 {
-			directory = file.Path[:slash]
-		}
-		if directory == "" {
-			directory = rootClusterName
-		}
-		if _, seen := byDirectory[directory]; !seen {
-			directories = append(directories, directory)
-		}
-		byDirectory[directory] = append(byDirectory[directory], file)
-	}
-	sort.Strings(directories)
-
-	clusters := make([]Cluster, 0, len(directories))
-	for index, directory := range directories {
-		clusters = append(clusters, newCluster(index, directory, byDirectory[directory]))
-	}
-	return clusters
-}
-
-// newCluster names one directory's group and gives it the language most of its
-// files are written in. Ties go to the earlier file, so the same change always
-// reports the same primary language.
-func newCluster(index int, directory string, files []FileChange) Cluster {
-	cluster := Cluster{ID: fmt.Sprintf("cluster_%d", index), Name: directory}
-	counts := map[string]int{}
-	for _, file := range files {
-		cluster.Files = append(cluster.Files, file.Path)
-		if file.Language == "" {
-			continue
-		}
-		counts[file.Language]++
-		if counts[file.Language] > counts[cluster.PrimaryLanguage] {
-			cluster.PrimaryLanguage = file.Language
-		}
-	}
-	return cluster
-}
-
-// testPathMarkers are the path shapes read as a test file. It is a path test,
-// not a content test: a file under tests/ is the change's own evidence that
-// the change is a test change, whatever it contains.
-var testPathMarkers = []string{"test_", "_test.", ".test.", "tests/", "test/", "__tests__/", "spec/"}
-
-// isTestFile reports whether a path names a test file.
-func isTestFile(filePath string) bool {
-	lowered := strings.ToLower(filePath)
-	for _, marker := range testPathMarkers {
-		if strings.Contains(lowered, marker) {
-			return true
-		}
-	}
-	return false
-}
-
-// language names the language of a changed file by its extension, empty when
-// the extension is not one this package knows. The name is the word a reader
-// sees in the change's anatomy, not the extension.
-func language(filePath string) string {
-	return languages[strings.ToLower(filepath.Ext(filePath))]
-}
-
-// languages are the extensions this package names a language for.
-var languages = map[string]string{
-	".py":    "python",
-	".js":    "javascript",
-	".jsx":   "javascript",
-	".ts":    "typescript",
-	".tsx":   "typescript",
-	".go":    "go",
-	".rs":    "rust",
-	".java":  "java",
-	".rb":    "ruby",
-	".cpp":   "cpp",
-	".c":     "c",
-	".cs":    "csharp",
-	".swift": "swift",
-	".kt":    "kotlin",
-	".scala": "scala",
-	".php":   "php",
-	".sh":    "bash",
-	".yaml":  "yaml",
-	".yml":   "yaml",
-	".json":  "json",
-	".md":    "markdown",
-	".sql":   "sql",
-	".html":  "html",
-	".css":   "css",
-}
-
-// MapLine classifies one line of one file as added, context or outside the
-// diff. Added and context lines are lines the diff shows, the only lines a
-// forge accepts an inline review comment on; an outside line -- one no hunk
-// contains, any line of a file the diff does not touch, or no line at all --
-// is where a comment belongs in the review body rather than inline.
-func MapLine(files []FileChange, path string, line int) LineKind {
-	if line <= 0 {
-		return LineOutside
-	}
-	for _, file := range files {
-		if file.Path != path {
-			continue
-		}
-		for _, hunk := range file.Hunks {
-			for _, placed := range hunk.positions() {
-				if placed.Line == line {
-					return placed.Kind
-				}
-			}
-		}
-	}
-	return LineOutside
 }

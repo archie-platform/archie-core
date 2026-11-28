@@ -172,9 +172,6 @@ func newRepoCommitStage(settings yaml.Node) (Stage, error) {
 
 type repoOpenPRSettings struct {
 	Body string `yaml:"body" doc:"The pull request description."`
-	// Review runs the PR review pipeline on the change first; a blocking
-	// finding parks the task instead of opening the PR.
-	Review bool `yaml:"review" doc:"Review the change first; a blocking finding parks the task instead of opening the PR."`
 }
 
 func newRepoOpenPRStage(settings yaml.Node) (Stage, error) {
@@ -187,9 +184,6 @@ func newRepoOpenPRStage(settings yaml.Node) (Stage, error) {
 			s.Body, tc.Task.Workflow, tc.Task.Iterations, formatTokenUsage(tc.Task.TokensUsed, tc.RunUsage))
 	}
 	stage := StageOpenPR(body)
-	if s.Review {
-		stage = StagePRReviewAndOpenPR(body)
-	}
 	stage.Name = RepoOpenPRStepName
 	return stage, nil
 }

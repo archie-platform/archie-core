@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 
 	"github.com/samcharles93/ai-sdk/runtime"
@@ -20,7 +19,6 @@ import (
 	"github.com/archie-platform/archie-core/internal/domain/workflow"
 	"github.com/archie-platform/archie-core/internal/domain/workflow/task"
 	"github.com/archie-platform/archie-core/internal/events"
-	"github.com/archie-platform/archie-core/internal/infrastructure/prsource"
 	"github.com/archie-platform/archie-core/internal/infrastructure/taskmcp"
 	"github.com/archie-platform/archie-core/internal/installtype"
 	"github.com/archie-platform/archie-core/internal/storage"
@@ -270,7 +268,9 @@ func runTask(ctx context.Context, req taskrun.Request, dependencies taskDependen
 		tc.Baseline = dependencies.trees
 	}
 	tc.Instructions = req.Instructions
-	configureTaskContext(tc, workDir)
+	if tc.Task.IsTestRun() {
+		workflow.RecordDeliveries(tc)
+	}
 
 	if req.Repo.PersistentStorage {
 		memory, readErr := readProjectMemory(storage.MemoryPath)
@@ -290,18 +290,6 @@ func runTask(ctx context.Context, req taskrun.Request, dependencies taskDependen
 		AgentVersion:     Version(),
 		AgentInstallType: installtype.Type(),
 	}, nil
-}
-
-// configureTaskContext applies what the task's kind changes about its context:
-// a test run records every outward delivery and performs none, and pr-review
-// reads the PR data the daemon prefetched into workDir.
-func configureTaskContext(tc *workflow.TaskContext, workDir string) {
-	if tc.Task.IsTestRun() {
-		workflow.RecordDeliveries(tc)
-	}
-	if tc.Task.Workflow == "pr-review" {
-		tc.PRSource = prsource.NewFromMount(filepath.Join(workDir, prsource.PrefetchDirName))
-	}
 }
 
 // CompilePinnedWorkflow compiles the definition the request carries. With

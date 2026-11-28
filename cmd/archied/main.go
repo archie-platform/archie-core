@@ -7,11 +7,10 @@ import (
 	"strings"
 
 	"github.com/archie-platform/archie-core/internal/app/archied"
-	"github.com/archie-platform/archie-core/internal/app/prbench"
 )
 
 const commandUsage = "usage: archied [flags]   # run the daemon; archied -h lists the flags\n" +
-	"subcommands: setup, update, release, status, prbench"
+	"subcommands: setup, update, release, status"
 
 func main() {
 	os.Exit(run(os.Args[1:]))
@@ -32,8 +31,6 @@ func run(args []string) int {
 			return archied.RunRelease(args[1:], os.Stdout, os.Stderr)
 		case "status":
 			return archied.RunStatus(args[1:], os.Stdout, os.Stderr)
-		case "prbench":
-			return prbench.Main(args[1:], os.Stdout, os.Stderr)
 		}
 		// A word that is not a subcommand is refused rather than ignored: a
 		// stale `archied update-topology` would otherwise start a second

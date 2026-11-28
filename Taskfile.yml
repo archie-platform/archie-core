@@ -91,11 +91,6 @@ tasks:
     cmds:
       - golangci-lint run ./...
 
-  bench:prreview:
-    desc: Run the PR review benchmark on the configured models and write docs/benchmarks/pr-review-*.md (-- -model ALIAS -judge-model REF; --help for flags)
-    cmds:
-      - go run ./cmd/archied prbench {{.CLI_ARGS}}
-
   dev:
     desc: Run archie with live reload on 127.0.0.1:8484; run the dashboard from archie-frontend
     deps: [dev:archie]

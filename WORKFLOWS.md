@@ -170,7 +170,6 @@ _needs a repository._
 | Setting | Type | Meaning |
 |---|---|---|
 | `body` | text | The pull request description. |
-| `review` | bool | Review the change first; a blocking finding parks the task instead of opening the PR. |
 
 ### `repo.prepare`
 
@@ -249,12 +248,6 @@ _runs without a repository._
 |---|---|---|
 | `plan` | text | What the operator decides on; the next workflow reads it as task.plan. |
 | `then` | text | The workflow the task runs once approved. |
-
-### `review.pr`
-
-_needs a repository._
-
-No settings.
 
 ### `review.reply`
 
