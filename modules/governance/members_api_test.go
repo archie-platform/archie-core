@@ -70,9 +70,11 @@ func member(id IdentityID, role Role, status Lifecycle) Member {
 }
 
 func memberRoutes(dir *fakeDirectory) *memberAPI {
+	sec := elevatedCapability("root", "adm")
 	return &memberAPI{
 		dir:   dir,
 		authz: func() Authorizer { return NewEngine(ShippedOrgPolicies(DefaultOrgID)) },
+		sec:   newSecurityAdmin(sec, fakeConfirmer{}, nil, slog.New(slog.DiscardHandler)),
 		log:   slog.New(slog.DiscardHandler),
 	}
 }
@@ -120,8 +122,8 @@ func TestAccessWritesNeedTheirGrant(t *testing.T) {
 			}
 		}
 	}
-	if writes != 7 {
-		t.Errorf("%d write routes registered, want 7", writes)
+	if writes != 8 {
+		t.Errorf("%d write routes registered, want 8", writes)
 	}
 }
 
@@ -160,7 +162,7 @@ func TestMemberCandidates(t *testing.T) {
 			dir := &fakeDirectory{members: members, identities: identities}
 			ctx := t.Context()
 			if tt.by != nil {
-				ctx = WithPrincipal(ctx, *tt.by)
+				ctx = signedIn(ctx, *tt.by)
 			}
 			reply, err := memberRoutes(dir).candidates(ctx, &orgPath{ID: string(tt.org)})
 			if got := status(t, err); got != tt.want {
@@ -209,7 +211,7 @@ func TestLastOwnerIsKept(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := &fakeDirectory{members: tt.members}
-			ctx := WithPrincipal(t.Context(), actor("root", RoleOwner))
+			ctx := signedIn(t.Context(), actor("root", RoleOwner))
 			err := tt.act(memberRoutes(dir), ctx)
 			if got := status(t, err); got != tt.want {
 				t.Fatalf("status = %d (%v), want %d", got, err, tt.want)
@@ -244,7 +246,7 @@ func TestOwnerRoleNeedsAnOwner(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := &fakeDirectory{members: members}
-			err := tt.act(memberRoutes(dir), WithPrincipal(t.Context(), tt.by))
+			err := tt.act(memberRoutes(dir), signedIn(t.Context(), tt.by))
 			if got := status(t, err); got != tt.want {
 				t.Fatalf("status = %d (%v), want %d", got, err, tt.want)
 			}
@@ -329,7 +331,7 @@ func TestInviteByEmailNeedsNoProvider(t *testing.T) {
 			api.people = people
 			in := &addMemberInput{ID: string(DefaultOrgID)}
 			in.Body.Email, in.Body.Subject, in.Body.Role = tt.email, tt.subject, string(RoleViewer)
-			ctx := WithPrincipal(t.Context(), actor("root", RoleOwner))
+			ctx := signedIn(t.Context(), actor("root", RoleOwner))
 			_, err := api.add(ctx, in)
 			if got := status(t, err); got != tt.want {
 				t.Fatalf("status = %d (%v), want %d", got, err, tt.want)

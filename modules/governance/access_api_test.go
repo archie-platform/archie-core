@@ -37,7 +37,8 @@ func (f *fakePolicies) DeletePolicy(_ context.Context, p Policy) error {
 }
 
 func policyRoutes(f *fakePolicies) *accessAPI {
-	return &accessAPI{policies: f, log: slog.New(slog.DiscardHandler)}
+	sec := elevatedCapability("root", "pat")
+	return &accessAPI{policies: f, sec: newSecurityAdmin(sec, fakeConfirmer{}, nil, slog.New(slog.DiscardHandler)), log: slog.New(slog.DiscardHandler)}
 }
 
 // TestPolicyEdits guards what a policy edit may do: an invalid policy is
@@ -77,7 +78,7 @@ func TestPolicyEdits(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := withOwner()
-			_, err := policyRoutes(f).putPolicy(WithPrincipal(t.Context(), tt.by), &policyInput{Body: tt.policy})
+			_, err := policyRoutes(f).putPolicy(signedIn(t.Context(), tt.by), &policyInput{Body: tt.policy})
 			if got := status(t, err); got != tt.want {
 				t.Fatalf("status = %d (%v), want %d", got, err, tt.want)
 			}
@@ -123,7 +124,7 @@ func TestShippedPolicyDeletion(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &fakePolicies{stored: ShippedOrgPolicies(DefaultOrgID), org: []Principal{owner}}
 			routes := policyRoutes(f)
-			ctx := WithPrincipal(t.Context(), owner)
+			ctx := signedIn(t.Context(), owner)
 			var err error
 			if tt.delete != nil {
 				_, err = routes.deletePolicy(ctx, &policyInput{Body: *tt.delete})

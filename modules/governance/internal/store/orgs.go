@@ -92,6 +92,15 @@ func (s *Store) CreateOrg(ctx context.Context, id, name, defaultWorkspaceID, own
 			ownerIdentityID, id); err != nil {
 			return fmt.Errorf("insert org owner: %w", err)
 		}
+		// The org's first owner holds security administration, so no instance
+		// starts without someone able to edit the policies that govern it.
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO governance.security_admin_grants (identity_id, org_id, granted_by)
+			VALUES ($1, $2, $1)
+			ON CONFLICT (identity_id, org_id) DO NOTHING`,
+			ownerIdentityID, id); err != nil {
+			return fmt.Errorf("grant the org owner security administration: %w", err)
+		}
 		return nil
 	})
 }

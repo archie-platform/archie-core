@@ -50,7 +50,7 @@ func newTestBundleServer(t *testing.T, st bundleStore, allowErr error) (*httptes
 	auth := operator{}
 	authz := &refuses{err: allowErr}
 	api := httpapi.New(mux, "test", auth, authz, nil)
-	registerBundleRoutes(api, st, slog.New(slog.DiscardHandler))
+	registerBundleRoutes(api, st, slog.New(slog.DiscardHandler), nil)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	if fs, ok := st.(*fakeBundleStore); ok {
@@ -242,7 +242,7 @@ func TestRegisterBundleAPINilStoreAndAuthorizedActions(t *testing.T) {
 	mux := http.NewServeMux()
 	probe := &refuses{err: httpapi.ErrDenied}
 	api := httpapi.New(mux, "test", operator{}, probe, nil)
-	RegisterBundleAPI(api, nil, slog.New(slog.DiscardHandler))
+	RegisterBundleAPI(api, nil, slog.New(slog.DiscardHandler), nil)
 
 	routes := httpapi.Routes(api)
 	if len(routes) != 3 {

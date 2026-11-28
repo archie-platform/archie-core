@@ -51,6 +51,7 @@ func (m apiModules) register(api huma.API) {
 	m.settings.RegisterAccounts(api)
 	m.settings.RegisterOrganisations(api)
 	m.settings.RegisterAccess(api)
+	m.settings.RegisterSecurityAdmin(api)
 	m.conns.Register(api)
 	m.system.Register(api)
 	m.tell.Register(api)
@@ -70,7 +71,7 @@ func (m apiModules) register(api huma.API) {
 	if m.auditLog != nil {
 		m.auditLog.Register(api)
 	}
-	RegisterBundleAPI(api, m.db, m.bundleLog)
+	RegisterBundleAPI(api, m.db, m.bundleLog, m.settings.RequireSecurityAdmin)
 	dashboard.Register(api, m.live)
 }
 

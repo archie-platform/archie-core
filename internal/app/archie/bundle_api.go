@@ -68,24 +68,30 @@ func (s pgBundleStore) ApplyBundle(ctx context.Context, desired Bundle, stage st
 	return applyBundleDB(ctx, s.db, s.log, desired, stage, dryRun)
 }
 
+// policyGuard refuses a change to the access policies a bundle carries. A
+// promotion is a policy change like any other, so the caller needs security
+// administration activated for its session.
+type policyGuard func(context.Context) error
+
 type bundleAPI struct {
 	store bundleStore
+	guard policyGuard
 	log   *slog.Logger
 }
 
 // RegisterBundleAPI registers Cedar-gated promotion bundle endpoints on api.
 // When db is nil (as during OpenAPI generation), routes are registered without
 // a backing store.
-func RegisterBundleAPI(api huma.API, db *sqlx.DB, log *slog.Logger) {
+func RegisterBundleAPI(api huma.API, db *sqlx.DB, log *slog.Logger, guard policyGuard) {
 	var st bundleStore
 	if db != nil {
 		st = pgBundleStore{db: db, log: log}
 	}
-	registerBundleRoutes(api, st, log)
+	registerBundleRoutes(api, st, log, guard)
 }
 
-func registerBundleRoutes(api huma.API, store bundleStore, log *slog.Logger) {
-	a := &bundleAPI{store: store, log: log}
+func registerBundleRoutes(api huma.API, store bundleStore, log *slog.Logger, guard policyGuard) {
+	a := &bundleAPI{store: store, guard: guard, log: log}
 	tags := []string{"Bundles"}
 	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSettings).Sensitive(), huma.Operation{
 		OperationID: "export-bundle", Method: http.MethodGet, Path: "/api/bundles/export",
@@ -172,6 +178,11 @@ func (a *bundleAPI) diff(ctx context.Context, in *bundleDiffInput) (*httpapi.Rep
 func (a *bundleAPI) apply(ctx context.Context, in *bundleApplyInput) (*httpapi.Reply[BundleApplyReply], error) {
 	if a.store == nil {
 		return nil, huma.Error503ServiceUnavailable("bundle store unavailable")
+	}
+	if a.guard != nil {
+		if err := a.guard(ctx); err != nil {
+			return nil, err
+		}
 	}
 	desired, stage, err := validateApplyInput(in.Body.BundleYAML, in.Body.BindingsYAML)
 	if err != nil {
