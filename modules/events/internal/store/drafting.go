@@ -28,8 +28,9 @@ func (s *Store) GroupByID(ctx context.Context, orgID string, id uuid.UUID) (Grou
 func (s *Store) GroupEvents(ctx context.Context, orgID string, id uuid.UUID, limit int) ([]Event, error) {
 	var out []Event
 	if err := s.db.SelectContext(ctx, &out, `
-		SELECT e.id, e.org_id, e.source_id, e.declared_event_type, e.source_event_id, e.link_key, e.linked_to, e.fields,
-		       e.occurred_at, e.received_at, e.matched, e.dispatched_at, e.own, e.origin_run_id, e.group_key, e.group_filter
+		SELECT e.id, e.org_id, e.source_id, e.declared_event_type, e.source_event_id, e.link_key, e.linked_to, e.fields, e.body,
+		       e.occurred_at, e.received_at, e.matched, e.dispatched_at, e.own, e.origin_run_id, e.group_key, e.group_filter,
+		       e.event_type_id
 		FROM events.events e
 		JOIN events.groups g ON g.org_id = e.org_id AND g.key = e.group_key
 		WHERE g.org_id = $1 AND g.id = $2 ORDER BY e.received_at DESC LIMIT $3`, orgID, id, limit); err != nil {

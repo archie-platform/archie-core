@@ -369,8 +369,15 @@ func newRun(ctx context.Context, finder workflowFinder, req StartRequest) (store
 
 // CheckTrigger refuses a trigger for a workflow it couldn't start: one that
 // doesn't exist, or one that requires an input a trigger doesn't supply. A
-// trigger supplies only the event that fired it.
+// trigger without input mappings supplies only the event that fired it.
 func (e *Engine) CheckTrigger(ctx context.Context, orgID string, id uuid.UUID) error {
+	return e.CheckTriggerWithInputs(ctx, orgID, id)
+}
+
+// CheckTriggerWithInputs refuses a trigger for a workflow it couldn't start
+// given the input names supplied by the trigger's input mapping (in addition to
+// "event", which a trigger always supplies).
+func (e *Engine) CheckTriggerWithInputs(ctx context.Context, orgID string, id uuid.UUID, supplied ...string) error {
 	w, err := e.wf.Workflow(ctx, orgID, id, 0)
 	refuse := func(format string, args ...any) error {
 		return &InvalidError{Problems: []Problem{{Path: "workflow_id", Message: fmt.Sprintf(format, args...)}}}
@@ -389,10 +396,27 @@ func (e *Engine) CheckTrigger(ctx context.Context, orgID string, id uuid.UUID) e
 	if err := doc.unsupported(); err != nil {
 		return refuse("workflow %q can't start: %v", workflow, err)
 	}
-	if missing := doc.requires("event"); len(missing) > 0 {
-		return refuse("workflow %q requires %s, and a trigger supplies only event", workflow, strings.Join(missing, ", "))
+	allSupplied := append([]string{"event"}, supplied...)
+	if missing := doc.requires(allSupplied...); len(missing) > 0 {
+		return refuse("workflow %q requires %s", workflow, strings.Join(missing, ", "))
 	}
 	return nil
+}
+
+// WorkflowInputs returns the declared inputs of a published workflow.
+func (e *Engine) WorkflowInputs(ctx context.Context, orgID string, id uuid.UUID) (map[string]InputSpec, error) {
+	w, err := e.wf.Workflow(ctx, orgID, id, 0)
+	if errors.Is(err, store.ErrNoWorkflow) || (err == nil && w.Deleted) {
+		return nil, ErrNoWorkflow
+	}
+	if err != nil {
+		return nil, err
+	}
+	doc, err := ParseDocument(w.Body)
+	if err != nil {
+		return nil, err
+	}
+	return doc.Inputs, nil
 }
 
 // Signal delivers a payload to a run waiting on key, now or later.

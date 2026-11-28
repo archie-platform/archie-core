@@ -8,13 +8,17 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
+	"github.com/archie-platform/archie-core/modules/events/internal/expr"
+	"github.com/archie-platform/archie-core/modules/events/internal/mapping"
 	"github.com/archie-platform/archie-core/modules/events/internal/store"
 	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
+	"github.com/archie-platform/archie-core/modules/runs"
 )
 
 // TriggerBody is the versioned JSON payload stored in proposals.artefact_versions
@@ -23,9 +27,12 @@ type TriggerBody struct {
 	SourceID             *uuid.UUID        `json:"source_id,omitzero"`
 	DeclaredEventType    string            `json:"declared_event_type,omitzero"`
 	Filter               map[string]string `json:"filter,omitzero"`
+	When                 string            `json:"when,omitzero"`
+	Inputs               map[string]string `json:"inputs,omitzero"`
 	WorkflowID           uuid.UUID         `json:"workflow_id"`
 	EventTypeID          *uuid.UUID        `json:"event_type_id,omitzero"`
 	MappingID            *uuid.UUID        `json:"mapping_id,omitzero"`
+	GroupID              *uuid.UUID        `json:"group_id,omitzero"`
 	ScheduleEverySeconds *int64            `json:"schedule_every_seconds,omitzero"`
 }
 
@@ -63,17 +70,28 @@ func (m *Module) requireArtefacts() error {
 }
 
 func encodeTriggerBody(t store.Trigger) (jsontext.Value, error) {
+	return encodeTriggerBodyWithGroup(t, nil)
+}
+
+func encodeTriggerBodyWithGroup(t store.Trigger, groupID *uuid.UUID) (jsontext.Value, error) {
 	b := TriggerBody{
 		DeclaredEventType: t.DeclaredEventType,
+		When:              t.When,
 		WorkflowID:        t.WorkflowID,
+		GroupID:           groupID,
 	}
 	if t.SourceID.Valid {
 		id := t.SourceID.UUID
 		b.SourceID = &id
 	}
-	if len(t.Filter) > 0 {
+	if len(t.Filter) > 0 && string(t.Filter) != "null" {
 		if err := json.Unmarshal(t.Filter, &b.Filter); err != nil {
 			return nil, fmt.Errorf("decode trigger filter: %w", err)
+		}
+	}
+	if len(t.Inputs) > 0 && string(t.Inputs) != "null" {
+		if err := json.Unmarshal(t.Inputs, &b.Inputs); err != nil {
+			return nil, fmt.Errorf("decode trigger inputs: %w", err)
 		}
 	}
 	if t.EventTypeID.Valid {
@@ -107,11 +125,20 @@ func triggerRowFromBody(orgID string, id uuid.UUID, raw jsontext.Value) (store.T
 	if len(filter) == 0 || string(filter) == "null" {
 		filter = jsontext.Value(`{}`)
 	}
+	inputs, err := json.Marshal(b.Inputs)
+	if err != nil {
+		return store.Trigger{}, fmt.Errorf("encode trigger inputs: %w", err)
+	}
+	if len(inputs) == 0 || string(inputs) == "null" {
+		inputs = jsontext.Value(`{}`)
+	}
 	t := store.Trigger{
 		ID:                id,
 		OrgID:             orgID,
 		DeclaredEventType: b.DeclaredEventType,
 		Filter:            filter,
+		When:              b.When,
+		Inputs:            inputs,
 		WorkflowID:        b.WorkflowID,
 	}
 	if b.SourceID != nil && *b.SourceID != uuid.Nil {
@@ -208,16 +235,116 @@ func (m *Module) loadTriggerRecord(ctx context.Context, id uuid.UUID) (triggerRe
 	if a.Kind != artefacts.KindTrigger || a.RetiredAt != nil {
 		return triggerRecord{}, artefacts.ErrNotFound
 	}
-	row, err := m.store.Trigger(ctx, m.orgID, id)
-	if err != nil {
-		return triggerRecord{}, err
-	}
-	_, derr := m.artefacts.Draft(ctx, m.orgID, id)
+	draft, derr := m.artefacts.Draft(ctx, m.orgID, id)
 	hasDraft := derr == nil
 	if derr != nil && !errors.Is(derr, artefacts.ErrNoDraft) {
 		return triggerRecord{}, derr
 	}
+	row, err := m.store.Trigger(ctx, m.orgID, id)
+	if errors.Is(err, store.ErrNotFound) && hasDraft {
+		row, err = triggerRowFromBody(m.orgID, id, draft.Body)
+	}
+	if err != nil {
+		return triggerRecord{}, err
+	}
 	return triggerRecord{artefact: a, row: row, hasDraft: hasDraft}, nil
+}
+
+// mappingFieldsFor reads the declared mapping fields for mappingID, returning
+// nil when no mapping is configured.
+func (m *Module) mappingFieldsFor(ctx context.Context, mappingID uuid.NullUUID) ([]mapping.Field, error) {
+	if !mappingID.Valid || m.mappingStore == nil {
+		return nil, nil
+	}
+	row, err := m.mappingStore.Mapping(ctx, m.orgID, mappingID.UUID)
+	if err != nil {
+		return nil, err
+	}
+	var fields []mapping.Field
+	if len(row.Fields) > 0 {
+		if err := json.Unmarshal(row.Fields, &fields); err != nil {
+			return nil, fmt.Errorf("mapping %q fields: %w", row.Name, err)
+		}
+	}
+	return fields, nil
+}
+
+// validateTriggerExpressions compiles the trigger's CEL `when` condition and
+// `inputs` mappings against mappingFields and the target workflow's declared
+// inputs.
+func validateTriggerExpressions(when string, inputs map[string]string, mappingFields []mapping.Field, specs map[string]runs.InputSpec) ([]*expr.Program, error) {
+	env := expr.NewEnv(mappingFields...)
+	var compiled []*expr.Program
+	if when != "" {
+		prg, err := env.CompileCondition(when)
+		if err != nil {
+			return nil, huma.Error400BadRequest("invalid when expression: "+err.Error(), &huma.ErrorDetail{Location: "body.when", Message: err.Error()})
+		}
+		compiled = append(compiled, prg)
+	}
+	for _, name := range slices.Sorted(maps.Keys(inputs)) {
+		wantType := ""
+		if specs != nil {
+			spec, ok := specs[name]
+			if !ok {
+				msg := fmt.Sprintf("input %q is not declared by the workflow", name)
+				return nil, huma.Error400BadRequest(msg, &huma.ErrorDetail{Location: "body.inputs." + name, Message: msg})
+			}
+			wantType = spec.Type
+		}
+		prg, err := env.CompileInput(inputs[name], wantType)
+		if err != nil {
+			msg := fmt.Sprintf("input %q: %v", name, err)
+			return nil, huma.Error400BadRequest(msg, &huma.ErrorDetail{Location: "body.inputs." + name, Message: err.Error()})
+		}
+		compiled = append(compiled, prg)
+	}
+	return compiled, nil
+}
+
+// triggerDependencies builds the dependency edge list for a trigger artefact:
+// its source, event type, any unmatched group lineage, and every event field
+// read by its CEL expressions.
+func triggerDependencies(t store.Trigger, compiled []*expr.Program, groupID *uuid.UUID) []artefacts.Dependency {
+	var deps []artefacts.Dependency
+	if t.SourceID.Valid {
+		deps = append(deps, artefacts.Dependency{Kind: "source", Ref: t.SourceID.UUID.String()})
+	}
+	if t.DeclaredEventType != "" {
+		deps = append(deps, artefacts.Dependency{Kind: "declared_event_type", Ref: t.DeclaredEventType})
+	}
+	if t.EventTypeID.Valid {
+		deps = append(deps, artefacts.Dependency{Kind: "event_type", Ref: t.EventTypeID.UUID.String()})
+	}
+	if groupID != nil && *groupID != uuid.Nil {
+		deps = append(deps, artefacts.Dependency{Kind: "event_group", Ref: groupID.String()})
+	}
+	for _, field := range expr.CollectFieldReferences(compiled...) {
+		deps = append(deps, artefacts.Dependency{Kind: "event_field", Ref: field})
+	}
+	return deps
+}
+
+func (m *Module) syncTriggerArtefactEdges(ctx context.Context, t store.Trigger, compiled []*expr.Program, groupID *uuid.UUID) error {
+	if err := m.requireArtefacts(); err != nil {
+		return err
+	}
+	if err := m.artefacts.SetDependencies(ctx, m.orgID, t.ID, triggerDependencies(t, compiled, groupID)); err != nil {
+		return err
+	}
+	if m.runs != nil && t.WorkflowID != uuid.Nil {
+		classes, err := m.runs.WorkflowActionClasses(ctx, m.orgID, t.WorkflowID)
+		if err != nil {
+			return err
+		}
+		if err := m.artefacts.SetConsumers(ctx, m.orgID, t.ID, []artefacts.Consumer{{
+			ConsumerID:    t.WorkflowID,
+			ActionClasses: classes,
+		}}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // putDraftOver writes or updates a trigger's draft regardless of whether one
@@ -254,6 +381,18 @@ func (m *Module) RevertTrigger(ctx context.Context, id uuid.UUID, targetVersion 
 	if err != nil {
 		return triggerRecord{}, err
 	}
+	fields, err := m.mappingFieldsFor(ctx, row.MappingID)
+	if err != nil {
+		return triggerRecord{}, err
+	}
+	var inputs map[string]string
+	if len(row.Inputs) > 0 && string(row.Inputs) != "null" {
+		_ = json.Unmarshal(row.Inputs, &inputs)
+	}
+	compiled, _ := validateTriggerExpressions(row.When, inputs, fields, nil)
+	if err := m.syncTriggerArtefactEdges(ctx, row, compiled, nil); err != nil {
+		return triggerRecord{}, err
+	}
 	if m.store != nil {
 		if err := m.store.UpsertTrigger(ctx, row); err != nil {
 			return triggerRecord{}, err
@@ -276,6 +415,10 @@ func triggerArtefactHTTPError(err error, name string) error {
 		return huma.Error409Conflict("the trigger has another version than expected; reload before publishing")
 	case errors.Is(err, artefacts.ErrOwnerRequired), errors.Is(err, artefacts.ErrPurposeRequired):
 		return huma.Error422UnprocessableEntity(err.Error())
+	case errors.Is(err, artefacts.ErrDraftConflict):
+		return huma.Error409Conflict("the trigger draft was changed elsewhere; reload it before saving")
+	case errors.Is(err, artefacts.ErrNoDraft):
+		return huma.Error404NotFound("the trigger has no draft")
 	case errors.Is(err, artefacts.ErrPublishRefused):
 		return huma.Error403Forbidden(err.Error())
 	}

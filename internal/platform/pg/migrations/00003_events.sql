@@ -108,6 +108,8 @@ CREATE TABLE events.triggers (
     source_id           uuid REFERENCES events.sources (id),
     declared_event_type text NOT NULL,
     filter              jsonb NOT NULL DEFAULT '{}',
+    when_expr           text NOT NULL DEFAULT '',
+    inputs              jsonb NOT NULL DEFAULT '{}',
     workflow_id         uuid NOT NULL,
     updated_at          timestamptz NOT NULL DEFAULT now(),
     schedule_every_s    integer CHECK (schedule_every_s >= 60),

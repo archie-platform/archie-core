@@ -4,20 +4,27 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/textproto"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 	"golang.org/x/net/http/httpguts"
 
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/events/internal/expr"
 	"github.com/archie-platform/archie-core/modules/events/internal/store"
 	"github.com/archie-platform/archie-core/modules/governance"
 	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
+	"github.com/archie-platform/archie-core/modules/runs"
 )
 
 // registerSourceSettings adds the operations that change one setting of a
@@ -38,6 +45,13 @@ func (m *Module) registerSourceSettings(api huma.API) {
 	httpapi.Register(api, admin(governance.ActionDelete, governance.KindSource), op("delete-source", http.MethodDelete, "/api/sources/{id}", "Delete a source"), m.deleteSource)
 
 	httpapi.Register(api, admin(governance.ActionApprove, governance.KindTrigger), op("approve-trigger", http.MethodPost, "/api/triggers/{id}/approve", "Arm a trigger that waits for approval"), m.approveTrigger)
+	httpapi.Register(api, admin(governance.ActionRead, governance.KindTrigger), op("get-trigger-draft", http.MethodGet, "/api/triggers/{id}/draft", "Get a trigger's unpublished draft"), m.getTriggerDraft)
+	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), op("put-trigger-draft", http.MethodPut, "/api/triggers/{id}/draft", "Save a trigger's unpublished draft"), m.putTriggerDraft)
+	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), huma.Operation{
+		OperationID: "discard-trigger-draft", Method: http.MethodDelete, Path: "/api/triggers/{id}/draft",
+		Summary: "Discard a trigger's unpublished draft", Tags: tags, DefaultStatus: http.StatusNoContent,
+	}, m.discardTriggerDraft)
+	httpapi.Register(api, admin(governance.ActionRead, governance.KindTrigger), op("dry-run-trigger", http.MethodPost, "/api/triggers/{id}/dry-run", "Dry-run a trigger or its draft against stored events"), m.dryRunTrigger)
 	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), op("pause-trigger", http.MethodPost, "/api/triggers/{id}/pause", "Stop a trigger firing"), m.pauseTrigger)
 	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), op("resume-trigger", http.MethodPost, "/api/triggers/{id}/resume", "Return a paused trigger to waiting for approval"), m.resumeTrigger)
 	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), op("revert-trigger", http.MethodPost, "/api/triggers/{id}/revert", "Publish a new trigger version reverted from an earlier version"), m.revertTrigger)
@@ -316,12 +330,12 @@ func (m *Module) approveTrigger(ctx context.Context, in *triggerInput) (*httpapi
 	if rec.status() != "pending_approval" {
 		return nil, huma.Error409Conflict("the trigger isn't waiting for approval")
 	}
-	body, err := encodeTriggerBody(rec.row)
+	row, body, compiled, groupID, err := m.prepareTriggerApproval(ctx, rec)
 	if err != nil {
-		return nil, huma.Error500InternalServerError("couldn't encode the trigger", err)
+		return nil, err
 	}
-	if d, derr := m.artefacts.Draft(ctx, m.orgID, rec.artefact.ID); derr == nil {
-		body = d.Body
+	if err := m.syncTriggerArtefactEdges(ctx, row, compiled, groupID); err != nil {
+		return nil, huma.Error500InternalServerError("couldn't update trigger dependencies", err)
 	}
 	approvalID := uuid.New()
 	active := true
@@ -331,14 +345,45 @@ func (m *Module) approveTrigger(ctx context.Context, in *triggerInput) (*httpapi
 	}); err != nil {
 		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
 	}
-	row, err := triggerRowFromBody(m.orgID, rec.artefact.ID, body)
-	if err != nil {
-		return nil, huma.Error500InternalServerError("couldn't decode the trigger", err)
-	}
 	if err := m.store.UpsertTrigger(ctx, row); err != nil {
 		return nil, huma.Error500InternalServerError("couldn't save the trigger", err)
 	}
 	return m.triggerReply(ctx, rec.artefact.ID)
+}
+
+func (m *Module) prepareTriggerApproval(ctx context.Context, rec triggerRecord) (row store.Trigger, body jsontext.Value, compiled []*expr.Program, groupID *uuid.UUID, err error) {
+	body, err = encodeTriggerBody(rec.row)
+	if err != nil {
+		return store.Trigger{}, nil, nil, nil, huma.Error500InternalServerError("couldn't encode the trigger", err)
+	}
+	if d, derr := m.artefacts.Draft(ctx, m.orgID, rec.artefact.ID); derr == nil {
+		body = d.Body
+		var tb TriggerBody
+		if json.Unmarshal(body, &tb) == nil {
+			groupID = tb.GroupID
+		}
+	}
+	row, err = triggerRowFromBody(m.orgID, rec.artefact.ID, body)
+	if err != nil {
+		return store.Trigger{}, nil, nil, nil, huma.Error500InternalServerError("couldn't decode the trigger", err)
+	}
+	fields, err := m.mappingFieldsFor(ctx, row.MappingID)
+	if err != nil {
+		return store.Trigger{}, nil, nil, nil, huma.Error500InternalServerError("couldn't read the mapping", err)
+	}
+	var specs map[string]runs.InputSpec
+	if m.runs != nil && row.WorkflowID != uuid.Nil {
+		specs, _ = m.runs.WorkflowInputs(ctx, m.orgID, row.WorkflowID)
+	}
+	var inputMap map[string]string
+	if len(row.Inputs) > 0 && string(row.Inputs) != "null" {
+		_ = json.Unmarshal(row.Inputs, &inputMap)
+	}
+	compiled, err = validateTriggerExpressions(row.When, inputMap, fields, specs)
+	if err != nil {
+		return store.Trigger{}, nil, nil, nil, err
+	}
+	return row, body, compiled, groupID, nil
 }
 
 func (m *Module) pauseTrigger(ctx context.Context, in *triggerInput) (*httpapi.Reply[triggerView], error) {
@@ -423,13 +468,248 @@ func (m *Module) deleteTrigger(ctx context.Context, in *triggerInput) (*struct{}
 		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
 	}
 	err = m.store.ClearTriggerRefs(ctx, m.orgID, rec.artefact.ID)
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-		return nil, huma.Error404NotFound("no such trigger")
-	case err != nil:
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return nil, huma.Error500InternalServerError("couldn't delete the trigger", err)
 	}
 	return nil, nil
+}
+
+type triggerDraftView struct {
+	ArtefactID  uuid.UUID   `json:"artefact_id"`
+	Name        string      `json:"name"`
+	Body        TriggerBody `json:"body"`
+	BaseVersion int         `json:"base_version"`
+	Revision    int         `json:"revision"`
+	UpdatedBy   string      `json:"updated_by"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+}
+
+func (m *Module) getTriggerDraft(ctx context.Context, in *triggerInput) (*httpapi.Reply[triggerDraftView], error) {
+	rec, err := m.visibleTrigger(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	d, err := m.artefacts.Draft(ctx, m.orgID, rec.artefact.ID)
+	if err != nil {
+		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
+	}
+	var tb TriggerBody
+	if err := json.Unmarshal(d.Body, &tb); err != nil {
+		return nil, huma.Error500InternalServerError("couldn't decode the trigger draft", err)
+	}
+	return httpapi.OK(triggerDraftView{
+		ArtefactID: d.ArtefactID, Name: d.Name, Body: tb,
+		BaseVersion: d.BaseVersion, Revision: d.Revision, UpdatedBy: d.UpdatedBy, UpdatedAt: d.UpdatedAt,
+	}), nil
+}
+
+type putTriggerDraftInput struct {
+	ID   string `path:"id" format:"uuid"`
+	Body struct {
+		Revision          int               `json:"revision" minimum:"0" doc:"Latest draft revision seen, 0 when creating a new draft"`
+		Owner             string            `json:"owner,omitzero"`
+		Purpose           string            `json:"purpose,omitzero"`
+		SourceID          string            `json:"source_id,omitzero" format:"uuid"`
+		DeclaredEventType string            `json:"declared_event_type,omitzero"`
+		Filter            map[string]string `json:"filter,omitzero"`
+		When              string            `json:"when,omitzero"`
+		Inputs            map[string]string `json:"inputs,omitzero"`
+		WorkflowID        string            `json:"workflow_id" format:"uuid"`
+		EventTypeID       string            `json:"event_type_id,omitzero" format:"uuid"`
+		MappingID         string            `json:"mapping_id,omitzero" format:"uuid"`
+		EndCondition      jsontext.Value    `json:"end_condition,omitzero"`
+		ReviewAt          *time.Time        `json:"review_at,omitzero"`
+	}
+}
+
+func (m *Module) putTriggerDraft(ctx context.Context, in *putTriggerDraftInput) (*httpapi.Reply[triggerDraftView], error) {
+	rec, err := m.visibleTrigger(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	req := triggerWriteBody{
+		Name: rec.artefact.Name, Owner: in.Body.Owner, Purpose: in.Body.Purpose,
+		SourceID: in.Body.SourceID, DeclaredEventType: in.Body.DeclaredEventType,
+		Filter: in.Body.Filter, When: in.Body.When, Inputs: in.Body.Inputs,
+		WorkflowID: in.Body.WorkflowID, EventTypeID: in.Body.EventTypeID, MappingID: in.Body.MappingID,
+		EndCondition: in.Body.EndCondition, ReviewAt: in.Body.ReviewAt,
+	}
+	t, compiled, err := m.triggerOf(ctx, rec.artefact.ID, req)
+	if err != nil {
+		return nil, err
+	}
+	if err := m.updateTriggerMeta(ctx, rec.artefact, req); err != nil {
+		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
+	}
+	if err := m.syncTriggerArtefactEdges(ctx, t, compiled, nil); err != nil {
+		return nil, huma.Error500InternalServerError("couldn't update trigger dependencies", err)
+	}
+	raw, err := encodeTriggerBody(t)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("couldn't encode the trigger draft", err)
+	}
+	d, err := m.artefacts.PutDraft(ctx, m.orgID, rec.artefact.ID, raw, caller(ctx), in.Body.Revision)
+	if err != nil {
+		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
+	}
+	var tb TriggerBody
+	if err := json.Unmarshal(d.Body, &tb); err != nil {
+		return nil, huma.Error500InternalServerError("couldn't decode the trigger draft", err)
+	}
+	return httpapi.OK(triggerDraftView{
+		ArtefactID: d.ArtefactID, Name: d.Name, Body: tb,
+		BaseVersion: d.BaseVersion, Revision: d.Revision, UpdatedBy: d.UpdatedBy, UpdatedAt: d.UpdatedAt,
+	}), nil
+}
+
+func (m *Module) discardTriggerDraft(ctx context.Context, in *triggerInput) (*struct{}, error) {
+	rec, err := m.visibleTrigger(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	had, err := m.artefacts.DeleteDraft(ctx, m.orgID, rec.artefact.ID)
+	if err != nil {
+		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
+	}
+	if !had {
+		return nil, huma.Error404NotFound("the trigger has no draft")
+	}
+	return &struct{}{}, nil
+}
+
+type dryRunOverrideBody struct {
+	When   *string           `json:"when,omitzero"`
+	Filter map[string]string `json:"filter,omitzero"`
+	Inputs map[string]string `json:"inputs,omitzero"`
+	Limit  int               `query:"-" json:"limit,omitzero" minimum:"1" maximum:"500"`
+}
+
+type dryRunTriggerInput struct {
+	ID   string `path:"id" format:"uuid"`
+	Body *dryRunOverrideBody
+}
+
+type previewTriggerInput struct {
+	Body struct {
+		SourceID          string            `json:"source_id,omitzero" format:"uuid"`
+		DeclaredEventType string            `json:"declared_event_type,omitzero"`
+		EventTypeID       string            `json:"event_type_id,omitzero" format:"uuid"`
+		MappingID         string            `json:"mapping_id,omitzero" format:"uuid"`
+		WorkflowID        string            `json:"workflow_id,omitzero" format:"uuid"`
+		Filter            map[string]string `json:"filter,omitzero"`
+		When              string            `json:"when,omitzero"`
+		Inputs            map[string]string `json:"inputs,omitzero"`
+		Limit             int               `json:"limit,omitzero" minimum:"1" maximum:"500"`
+	}
+}
+
+func (m *Module) dryRunTrigger(ctx context.Context, in *dryRunTriggerInput) (*httpapi.Reply[DryRunPreview], error) {
+	rec, err := m.visibleTrigger(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	row := rec.row
+	if rec.hasDraft {
+		if d, derr := m.artefacts.Draft(ctx, m.orgID, rec.artefact.ID); derr == nil {
+			if draftRow, rerr := triggerRowFromBody(m.orgID, rec.artefact.ID, d.Body); rerr == nil {
+				row = draftRow
+			}
+		}
+	}
+	limit := 50
+	row, limit, err = applyDryRunOverrides(row, in.Body, limit)
+	if err != nil {
+		return nil, err
+	}
+	preview, err := m.dryRunRow(ctx, row, limit)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.OK(preview), nil
+}
+
+func applyDryRunOverrides(row store.Trigger, body *dryRunOverrideBody, defaultLimit int) (store.Trigger, int, error) {
+	if body == nil {
+		return row, defaultLimit, nil
+	}
+	if body.When != nil {
+		row.When = *body.When
+	}
+	if body.Filter != nil {
+		rawFilter, err := json.Marshal(body.Filter)
+		if err != nil {
+			return row, defaultLimit, huma.Error400BadRequest(err.Error())
+		}
+		row.Filter = rawFilter
+	}
+	if body.Inputs != nil {
+		rawInputs, err := json.Marshal(body.Inputs)
+		if err != nil {
+			return row, defaultLimit, huma.Error400BadRequest(err.Error())
+		}
+		row.Inputs = rawInputs
+	}
+	if body.Limit > 0 {
+		defaultLimit = body.Limit
+	}
+	return row, defaultLimit, nil
+}
+
+func (m *Module) previewTrigger(ctx context.Context, in *previewTriggerInput) (*httpapi.Reply[DryRunPreview], error) {
+	b := in.Body
+	sourceID, err := m.previewSource(ctx, b.SourceID)
+	if err != nil {
+		return nil, err
+	}
+	typeID, mappingID, err := m.checkBinding(ctx, sourceID, b.EventTypeID, b.MappingID)
+	if err != nil {
+		return nil, err
+	}
+	workflowID, err := m.previewWorkflow(ctx, b.WorkflowID, b.Inputs)
+	if err != nil {
+		return nil, err
+	}
+	filter, inputs, err := marshalTriggerJSON(b.Filter, b.Inputs)
+	if err != nil {
+		return nil, err
+	}
+	preview, err := m.dryRunRow(ctx, store.Trigger{
+		OrgID: m.orgID, SourceID: sourceID, DeclaredEventType: b.DeclaredEventType,
+		Filter: filter, When: strings.TrimSpace(b.When), Inputs: inputs,
+		WorkflowID: workflowID, EventTypeID: typeID, MappingID: mappingID,
+	}, b.Limit)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.OK(preview), nil
+}
+
+func (m *Module) previewSource(ctx context.Context, raw string) (uuid.NullUUID, error) {
+	if raw == "" {
+		return uuid.NullUUID{}, nil
+	}
+	return m.triggerSource(ctx, raw)
+}
+
+func (m *Module) previewWorkflow(ctx context.Context, raw string, inputs map[string]string) (uuid.UUID, error) {
+	if raw == "" {
+		return uuid.Nil, nil
+	}
+	workflowID, err := uuid.Parse(raw)
+	if err != nil {
+		return uuid.Nil, huma.Error400BadRequest("a workflow id is a UUID")
+	}
+	if m.runs == nil {
+		return workflowID, nil
+	}
+	err = m.runs.CheckTriggerWithInputs(ctx, m.orgID, workflowID, slices.Collect(maps.Keys(inputs))...)
+	if refused, ok := errors.AsType[*runs.InvalidError](err); ok {
+		return uuid.Nil, huma.Error400BadRequest(refused.Problems[0].Message, &huma.ErrorDetail{Location: "body.workflow_id", Message: refused.Problems[0].Message})
+	}
+	if err != nil {
+		return uuid.Nil, huma.Error500InternalServerError("couldn't check the workflow", err)
+	}
+	return workflowID, nil
 }
 
 type triggerDispatchesInput struct {
