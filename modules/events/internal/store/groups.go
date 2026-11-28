@@ -12,16 +12,19 @@ import (
 
 // SetKeyFields replaces the paths a source's events are grouped by.
 func (s *Store) SetKeyFields(ctx context.Context, orgID string, id uuid.UUID, paths jsontext.Value) error {
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE events.sources SET key_fields = $3, updated_at = now() WHERE org_id = $1 AND id = $2`,
-		orgID, id, paths)
-	if err != nil {
-		return fmt.Errorf("save key fields: %w", err)
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	tg := target{orgID: orgID, kind: kindSource, id: id, action: actionUpdate, read: readSource(orgID, id)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE events.sources SET key_fields = $3, updated_at = now() WHERE org_id = $1 AND id = $2`,
+			orgID, id, paths)
+		if err != nil {
+			return fmt.Errorf("save key fields: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // Group is the events no trigger matched that share a key. Its source,

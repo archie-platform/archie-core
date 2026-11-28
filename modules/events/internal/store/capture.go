@@ -119,40 +119,49 @@ func (s *Store) EventType(ctx context.Context, orgID string, id uuid.UUID) (Even
 
 // InsertEventType stores a new event type.
 func (s *Store) InsertEventType(ctx context.Context, t EventType) error {
-	if _, err := s.db.NamedExecContext(ctx, `
-		INSERT INTO events.event_types (id, org_id, source_id, name, rule, schema)
-		VALUES (:id, :org_id, :source_id, :name, :rule, :schema)`, t); err != nil {
-		return fmt.Errorf("save event type: %w", classify(err))
-	}
-	return nil
+	tg := target{orgID: t.OrgID, kind: kindEventType, id: t.ID, action: actionCreate, read: readEventType(t.OrgID, t.ID)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		if _, err := tx.NamedExecContext(ctx, `
+			INSERT INTO events.event_types (id, org_id, source_id, name, rule, schema)
+			VALUES (:id, :org_id, :source_id, :name, :rule, :schema)`, t); err != nil {
+			return fmt.Errorf("save event type: %w", classify(err))
+		}
+		return nil
+	})
 }
 
 // UpdateEventType changes an event type's name and rule. Its source and
 // schema are fixed.
 func (s *Store) UpdateEventType(ctx context.Context, orgID string, id uuid.UUID, name string, rule jsontext.Value) error {
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE events.event_types SET name = $3, rule = $4, updated_at = now()
-		WHERE org_id = $1 AND id = $2`, orgID, id, name, rule)
-	if err != nil {
-		return fmt.Errorf("save event type: %w", classify(err))
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	tg := target{orgID: orgID, kind: kindEventType, id: id, action: actionUpdate, read: readEventType(orgID, id)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE events.event_types SET name = $3, rule = $4, updated_at = now()
+			WHERE org_id = $1 AND id = $2`, orgID, id, name, rule)
+		if err != nil {
+			return fmt.Errorf("save event type: %w", classify(err))
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // DeleteEventType removes an event type. Events identified as it become
 // unidentified; a mapping or trigger that uses it blocks the delete.
 func (s *Store) DeleteEventType(ctx context.Context, orgID string, id uuid.UUID) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM events.event_types WHERE org_id = $1 AND id = $2`, orgID, id)
-	if err != nil {
-		return fmt.Errorf("delete event type: %w", classify(err))
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	tg := target{orgID: orgID, kind: kindEventType, id: id, action: actionDelete, read: readEventType(orgID, id)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, `DELETE FROM events.event_types WHERE org_id = $1 AND id = $2`, orgID, id)
+		if err != nil {
+			return fmt.Errorf("delete event type: %w", classify(err))
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // Mapping names the payload paths a workflow reads from one event type.
@@ -204,40 +213,49 @@ func MappingIn(ctx context.Context, tx *sqlx.Tx, orgID string, id uuid.UUID) (Ma
 
 // InsertMapping stores a new mapping.
 func (s *Store) InsertMapping(ctx context.Context, m Mapping) error {
-	if _, err := s.db.NamedExecContext(ctx, `
-		INSERT INTO events.mappings (id, org_id, name, source_id, event_type_id, fields)
-		VALUES (:id, :org_id, :name, :source_id, :event_type_id, :fields)`, m); err != nil {
-		return fmt.Errorf("save mapping: %w", classify(err))
-	}
-	return nil
+	tg := target{orgID: m.OrgID, kind: kindMapping, id: m.ID, action: actionCreate, read: readMapping(m.OrgID, m.ID)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		if _, err := tx.NamedExecContext(ctx, `
+			INSERT INTO events.mappings (id, org_id, name, source_id, event_type_id, fields)
+			VALUES (:id, :org_id, :name, :source_id, :event_type_id, :fields)`, m); err != nil {
+			return fmt.Errorf("save mapping: %w", classify(err))
+		}
+		return nil
+	})
 }
 
 // UpdateMapping replaces a mapping's name, event type and fields. Its match
 // count is kept.
 func (s *Store) UpdateMapping(ctx context.Context, m Mapping) error {
-	res, err := s.db.NamedExecContext(ctx, `
-		UPDATE events.mappings SET name = :name, source_id = :source_id, event_type_id = :event_type_id,
-		       fields = :fields, updated_at = now()
-		WHERE org_id = :org_id AND id = :id`, m)
-	if err != nil {
-		return fmt.Errorf("save mapping: %w", classify(err))
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	tg := target{orgID: m.OrgID, kind: kindMapping, id: m.ID, action: actionUpdate, read: readMapping(m.OrgID, m.ID)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		res, err := tx.NamedExecContext(ctx, `
+			UPDATE events.mappings SET name = :name, source_id = :source_id, event_type_id = :event_type_id,
+			       fields = :fields, updated_at = now()
+			WHERE org_id = :org_id AND id = :id`, m)
+		if err != nil {
+			return fmt.Errorf("save mapping: %w", classify(err))
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // DeleteMapping removes a mapping that no trigger uses.
 func (s *Store) DeleteMapping(ctx context.Context, orgID string, id uuid.UUID) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM events.mappings WHERE org_id = $1 AND id = $2`, orgID, id)
-	if err != nil {
-		return fmt.Errorf("delete mapping: %w", classify(err))
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	tg := target{orgID: orgID, kind: kindMapping, id: id, action: actionDelete, read: readMapping(orgID, id)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, `DELETE FROM events.mappings WHERE org_id = $1 AND id = $2`, orgID, id)
+		if err != nil {
+			return fmt.Errorf("delete mapping: %w", classify(err))
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // CountMatch notes that a mapping read an event a trigger started a run for.
@@ -260,16 +278,19 @@ func (s *Store) SetEventType(ctx context.Context, id, typeID uuid.UUID) error {
 // SetSourceColumn changes one of a source's single-value settings. column is
 // always a constant of this package.
 func (s *Store) setSource(ctx context.Context, orgID string, id uuid.UUID, column string, value any) error {
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE events.sources SET `+column+` = $3, updated_at = now() WHERE org_id = $1 AND id = $2`,
-		orgID, id, value)
-	if err != nil {
-		return fmt.Errorf("save source: %w", classifySource(err))
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	tg := target{orgID: orgID, kind: kindSource, id: id, action: actionUpdate, read: readSource(orgID, id)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE events.sources SET `+column+` = $3, updated_at = now() WHERE org_id = $1 AND id = $2`,
+			orgID, id, value)
+		if err != nil {
+			return fmt.Errorf("save source: %w", classifySource(err))
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // SetLabel renames a source. The label is unique within the source's scope.
@@ -301,61 +322,71 @@ func (s *Store) SetSigning(ctx context.Context, orgID string, id uuid.UUID, sign
 	if signed {
 		verification = HMAC
 	}
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE events.sources SET verification = $3, unsigned_approved = false, updated_at = now()
-		WHERE org_id = $1 AND id = $2`, orgID, id, verification)
-	if err != nil {
-		return fmt.Errorf("save source: %w", err)
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	tg := target{orgID: orgID, kind: kindSource, id: id, action: actionUpdate, read: readSource(orgID, id)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE events.sources SET verification = $3, unsigned_approved = false, updated_at = now()
+			WHERE org_id = $1 AND id = $2`, orgID, id, verification)
+		if err != nil {
+			return fmt.Errorf("save source: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // ApproveUnsigned accepts that a source with no verification takes
 // deliveries. It reports false when the source isn't waiting for approval.
 func (s *Store) ApproveUnsigned(ctx context.Context, orgID string, id uuid.UUID) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE events.sources SET unsigned_approved = true, updated_at = now()
-		WHERE org_id = $1 AND id = $2 AND verification = 'none' AND NOT unsigned_approved`, orgID, id)
-	if err != nil {
-		return false, fmt.Errorf("approve source: %w", err)
-	}
-	n, err := res.RowsAffected()
-	return n == 1, err
+	approved := false
+	tg := target{orgID: orgID, kind: kindSource, id: id, action: "approve_unsigned", read: readSource(orgID, id)}
+	err := s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE events.sources SET unsigned_approved = true, updated_at = now()
+			WHERE org_id = $1 AND id = $2 AND verification = 'none' AND NOT unsigned_approved`, orgID, id)
+		if err != nil {
+			return fmt.Errorf("approve source: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("approve source: %w", err)
+		}
+		if n != 1 {
+			return errUnchanged
+		}
+		approved = true
+		return nil
+	})
+	return approved, err
 }
 
 // DeleteSource removes a source and its event types. A trigger or a mapping
 // that still uses it blocks the delete; stored events and their dispatch
 // history stay.
 func (s *Store) DeleteSource(ctx context.Context, orgID string, id uuid.UUID) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin delete source: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	var triggers int
-	if err := tx.GetContext(ctx, &triggers, `SELECT count(*) FROM events.triggers WHERE org_id = $1 AND source_id = $2 AND deleted_at IS NULL`, orgID, id); err != nil {
-		return fmt.Errorf("check triggers of source: %w", err)
-	}
-	if triggers > 0 {
-		return fmt.Errorf("%w: %d trigger(s) use it", ErrInUse, triggers)
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM events.event_types WHERE org_id = $1 AND source_id = $2`, orgID, id); err != nil {
-		return fmt.Errorf("delete event types of source: %w", classify(err))
-	}
-	res, err := tx.ExecContext(ctx, `DELETE FROM events.sources WHERE org_id = $1 AND id = $2`, orgID, id)
-	if err != nil {
-		return fmt.Errorf("delete source: %w", err)
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return ErrNotFound
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit delete source: %w", err)
-	}
-	return nil
+	tg := target{orgID: orgID, kind: kindSource, id: id, action: actionDelete, read: readSourceWithTypes(orgID, id)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		var triggers int
+		if err := tx.GetContext(ctx, &triggers, `SELECT count(*) FROM events.triggers WHERE org_id = $1 AND source_id = $2 AND deleted_at IS NULL`, orgID, id); err != nil {
+			return fmt.Errorf("check triggers of source: %w", err)
+		}
+		if triggers > 0 {
+			return fmt.Errorf("%w: %d trigger(s) use it", ErrInUse, triggers)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM events.event_types WHERE org_id = $1 AND source_id = $2`, orgID, id); err != nil {
+			return fmt.Errorf("delete event types of source: %w", classify(err))
+		}
+		res, err := tx.ExecContext(ctx, `DELETE FROM events.sources WHERE org_id = $1 AND id = $2`, orgID, id)
+		if err != nil {
+			return fmt.Errorf("delete source: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // MappedTriggers counts the triggers of a source that read events with a
@@ -373,14 +404,26 @@ func (s *Store) MappedTriggers(ctx context.Context, orgID string, sourceID uuid.
 // SetTriggerState changes whether a live trigger is approved and enabled, and
 // reports whether it exists.
 func (s *Store) SetTriggerState(ctx context.Context, orgID string, id uuid.UUID, approved, enabled bool) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE events.triggers SET approved = $3, enabled = $4, updated_at = now()
-		WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL`, orgID, id, approved, enabled)
-	if err != nil {
-		return false, fmt.Errorf("save trigger: %w", err)
-	}
-	n, err := res.RowsAffected()
-	return n == 1, err
+	found := false
+	tg := target{orgID: orgID, kind: kindTrigger, id: id, action: actionUpdate, read: readTrigger(orgID, id)}
+	err := s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE events.triggers SET approved = $3, enabled = $4, updated_at = now()
+			WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL`, orgID, id, approved, enabled)
+		if err != nil {
+			return fmt.Errorf("save trigger: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("save trigger: %w", err)
+		}
+		if n != 1 {
+			return errUnchanged
+		}
+		found = true
+		return nil
+	})
+	return found, err
 }
 
 // Trigger returns one live trigger.
@@ -415,17 +458,20 @@ func (s *Store) TriggerNamed(ctx context.Context, orgID, name string) (uuid.UUID
 // DeleteTrigger marks a trigger deleted and clears its source, event type and
 // mapping. Runs it already started and their dispatch records stay.
 func (s *Store) DeleteTrigger(ctx context.Context, orgID string, id uuid.UUID) error {
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE events.triggers
-		SET deleted_at = now(), enabled = false, source_id = NULL, event_type_id = NULL, mapping_id = NULL, updated_at = now()
-		WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL`, orgID, id)
-	if err != nil {
-		return fmt.Errorf("delete trigger: %w", err)
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	tg := target{orgID: orgID, kind: kindTrigger, id: id, action: actionDelete, read: readTrigger(orgID, id)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE events.triggers
+			SET deleted_at = now(), enabled = false, source_id = NULL, event_type_id = NULL, mapping_id = NULL, updated_at = now()
+			WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL`, orgID, id)
+		if err != nil {
+			return fmt.Errorf("delete trigger: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // Dispatch is the outcome of a trigger for an event: the run it started, or

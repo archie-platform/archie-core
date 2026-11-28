@@ -26,6 +26,7 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/internal/platform/hub"
+	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/deliveries/internal/store"
 	"github.com/archie-platform/archie-core/modules/governance"
@@ -141,6 +142,16 @@ type outcomes interface {
 	Failed(ctx context.Context, seq int64, attempt int, reason string, took time.Duration) error
 	GaveUp(ctx context.Context, seq int64, attempt int, reason string, took time.Duration) error
 }
+
+// Auditor writes an audit row inside the transaction that makes a change, and
+// returns a function to run after that transaction commits.
+type Auditor interface {
+	RecordTx(ctx context.Context, tx sqlx.ExecerContext, e audit.Event) (func(), error)
+}
+
+// UseAudit sets the auditor that every message change writes through. Until it
+// is set nothing is stored.
+func (m *Module) UseAudit(a Auditor) { m.store.UseAudit(a) }
 
 // UseAccess gives the module the policy chain that decides, each time a
 // worker claims a message, whether it may go out. Until it is set nothing is

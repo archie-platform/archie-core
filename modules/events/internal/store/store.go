@@ -153,7 +153,8 @@ const triggerColumns = `id, org_id, name, source_id, declared_event_type, filter
 
 // Store is the events module's Postgres store.
 type Store struct {
-	db *sqlx.DB
+	db    *sqlx.DB
+	audit Recorder
 }
 
 // New returns a store on db.
@@ -223,35 +224,41 @@ func (s *Store) SetCursor(ctx context.Context, orgID string, id uuid.UUID, curso
 
 // InsertSource stores a new source. It returns ErrLabelTaken when the label is in use.
 func (s *Store) InsertSource(ctx context.Context, src Source) error {
-	if _, err := s.db.NamedExecContext(ctx, `
-		INSERT INTO events.sources (id, scope, org_id, person_id, label, connector, token_sha256,
-		                            verification, hmac_header, hmac_prefix, hmac_secret_sealed)
-		VALUES (:id, :scope, :org_id, :person_id, :label, :connector, :token_sha256,
-		        :verification, :hmac_header, :hmac_prefix, :hmac_secret_sealed)`, src); err != nil {
-		return fmt.Errorf("save source: %w", classifySource(err))
-	}
-	return nil
+	t := target{orgID: src.OrgID, kind: kindSource, id: src.ID, action: actionCreate, read: readSource(src.OrgID, src.ID)}
+	return s.audited(ctx, t, func(tx *sqlx.Tx) error {
+		if _, err := tx.NamedExecContext(ctx, `
+			INSERT INTO events.sources (id, scope, org_id, person_id, label, connector, token_sha256,
+			                            verification, hmac_header, hmac_prefix, hmac_secret_sealed)
+			VALUES (:id, :scope, :org_id, :person_id, :label, :connector, :token_sha256,
+			        :verification, :hmac_header, :hmac_prefix, :hmac_secret_sealed)`, src); err != nil {
+			return fmt.Errorf("save source: %w", classifySource(err))
+		}
+		return nil
+	})
 }
 
 // UpdateSource replaces a source's connector and verification. Verification
 // that is none stays approved only if it already was and was none before, so
 // only ApproveUnsigned approves an unsigned source.
 func (s *Store) UpdateSource(ctx context.Context, src Source) error {
-	res, err := s.db.NamedExecContext(ctx, `
-		UPDATE events.sources
-		SET connector = :connector, token_sha256 = :token_sha256,
-		    verification = :verification, hmac_header = :hmac_header,
-		    hmac_prefix = :hmac_prefix, hmac_secret_sealed = :hmac_secret_sealed,
-		    unsigned_approved = :verification = 'none' AND verification = 'none' AND unsigned_approved,
-		    updated_at = now()
-		WHERE org_id = :org_id AND id = :id`, src)
-	if err != nil {
-		return fmt.Errorf("save source: %w", classifySource(err))
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	t := target{orgID: src.OrgID, kind: kindSource, id: src.ID, action: actionUpdate, read: readSource(src.OrgID, src.ID)}
+	return s.audited(ctx, t, func(tx *sqlx.Tx) error {
+		res, err := tx.NamedExecContext(ctx, `
+			UPDATE events.sources
+			SET connector = :connector, token_sha256 = :token_sha256,
+			    verification = :verification, hmac_header = :hmac_header,
+			    hmac_prefix = :hmac_prefix, hmac_secret_sealed = :hmac_secret_sealed,
+			    unsigned_approved = :verification = 'none' AND verification = 'none' AND unsigned_approved,
+			    updated_at = now()
+			WHERE org_id = :org_id AND id = :id`, src)
+		if err != nil {
+			return fmt.Errorf("save source: %w", classifySource(err))
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // Insert stores an event unless its source already delivered the same source
@@ -403,7 +410,12 @@ func RecordNoRun(ctx context.Context, tx *sqlx.Tx, eventID, triggerID uuid.UUID,
 // ErrExists when a live trigger already has the name, and ErrNotFound when the
 // trigger was deleted.
 func (s *Store) UpsertTrigger(ctx context.Context, t Trigger) error {
-	res, err := s.db.NamedExecContext(ctx, `
+	tg := target{orgID: t.OrgID, kind: kindTrigger, id: t.ID, read: readTrigger(t.OrgID, t.ID)}
+	return s.audited(ctx, tg, func(tx *sqlx.Tx) error { return upsertTrigger(ctx, tx, t) })
+}
+
+func upsertTrigger(ctx context.Context, tx *sqlx.Tx, t Trigger) error {
+	res, err := tx.NamedExecContext(ctx, `
 		INSERT INTO events.triggers (id, org_id, name, source_id, declared_event_type, filter, workflow_id, enabled,
 		                             approved, event_type_id, mapping_id, schedule_every_s, schedule_since)
 		VALUES (:id, :org_id, :name, :source_id, :declared_event_type, :filter, :workflow_id, :enabled,
