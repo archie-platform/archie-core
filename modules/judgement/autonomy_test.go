@@ -1,6 +1,10 @@
 package judgement
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/freeze"
+)
 
 // TestAutonomyIsEarnedSlowlyAndLostAtOnce guards the earned-autonomy seam: a
 // action type earns a proposal to loosen only after N approvals in a row since it was
@@ -115,7 +119,7 @@ func TestAutonomyIsEarnedSlowlyAndLostAtOnce(t *testing.T) {
 			if proposals != tt.wantPropose {
 				t.Fatalf("proposals = %d, want %d", proposals, tt.wantPropose)
 			}
-			if held := lowest(got.level, freezeCeiling(tt.frozen, tt.readOnly)); held != tt.wantHeld {
+			if held := lowest(got.level, freeze.Ceiling(tt.frozen, tt.readOnly)); held != tt.wantHeld {
 				t.Fatalf("held at %s, want %s", held, tt.wantHeld)
 			}
 		})

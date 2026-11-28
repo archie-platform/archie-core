@@ -3466,6 +3466,118 @@ components:
       required:
         - workspaces
       type: object
+    GuardAction:
+      additionalProperties: false
+      properties:
+        connector:
+          type: string
+        digest:
+          type: string
+        effect:
+          $ref: "#/components/schemas/ConnectorsEffect"
+        input: {}
+        installation:
+          $ref: "#/components/schemas/ConnectorsInstallation"
+        name:
+          type: string
+        target:
+          $ref: "#/components/schemas/ConnectorsTarget"
+      required:
+        - connector
+        - installation
+        - name
+        - input
+        - digest
+        - target
+        - effect
+      type: object
+    GuardFinding:
+      additionalProperties: false
+      properties:
+        evidence:
+          type: string
+        strength:
+          type: string
+        text:
+          type: string
+      required:
+        - text
+      type: object
+    GuardJudgeRecord:
+      additionalProperties: false
+      properties:
+        advisory_reason:
+          type: string
+        answer:
+          type: string
+        answers: {}
+        basis:
+          type: string
+        basis_digest:
+          type: string
+        confidence:
+          format: double
+          type: number
+        endpoint_path:
+          type: string
+        eval_date:
+          type: string
+        http_status:
+          format: int64
+          type: integer
+        latency_ms:
+          format: int64
+          type: integer
+        model:
+          type: string
+        reason:
+          type: string
+        request: {}
+        response: {}
+        result_id:
+          type: string
+        trusted:
+          type: boolean
+      type: object
+    GuardVerdict:
+      additionalProperties: false
+      properties:
+        advisory:
+          type: boolean
+        blind_spots:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        ceiling:
+          type: string
+        digest:
+          type: string
+        failed:
+          type: string
+        findings:
+          items:
+            $ref: "#/components/schemas/GuardFinding"
+          type:
+            - array
+            - "null"
+        guard:
+          type: string
+        judges:
+          items:
+            $ref: "#/components/schemas/GuardJudgeRecord"
+          type:
+            - array
+            - "null"
+        owner:
+          type: string
+        version:
+          type: string
+      required:
+        - guard
+        - ceiling
+      type: object
     InstallInputBody:
       additionalProperties: false
       properties:
@@ -3506,31 +3618,6 @@ components:
       required:
         - connector
         - action
-      type: object
-    JudgementAction:
-      additionalProperties: false
-      properties:
-        connector:
-          type: string
-        digest:
-          type: string
-        effect:
-          $ref: "#/components/schemas/ConnectorsEffect"
-        input: {}
-        installation:
-          $ref: "#/components/schemas/ConnectorsInstallation"
-        name:
-          type: string
-        target:
-          $ref: "#/components/schemas/ConnectorsTarget"
-      required:
-        - connector
-        - installation
-        - name
-        - input
-        - digest
-        - target
-        - effect
       type: object
     JudgementActionTypeDetail:
       additionalProperties: false
@@ -3700,7 +3787,7 @@ components:
       additionalProperties: false
       properties:
         action:
-          $ref: "#/components/schemas/JudgementAction"
+          $ref: "#/components/schemas/GuardAction"
         action_type_id:
           type: string
         at:
@@ -3732,7 +3819,7 @@ components:
           type: string
         verdicts:
           items:
-            $ref: "#/components/schemas/JudgementVerdict"
+            $ref: "#/components/schemas/GuardVerdict"
           type:
             - array
             - "null"
@@ -3747,18 +3834,6 @@ components:
         - level
         - verdicts
         - at
-      type: object
-    JudgementFinding:
-      additionalProperties: false
-      properties:
-        evidence:
-          type: string
-        strength:
-          type: string
-        text:
-          type: string
-      required:
-        - text
       type: object
     JudgementGuardControl:
       additionalProperties: false
@@ -3832,42 +3907,6 @@ components:
         - target
         - level
         - at
-      type: object
-    JudgementJudgeRecord:
-      additionalProperties: false
-      properties:
-        advisory_reason:
-          type: string
-        answer:
-          type: string
-        answers: {}
-        basis:
-          type: string
-        basis_digest:
-          type: string
-        confidence:
-          format: double
-          type: number
-        endpoint_path:
-          type: string
-        eval_date:
-          type: string
-        http_status:
-          format: int64
-          type: integer
-        latency_ms:
-          format: int64
-          type: integer
-        model:
-          type: string
-        reason:
-          type: string
-        request: {}
-        response: {}
-        result_id:
-          type: string
-        trusted:
-          type: boolean
       type: object
     JudgementJudgeStanding:
       additionalProperties: false
@@ -3949,45 +3988,6 @@ components:
         - to
         - by
         - at
-      type: object
-    JudgementVerdict:
-      additionalProperties: false
-      properties:
-        advisory:
-          type: boolean
-        blind_spots:
-          items:
-            type: string
-          type:
-            - array
-            - "null"
-        ceiling:
-          type: string
-        digest:
-          type: string
-        failed:
-          type: string
-        findings:
-          items:
-            $ref: "#/components/schemas/JudgementFinding"
-          type:
-            - array
-            - "null"
-        guard:
-          type: string
-        judges:
-          items:
-            $ref: "#/components/schemas/JudgementJudgeRecord"
-          type:
-            - array
-            - "null"
-        owner:
-          type: string
-        version:
-          type: string
-      required:
-        - guard
-        - ceiling
       type: object
     JudgementVersionView:
       additionalProperties: false
@@ -4203,7 +4203,7 @@ components:
           type: string
         verdicts:
           items:
-            $ref: "#/components/schemas/JudgementVerdict"
+            $ref: "#/components/schemas/GuardVerdict"
           type:
             - array
             - "null"

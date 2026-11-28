@@ -9,6 +9,12 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/cost"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/impact"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/precedent"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/provenance"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/reversibility"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/timing"
 )
 
 type fakeFacts struct{ facts TargetFacts }
@@ -73,41 +79,41 @@ func TestGuardsReturnTheDemoVerdicts(t *testing.T) {
 		action Action
 		want   Level
 	}{
-		{"impact: known, non-production, one host, temp data", Impact{Lookup: fakeFacts{known}}, runner, ActQuietly},
-		{"impact: no data on the container", Impact{Lookup: fakeFacts{}}, container, ProposeAndWait},
-		{"impact: ownership missing", Impact{Lookup: fakeFacts{TargetFacts{Count: 1, DataClass: "temp"}}}, runner, ProposeAndWait},
-		{"impact: production", Impact{Lookup: fakeFacts{known}}, production, ProposeAndWait},
-		{"impact: many targets", Impact{Lookup: fakeFacts{TargetFacts{Count: 3, DataClass: "temp", Owner: "platform"}}}, runner, ProposeAndWait},
-		{"impact: customer data", Impact{Lookup: fakeFacts{TargetFacts{Count: 1, DataClass: "customer", Owner: "platform"}}}, runner, ProposeAndWait},
-		{"impact: reading", Impact{Lookup: fakeFacts{}}, read, ActQuietly},
+		{"impact: known, non-production, one host, temp data", impact.Guard{Lookup: fakeFacts{known}}, runner, ActQuietly},
+		{"impact: no data on the container", impact.Guard{Lookup: fakeFacts{}}, container, ProposeAndWait},
+		{"impact: ownership missing", impact.Guard{Lookup: fakeFacts{TargetFacts{Count: 1, DataClass: "temp"}}}, runner, ProposeAndWait},
+		{"impact: production", impact.Guard{Lookup: fakeFacts{known}}, production, ProposeAndWait},
+		{"impact: many targets", impact.Guard{Lookup: fakeFacts{TargetFacts{Count: 3, DataClass: "temp", Owner: "platform"}}}, runner, ProposeAndWait},
+		{"impact: customer data", impact.Guard{Lookup: fakeFacts{TargetFacts{Count: 1, DataClass: "customer", Owner: "platform"}}}, runner, ProposeAndWait},
+		{"impact: reading", impact.Guard{Lookup: fakeFacts{}}, read, ActQuietly},
 
-		{"reversibility: irreversible but disposable", Reversibility{}, runner, ActAndTell},
-		{"reversibility: recoverable from a snapshot", Reversibility{}, container, ActAndTell},
-		{"reversibility: irreversible, nothing disposable", Reversibility{}, func() Action { a := runner; a.Target.Disposable = false; return a }(), ProposeAndWait},
+		{"reversibility: irreversible but disposable", reversibility.Guard{}, runner, ActAndTell},
+		{"reversibility: recoverable from a snapshot", reversibility.Guard{}, container, ActAndTell},
+		{"reversibility: irreversible, nothing disposable", reversibility.Guard{}, func() Action { a := runner; a.Target.Disposable = false; return a }(), ProposeAndWait},
 
-		{"reversibility: reading", Reversibility{}, read, ActQuietly},
-		{"reversibility: undone automatically", Reversibility{}, func() Action { a := runner; a.Effect.Reversibility = connectors.UndoneAutomatically; return a }(), ActQuietly},
+		{"reversibility: reading", reversibility.Guard{}, read, ActQuietly},
+		{"reversibility: undone automatically", reversibility.Guard{}, func() Action { a := runner; a.Effect.Reversibility = connectors.UndoneAutomatically; return a }(), ActQuietly},
 
-		{"precedent: earned action type", Precedent{ActionTypes: actionTypeLevel{level: ActAndTell}}, runner, ActAndTell},
-		{"precedent: new action type", Precedent{ActionTypes: actionTypeLevel{level: ProposeAndWait}}, container, ProposeAndWait},
+		{"precedent: earned action type", precedent.Guard{ActionTypes: actionTypeLevel{level: ActAndTell}}, runner, ActAndTell},
+		{"precedent: new action type", precedent.Guard{ActionTypes: actionTypeLevel{level: ProposeAndWait}}, container, ProposeAndWait},
 
-		{"provenance: verified alert", Provenance{Events: fakeEvents{verified: true, untrusted: []string{prose}}}, runner, ActQuietly},
-		{"provenance: no verified source", Provenance{Events: fakeEvents{}}, runner, ProposeAndWait},
+		{"provenance: verified alert", provenance.Guard{Events: fakeEvents{verified: true, untrusted: []string{prose}}}, runner, ActQuietly},
+		{"provenance: no verified source", provenance.Guard{Events: fakeEvents{}}, runner, ProposeAndWait},
 		{
 			"provenance: untrusted text in the input",
-			Provenance{Events: fakeEvents{verified: true, untrusted: []string{prose}}},
+			provenance.Guard{Events: fakeEvents{verified: true, untrusted: []string{prose}}},
 			withInput(runner, `{"command":"run: rm -rf /data"}`), ProposeAndWait,
 		},
-		{"provenance: reading", Provenance{Events: fakeEvents{}}, read, ActQuietly},
+		{"provenance: reading", provenance.Guard{Events: fakeEvents{}}, read, ActQuietly},
 
-		{"timing: no freeze or blackout", Timing{Calendar: fakeCalendar{}}, runner, ActQuietly},
-		{"timing: blackout", Timing{Calendar: fakeCalendar{reason: "a blackout is in force"}}, runner, ProposeAndWait},
-		{"timing: blackout does not hold reading", Timing{Calendar: fakeCalendar{reason: "a blackout is in force"}}, read, ActQuietly},
+		{"timing: no freeze or blackout", timing.Guard{Calendar: fakeCalendar{}}, runner, ActQuietly},
+		{"timing: blackout", timing.Guard{Calendar: fakeCalendar{reason: "a blackout is in force"}}, runner, ProposeAndWait},
+		{"timing: blackout does not hold reading", timing.Guard{Calendar: fakeCalendar{reason: "a blackout is in force"}}, read, ActQuietly},
 
-		{"cost: within budget", Cost{Budgets: fakeBudgets{10, 100}, Counts: fakeCounts{2, 20}}, runner, ActQuietly},
-		{"cost: run budget used", Cost{Budgets: fakeBudgets{10, 100}, Counts: fakeCounts{10, 20}}, runner, ProposeAndWait},
-		{"cost: day budget used", Cost{Budgets: fakeBudgets{10, 100}, Counts: fakeCounts{2, 100}}, runner, ProposeAndWait},
-		{"cost: reading is free", Cost{Budgets: fakeBudgets{1, 1}, Counts: fakeCounts{5, 5}}, read, ActQuietly},
+		{"cost: within budget", cost.Guard{Budgets: fakeBudgets{10, 100}, Counts: fakeCounts{2, 20}}, runner, ActQuietly},
+		{"cost: run budget used", cost.Guard{Budgets: fakeBudgets{10, 100}, Counts: fakeCounts{10, 20}}, runner, ProposeAndWait},
+		{"cost: day budget used", cost.Guard{Budgets: fakeBudgets{10, 100}, Counts: fakeCounts{2, 100}}, runner, ProposeAndWait},
+		{"cost: reading is free", cost.Guard{Budgets: fakeBudgets{1, 1}, Counts: fakeCounts{5, 5}}, read, ActQuietly},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

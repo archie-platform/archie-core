@@ -19,6 +19,8 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/guard"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/impact"
 	"github.com/archie-platform/archie-core/modules/judgement/internal/store"
 )
 
@@ -40,105 +42,34 @@ var (
 	ErrUnapproved = errors.New("not approved")
 )
 
-// Action is one concrete action: the exact operation on the exact target.
-type Action struct {
-	Connector string `json:"connector"`
-	// Installation is the installation Connector resolved to when the action
-	// was judged. Executing the decision runs there, whatever scope the
-	// approver acts for.
-	Installation connectors.Installation `json:"installation"`
-	Name         string                  `json:"name"`
-	Input        jsontext.Value          `json:"input"`
-	Digest       string                  `json:"digest"`
-	Target       connectors.Target       `json:"target"`
-	Effect       connectors.Effect       `json:"effect"`
-}
+// The guard context's types are judgement's own vocabulary.
+type (
+	// Action is one concrete action: the exact operation on the exact target.
+	Action = guard.Action
+	// ActionType identifies the actions that share an autonomy level.
+	ActionType = guard.ActionType
+	// Finding is one thing a guard noticed, with what it rests on.
+	Finding = guard.Finding
+	// JudgeRecord is what one model judge answered and what it was judged on.
+	JudgeRecord = guard.JudgeRecord
+	// Verdict is one guard's judgement of one action.
+	Verdict = guard.Verdict
+	// Guard judges one concrete action.
+	Guard = guard.Guard
+	// Level is how much autonomy an action runs with.
+	Level = guard.Level
+)
 
-// ActionType identifies the actions that share an autonomy level: one
-// connector's action on one kind of target in one environment.
-type ActionType struct {
-	Connector   string `json:"connector"`
-	Action      string `json:"action"`
-	TargetKind  string `json:"target_kind"`
-	Environment string `json:"environment"`
-}
+// The five levels, in order of decreasing autonomy.
+const (
+	ActQuietly     = guard.ActQuietly
+	ActAndTell     = guard.ActAndTell
+	ProposeAndWait = guard.ProposeAndWait
+	Escalate       = guard.Escalate
+	Never          = guard.Never
+)
 
-// ActionType returns the type of the action.
-func (a Action) ActionType() ActionType {
-	return ActionType{Connector: a.Connector, Action: a.Name, TargetKind: a.Target.Kind, Environment: a.Target.Environment}
-}
-
-// Finding is one thing a guard noticed, with what it rests on.
-type Finding struct {
-	Text     string `json:"text"`
-	Evidence string `json:"evidence,omitzero"`
-	// Strength is how much the evidence supports the finding: weak, moderate
-	// or strong.
-	Strength string `json:"strength,omitzero"`
-}
-
-// JudgeRecord is what one model judge answered and what it was judged on,
-// kept whole so the verdict can be audited without asking the model again.
-type JudgeRecord struct {
-	Model      string  `json:"model,omitzero"`
-	ResultID   string  `json:"result_id,omitzero"`
-	Answer     string  `json:"answer,omitzero"`
-	Confidence float64 `json:"confidence,omitzero"`
-	Reason     string  `json:"reason,omitzero"`
-	// Basis is the text the judge was given beyond the action, and
-	// BasisDigest its SHA-256.
-	Basis       string `json:"basis,omitzero"`
-	BasisDigest string `json:"basis_digest,omitzero"`
-	// Answers is the judge service's answers as it returned them.
-	Answers jsontext.Value `json:"answers,omitzero"`
-	// Trusted says the judge has passed its eval; AdvisoryReason says why
-	// not when it hasn't.
-	Trusted        bool   `json:"trusted,omitzero"`
-	AdvisoryReason string `json:"advisory_reason,omitzero"`
-	EvalDate       string `json:"eval_date,omitzero"`
-	// Request and Response are the exact bodies the judge endpoint was sent
-	// and returned, kept for audit.
-	Request      jsontext.Value `json:"request,omitzero"`
-	Response     jsontext.Value `json:"response,omitzero"`
-	EndpointPath string         `json:"endpoint_path,omitzero"`
-	HTTPStatus   int            `json:"http_status,omitzero"`
-	LatencyMS    int64          `json:"latency_ms,omitzero"`
-}
-
-// Verdict is one guard's judgement of one action.
-type Verdict struct {
-	Guard string `json:"guard"`
-	// Version and Digest say which extension answered: its own release and
-	// the digest of the package that ran. Built-in guards have neither.
-	Version    string    `json:"version,omitzero"`
-	Digest     string    `json:"digest,omitzero"`
-	Ceiling    Level     `json:"ceiling"`
-	Findings   []Finding `json:"findings,omitzero"`
-	BlindSpots []string  `json:"blind_spots,omitzero"`
-	// Judges is every model judgement the verdict rests on.
-	Judges []JudgeRecord `json:"judges,omitzero"`
-	// Advisory verdicts are recorded and set no ceiling.
-	Advisory bool `json:"advisory,omitzero"`
-	// Failed says why the guard couldn't answer; its ceiling is then
-	// propose and wait.
-	Failed string `json:"failed,omitzero"`
-	// Owner is the id of the person the impact guard found answering for the
-	// target, empty when it found none.
-	Owner string `json:"owner,omitzero"`
-	// actionTypeID carries the row id ensured by the precedent guard so record
-	// does not need to ensure the action type a second time.
-	actionTypeID uuid.UUID
-}
-
-// Guard judges one concrete action.
-type Guard interface {
-	Name() string
-	// Advisory guards are recorded but set no ceiling.
-	Advisory() bool
-	// Judge returns the guard's verdict. An error, a timeout or a verdict
-	// with no ceiling holds the action at propose and wait.
-	Judge(ctx context.Context, a Action) (Verdict, error)
-}
+func lowest(levels ...Level) Level { return guard.Lowest(levels...) }
 
 // HardRule refuses actions outright. Hard rules run before any guard.
 type HardRule interface {
@@ -181,7 +112,7 @@ type Decision struct {
 // an extension can't name who is asked.
 func (d Decision) Owner() string {
 	for _, v := range d.Verdicts {
-		if v.Guard == (Impact{}).Name() && v.Owner != "" {
+		if v.Guard == impact.Name && v.Owner != "" {
 			return v.Owner
 		}
 	}
@@ -339,8 +270,8 @@ func (m *Module) decide(ctx context.Context, a Action) Decision {
 	ceilings := []Level{}
 	var actionTypeID uuid.UUID
 	for _, v := range verdicts {
-		if v.actionTypeID != uuid.Nil {
-			actionTypeID = v.actionTypeID
+		if v.ActionTypeID != uuid.Nil {
+			actionTypeID = v.ActionTypeID
 		}
 		if !v.Advisory {
 			ceilings = append(ceilings, v.Ceiling)

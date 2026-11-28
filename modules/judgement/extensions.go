@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/guard"
 )
 
 // GuardExtensions lists the guard extensions running now that the scope ctx
@@ -43,7 +44,7 @@ type Evidence struct {
 type runKey struct{}
 
 func withRun(ctx context.Context, r RunContext) context.Context {
-	return context.WithValue(ctx, runKey{}, r)
+	return guard.WithRun(context.WithValue(ctx, runKey{}, r), guard.Run{RunID: r.RunID, Key: r.Key})
 }
 
 func runFrom(ctx context.Context) RunContext {

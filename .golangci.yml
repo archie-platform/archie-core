@@ -99,6 +99,13 @@ linters:
             - {pkg: "github.com/archie-platform/archie-core/internal/agentexec", desc: "agent execution is the daemon's"}
         # The single binary replaces the services slice by slice. It never
         # imports their packages, so each old path can be deleted outright.
+        compiled-guards:
+          files: ["**/modules/judgement/internal/guards/**", "!**/modules/judgement/internal/guards/guard/**", "!**/*_test.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/archie-platform/archie-core/modules/judgement/internal/guards/guard
+            - github.com/google/uuid
         single-binary:
           files: ["**/cmd/archie/**", "**/internal/app/archie/**", "**/internal/platform/**", "**/modules/**"]
           deny:

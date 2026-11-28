@@ -1,4 +1,4 @@
-package judgement
+package provenance
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/guard"
 )
 
 // Events says where a run came from. The events module implements it, so the
@@ -19,42 +21,44 @@ type Events interface {
 	Provenance(ctx context.Context, runID uuid.UUID) (verified bool, untrusted []string, err error)
 }
 
-// Provenance holds a changing action when nobody verified who asked, or when
+// Name is the guard's name in verdicts.
+const Name = "provenance"
+
+// Guard holds a changing action when nobody verified who asked, or when
 // text a stranger wrote has found its way into the action's input.
-type Provenance struct {
+type Guard struct {
 	Events Events
 }
 
-// Name is the guard's name in verdicts.
-func (Provenance) Name() string { return "provenance" }
+func (Guard) Name() string { return Name }
 
 // Advisory is false.
-func (Provenance) Advisory() bool { return false }
+func (Guard) Advisory() bool { return false }
 
 // minOverlap is the shortest input text worth comparing with untrusted text.
 const minOverlap = 8
 
 // Judge returns the provenance ceiling. Reading changes nothing a stranger
 // could steer, so it passes.
-func (p Provenance) Judge(ctx context.Context, a Action) (Verdict, error) {
+func (p Guard) Judge(ctx context.Context, a guard.Action) (guard.Verdict, error) {
 	if a.Effect.ReadOnly {
-		return Verdict{Ceiling: ActQuietly}, nil
+		return guard.Verdict{Ceiling: guard.ActQuietly}, nil
 	}
-	verified, untrusted, err := p.Events.Provenance(ctx, runFrom(ctx).RunID)
+	verified, untrusted, err := p.Events.Provenance(ctx, guard.RunOf(ctx).RunID)
 	if err != nil {
-		return Verdict{}, fmt.Errorf("read run provenance: %w", err)
+		return guard.Verdict{}, fmt.Errorf("read run provenance: %w", err)
 	}
-	var findings []Finding
+	var findings []guard.Finding
 	if !verified {
-		findings = append(findings, Finding{Text: "no verified source started this run"})
+		findings = append(findings, guard.Finding{Text: "no verified source started this run"})
 	}
 	if text, ok := carriesUntrusted(a.Input, untrusted); ok {
-		findings = append(findings, Finding{Text: "the action's input carries untrusted text from the event", Evidence: text})
+		findings = append(findings, guard.Finding{Text: "the action's input carries untrusted text from the event", Evidence: text})
 	}
 	if len(findings) > 0 {
-		return Verdict{Ceiling: ProposeAndWait, Findings: findings}, nil
+		return guard.Verdict{Ceiling: guard.ProposeAndWait, Findings: findings}, nil
 	}
-	return Verdict{Ceiling: ActQuietly}, nil
+	return guard.Verdict{Ceiling: guard.ActQuietly}, nil
 }
 
 // carriesUntrusted reports whether a phrase in input (text with a space in it,

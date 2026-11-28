@@ -404,15 +404,10 @@ func (a answers) Signal(ctx context.Context, id uuid.UUID, key string, payload j
 // newJudgement returns the judgement module with its hard rules, data guards
 // and change-request rules. A failed action tightens its action type.
 func newJudgement(db *sqlx.DB, log *slog.Logger, conns *connectors.Module, actionTypes *judgement.ActionTypes, policies *judgement.Policies, settings *governance.Module, heard judgement.Events) *judgement.Module {
-	guards := []judgement.Guard{
-		judgement.Impact{Lookup: judgement.RecordedFacts{Source: conns, Accounts: settings}, Defaults: settings},
-		judgement.Reversibility{},
-		judgement.Precedent{ActionTypes: actionTypes},
-		judgement.Provenance{Events: heard},
-		judgement.Timing{Calendar: settings},
-		judgement.Cost{Budgets: settings, Counts: judgement.NewSpend(db, orgID)},
-		judgement.Freeze{Freezes: settings},
-	}
+	guards := judgement.CompiledGuards(judgement.Lookups{
+		Facts: judgement.RecordedFacts{Source: conns, Accounts: settings}, Defaults: settings, ActionTypes: actionTypes,
+		Events: heard, Calendar: settings, Budgets: settings, Counts: judgement.NewSpend(db, orgID), Freezes: settings,
+	})
 	judge := judgement.NewModule(db, log.With("module", "judgement"), orgID, conns, []judgement.HardRule{policies}, guards, actionTypes)
 	judge.UseExtensions(conns)
 	judge.UseChangeRules(policies)

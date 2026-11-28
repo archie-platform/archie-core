@@ -67,16 +67,6 @@ func (s standing) after(e event, need int) (next standing, propose bool) {
 	return next, propose
 }
 
-// freezeCeiling is the ceiling a freeze sets: a frozen organisation holds
-// every action that changes something at propose and wait, and leaves reading
-// alone. The action type levels aren't touched, so lifting the freeze restores them.
-func freezeCeiling(frozen, readOnly bool) Level {
-	if frozen && !readOnly {
-		return ProposeAndWait
-	}
-	return ActQuietly
-}
-
 // AutonomyProposal is Archie's proposal to loosen an action type by one level, with the
 // approvals that earned it.
 type AutonomyProposal struct {

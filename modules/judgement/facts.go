@@ -5,7 +5,11 @@ import (
 	"fmt"
 
 	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/impact"
 )
+
+// TargetFacts is what a lookup knows about an action's target.
+type TargetFacts = impact.TargetFacts
 
 // FactsSource answers what the connectors' systems of record know about a
 // target, at the moment it is asked.

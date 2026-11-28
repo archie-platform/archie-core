@@ -1,11 +1,11 @@
-package judgement
+package impact
 
 import (
 	"context"
 	"fmt"
 	"slices"
 
-	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/guard"
 )
 
 // TargetFacts is what a lookup knows about an action's target. A zero field
@@ -31,7 +31,7 @@ type DefaultOwners interface {
 
 // TargetLookup supplies the facts the target's own declaration lacks.
 type TargetLookup interface {
-	Facts(ctx context.Context, t connectors.Target) (TargetFacts, error)
+	Facts(ctx context.Context, t guard.Target) (TargetFacts, error)
 }
 
 const (
@@ -45,30 +45,32 @@ const (
 // regenerated.
 var lowRiskData = []string{dataTemp, dataCache, dataNone}
 
-// Impact sets a ceiling from what breaks if the action goes wrong: the
+// Name is the guard's name in verdicts.
+const Name = "impact"
+
+// Guard sets a ceiling from what breaks if the action goes wrong: the
 // environment, how many targets it reaches, what data they hold and who owns
 // them. A datum nobody supplied holds the action at propose and wait.
-type Impact struct {
+type Guard struct {
 	Lookup TargetLookup
 	// Defaults, when set, lets an unknown owner's finding say that no default
 	// owner is set to take the request.
 	Defaults DefaultOwners
 }
 
-// Name is the guard's name in verdicts.
-func (Impact) Name() string { return "impact" }
+func (Guard) Name() string { return Name }
 
 // Advisory is false.
-func (Impact) Advisory() bool { return false }
+func (Guard) Advisory() bool { return false }
 
 // Judge returns the impact ceiling. Reading breaks nothing.
-func (i Impact) Judge(ctx context.Context, a Action) (Verdict, error) {
+func (i Guard) Judge(ctx context.Context, a guard.Action) (guard.Verdict, error) {
 	if a.Effect.ReadOnly {
-		return Verdict{Ceiling: ActQuietly}, nil
+		return guard.Verdict{Ceiling: guard.ActQuietly}, nil
 	}
 	facts, err := i.Lookup.Facts(ctx, a.Target)
 	if err != nil {
-		return Verdict{}, fmt.Errorf("look up target facts: %w", err)
+		return guard.Verdict{}, fmt.Errorf("look up target facts: %w", err)
 	}
 	v, err := i.verdict(ctx, a, facts)
 	v.Owner = facts.Owner
@@ -76,36 +78,36 @@ func (i Impact) Judge(ctx context.Context, a Action) (Verdict, error) {
 }
 
 // verdict folds the facts into a ceiling.
-func (i Impact) verdict(ctx context.Context, a Action, facts TargetFacts) (Verdict, error) {
+func (i Guard) verdict(ctx context.Context, a guard.Action, facts TargetFacts) (guard.Verdict, error) {
 	if missing := missingImpactData(a.Target, facts); len(missing) > 0 {
-		v := Verdict{Ceiling: ProposeAndWait, BlindSpots: missing}
+		v := guard.Verdict{Ceiling: guard.ProposeAndWait, BlindSpots: missing}
 		for _, m := range missing {
 			if m == "owner" {
 				text, err := i.unknownOwner(ctx, facts)
 				if err != nil {
-					return Verdict{}, err
+					return guard.Verdict{}, err
 				}
-				v.Findings = append(v.Findings, Finding{Text: text})
+				v.Findings = append(v.Findings, guard.Finding{Text: text})
 				continue
 			}
-			v.Findings = append(v.Findings, Finding{Text: "no " + m + " is known for the target"})
+			v.Findings = append(v.Findings, guard.Finding{Text: "no " + m + " is known for the target"})
 		}
 		return v, nil
 	}
 	switch {
 	case a.Target.Environment == environmentProduction:
-		return Verdict{Ceiling: ProposeAndWait, Findings: []Finding{{Text: "the target is in production"}}}, nil
+		return guard.Verdict{Ceiling: guard.ProposeAndWait, Findings: []guard.Finding{{Text: "the target is in production"}}}, nil
 	case facts.Count > 1:
-		return Verdict{Ceiling: ProposeAndWait, Findings: []Finding{{Text: fmt.Sprintf("the action reaches %d targets", facts.Count)}}}, nil
+		return guard.Verdict{Ceiling: guard.ProposeAndWait, Findings: []guard.Finding{{Text: fmt.Sprintf("the action reaches %d targets", facts.Count)}}}, nil
 	case !slices.Contains(lowRiskData, facts.DataClass):
-		return Verdict{Ceiling: ProposeAndWait, Findings: []Finding{{Text: "the target holds " + facts.DataClass + " data"}}}, nil
+		return guard.Verdict{Ceiling: guard.ProposeAndWait, Findings: []guard.Finding{{Text: "the target holds " + facts.DataClass + " data"}}}, nil
 	}
-	return Verdict{Ceiling: ActQuietly}, nil
+	return guard.Verdict{Ceiling: guard.ActQuietly}, nil
 }
 
 // unknownOwner words the finding for a target nobody is known to own, and says
 // where the request goes instead.
-func (i Impact) unknownOwner(ctx context.Context, f TargetFacts) (string, error) {
+func (i Guard) unknownOwner(ctx context.Context, f TargetFacts) (string, error) {
 	text := "unknown owner: no owner is recorded for the target"
 	if f.OwnerIdentity != "" {
 		text = fmt.Sprintf("unknown owner: %s isn't a person Archie knows", f.OwnerIdentity)
@@ -123,7 +125,7 @@ func (i Impact) unknownOwner(ctx context.Context, f TargetFacts) (string, error)
 }
 
 // missingImpactData names what Impact needs and doesn't have.
-func missingImpactData(t connectors.Target, f TargetFacts) []string {
+func missingImpactData(t guard.Target, f TargetFacts) []string {
 	var missing []string
 	if t.Environment == "" {
 		missing = append(missing, "environment")

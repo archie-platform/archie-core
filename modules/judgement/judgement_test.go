@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/precedent"
 )
 
 type fixedGuard struct {
@@ -311,15 +312,15 @@ func TestPrecedentCeilingIsTheClassLevel(t *testing.T) {
 	wantID := uuid.New()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			v, err := Precedent{ActionTypes: actionTypeLevel{tt.level, wantID}}.Judge(t.Context(), Action{Effect: connectors.Effect{ReadOnly: tt.read}})
+			v, err := precedent.Guard{ActionTypes: actionTypeLevel{tt.level, wantID}}.Judge(t.Context(), Action{Effect: connectors.Effect{ReadOnly: tt.read}})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if v.Ceiling != tt.level {
 				t.Fatalf("ceiling = %s, want the action type level %s", v.Ceiling, tt.level)
 			}
-			if v.actionTypeID != wantID {
-				t.Fatalf("actionTypeID = %s, want %s", v.actionTypeID, wantID)
+			if v.ActionTypeID != wantID {
+				t.Fatalf("actionTypeID = %s, want %s", v.ActionTypeID, wantID)
 			}
 		})
 	}
