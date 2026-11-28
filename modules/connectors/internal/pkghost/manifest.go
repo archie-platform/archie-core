@@ -93,7 +93,9 @@ type Setting struct {
 
 // Grants is everything a package may reach. An empty grant allows nothing.
 type Grants struct {
-	// Hosts are the hosts fetch may reach, by name or "*.domain".
+	// Hosts are the hosts fetch may reach, by name or "*.domain". "*" says
+	// the hosts are the operator's to accept for each installation, such as
+	// the address of the Prometheus server it runs.
 	Hosts []string `json:"hosts,omitzero"`
 	// Dial lists the targets dial may open a connection to.
 	Dial []DialTarget `json:"dial,omitzero"`
@@ -101,11 +103,20 @@ type Grants struct {
 	Secrets []string `json:"secrets,omitzero"`
 }
 
-// DialTarget is one host and port dial may reach.
+// DialTarget is one host and port dial may reach. Protocol is empty for a raw
+// connection, or "ssh", which core runs: the script never holds the key or
+// the handshake. In a manifest an ssh target's Host may be "*", meaning any
+// host the operator accepts for the installation; the accepted target carries
+// the pinned HostKey, an OpenSSH public key line or its SHA256 fingerprint.
 type DialTarget struct {
-	Host string `json:"host"`
-	Port int    `json:"port"`
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	Protocol string `json:"protocol,omitzero"`
+	HostKey  string `json:"host_key,omitzero"`
 }
+
+// ProtocolSSH is the dial protocol core runs for the package.
+const ProtocolSSH = "ssh"
 
 // EventType is one event the package may emit and the schema of its fields.
 type EventType struct {
@@ -215,16 +226,13 @@ func (m *Manifest) checkSettings() error {
 
 func (m *Manifest) checkGrants() error {
 	for _, h := range m.Grants.Hosts {
-		if !hostRE.MatchString(h) {
+		if h != "*" && !hostRE.MatchString(h) {
 			return fmt.Errorf("grant host %q must be a host name or *.domain, without scheme or port", h)
 		}
 	}
 	for _, d := range m.Grants.Dial {
-		if !hostRE.MatchString(d.Host) || strings.HasPrefix(d.Host, "*") {
-			return fmt.Errorf("grant dial host %q must be a host name", d.Host)
-		}
-		if d.Port < 1 || d.Port > 65535 {
-			return fmt.Errorf("grant dial %s has port %d outside 1 to 65535", d.Host, d.Port)
+		if err := d.validate(false); err != nil {
+			return err
 		}
 	}
 	for _, s := range m.Grants.Secrets {
@@ -335,6 +343,31 @@ func (m *Manifest) checkLinkURL() error {
 	u, err := url.Parse(strings.Replace(m.LinkURL, "{code}", "code", 1))
 	if err != nil || u.Scheme != "https" || u.Host == "" {
 		return errors.New("link_url is an https URL")
+	}
+	return nil
+}
+
+// validate checks a dial target. A manifest may name host "*" for an ssh
+// target; a target the operator accepted names a host and pins its key.
+func (d DialTarget) validate(accepted bool) error {
+	if d.Protocol != "" && d.Protocol != ProtocolSSH {
+		return fmt.Errorf("grant dial protocol %q is ssh or empty", d.Protocol)
+	}
+	if d.Host == "*" {
+		if accepted || d.Protocol != ProtocolSSH {
+			return errors.New(`grant dial host "*" is for an ssh target in a manifest`)
+		}
+	} else if !hostRE.MatchString(d.Host) || strings.HasPrefix(d.Host, "*") {
+		return fmt.Errorf("grant dial host %q must be a host name", d.Host)
+	}
+	if d.Port < 1 || d.Port > 65535 {
+		return fmt.Errorf("grant dial %s has port %d outside 1 to 65535", d.Host, d.Port)
+	}
+	if d.Protocol == ProtocolSSH && accepted && d.HostKey == "" {
+		return fmt.Errorf("ssh target %s:%d must pin its host key", d.Host, d.Port)
+	}
+	if d.Protocol != ProtocolSSH && d.HostKey != "" {
+		return fmt.Errorf("grant dial %s:%d pins a host key but isn't ssh", d.Host, d.Port)
 	}
 	return nil
 }

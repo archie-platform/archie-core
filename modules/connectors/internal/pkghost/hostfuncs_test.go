@@ -22,8 +22,8 @@ import (
 
 const hostManifest = `{
   "name": "hostdemo", "version": "1.0.0",
-  "grants": {"hosts": ["api.example.com", "*.cdn.example.com"], "dial": [{"host": "relay.example.com", "port": 587}],
-             "secrets": ["token", "mac_key", "sign_key", "age_key"]},
+  "grants": {"hosts": ["api.example.com", "*.cdn.example.com"], "dial": [{"host": "relay.example.com", "port": 587}, {"host": "*", "port": 22, "protocol": "ssh"}],
+             "secrets": ["token", "mac_key", "sign_key", "age_key", "ssh_key"]},
   "events": [{"name": "alert.opened", "schema": {"type": "object"}}],
   "capabilities": {"tick": true}
 }`
@@ -34,6 +34,7 @@ function t(c) {
     switch (c.fn) {
       case "fetch": return {v: fetch(c.arg)};
       case "dial": return {v: dial(c.arg[0], c.arg[1], c.arg[2])};
+      case "conn.exec": return {v: conn.exec(c.arg[0], c.arg[1])};
       case "conn.write": return {v: conn.write(c.arg[0], c.arg[1])};
       case "secret": return {v: secret(c.arg)};
       case "state.put": return {v: state.put(c.arg[0], c.arg[1])};
@@ -60,6 +61,11 @@ type fakes struct {
 	emitted []pkghost.Event
 	fetched []pkghost.FetchRequest
 	respLen int
+	// sshHostKey is the host key core pinned for the last ssh dial.
+	sshHostKey string
+	commands   []string
+	sshOut     string
+	respBody   string
 }
 
 func (f *fakes) Record(_ context.Context, r pkghost.Record) {
@@ -76,6 +82,9 @@ func (f *fakes) last() pkghost.Record {
 
 func (f *fakes) Do(_ context.Context, r pkghost.FetchRequest) (pkghost.FetchResponse, error) {
 	f.fetched = append(f.fetched, r)
+	if f.respBody != "" {
+		return pkghost.FetchResponse{Status: 200, Body: []byte(f.respBody)}, nil
+	}
 	return pkghost.FetchResponse{Status: 200, Body: bytes.Repeat([]byte("x"), f.respLen)}, nil
 }
 
@@ -83,6 +92,23 @@ func (f *fakes) Dial(context.Context, string, int, bool) (io.ReadWriteCloser, er
 	a, b := net.Pipe()
 	go func() { _, _ = io.Copy(io.Discard, b) }()
 	return a, nil
+}
+
+type fakeSession struct{ f *fakes }
+
+func (s fakeSession) Exec(_ context.Context, cmd string, _ int) (pkghost.SSHResult, error) {
+	s.f.commands = append(s.f.commands, cmd)
+	if s.f.sshOut != "" {
+		return pkghost.SSHResult{Stdout: s.f.sshOut}, nil
+	}
+	return pkghost.SSHResult{Stdout: "ran " + cmd + " with " + s.f.secrets["ssh_key"], Exit: 0}, nil
+}
+
+func (fakeSession) Close() error { return nil }
+
+func (f *fakes) DialSSH(_ context.Context, host string, port int, user, hostKey string, key []byte) (pkghost.SSHSession, error) {
+	f.sshHostKey = hostKey
+	return fakeSession{f}, nil
 }
 
 func (f *fakes) Secret(_ context.Context, ref string) ([]byte, error) {
@@ -127,7 +153,7 @@ func TestHostFunctionsAreCheckedAndRecorded(t *testing.T) {
 
 	f := &fakes{state: map[string][]byte{}, respLen: 4, secrets: map[string]string{
 		"token": tokenValue, "mac_key": "hmac-key", "age_key": identity.String(),
-		"sign_key": base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32)),
+		"ssh_key": "PRIVATE-KEY-MATERIAL", "sign_key": base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32)),
 	}}
 	m, err := pkghost.ParseManifest([]byte(hostManifest))
 	if err != nil {
@@ -135,13 +161,16 @@ func TestHostFunctionsAreCheckedAndRecorded(t *testing.T) {
 	}
 	limits := pkghost.DefaultHostLimits
 	limits.FetchRequest, limits.FetchResponse, limits.StateValue, limits.EmitPayload = 64, 64, 32, 64
-	limits.ModelRequest, limits.Asset, limits.MaxConns = 64, 8, 1
+	limits.ModelRequest, limits.Asset, limits.MaxConns = 64, 8, 2
 	hf := pkghost.NewHostFunctions(m, pkghost.Backends{
-		Fetch: f, Dial: f, Secrets: f, State: f, Schedule: f, Emit: f, Model: f, Record: f,
+		Fetch: f, Dial: f, SSH: f, Secrets: f, State: f, Schedule: f, Emit: f, Model: f, Record: f,
 		Assets: fstest.MapFS{"small.txt": {Data: []byte("tiny")}, "big.txt": {Data: []byte("0123456789abcdef")}},
 	}, limits)
 	rt, err := script.New(script.DefaultLimits).Load(context.Background(), "hostdemo", hostScript)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hf.Accept([]pkghost.DialTarget{{Host: "web-1.example.com", Port: 22, Protocol: pkghost.ProtocolSSH, HostKey: "SHA256:pinned"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := hf.Bind(rt); err != nil {
@@ -168,6 +197,10 @@ func TestHostFunctionsAreCheckedAndRecorded(t *testing.T) {
 		{"fetch the wildcard's apex", "fetch", map[string]any{"url": "https://cdn.example.com/"}, pkghost.OutcomeRefused, true},
 		{"fetch request over cap", "fetch", map[string]any{"url": "https://api.example.com/", "method": "POST", "body": big}, pkghost.OutcomeOverCap, false},
 		{"dial granted target", "dial", []any{"relay.example.com", 587, map[string]any{"tls": true}}, pkghost.OutcomeOK, false},
+		{"dial ssh to an accepted host", "dial", []any{"web-1.example.com", 22, map[string]any{"protocol": "ssh", "user": "ops", "auth": "ssh_key"}}, pkghost.OutcomeOK, false},
+		{"run a command over ssh", "conn.exec", []any{2, "df -h"}, pkghost.OutcomeOK, false},
+		{"exec on a raw socket", "conn.exec", []any{1, "id"}, pkghost.OutcomeError, false},
+		{"dial ssh to a host nobody accepted", "dial", []any{"db-1.example.com", 22, map[string]any{"protocol": "ssh", "user": "ops", "auth": "ssh_key"}}, pkghost.OutcomeRefused, true},
 		{"dial over the connection cap", "dial", []any{"relay.example.com", 587}, pkghost.OutcomeOverCap, false},
 		{"dial ungranted port", "dial", []any{"relay.example.com", 22}, pkghost.OutcomeRefused, true},
 		{"write to an open connection", "conn.write", []any{1, base64.StdEncoding.EncodeToString([]byte("EHLO"))}, pkghost.OutcomeOK, false},
@@ -217,12 +250,15 @@ func TestHostFunctionsAreCheckedAndRecorded(t *testing.T) {
 	if auth := f.fetched[0].Header["Authorization"]; auth != "Bearer other" {
 		t.Fatalf("the fetcher got Authorization %q, want the package's own value", auth)
 	}
+	if f.sshHostKey != "SHA256:pinned" {
+		t.Fatalf("core pinned host key %q for ssh, want the accepted one", f.sshHostKey)
+	}
 	for _, r := range f.records {
 		if strings.Contains(string(r.Request), "Bearer other") {
 			t.Fatalf("an Authorization header reached the %s record", r.Function)
 		}
 		all := string(r.Request) + string(r.Response) + r.Error
-		if strings.Contains(all, tokenValue) || strings.Contains(all, "decrypted text") {
+		if strings.Contains(all, tokenValue) || strings.Contains(all, "PRIVATE-KEY-MATERIAL") || strings.Contains(all, "decrypted text") {
 			t.Fatalf("a secret reached the %s record: %s", r.Function, all)
 		}
 	}

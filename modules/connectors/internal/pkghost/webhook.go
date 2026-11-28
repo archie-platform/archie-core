@@ -15,10 +15,20 @@ import (
 // ErrWebhookRejected means a payload didn't verify, so intake never saw it.
 var ErrWebhookRejected = errors.New("webhook payload did not verify")
 
-// Webhook is how core verifies a payload before the package parses it: an
-// HMAC-SHA256 of the raw body, carried in a header.
+// Webhook schemes.
+const (
+	// SchemeHMAC is an HMAC-SHA256 of the raw body, carried in a header.
+	SchemeHMAC = "hmac-sha256"
+	// SchemeBearer is a shared token the sender puts in a header, as
+	// Alertmanager's webhook does.
+	SchemeBearer = "bearer"
+)
+
+// Webhook is how core verifies a payload before the package parses it.
 type Webhook struct {
-	// Header holds the signature.
+	// Scheme is SchemeHMAC, the default, or SchemeBearer.
+	Scheme string `json:"scheme,omitzero"`
+	// Header holds the signature or the token.
 	Header string `json:"header"`
 	// Prefix is what precedes the signature in the header, such as "sha256=".
 	Prefix string `json:"prefix,omitzero"`
@@ -30,8 +40,12 @@ type Webhook struct {
 
 func (w *Webhook) validate(_ []Setting, secrets []string) error {
 	switch {
+	case !slices.Contains([]string{"", SchemeHMAC, SchemeBearer}, w.Scheme):
+		return fmt.Errorf("scheme %q is %s or %s", w.Scheme, SchemeHMAC, SchemeBearer)
 	case w.Header == "":
 		return errors.New("header is required")
+	case w.Scheme == SchemeBearer && (w.Encoding != "" || w.Prefix == ""):
+		return errors.New("a bearer webhook has a prefix such as \"Bearer \" and no encoding")
 	case !slices.Contains([]string{"", "hex", "base64"}, w.Encoding):
 		return fmt.Errorf("encoding %q is hex or base64", w.Encoding)
 	case !slices.Contains(secrets, w.Secret):
@@ -40,7 +54,7 @@ func (w *Webhook) validate(_ []Setting, secrets []string) error {
 	return nil
 }
 
-// Verify checks body against the signature in headers, using key. Header
+// Verify checks body against the signature or token in headers, using key. Header
 // names match without regard to case. The comparison takes the same time
 // whatever the signature, so a failure leaks nothing about the key.
 func (w *Webhook) Verify(body []byte, headers map[string]string, key []byte) error {
@@ -54,6 +68,12 @@ func (w *Webhook) Verify(body []byte, headers map[string]string, key []byte) err
 	got, ok := strings.CutPrefix(got, w.Prefix)
 	if !ok || got == "" || len(key) == 0 {
 		return ErrWebhookRejected
+	}
+	if w.Scheme == SchemeBearer {
+		if subtle.ConstantTimeCompare([]byte(got), key) != 1 {
+			return ErrWebhookRejected
+		}
+		return nil
 	}
 	mac := hmac.New(sha256.New, key)
 	mac.Write(body)

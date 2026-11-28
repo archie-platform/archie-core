@@ -117,6 +117,26 @@ type Dialer interface {
 	Dial(ctx context.Context, host string, port int, useTLS bool) (io.ReadWriteCloser, error)
 }
 
+// SSHResult is what one command printed and how it ended.
+type SSHResult struct {
+	Stdout, Stderr string
+	Exit           int
+}
+
+// SSHSession is a core-run SSH connection. It runs one command at a time, with
+// no shell, no port forwarding and no file transfer.
+type SSHSession interface {
+	Exec(ctx context.Context, command string, maxOutput int) (SSHResult, error)
+	Close() error
+}
+
+// SSHDialer connects over SSH for a package. It checks the server's host key
+// against hostKey and authenticates with privateKey, so neither is the
+// script's to hold.
+type SSHDialer interface {
+	DialSSH(ctx context.Context, host string, port int, user, hostKey string, privateKey []byte) (SSHSession, error)
+}
+
 // SecretReader resolves a granted secret reference to its value.
 type SecretReader interface {
 	Secret(ctx context.Context, ref string) ([]byte, error)
@@ -149,6 +169,7 @@ type Modeler interface {
 type Backends struct {
 	Fetch    Fetcher
 	Dial     Dialer
+	SSH      SSHDialer
 	Secrets  SecretReader
 	State    StateStore
 	Schedule Scheduler
@@ -176,8 +197,81 @@ type HostFunctions struct {
 
 	mu      sync.Mutex
 	secrets [][]byte
-	conns   map[int]io.ReadWriteCloser
+	conns   map[int]handle
 	nextID  int
+	// accepted are the ssh targets the operator accepted for this
+	// installation, each with its pinned host key.
+	accepted []DialTarget
+	// hosts are the fetch hosts the operator accepted, used when the manifest
+	// grants "*".
+	hosts []string
+	// settings are the installation's non-secret setting values.
+	settings map[string]string
+}
+
+// AcceptHosts sets the fetch hosts the operator accepted. The manifest must
+// grant "*" or cover each one.
+func (h *HostFunctions) AcceptHosts(hosts []string) error {
+	for _, host := range hosts {
+		host = strings.ToLower(host)
+		if !hostRE.MatchString(host) || strings.HasPrefix(host, "*") {
+			return fmt.Errorf("accepted host %q must be a host name", host)
+		}
+		if !h.manifestCovers(host) {
+			return fmt.Errorf("accepted host %q is outside the manifest's host grants: %w", host, ErrNotGranted)
+		}
+	}
+	h.mu.Lock()
+	h.hosts = slices.Clone(hosts)
+	h.mu.Unlock()
+	return nil
+}
+
+// UseSettings gives the script the installation's setting values: only keys the
+// manifest declares, and never a secret one, which the script reads with
+// secret().
+func (h *HostFunctions) UseSettings(values map[string]string) {
+	out := map[string]string{}
+	for _, s := range h.m.Settings {
+		if v, ok := values[s.Key]; ok && !s.Secret {
+			out[s.Key] = v
+		}
+	}
+	h.mu.Lock()
+	h.settings = out
+	h.mu.Unlock()
+}
+
+// handle is one open connection: a raw socket or an ssh session.
+type handle struct {
+	raw io.ReadWriteCloser
+	ssh SSHSession
+}
+
+func (h handle) close() error {
+	if h.ssh != nil {
+		return h.ssh.Close()
+	}
+	return h.raw.Close()
+}
+
+// Accept sets the ssh targets the operator accepted. Each pins its host key
+// and must fall within what the manifest declared.
+func (h *HostFunctions) Accept(targets []DialTarget) error {
+	for _, t := range targets {
+		if err := t.validate(true); err != nil {
+			return err
+		}
+		if t.Protocol != ProtocolSSH || !slices.ContainsFunc(h.m.Grants.Dial, func(d DialTarget) bool {
+			return d.Protocol == ProtocolSSH && d.Port == t.Port && (d.Host == "*" || d.Host == t.Host)
+		}) {
+			return fmt.Errorf("accepted target %s:%d is outside the manifest's dial grants: %w", t.Host, t.Port, ErrNotGranted)
+		}
+	}
+	h.mu.Lock()
+	h.accepted = slices.Clone(targets)
+	h.mu.Unlock()
+	return nil
 }
 
 // NewHostFunctions returns the host functions of a package.
@@ -185,7 +279,7 @@ func NewHostFunctions(m *Manifest, b Backends, l HostLimits) *HostFunctions {
 	if b.Now == nil {
 		b.Now = time.Now
 	}
-	return &HostFunctions{m: m, b: b, limits: l, conns: map[int]io.ReadWriteCloser{}}
+	return &HostFunctions{m: m, b: b, limits: l, conns: map[int]handle{}}
 }
 
 // result is what one host function produced: the value the script gets and
@@ -201,11 +295,11 @@ type hostFunc func(ctx context.Context, args []any) (result, error)
 // Bind places every host function in rt.
 func (h *HostFunctions) Bind(rt Binder) error {
 	funcs := map[string]hostFunc{
-		"fetch": h.fetch, "dial": h.dial, "conn.read": h.connRead, "conn.write": h.connWrite, "conn.close": h.connClose,
+		"fetch": h.fetch, "dial": h.dial, "conn.read": h.connRead, "conn.exec": h.connExec, "conn.write": h.connWrite, "conn.close": h.connClose,
 		"secret": h.secret, "state.get": h.stateGet, "state.put": h.statePut,
 		"schedule": h.schedule, "emit": h.emit, "model": h.model, "asset": h.asset,
 		"crypto.hmac": h.hmac, "crypto.sign": h.sign, "crypto.decrypt": h.decrypt,
-		"log": h.log, "now": h.now,
+		"log": h.log, "now": h.now, "setting": h.setting,
 	}
 	for name, fn := range funcs {
 		if err := rt.Bind(name, h.wrap(name, fn)); err != nil {
@@ -220,10 +314,10 @@ func (h *HostFunctions) Bind(rt Binder) error {
 func (h *HostFunctions) CloseConns() {
 	h.mu.Lock()
 	conns := h.conns
-	h.conns = map[int]io.ReadWriteCloser{}
+	h.conns = map[int]handle{}
 	h.mu.Unlock()
 	for _, c := range conns {
-		_ = c.Close()
+		_ = c.close()
 	}
 }
 
@@ -295,6 +389,20 @@ func jsonEscaped(v []byte) string {
 // or a subdomain of a "*.domain" grant.
 func (h *HostFunctions) granted(host string) bool {
 	host = strings.ToLower(host)
+	h.mu.Lock()
+	accepted := h.hosts
+	h.mu.Unlock()
+	if slices.Contains(h.m.Grants.Hosts, "*") {
+		return slices.Contains(accepted, host)
+	}
+	return h.manifestCovers(host)
+}
+
+// manifestCovers reports whether the manifest's own host grants include host.
+func (h *HostFunctions) manifestCovers(host string) bool {
+	if slices.Contains(h.m.Grants.Hosts, "*") {
+		return true
+	}
 	for _, g := range h.m.Grants.Hosts {
 		if g == host {
 			return true
@@ -355,52 +463,99 @@ func (h *HostFunctions) fetch(ctx context.Context, args []any) (result, error) {
 }
 
 func (h *HostFunctions) dial(ctx context.Context, args []any) (result, error) {
-	if h.b.Dial == nil {
-		return result{}, fmt.Errorf("dial: %w", ErrUnavailable)
-	}
 	if len(args) < 2 {
 		return result{}, errors.New("dial: host and port are required")
 	}
 	host, _ := args[0].(string)
+	host = strings.ToLower(host)
 	port, _ := toInt(args[1])
-	useTLS := false
+	var opts map[string]any
 	if len(args) > 2 {
-		if o, ok := args[2].(map[string]any); ok {
-			useTLS, _ = o["tls"].(bool)
-		}
+		opts, _ = args[2].(map[string]any)
 	}
-	rec := map[string]any{"host": host, "port": port, "tls": useTLS}
-	if !slices.Contains(h.m.Grants.Dial, DialTarget{Host: strings.ToLower(host), Port: port}) {
-		return result{req: rec}, fmt.Errorf("dial %s:%d: %w", host, port, ErrNotGranted)
-	}
+	useTLS, _ := opts["tls"].(bool)
+	protocol, _ := opts["protocol"].(string)
+	user, _ := opts["user"].(string)
+	auth, _ := opts["auth"].(string)
+	rec := map[string]any{"host": host, "port": port, "tls": useTLS, "protocol": protocol, "user": user, "auth": auth}
 	h.mu.Lock()
 	open := len(h.conns)
+	accepted := slices.Clone(h.accepted)
 	h.mu.Unlock()
-	if open >= h.limits.MaxConns {
-		return result{req: rec}, fmt.Errorf("dial: %d connections are open, the cap is %d: %w", open, h.limits.MaxConns, ErrOverCap)
+	var opened handle
+	var err error
+	switch protocol {
+	case "":
+		opened, err = h.dialRaw(ctx, host, port, useTLS)
+	case ProtocolSSH:
+		opened, err = h.dialSSH(ctx, accepted, host, port, user, auth)
+	default:
+		err = fmt.Errorf("dial: protocol %q is ssh or empty", protocol)
 	}
-	c, err := h.b.Dial.Dial(ctx, strings.ToLower(host), port, useTLS)
 	if err != nil {
-		return result{req: rec}, fmt.Errorf("dial %s:%d: %w", host, port, err)
+		return result{req: rec}, err
+	}
+	if open >= h.limits.MaxConns {
+		_ = opened.close()
+		return result{req: rec}, fmt.Errorf("dial: %d connections are open, the cap is %d: %w", open, h.limits.MaxConns, ErrOverCap)
 	}
 	h.mu.Lock()
 	h.nextID++
 	id := h.nextID
-	h.conns[id] = c
+	h.conns[id] = opened
 	h.mu.Unlock()
 	return result{value: id, req: rec, resp: map[string]any{"conn": id}}, nil
 }
 
-func (h *HostFunctions) conn(args []any) (int, io.ReadWriteCloser, error) {
+func (h *HostFunctions) dialRaw(ctx context.Context, host string, port int, useTLS bool) (handle, error) {
+	if h.b.Dial == nil {
+		return handle{}, fmt.Errorf("dial: %w", ErrUnavailable)
+	}
+	if !slices.ContainsFunc(h.m.Grants.Dial, func(d DialTarget) bool { return d.Protocol == "" && d.Host == host && d.Port == port }) {
+		return handle{}, fmt.Errorf("dial %s:%d: %w", host, port, ErrNotGranted)
+	}
+	c, err := h.b.Dial.Dial(ctx, host, port, useTLS)
+	if err != nil {
+		return handle{}, fmt.Errorf("dial %s:%d: %w", host, port, err)
+	}
+	return handle{raw: c}, nil
+}
+
+// dialSSH has core run the handshake: it checks the pinned host key the
+// operator accepted and authenticates with the granted secret, so the script
+// gets a session and never the key.
+func (h *HostFunctions) dialSSH(ctx context.Context, accepted []DialTarget, host string, port int, user, auth string) (handle, error) {
+	if h.b.SSH == nil {
+		return handle{}, fmt.Errorf("dial: ssh: %w", ErrUnavailable)
+	}
+	i := slices.IndexFunc(accepted, func(d DialTarget) bool { return d.Host == host && d.Port == port })
+	if i < 0 {
+		return handle{}, fmt.Errorf("dial ssh %s:%d: %w", host, port, ErrNotGranted)
+	}
+	if user == "" || auth == "" {
+		return handle{}, errors.New("dial: ssh needs a user and an auth secret")
+	}
+	key, err := h.read(ctx, auth)
+	if err != nil {
+		return handle{}, err
+	}
+	sess, err := h.b.SSH.DialSSH(ctx, host, port, user, accepted[i].HostKey, key)
+	if err != nil {
+		return handle{}, fmt.Errorf("dial ssh %s:%d: %w", host, port, err)
+	}
+	return handle{ssh: sess}, nil
+}
+
+func (h *HostFunctions) conn(args []any) (int, handle, error) {
 	if len(args) < 1 {
-		return 0, nil, errors.New("conn: a handle is required")
+		return 0, handle{}, errors.New("conn: a handle is required")
 	}
 	id, _ := toInt(args[0])
 	h.mu.Lock()
 	c, ok := h.conns[id]
 	h.mu.Unlock()
 	if !ok {
-		return id, nil, fmt.Errorf("conn %d is not open: %w", id, ErrNotGranted)
+		return id, handle{}, fmt.Errorf("conn %d is not open: %w", id, ErrNotGranted)
 	}
 	return id, c, nil
 }
@@ -416,8 +571,11 @@ func (h *HostFunctions) connRead(_ context.Context, args []any) (result, error) 
 			n = want
 		}
 	}
+	if c.raw == nil {
+		return result{req: map[string]any{"conn": id}}, errors.New("conn.read: an ssh session takes conn.exec")
+	}
 	buf := make([]byte, n)
-	got, err := c.Read(buf)
+	got, err := c.raw.Read(buf)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return result{req: map[string]any{"conn": id}}, err
 	}
@@ -441,7 +599,10 @@ func (h *HostFunctions) connWrite(_ context.Context, args []any) (result, error)
 	if len(data) > h.limits.DialWrite {
 		return result{req: map[string]any{"conn": id}}, fmt.Errorf("conn.write: %d bytes, the cap is %d: %w", len(data), h.limits.DialWrite, ErrOverCap)
 	}
-	n, err := c.Write(data)
+	if c.raw == nil {
+		return result{req: map[string]any{"conn": id}}, errors.New("conn.write: an ssh session takes conn.exec")
+	}
+	n, err := c.raw.Write(data)
 	return result{value: n, req: map[string]any{"conn": id, "bytes": len(data)}}, err
 }
 
@@ -453,7 +614,36 @@ func (h *HostFunctions) connClose(_ context.Context, args []any) (result, error)
 	h.mu.Lock()
 	delete(h.conns, id)
 	h.mu.Unlock()
-	return result{req: map[string]any{"conn": id}}, c.Close()
+	return result{req: map[string]any{"conn": id}}, c.close()
+}
+
+// connExec runs one command on an ssh session under the call's deadline and
+// the output cap. Each command is recorded.
+func (h *HostFunctions) connExec(ctx context.Context, args []any) (result, error) {
+	id, c, err := h.conn(args)
+	if err != nil {
+		return result{}, err
+	}
+	command := ""
+	if len(args) > 1 {
+		command, _ = args[1].(string)
+	}
+	rec := map[string]any{"conn": id, "command": command}
+	if c.ssh == nil {
+		return result{req: rec}, errors.New("conn.exec: only an ssh session runs commands")
+	}
+	if command == "" || len(command) > h.limits.DialWrite {
+		return result{req: rec}, fmt.Errorf("conn.exec: a command of 1 to %d bytes is required: %w", h.limits.DialWrite, ErrOverCap)
+	}
+	out, err := c.ssh.Exec(ctx, command, h.limits.DialRead)
+	if err != nil {
+		return result{req: rec}, fmt.Errorf("conn.exec: %w", err)
+	}
+	if len(out.Stdout) > h.limits.DialRead || len(out.Stderr) > h.limits.DialRead {
+		return result{req: rec}, fmt.Errorf("conn.exec: output is over %d bytes: %w", h.limits.DialRead, ErrOverCap)
+	}
+	res := map[string]any{"stdout": out.Stdout, "stderr": out.Stderr, "exit": out.Exit}
+	return result{value: res, req: rec, resp: res}, nil
 }
 
 // read returns the value of a granted secret reference and remembers it so no
@@ -716,6 +906,18 @@ func (h *HostFunctions) log(ctx context.Context, args []any) (result, error) {
 		h.b.Log.Log(ctx, l, msg, "package", h.m.Name)
 	}
 	return result{req: map[string]any{"level": level, "message": msg}}, nil
+}
+
+// setting returns one of the installation's non-secret setting values.
+func (h *HostFunctions) setting(_ context.Context, args []any) (result, error) {
+	key := stringArg(args, 0)
+	h.mu.Lock()
+	v, ok := h.settings[key]
+	h.mu.Unlock()
+	if !ok {
+		return result{req: map[string]any{"key": key}}, nil
+	}
+	return result{value: v, req: map[string]any{"key": key}, resp: v}, nil
 }
 
 // now is the host's clock, recorded so a replay reads the same time.
