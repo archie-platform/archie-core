@@ -126,6 +126,7 @@ type TriggerSpec struct {
 	Filter            map[string]string
 	When              string
 	Inputs            map[string]string
+	WithinSeconds     *int64
 	EventTypeID       *uuid.UUID
 	MappingID         *uuid.UUID
 	GroupID           *uuid.UUID
@@ -250,6 +251,9 @@ func triggerRowFromSpec(orgID string, t TriggerSpec) (store.Trigger, error) {
 	}
 	if t.EventTypeID != nil && *t.EventTypeID != uuid.Nil {
 		row.EventTypeID = uuid.NullUUID{UUID: *t.EventTypeID, Valid: true}
+	}
+	if t.WithinSeconds != nil && *t.WithinSeconds > 0 {
+		row.WithinSeconds = sql.NullInt64{Int64: *t.WithinSeconds, Valid: true}
 	}
 	if t.MappingID != nil && *t.MappingID != uuid.Nil {
 		row.MappingID = uuid.NullUUID{UUID: *t.MappingID, Valid: true}

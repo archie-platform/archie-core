@@ -32,6 +32,7 @@ import (
 func (m *Module) Register(api huma.API) {
 	m.registerCapture(api)
 	m.registerSourceSettings(api)
+	m.registerSchedules(api)
 	tags := []string{"Events"}
 	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindSource), huma.Operation{
 		OperationID: "list-sources", Method: http.MethodGet, Path: "/api/sources",
@@ -243,14 +244,14 @@ type triggerWriteBody struct {
 	Name              string            `json:"name" doc:"Lowercase letters, digits and hyphens, unique among the triggers"`
 	Owner             string            `json:"owner,omitzero" doc:"Who owns this trigger; required to publish"`
 	Purpose           string            `json:"purpose,omitzero" doc:"One sentence describing why this trigger exists; required to publish"`
-	SourceID          string            `json:"source_id,omitzero" format:"uuid" doc:"The source whose events fire it; none when every is set"`
-	DeclaredEventType string            `json:"declared_event_type,omitzero" doc:"The event kind declared by the connector that fires it; fixed when every is set"`
+	SourceID          string            `json:"source_id" format:"uuid" doc:"The source whose events fire it"`
+	DeclaredEventType string            `json:"declared_event_type" doc:"The event kind declared by the connector that fires it"`
 	Filter            map[string]string `json:"filter,omitzero" doc:"Event fields that must match exactly"`
 	When              string            `json:"when,omitzero" doc:"Optional CEL boolean condition evaluated over the event"`
 	Inputs            map[string]string `json:"inputs,omitzero" doc:"Optional CEL expressions mapping event or mapped fields onto workflow inputs"`
+	Within            string            `json:"within,omitzero" doc:"Optional event-relative deadline duration (e.g. 15m) bounding runs and approvals started by this trigger" example:"15m"`
 	WorkflowID        string            `json:"workflow_id" format:"uuid" doc:"The workflow each match runs"`
 	Disabled          bool              `json:"disabled,omitzero"`
-	Every             string            `json:"every,omitzero" doc:"Fire on an interval instead of on events, such as 1h" example:"1h"`
 	// EventTypeID restricts the trigger to events identified as that event
 	// type, and MappingID reads their payload for the run.
 	EventTypeID     string         `json:"event_type_id,omitzero" format:"uuid" doc:"Fire only for events identified as this event type of the source"`
@@ -270,14 +271,14 @@ type putTriggerInput struct {
 	Body triggerWriteBody
 }
 
-// parseEvery reads a schedule interval; an empty one is no schedule.
-func parseEvery(raw string) (sql.NullInt64, error) {
-	if raw == "" {
+// parseWithin reads an event-relative deadline duration; empty means none.
+func parseWithin(raw string) (sql.NullInt64, error) {
+	if strings.TrimSpace(raw) == "" {
 		return sql.NullInt64{}, nil
 	}
-	d, err := time.ParseDuration(raw)
-	if err != nil || d < minInterval || d%time.Second != 0 {
-		return sql.NullInt64{}, huma.Error400BadRequest("every is a whole number of seconds of at least one minute, such as 1h")
+	d, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil || d < time.Second || d%time.Second != 0 {
+		return sql.NullInt64{}, huma.Error400BadRequest("within must be a whole number of seconds of at least 1s, such as 15m")
 	}
 	return sql.NullInt64{Int64: int64(d / time.Second), Valid: true}, nil
 }
@@ -325,84 +326,28 @@ func (m *Module) saveTrigger(ctx context.Context, existing *triggerRecord, id uu
 }
 
 func (m *Module) persistTrigger(ctx context.Context, existing *triggerRecord, t store.Trigger, compiled []*expr.Program, body jsontext.Value, req triggerWriteBody) error {
-	active := !req.Disabled && !req.Pending
-	by := caller(ctx)
-	if existing == nil {
-		if _, err := m.artefacts.Create(ctx, artefacts.CreateRequest{
-			ID: t.ID, OrgID: m.orgID, Kind: artefacts.KindTrigger, Name: req.Name,
-			Owner: req.Owner, Purpose: req.Purpose, Active: active,
-			EndCondition: req.EndCondition, ReviewAt: req.ReviewAt,
-		}); err != nil {
-			return err
-		}
-		if err := m.syncTriggerArtefactEdges(ctx, t, compiled, nil); err != nil {
-			_ = m.artefacts.Retire(ctx, m.orgID, t.ID)
-			return err
-		}
-		if err := m.finishTriggerWrite(ctx, t, body, by, req, active); err != nil {
-			_ = m.artefacts.Retire(ctx, m.orgID, t.ID)
-			return err
-		}
-		return nil
+	var cur *artefacts.Artefact
+	if existing != nil {
+		cur = &existing.artefact
 	}
-	if err := m.updateTriggerMeta(ctx, existing.artefact, req); err != nil {
-		return err
-	}
-	if err := m.syncTriggerArtefactEdges(ctx, t, compiled, nil); err != nil {
-		return err
-	}
-	return m.finishTriggerWrite(ctx, t, body, by, req, active)
+	meta := makeWriteMeta(req.Name, req.Owner, req.Purpose, req.EndCondition, req.ReviewAt, req.Disabled, req.Pending, req.ExpectedVersion)
+	return m.persistArtefactKind(ctx, cur, t.ID, artefacts.KindTrigger, meta, body,
+		func() error { return m.syncTriggerArtefactEdges(ctx, t, compiled, nil) },
+		func() error { return m.store.UpsertTrigger(ctx, t) },
+	)
 }
 
 func (m *Module) updateTriggerMeta(ctx context.Context, cur artefacts.Artefact, req triggerWriteBody) error {
-	var u artefacts.MetaUpdate
-	changed := false
-	if req.Name != cur.Name {
-		u.Name, changed = &req.Name, true
-	}
-	if req.Owner != "" && req.Owner != cur.Owner {
-		u.Owner, changed = &req.Owner, true
-	}
-	if req.Purpose != "" && req.Purpose != cur.Purpose {
-		u.Purpose, changed = &req.Purpose, true
-	}
-	if len(req.EndCondition) > 0 {
-		ec := req.EndCondition
-		u.EndCondition, changed = &ec, true
-	}
-	if req.ReviewAt != nil {
-		u.ReviewAt, changed = req.ReviewAt, true
-	}
-	if !changed {
-		return nil
-	}
-	_, err := m.artefacts.UpdateMeta(ctx, m.orgID, cur.ID, u)
-	return err
-}
-
-func (m *Module) finishTriggerWrite(ctx context.Context, t store.Trigger, body jsontext.Value, by string, req triggerWriteBody, active bool) error {
-	if req.Pending {
-		if err := m.putDraftOver(ctx, t.ID, body, by); err != nil {
-			return err
-		}
-		if err := m.artefacts.SetActive(ctx, m.orgID, t.ID, false); err != nil {
-			return err
-		}
-		return m.store.UpsertTrigger(ctx, t)
-	}
-	if _, err := m.artefacts.Publish(ctx, artefacts.PublishRequest{
-		OrgID: m.orgID, ID: t.ID, Body: body, AuthorID: by,
-		ExpectedVersion: req.ExpectedVersion, Owner: req.Owner, Purpose: req.Purpose, Active: &active,
-	}); err != nil {
-		return err
-	}
-	return m.store.UpsertTrigger(ctx, t)
+	return m.updateArtefactKindMeta(ctx, cur, artefactWriteMeta{
+		Name: req.Name, Owner: req.Owner, Purpose: req.Purpose,
+		EndCondition: req.EndCondition, ReviewAt: req.ReviewAt,
+	})
 }
 
 // triggerOf checks req and returns the trigger kind row it describes along with
 // any compiled CEL expressions.
 func (m *Module) triggerOf(ctx context.Context, id uuid.UUID, req triggerWriteBody) (store.Trigger, []*expr.Program, error) {
-	every, err := normalizeTriggerRequest(id, &req)
+	within, err := normalizeTriggerRequest(req)
 	if err != nil {
 		return store.Trigger{}, nil, err
 	}
@@ -429,26 +374,22 @@ func (m *Module) triggerOf(ctx context.Context, id uuid.UUID, req triggerWriteBo
 	return store.Trigger{
 		ID: id, OrgID: m.orgID, SourceID: sourceID, DeclaredEventType: req.DeclaredEventType,
 		Filter: filter, When: strings.TrimSpace(req.When), Inputs: inputsRaw, WorkflowID: workflow,
-		EventTypeID: typeID, MappingID: mappingID, ScheduleEverySeconds: every,
+		WithinSeconds: within, EventTypeID: typeID, MappingID: mappingID,
 	}, compiled, nil
 }
 
-func normalizeTriggerRequest(id uuid.UUID, req *triggerWriteBody) (sql.NullInt64, error) {
-	every, err := parseEvery(req.Every)
+func normalizeTriggerRequest(req triggerWriteBody) (sql.NullInt64, error) {
+	within, err := parseWithin(req.Within)
 	if err != nil {
 		return sql.NullInt64{}, err
 	}
 	if len(req.EndCondition) > 0 && !req.EndCondition.IsValid() {
 		return sql.NullInt64{}, huma.Error400BadRequest("end_condition must be valid JSON")
 	}
-	if every.Valid {
-		req.SourceID, req.DeclaredEventType = "", scheduleType
-		req.Filter = scheduleFilter(id)
+	if !validName.MatchString(req.Name) || req.SourceID == "" || (req.DeclaredEventType == "" && req.EventTypeID == "") || req.WorkflowID == "" {
+		return sql.NullInt64{}, huma.Error400BadRequest("a trigger needs a lowercase name, a source, an event type and a workflow")
 	}
-	if !validName.MatchString(req.Name) || (req.SourceID == "" && !every.Valid) || (req.DeclaredEventType == "" && req.EventTypeID == "") || req.WorkflowID == "" {
-		return sql.NullInt64{}, huma.Error400BadRequest("a trigger needs a lowercase name, a workflow, and either a source and event type or an every interval")
-	}
-	return every, nil
+	return within, nil
 }
 
 func marshalTriggerJSON(filterMap, inputsMap map[string]string) (filter, inputs jsontext.Value, err error) {
@@ -741,7 +682,7 @@ type triggerView struct {
 	WorkflowID uuid.UUID `json:"workflow_id"`
 	Workflow   string    `json:"workflow"`
 	Enabled    bool      `json:"enabled"`
-	Every      string    `json:"every,omitempty"`
+	Within     string    `json:"within,omitempty"`
 	// Status is pending_approval, armed or paused.
 	Status       string                 `json:"status" enum:"pending_approval,armed,paused"`
 	EventTypeID  string                 `json:"event_type_id,omitempty"`
@@ -775,8 +716,8 @@ func viewOfTrigger(rec triggerRecord) (triggerView, error) {
 			return view, fmt.Errorf("inputs of %s: %w", a.Name, err)
 		}
 	}
-	if t.ScheduleEverySeconds.Valid {
-		view.Every = (time.Duration(t.ScheduleEverySeconds.Int64) * time.Second).String()
+	if t.WithinSeconds.Valid {
+		view.Within = (time.Duration(t.WithinSeconds.Int64) * time.Second).String()
 	}
 	if t.SourceID.Valid {
 		view.SourceID = t.SourceID.UUID.String()

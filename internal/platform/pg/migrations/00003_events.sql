@@ -111,12 +111,47 @@ CREATE TABLE events.triggers (
     when_expr           text NOT NULL DEFAULT '',
     inputs              jsonb NOT NULL DEFAULT '{}',
     workflow_id         uuid NOT NULL,
+    within_s            integer CHECK (within_s IS NULL OR within_s >= 1),
     updated_at          timestamptz NOT NULL DEFAULT now(),
-    schedule_every_s    integer CHECK (schedule_every_s >= 60),
-    schedule_since      timestamptz,
     event_type_id       uuid REFERENCES events.event_types (id) ON DELETE RESTRICT,
     mapping_id          uuid REFERENCES events.mappings (id) ON DELETE RESTRICT
 );
+
+-- A schedule is the kind table for schedule artefacts; its name, owner,
+-- purpose, active state, end condition, review date, versions and draft live in
+-- proposals.artefacts under the same id.
+CREATE TABLE events.schedules (
+    id          uuid PRIMARY KEY,
+    org_id      text NOT NULL,
+    kind        text NOT NULL DEFAULT 'cron' CHECK (kind IN ('cron', 'interval', 'once')),
+    cron        text NOT NULL DEFAULT '',
+    every_s     integer CHECK (every_s IS NULL OR every_s >= 60),
+    at_time     timestamptz,
+    time_zone   text NOT NULL DEFAULT 'UTC',
+    workflow_id uuid NOT NULL,
+    inputs      jsonb NOT NULL DEFAULT '{}',
+    next_run_at timestamptz,
+    last_run_at timestamptz,
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX schedules_due ON events.schedules (org_id, next_run_at) WHERE next_run_at IS NOT NULL;
+
+-- Each row records one firing of a schedule. The unique (schedule_id,
+-- scheduled_for) constraint prevents two workers claiming the same slot.
+CREATE TABLE events.schedule_runs (
+    id            uuid PRIMARY KEY,
+    org_id        text NOT NULL,
+    schedule_id   uuid NOT NULL REFERENCES events.schedules (id) ON DELETE CASCADE,
+    scheduled_for timestamptz NOT NULL,
+    started_at    timestamptz NOT NULL DEFAULT now(),
+    finished_at   timestamptz,
+    run_id        uuid,
+    event_id      uuid REFERENCES events.events (id) ON DELETE SET NULL,
+    result        text NOT NULL CHECK (result IN ('running', 'succeeded', 'failed', 'skipped')),
+    error         text NOT NULL DEFAULT '',
+    UNIQUE (schedule_id, scheduled_for)
+);
+CREATE INDEX schedule_runs_by_schedule ON events.schedule_runs (schedule_id, scheduled_for DESC);
 
 CREATE TABLE events.dispatches (
     event_id   uuid NOT NULL REFERENCES events.events (id),

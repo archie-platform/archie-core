@@ -24,16 +24,16 @@ import (
 // TriggerBody is the versioned JSON payload stored in proposals.artefact_versions
 // and proposals.artefact_drafts for a trigger artefact.
 type TriggerBody struct {
-	SourceID             *uuid.UUID        `json:"source_id,omitzero"`
-	DeclaredEventType    string            `json:"declared_event_type,omitzero"`
-	Filter               map[string]string `json:"filter,omitzero"`
-	When                 string            `json:"when,omitzero"`
-	Inputs               map[string]string `json:"inputs,omitzero"`
-	WorkflowID           uuid.UUID         `json:"workflow_id"`
-	EventTypeID          *uuid.UUID        `json:"event_type_id,omitzero"`
-	MappingID            *uuid.UUID        `json:"mapping_id,omitzero"`
-	GroupID              *uuid.UUID        `json:"group_id,omitzero"`
-	ScheduleEverySeconds *int64            `json:"schedule_every_seconds,omitzero"`
+	SourceID          *uuid.UUID        `json:"source_id,omitzero"`
+	DeclaredEventType string            `json:"declared_event_type,omitzero"`
+	Filter            map[string]string `json:"filter,omitzero"`
+	When              string            `json:"when,omitzero"`
+	Inputs            map[string]string `json:"inputs,omitzero"`
+	WorkflowID        uuid.UUID         `json:"workflow_id"`
+	EventTypeID       *uuid.UUID        `json:"event_type_id,omitzero"`
+	MappingID         *uuid.UUID        `json:"mapping_id,omitzero"`
+	GroupID           *uuid.UUID        `json:"group_id,omitzero"`
+	WithinSeconds     *int64            `json:"within_seconds,omitzero"`
 }
 
 // triggerRecord pairs a trigger's artefact base row with its kind row and
@@ -102,9 +102,9 @@ func encodeTriggerBodyWithGroup(t store.Trigger, groupID *uuid.UUID) (jsontext.V
 		id := t.MappingID.UUID
 		b.MappingID = &id
 	}
-	if t.ScheduleEverySeconds.Valid {
-		v := t.ScheduleEverySeconds.Int64
-		b.ScheduleEverySeconds = &v
+	if t.WithinSeconds.Valid {
+		v := t.WithinSeconds.Int64
+		b.WithinSeconds = &v
 	}
 	raw, err := json.Marshal(b)
 	if err != nil {
@@ -150,8 +150,8 @@ func triggerRowFromBody(orgID string, id uuid.UUID, raw jsontext.Value) (store.T
 	if b.MappingID != nil && *b.MappingID != uuid.Nil {
 		t.MappingID = uuid.NullUUID{UUID: *b.MappingID, Valid: true}
 	}
-	if b.ScheduleEverySeconds != nil {
-		t.ScheduleEverySeconds = sql.NullInt64{Int64: *b.ScheduleEverySeconds, Valid: true}
+	if b.WithinSeconds != nil {
+		t.WithinSeconds = sql.NullInt64{Int64: *b.WithinSeconds, Valid: true}
 	}
 	return t, nil
 }
@@ -225,25 +225,7 @@ func (m *Module) armedTriggers(ctx context.Context, orgID string, candidates []s
 }
 
 func (m *Module) loadTriggerRecord(ctx context.Context, id uuid.UUID) (triggerRecord, error) {
-	if err := m.requireArtefacts(); err != nil {
-		return triggerRecord{}, err
-	}
-	a, err := m.artefacts.Get(ctx, m.orgID, id)
-	if err != nil {
-		return triggerRecord{}, err
-	}
-	if a.Kind != artefacts.KindTrigger || a.RetiredAt != nil {
-		return triggerRecord{}, artefacts.ErrNotFound
-	}
-	draft, derr := m.artefacts.Draft(ctx, m.orgID, id)
-	hasDraft := derr == nil
-	if derr != nil && !errors.Is(derr, artefacts.ErrNoDraft) {
-		return triggerRecord{}, derr
-	}
-	row, err := m.store.Trigger(ctx, m.orgID, id)
-	if errors.Is(err, store.ErrNotFound) && hasDraft {
-		row, err = triggerRowFromBody(m.orgID, id, draft.Body)
-	}
+	a, row, hasDraft, err := loadArtefactKind(ctx, m, artefacts.KindTrigger, id, m.store.Trigger, triggerRowFromBody)
 	if err != nil {
 		return triggerRecord{}, err
 	}

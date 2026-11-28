@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -36,6 +35,7 @@ const (
 const (
 	kindSource    = "source"
 	kindTrigger   = "trigger"
+	kindSchedule  = "schedule"
 	kindMapping   = "mapping"
 	kindEventType = "event_type"
 )
@@ -217,17 +217,16 @@ func readSourceWithTypes(orgID string, id uuid.UUID) func(context.Context, *sqlx
 }
 
 type triggerView struct {
-	ID                   uuid.UUID      `json:"id"`
-	SourceID             *uuid.UUID     `json:"source_id,omitzero"`
-	DeclaredEventType    string         `json:"declared_event_type,omitzero"`
-	Filter               jsontext.Value `json:"filter,omitzero"`
-	When                 string         `json:"when,omitzero"`
-	Inputs               jsontext.Value `json:"inputs,omitzero"`
-	WorkflowID           uuid.UUID      `json:"workflow_id"`
-	EventTypeID          *uuid.UUID     `json:"event_type_id,omitzero"`
-	MappingID            *uuid.UUID     `json:"mapping_id,omitzero"`
-	ScheduleEverySeconds *int64         `json:"schedule_every_seconds,omitzero"`
-	ScheduleSince        *time.Time     `json:"schedule_since,omitzero"`
+	ID                uuid.UUID      `json:"id"`
+	SourceID          *uuid.UUID     `json:"source_id,omitzero"`
+	DeclaredEventType string         `json:"declared_event_type,omitzero"`
+	Filter            jsontext.Value `json:"filter,omitzero"`
+	When              string         `json:"when,omitzero"`
+	Inputs            jsontext.Value `json:"inputs,omitzero"`
+	WorkflowID        uuid.UUID      `json:"workflow_id"`
+	WithinSeconds     *int64         `json:"within_seconds,omitzero"`
+	EventTypeID       *uuid.UUID     `json:"event_type_id,omitzero"`
+	MappingID         *uuid.UUID     `json:"mapping_id,omitzero"`
 }
 
 func readTrigger(orgID string, id uuid.UUID) func(context.Context, *sqlx.Tx) (snapshot, error) {
@@ -247,11 +246,8 @@ func readTrigger(orgID string, id uuid.UUID) func(context.Context, *sqlx.Tx) (sn
 			Filter: t.Filter, When: t.When, Inputs: t.Inputs, WorkflowID: t.WorkflowID,
 			EventTypeID: nullableUUID(t.EventTypeID), MappingID: nullableUUID(t.MappingID),
 		}
-		if t.ScheduleEverySeconds.Valid {
-			v.ScheduleEverySeconds = &t.ScheduleEverySeconds.Int64
-		}
-		if t.ScheduleSince.Valid {
-			v.ScheduleSince = &t.ScheduleSince.Time
+		if t.WithinSeconds.Valid {
+			v.WithinSeconds = &t.WithinSeconds.Int64
 		}
 		return snapshot{value: v}, nil
 	}

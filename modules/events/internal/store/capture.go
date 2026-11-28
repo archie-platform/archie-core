@@ -425,7 +425,7 @@ func (s *Store) ClearTriggerRefs(ctx context.Context, orgID string, id uuid.UUID
 		res, err := tx.ExecContext(ctx, `
 			UPDATE events.triggers
 			SET source_id = NULL, event_type_id = NULL, mapping_id = NULL,
-			    schedule_every_s = NULL, schedule_since = NULL, updated_at = now()
+			    updated_at = now()
 			WHERE org_id = $1 AND id = $2`, orgID, id)
 		if err != nil {
 			return fmt.Errorf("delete trigger: %w", err)

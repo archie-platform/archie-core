@@ -1,40 +1,88 @@
 package events
 
 import (
+	"encoding/json/jsontext"
 	"testing"
 	"time"
+
+	"github.com/archie-platform/archie-core/modules/events/internal/store"
 )
 
-// TestDueSlot guards the rule that a schedule fires once per slot: a slot
-// missed while down collapses into one firing, and a new schedule doesn't fire
-// the slot it was created in.
-func TestDueSlot(t *testing.T) {
-	at := func(s string) time.Time {
-		v, err := time.Parse(time.RFC3339, s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return v
-	}
+// TestEvaluateEndCondition guards automatic retirement rules for schedules:
+// schedules retire when until passes, done is set, max_runs is reached, or
+// clean_runs_consecutive consecutive runs succeed.
+func TestEvaluateEndCondition(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	past := now.Add(-time.Minute)
+	future := now.Add(time.Hour)
+
 	tests := []struct {
-		name      string
-		now       string
-		since     string
-		every     time.Duration
-		want      string
-		wantFires bool
+		name string
+		cond jsontext.Value
+		runs []store.ScheduleRun
+		want bool
 	}{
-		{"created mid slot", "2026-01-01T10:45:00Z", "2026-01-01T10:30:00Z", time.Hour, "2026-01-01T10:00:00Z", false},
-		{"next slot begins", "2026-01-01T11:00:00Z", "2026-01-01T10:30:00Z", time.Hour, "2026-01-01T11:00:00Z", true},
-		{"down for hours fires the latest slot once", "2026-01-01T14:20:00Z", "2026-01-01T10:30:00Z", time.Hour, "2026-01-01T14:00:00Z", true},
-		{"same slot again is the same slot", "2026-01-01T14:59:00Z", "2026-01-01T10:30:00Z", time.Hour, "2026-01-01T14:00:00Z", true},
-		{"minute interval", "2026-01-01T10:31:10Z", "2026-01-01T10:30:20Z", time.Minute, "2026-01-01T10:31:00Z", true},
+		{
+			name: "empty end condition does not retire",
+			cond: jsontext.Value(`{}`),
+			want: false,
+		},
+		{
+			name: "until in the past retires",
+			cond: jsontext.Value(`{"until":"` + past.Format(time.RFC3339) + `"}`),
+			want: true,
+		},
+		{
+			name: "until in the future stays armed",
+			cond: jsontext.Value(`{"until":"` + future.Format(time.RFC3339) + `"}`),
+			want: false,
+		},
+		{
+			name: "max runs ignores skipped slots",
+			cond: jsontext.Value(`{"max_runs":2}`),
+			runs: []store.ScheduleRun{
+				{Result: store.ScheduleRunSkipped},
+				{Result: store.ScheduleRunSucceeded},
+			},
+			want: false,
+		},
+		{
+			name: "max runs reached retires",
+			cond: jsontext.Value(`{"max_runs":2}`),
+			runs: []store.ScheduleRun{
+				{Result: store.ScheduleRunSucceeded},
+				{Result: store.ScheduleRunFailed},
+			},
+			want: true,
+		},
+		{
+			name: "clean consecutive runs resets on failure",
+			cond: jsontext.Value(`{"clean_runs_consecutive":2}`),
+			runs: []store.ScheduleRun{
+				{Result: store.ScheduleRunSucceeded},
+				{Result: store.ScheduleRunFailed},
+				{Result: store.ScheduleRunSucceeded},
+				{Result: store.ScheduleRunSucceeded},
+			},
+			want: false,
+		},
+		{
+			name: "clean consecutive runs met retires",
+			cond: jsontext.Value(`{"clean_runs_consecutive":3}`),
+			runs: []store.ScheduleRun{
+				{Result: store.ScheduleRunSkipped},
+				{Result: store.ScheduleRunSucceeded},
+				{Result: store.ScheduleRunSucceeded},
+				{Result: store.ScheduleRunSucceeded},
+			},
+			want: true,
+		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			slot, fires := dueSlot(at(tt.now), at(tt.since), tt.every)
-			if !slot.Equal(at(tt.want)) || fires != tt.wantFires {
-				t.Errorf("dueSlot = %v, %v; want %v, %v", slot, fires, tt.want, tt.wantFires)
+			if got := EvaluateEndCondition(tt.cond, tt.runs, now); got != tt.want {
+				t.Fatalf("EvaluateEndCondition = %v, want %v", got, tt.want)
 			}
 		})
 	}
