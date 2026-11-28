@@ -192,6 +192,8 @@ components:
           type: boolean
         formatted:
           type: string
+        restart_error:
+          type: string
       required:
         - digest
         - dry_run
@@ -212,6 +214,12 @@ components:
         action_types:
           items:
             $ref: "#/components/schemas/ArchieActionTypeChange"
+          type:
+            - array
+            - "null"
+        extensions:
+          items:
+            $ref: "#/components/schemas/ArchiePackageVersionChange"
           type:
             - array
             - "null"
@@ -262,6 +270,21 @@ components:
         - exported_at
         - digest
         - bundle_yaml
+      type: object
+    ArchiePackageVersionChange:
+      additionalProperties: false
+      properties:
+        from:
+          type: string
+        name:
+          type: string
+        op:
+          type: string
+        to:
+          type: string
+      required:
+        - op
+        - name
       type: object
     ArchieRuleChange:
       additionalProperties: false

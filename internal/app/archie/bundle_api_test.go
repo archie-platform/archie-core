@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	json "encoding/json/v2"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,6 +23,7 @@ import (
 
 type fakeBundleStore struct {
 	current   Bundle
+	applyErr  error
 	lastApply struct {
 		desired Bundle
 		stage   string
@@ -37,6 +41,9 @@ func (f *fakeBundleStore) ApplyBundle(_ context.Context, desired Bundle, stage s
 	f.lastApply.stage = stage
 	f.lastApply.dryRun = dryRun
 	f.lastApply.called = true
+	if f.applyErr != nil {
+		return BundleDiff{}, f.applyErr
+	}
 	diff := DiffBundle(f.current, desired)
 	if !dryRun && !diff.Empty() {
 		f.current = desired.Canonical()
@@ -44,19 +51,32 @@ func (f *fakeBundleStore) ApplyBundle(_ context.Context, desired Bundle, stage s
 	return diff, nil
 }
 
-func newTestBundleServer(t *testing.T, st bundleStore, allowErr error) (*httptest.Server, *fakeBundleStore) {
+// fakePromoter records the packages an apply asked to restart, and fails the
+// way a package whose extension won't start does.
+type fakePromoter struct {
+	calls [][]string
+	err   error
+}
+
+func (f *fakePromoter) PromoteDefaults(_ context.Context, names []string) error {
+	f.calls = append(f.calls, slices.Clone(names))
+	return f.err
+}
+
+func newTestBundleServer(t *testing.T, st bundleStore, allowErr error) (*httptest.Server, *fakeBundleStore, *fakePromoter) {
 	t.Helper()
 	mux := http.NewServeMux()
 	auth := operator{}
 	authz := &refuses{err: allowErr}
+	promoter := &fakePromoter{}
 	api := httpapi.New(mux, "test", auth, authz, nil)
-	registerBundleRoutes(api, st, slog.New(slog.DiscardHandler), nil)
+	registerBundleRoutes(api, st, promoter, slog.New(slog.DiscardHandler), nil)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	if fs, ok := st.(*fakeBundleStore); ok {
-		return srv, fs
+		return srv, fs, promoter
 	}
-	return srv, nil
+	return srv, nil, promoter
 }
 
 // TestBundleAPIRoutesAuthzAndRoundTrip guards Cedar route enforcement,
@@ -70,7 +90,7 @@ func TestBundleAPIRoutesAuthzAndRoundTrip(t *testing.T) {
 	}
 
 	// Denied by authorizer -> 403 Forbidden before handler runs.
-	deniedSrv, _ := newTestBundleServer(t, &fakeBundleStore{current: initial}, httpapi.ErrDenied)
+	deniedSrv, _, _ := newTestBundleServer(t, &fakeBundleStore{current: initial}, httpapi.ErrDenied)
 	deniedClient := BundleClient{BaseURL: deniedSrv.URL, Token: "test-token", HTTP: deniedSrv.Client()}
 	if _, err := deniedClient.Export(t.Context()); err == nil || !strings.Contains(err.Error(), "HTTP 403") {
 		t.Fatalf("expected 403 when denied, got %v", err)
@@ -78,7 +98,7 @@ func TestBundleAPIRoutesAuthzAndRoundTrip(t *testing.T) {
 
 	// Allowed -> export, diff, apply with digest pinning, and idempotent second apply.
 	st := &fakeBundleStore{current: initial}
-	srv, _ := newTestBundleServer(t, st, nil)
+	srv, _, _ := newTestBundleServer(t, st, nil)
 	client := BundleClient{BaseURL: srv.URL, Token: "test-token", HTTP: srv.Client()}
 
 	exported, err := client.Export(t.Context())
@@ -201,7 +221,7 @@ func TestRunBundleCLIValidateDiffApplyAndExitCodes(t *testing.T) {
 
 	// API mode via ARCHIE_URL + ARCHIE_TOKEN_FILE.
 	st := &fakeBundleStore{current: Bundle{SchemaVersion: BundleSchemaVersion}}
-	srv, _ := newTestBundleServer(t, st, nil)
+	srv, _, _ := newTestBundleServer(t, st, nil)
 	t.Setenv("ARCHIE_URL", srv.URL)
 	t.Setenv("ARCHIE_TOKEN_FILE", tokenPath)
 
@@ -242,7 +262,7 @@ func TestRegisterBundleAPINilStoreAndAuthorizedActions(t *testing.T) {
 	mux := http.NewServeMux()
 	probe := &refuses{err: httpapi.ErrDenied}
 	api := httpapi.New(mux, "test", operator{}, probe, nil)
-	RegisterBundleAPI(api, nil, slog.New(slog.DiscardHandler), nil)
+	RegisterBundleAPI(api, nil, nil, slog.New(slog.DiscardHandler), nil)
 
 	routes := httpapi.Routes(api)
 	if len(routes) != 3 {
@@ -265,5 +285,114 @@ func TestRegisterBundleAPINilStoreAndAuthorizedActions(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("GET /api/bundles/export with nil store = %d, want 503", rec.Code)
+	}
+}
+
+// TestBundleApplyRestartsExtensionsAfterCommit guards the ordering of an apply
+// through the API: the extensions that follow a package whose default moved are
+// restarted only once the apply has committed, so a refused or dry-run apply
+// restarts nothing and a restart that fails is reported without undoing the
+// apply.
+func TestBundleApplyRestartsExtensionsAfterCommit(t *testing.T) {
+	installed := func(version, digest string) Bundle {
+		return Bundle{
+			SchemaVersion: BundleSchemaVersion,
+			Extensions:    []BundlePackage{{Name: "github", Version: version, Digest: digest}},
+		}
+	}
+	refusal := fmt.Errorf("%w:\ngithub 2.0.0 is not accepted here", errExtensionsRefused)
+
+	tests := []struct {
+		name         string
+		current      Bundle
+		desired      Bundle
+		dryRun       bool
+		applyErr     error
+		promoteErr   error
+		wantHTTP     int
+		wantApplied  bool
+		wantRestart  string
+		wantPromoted []string
+	}{
+		{
+			name:     "refused apply restarts nothing",
+			current:  installed("1.0.0", "sha256:1111"),
+			desired:  installed("2.0.0", "sha256:2222"),
+			applyErr: refusal,
+			wantHTTP: http.StatusUnprocessableEntity,
+		},
+		{
+			name:        "dry run restarts nothing",
+			current:     installed("1.0.0", "sha256:1111"),
+			desired:     installed("2.0.0", "sha256:2222"),
+			dryRun:      true,
+			wantHTTP:    http.StatusOK,
+			wantApplied: false,
+		},
+		{
+			name:         "committed apply restarts the moved package",
+			current:      installed("1.0.0", "sha256:1111"),
+			desired:      installed("2.0.0", "sha256:2222"),
+			wantHTTP:     http.StatusOK,
+			wantApplied:  true,
+			wantPromoted: []string{"github"},
+		},
+		{
+			name:        "apply that moves nothing restarts nothing",
+			current:     installed("2.0.0", "sha256:2222"),
+			desired:     installed("2.0.0", "sha256:2222"),
+			wantHTTP:    http.StatusOK,
+			wantApplied: false,
+		},
+		{
+			name:         "restart failure is reported, not undone",
+			current:      installed("1.0.0", "sha256:1111"),
+			desired:      installed("2.0.0", "sha256:2222"),
+			promoteErr:   errors.New("github 2.0.0: extension exited"),
+			wantHTTP:     http.StatusOK,
+			wantApplied:  true,
+			wantRestart:  "github 2.0.0: extension exited",
+			wantPromoted: []string{"github"},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := yaml.Marshal(tc.desired)
+			if err != nil {
+				t.Fatalf("marshal bundle: %v", err)
+			}
+			st := &fakeBundleStore{current: tc.current, applyErr: tc.applyErr}
+			srv, _, promoter := newTestBundleServer(t, st, nil)
+			promoter.err = tc.promoteErr
+			client := BundleClient{BaseURL: srv.URL, Token: "test-token", HTTP: srv.Client()}
+
+			reply, err := client.Apply(t.Context(), string(raw), "", "", tc.dryRun)
+			if tc.wantHTTP != http.StatusOK {
+				if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("HTTP %d", tc.wantHTTP)) {
+					t.Fatalf("apply error = %v, want HTTP %d", err, tc.wantHTTP)
+				}
+				if len(promoter.calls) != 0 {
+					t.Fatalf("a refused apply restarted %v", promoter.calls)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("apply: %v", err)
+			}
+			if reply.Applied != tc.wantApplied {
+				t.Fatalf("applied = %v, want %v", reply.Applied, tc.wantApplied)
+			}
+			if reply.RestartError != tc.wantRestart {
+				t.Fatalf("restart_error = %q, want %q", reply.RestartError, tc.wantRestart)
+			}
+			switch {
+			case len(tc.wantPromoted) == 0:
+				if len(promoter.calls) != 0 {
+					t.Fatalf("restarted %v, want nothing", promoter.calls)
+				}
+			case len(promoter.calls) != 1 || !slices.Equal(promoter.calls[0], tc.wantPromoted):
+				t.Fatalf("restarted %v, want once with %v", promoter.calls, tc.wantPromoted)
+			}
+		})
 	}
 }
