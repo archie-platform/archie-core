@@ -115,7 +115,7 @@ func (j *killingJudge) Execute(ctx context.Context, d judgement.Decision, in jso
 // never recorded its end is not run again when the run resumes. It stops the
 // run with an unknown outcome for the owner.
 func TestKilledMidActionResumesAsUnknown(t *testing.T) {
-	judge := &killingJudge{decidingJudge: decidingJudge{decision: judgement.Decision{Level: judgement.ActQuietly}}}
+	judge := &killingJudge{decision: judgement.Decision{Level: judgement.ActQuietly}}
 	work := &fakeWork{}
 	run := store.Run{ID: uuid.New()}
 	decl := connectors.Declaration{Connector: "ops", Kind: connectors.KindAction, Name: "restart_database"}
