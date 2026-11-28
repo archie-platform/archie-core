@@ -171,7 +171,7 @@ func (m *Module) latestJudge(ctx context.Context, guard string) (*JudgeStanding,
 
 // Register adds the guards API.
 func (m *Module) Register(api huma.API) {
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindGuard), huma.Operation{
+	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindGuard).Sensitive(), huma.Operation{
 		OperationID: "list-guard-controls", Method: http.MethodGet, Path: "/api/controls/guards",
 		Summary: "List each guard with its last recorded judgement", Tags: []string{"Controls"},
 	}, m.listGuards)

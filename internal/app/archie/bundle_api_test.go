@@ -49,7 +49,7 @@ func newTestBundleServer(t *testing.T, st bundleStore, allowErr error) (*httptes
 	mux := http.NewServeMux()
 	auth := operator{}
 	authz := &refuses{err: allowErr}
-	api := httpapi.New(mux, "test", auth, authz)
+	api := httpapi.New(mux, "test", auth, authz, nil)
 	registerBundleRoutes(api, st, slog.New(slog.DiscardHandler))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -241,7 +241,7 @@ func TestRunBundleCLIValidateDiffApplyAndExitCodes(t *testing.T) {
 func TestRegisterBundleAPINilStoreAndAuthorizedActions(t *testing.T) {
 	mux := http.NewServeMux()
 	probe := &refuses{err: httpapi.ErrDenied}
-	api := httpapi.New(mux, "test", operator{}, probe)
+	api := httpapi.New(mux, "test", operator{}, probe, nil)
 	RegisterBundleAPI(api, nil, slog.New(slog.DiscardHandler))
 
 	routes := httpapi.Routes(api)

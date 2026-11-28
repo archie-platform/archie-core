@@ -87,7 +87,7 @@ func Document() ([]byte, error) {
 func emptyAPI(auth httpapi.Authenticator, authz httpapi.Authorizer) (*http.ServeMux, huma.API) {
 	mux := http.NewServeMux()
 	settings := &governance.Module{}
-	api := httpapi.New(mux, buildinfo.Version, auth, authz)
+	api := httpapi.New(mux, buildinfo.Version, auth, authz, nil)
 	apiModules{
 		settings: settings, conns: &connectors.Module{}, system: &system.Module{},
 		tell: &deliveries.Module{}, allow: &approvals.Module{}, actionTypes: &judgement.ActionTypes{},

@@ -127,7 +127,7 @@ func (adminCaller) Authenticate(ctx context.Context, _ *http.Request) (context.C
 // it asked for, because approving unsigned deliveries and arming a trigger are
 // declared under the approve action and turning signing off is not.
 func TestApprovalsNeedTheirOwnGrant(t *testing.T) {
-	api := httpapi.New(http.NewServeMux(), "test", adminCaller{}, nil)
+	api := httpapi.New(http.NewServeMux(), "test", adminCaller{}, nil, nil)
 	(&Module{}).Register(api)
 	got := map[string][2]string{}
 	for _, r := range httpapi.Routes(api) {

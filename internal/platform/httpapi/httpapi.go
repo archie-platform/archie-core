@@ -74,6 +74,16 @@ type Access struct {
 	action   string
 	resource string
 	admin    bool
+	// sensitive records every request to the operation, safe methods included.
+	sensitive bool
+}
+
+// Sensitive returns a copy of a that also records reads. Use it for an
+// operation whose response exposes recorded payloads, credentials or who holds
+// what access.
+func (a Access) Sensitive() Access {
+	a.sensitive = true
+	return a
 }
 
 // Public is an operation callable without a credential: liveness, setup and
@@ -151,12 +161,49 @@ func Routes(api huma.API) []Route {
 	return out
 }
 
-// New returns an API on mux whose operations authenticate through auth.
+// Outcome is how a recorded request ended.
+type Outcome string
+
+const (
+	// OutcomeSucceeded is a request that ended below status 400.
+	OutcomeSucceeded Outcome = "succeeded"
+	// OutcomeFailed is a request that ended in an error other than a refusal.
+	OutcomeFailed Outcome = "failed"
+	// OutcomeDenied is a request refused with status 401 or 403: no credential,
+	// no grant, or a cross-origin request.
+	OutcomeDenied Outcome = "denied"
+)
+
+// Request describes one request for an Auditor. The context passed with it
+// carries the caller, whose type this package does not know.
+type Request struct {
+	OperationID string
+	Method      string
+	// Path is the path the client requested.
+	Path string
+	// ResourceID is the request's "id" path parameter, when it has one.
+	ResourceID string
+	// Action and Kind are what the operation declared in its Access.
+	Action, Kind string
+	Status       int
+	Outcome      Outcome
+}
+
+// Auditor records requests. The API calls it after every POST, PUT, PATCH and
+// DELETE, and after every request to a sensitive operation, whether the request
+// was refused, failed or succeeded. An implementation must not fail the
+// request.
+type Auditor interface {
+	Record(ctx context.Context, r Request)
+}
+
+// New returns an API on mux whose operations authenticate through auth and are
+// recorded through auditor, which may be nil.
 // Every unsafe request must also pass cross-origin protection, since a
 // browser sends the session cookie with any request to this origin.
-func New(mux *http.ServeMux, version string, auth Authenticator, authz Authorizer) huma.API {
+func New(mux *http.ServeMux, version string, auth Authenticator, authz Authorizer, auditor Auditor) huma.API {
 	api := humago.New(mux, config(version))
-	api.UseMiddleware(guard(api, auth, authz, http.NewCrossOriginProtection()))
+	api.UseMiddleware(guard(api, auth, authz, http.NewCrossOriginProtection(), auditor))
 	return api
 }
 
@@ -176,42 +223,80 @@ func config(version string) huma.Config {
 	return cfg
 }
 
-func guard(api huma.API, auth Authenticator, authz Authorizer, origins *http.CrossOriginProtection) func(huma.Context, func(huma.Context)) {
+func guard(api huma.API, auth Authenticator, authz Authorizer, origins *http.CrossOriginProtection, auditor Auditor) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
 		r, _ := humago.Unwrap(ctx)
-		if err := origins.Check(r); err != nil {
-			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "cross-origin request refused")
-			return
-		}
 		need := AccessOf(ctx.Operation())
-		switch need.kind {
-		case accessPublic:
-			next(ctx)
-			return
-		case accessAuthorized:
-		default:
-			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "operation declares no access")
+		acting, admitted := admit(api, ctx, r, need, auth, authz, origins)
+		if admitted {
+			next(huma.WithContext(ctx, acting))
+		}
+		if auditor == nil || (safeMethod(ctx.Method()) && !need.sensitive) {
 			return
 		}
-		acting, admin, err := auth.Authenticate(ctx.Context(), r)
-		switch {
-		case errors.Is(err, ErrUnauthenticated):
-			ctx.SetHeader("Cache-Control", "no-store")
-			_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, ErrUnauthenticated.Error())
-			return
-		case err != nil:
-			_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "authentication is unavailable")
-			return
-		case need.admin && !admin:
-			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "instance administrator required")
-			return
+		status := ctx.Status()
+		if status == 0 {
+			status = http.StatusOK
 		}
-		if status, msg := decide(acting, authz, need); status != 0 {
-			_ = huma.WriteErr(api, ctx, status, msg)
-			return
-		}
-		next(huma.WithContext(ctx, acting))
+		action, kind, _ := need.Declared()
+		auditor.Record(acting, Request{
+			OperationID: ctx.Operation().OperationID, Method: ctx.Method(), Path: r.URL.Path, ResourceID: r.PathValue("id"),
+			Action: action, Kind: kind, Status: status, Outcome: OutcomeOf(status),
+		})
 	}
+}
+
+func safeMethod(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
+}
+
+// OutcomeOf classifies a finished request by its status. Authentication and
+// authorization refusals are 401 and 403, so a handler's own refusal counts as
+// a denial too.
+func OutcomeOf(status int) Outcome {
+	switch {
+	case status == http.StatusUnauthorized, status == http.StatusForbidden:
+		return OutcomeDenied
+	case status >= http.StatusBadRequest:
+		return OutcomeFailed
+	}
+	return OutcomeSucceeded
+}
+
+// admit runs cross-origin protection, authentication and authorization. When it
+// refuses, it has written the response and returns false. The returned context
+// carries the caller once authenticated.
+func admit(api huma.API, ctx huma.Context, r *http.Request, need Access, auth Authenticator, authz Authorizer, origins *http.CrossOriginProtection) (context.Context, bool) {
+	if err := origins.Check(r); err != nil {
+		_ = huma.WriteErr(api, ctx, http.StatusForbidden, "cross-origin request refused")
+		return ctx.Context(), false
+	}
+	switch need.kind {
+	case accessPublic:
+		return ctx.Context(), true
+	case accessAuthorized:
+	default:
+		_ = huma.WriteErr(api, ctx, http.StatusForbidden, "operation declares no access")
+		return ctx.Context(), false
+	}
+	acting, admin, err := auth.Authenticate(ctx.Context(), r)
+	switch {
+	case errors.Is(err, ErrUnauthenticated):
+		ctx.SetHeader("Cache-Control", "no-store")
+		_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, ErrUnauthenticated.Error())
+		return ctx.Context(), false
+	case err != nil:
+		_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "authentication is unavailable")
+		return ctx.Context(), false
+	case need.admin && !admin:
+		_ = huma.WriteErr(api, ctx, http.StatusForbidden, "instance administrator required")
+		return acting, false
+	}
+	if status, msg := decide(acting, authz, need); status != 0 {
+		_ = huma.WriteErr(api, ctx, status, msg)
+		return acting, false
+	}
+	return acting, true
 }
 
 // decide asks authz whether the authenticated caller may take the declared

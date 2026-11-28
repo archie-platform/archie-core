@@ -60,7 +60,7 @@ func openStream(t *testing.T, reader string) *streamReader {
 	t.Helper()
 	h := hub.New()
 	mux := http.NewServeMux()
-	Register(httpapi.New(mux, "test", headerAuth{}, allowAll{}), h)
+	Register(httpapi.New(mux, "test", headerAuth{}, allowAll{}, nil), h)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 

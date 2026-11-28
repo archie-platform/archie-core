@@ -75,7 +75,7 @@ func (m *Module) registerPolicies(api huma.API, op func(id, method, path, summar
 
 func (m *Module) registerDecisions(api huma.API, op func(id, method, path, summary string, status int) huma.Operation) {
 	a := m.access()
-	httpapi.Register(api, httpapi.Authorized(ActionReadAudit, KindAudit), op("list-access-decisions", http.MethodGet, "/api/access/decisions", "List access policy decisions", 0), a.listDecisions)
+	httpapi.Register(api, httpapi.Authorized(ActionReadAudit, KindAudit).Sensitive(), op("list-access-decisions", http.MethodGet, "/api/access/decisions", "List access policy decisions", 0), a.listDecisions)
 }
 
 func (a *accessAPI) listPolicies(ctx context.Context, _ *struct{}) (*httpapi.Reply[policiesBody], error) {

@@ -24,7 +24,6 @@ import (
 	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/platform/deletions"
 	"github.com/archie-platform/archie-core/internal/platform/health"
-	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/internal/platform/httpjson"
 	"github.com/archie-platform/archie-core/internal/platform/hub"
 	"github.com/archie-platform/archie-core/internal/platform/pg"
@@ -200,7 +199,8 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	runtime.RegisterBuiltinClasses()
 	settings := governance.NewModule(db, log.With("module", "governance"), orgID)
 	mux := http.NewServeMux()
-	api := httpapi.New(mux, buildinfo.Version, settings.Authenticator(cfg.AdminTokenSHA256), settings)
+	auditLog := audit.NewModule(db, log.With("module", "audit"), orgID)
+	api, requests := newAuditedAPI(mux, log, auditLog, settings, cfg.AdminTokenSHA256)
 
 	conns, err := connectors.NewModule(db, log.With("module", "connectors"), connectors.Sealing{
 		Identity: cfg.AgeIdentity, Backups: cfg.AgeBackupRecipients,
@@ -255,9 +255,8 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 		return nil, err
 	}
 	settings.UseSealer(sealer)
-	auditLog := audit.NewModule(db, log.With("module", "audit"), orgID)
 	hear := events.NewModule(db, log.With("module", "events"), orgID, sealer, conns, engine, allow, settings, tell)
-	hear.Routes(mux)
+	requests.mountWebhooks(mux, hear)
 	engine.UseReferrers(hear)
 	judge := newJudgement(db, log, conns, actionTypes, policies, settings, hear)
 	wireAuditAndChanges(log, auditLog, settings, allow, policies, conns, tell)
