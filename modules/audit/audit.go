@@ -121,8 +121,35 @@ func (m *Module) Record(ctx context.Context, e Event) error {
 	if m.store == nil {
 		return errors.New("audit store is not configured")
 	}
+	row, err := m.row(ctx, e)
+	if err != nil {
+		return err
+	}
+	if err := m.store.Insert(ctx, row); err != nil {
+		return err
+	}
+	m.logRow(ctx, row)
+	return nil
+}
+
+// RecordTx writes the event inside the caller's transaction, so a change and
+// its audit row commit or roll back together. The caller runs the returned
+// function after the transaction commits, which emits the log record; a
+// rolled-back change therefore never reaches the log stream.
+func (m *Module) RecordTx(ctx context.Context, tx sqlx.ExecerContext, e Event) (func(), error) {
+	row, err := m.row(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	if err := store.InsertTx(ctx, tx, row); err != nil {
+		return nil, err
+	}
+	return func() { m.logRow(ctx, row) }, nil
+}
+
+func (m *Module) row(ctx context.Context, e Event) (store.EventRow, error) {
 	if e.Category == "" || e.Action == "" || e.ActorID == "" || e.Outcome == "" {
-		return errors.New("audit event requires category, action, actor_id, and outcome")
+		return store.EventRow{}, errors.New("audit event requires category, action, actor_id, and outcome")
 	}
 	if e.ID == uuid.Nil {
 		e.ID = uuid.New()
@@ -138,8 +165,7 @@ func (m *Module) Record(ctx context.Context, e Event) error {
 			e.TraceID = sc.TraceID().String()
 		}
 	}
-	detail := redactDetail(e.Detail)
-	row := store.EventRow{
+	return store.EventRow{
 		ID:           e.ID,
 		OrgID:        e.OrgID,
 		At:           e.At.UTC(),
@@ -151,29 +177,29 @@ func (m *Module) Record(ctx context.Context, e Event) error {
 		ResourceID:   e.ResourceID,
 		Outcome:      e.Outcome,
 		TraceID:      e.TraceID,
-		Detail:       detail,
+		Detail:       redactDetail(e.Detail),
+	}, nil
+}
+
+func (m *Module) logRow(ctx context.Context, row store.EventRow) {
+	if m.log == nil {
+		return
 	}
-	if err := m.store.Insert(ctx, row); err != nil {
-		return err
-	}
-	if m.log != nil {
-		m.log.InfoContext(ctx, "audit event",
-			"audit", true,
-			"audit_id", row.ID.String(),
-			"org_id", row.OrgID,
-			"at", row.At.Format(time.RFC3339Nano),
-			"category", row.Category,
-			"action", row.Action,
-			"actor_id", row.ActorID,
-			"actor_kind", row.ActorKind,
-			"resource_kind", row.ResourceKind,
-			"resource_id", row.ResourceID,
-			"outcome", row.Outcome,
-			"trace_id", row.TraceID,
-			"detail", detail,
-		)
-	}
-	return nil
+	m.log.InfoContext(ctx, "audit event",
+		"audit", true,
+		"audit_id", row.ID.String(),
+		"org_id", row.OrgID,
+		"at", row.At.Format(time.RFC3339Nano),
+		"category", row.Category,
+		"action", row.Action,
+		"actor_id", row.ActorID,
+		"actor_kind", row.ActorKind,
+		"resource_kind", row.ResourceKind,
+		"resource_id", row.ResourceID,
+		"outcome", row.Outcome,
+		"trace_id", row.TraceID,
+		"detail", row.Detail,
+	)
 }
 
 // List returns matching audit events ordered newest first.

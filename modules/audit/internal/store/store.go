@@ -51,7 +51,13 @@ func New(db *sqlx.DB) *Store {
 
 // Insert appends row to audit.events.
 func (s *Store) Insert(ctx context.Context, row EventRow) error {
-	if _, err := s.db.ExecContext(ctx, `
+	return InsertTx(ctx, s.db, row)
+}
+
+// InsertTx appends row to audit.events through ex, which is usually the
+// transaction that makes the change the row records.
+func InsertTx(ctx context.Context, ex sqlx.ExecerContext, row EventRow) error {
+	if _, err := ex.ExecContext(ctx, `
 		INSERT INTO audit.events (
 			id, org_id, at, category, action, actor_id, actor_kind,
 			resource_kind, resource_id, outcome, trace_id, detail
