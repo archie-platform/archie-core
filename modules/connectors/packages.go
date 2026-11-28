@@ -567,9 +567,6 @@ func (m *Module) setDefaultVersion(ctx context.Context, in *defaultVersionInput)
 	if len(ver.Accepted) == 0 {
 		return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("accept %s %s before running it", in.Name, ver.Version))
 	}
-	if err := m.requireListedCompatible(ctx, pv, ver.Version); err != nil {
-		return nil, err
-	}
 	if err := m.promote(ctx, pv.pkg, ver); err != nil {
 		return nil, m.packageError(ctx, err)
 	}

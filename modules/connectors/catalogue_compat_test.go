@@ -92,8 +92,8 @@ func compatModule(t *testing.T, release string) (*Module, *fakeRegistry) {
 	return m, reg
 }
 
-// TestIncompatibleVersionIsRefused guards against accepting or running a
-// version that needs a newer archie than the one running. A development build
+// TestIncompatibleVersionIsRefused guards against accepting a version that
+// needs a newer archie than the one running. A development build
 // has no release to compare, so it accepts everything.
 func TestIncompatibleVersionIsRefused(t *testing.T) {
 	tests := []struct {
@@ -108,31 +108,30 @@ func TestIncompatibleVersionIsRefused(t *testing.T) {
 		{name: "git revision is accepted", release: "ece72adeb", wantStatus: http.StatusOK},
 		{name: "dirty release is a development build", release: "1.0.0-dirty", wantStatus: http.StatusOK},
 	}
-	operations := map[string]func(*Module) error{
-		"accept": func(m *Module) error {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m, _ := compatModule(t, tt.release)
 			_, err := m.acceptVersion(t.Context(), &acceptVersionInput{Name: "chat", Version: "2.0.0"})
-			return err
-		},
-		"set default": func(m *Module) error {
-			in := &defaultVersionInput{Name: "chat"}
-			in.Body.Version = "2.0.0"
-			_, err := m.setDefaultVersion(t.Context(), in)
-			return err
-		},
+			status, body := statusOf(err)
+			if status != tt.wantStatus {
+				t.Fatalf("status = %d, want %d (%s)", status, tt.wantStatus, body)
+			}
+			if tt.wantStatus == http.StatusConflict && (!strings.Contains(body, "1.64.0") || !strings.Contains(body, tt.release)) {
+				t.Errorf("body %q names neither the required nor the running release", body)
+			}
+		})
 	}
-	for opName, run := range operations {
-		for _, tt := range tests {
-			t.Run(opName+" "+tt.name, func(t *testing.T) {
-				m, _ := compatModule(t, tt.release)
-				status, body := statusOf(run(m))
-				if status != tt.wantStatus {
-					t.Fatalf("status = %d, want %d (%s)", status, tt.wantStatus, body)
-				}
-				if tt.wantStatus == http.StatusConflict && (!strings.Contains(body, "1.64.0") || !strings.Contains(body, tt.release)) {
-					t.Errorf("body %q names neither the required nor the running release", body)
-				}
-			})
-		}
+}
+
+// TestRollbackWorksWithoutCatalogue guards the emergency path: running an
+// already accepted version must not depend on the catalogue being reachable.
+func TestRollbackWorksWithoutCatalogue(t *testing.T) {
+	m, _ := compatModule(t, "1.0.0")
+	m.sources = fakeSources{store.Source{Location: filepath.Join(t.TempDir(), "missing.json"), PublicKey: "unused"}}
+	in := &defaultVersionInput{Name: "chat"}
+	in.Body.Version = "2.0.0"
+	if _, err := m.setDefaultVersion(t.Context(), in); err != nil {
+		t.Fatalf("set default with the catalogue unreachable: %v", err)
 	}
 }
 
