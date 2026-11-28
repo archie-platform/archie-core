@@ -65,7 +65,7 @@ const notification = `{"version":"4","receiver":"archie","groupKey":"g","alerts"
 // key of the firing it ends, a new firing after a resolve is a new event, and a
 // request without the shared token never reaches the script.
 func TestAlertmanagerPackage(t *testing.T) {
-	f := &fakes{secrets: map[string]string{"webhook_token": "tok"}}
+	f := &fakes{secrets: map[string]string{"webhook_token.token": "tok"}}
 	p, _ := loadFirstParty(t, "alertmanager", f, nil)
 	auth := map[string]string{"Authorization": "Bearer tok"}
 	deliver := func(status, ends, start string) pkghost.Event {
@@ -99,7 +99,7 @@ func TestAlertmanagerPackage(t *testing.T) {
 // operator accepted, sends the bearer token from the sealed store, and returns
 // the data; a failing server is an error, never an empty answer.
 func TestPrometheusPackage(t *testing.T) {
-	f := &fakes{secrets: map[string]string{"bearer_token": "prom-token"}, respBody: `{"status":"success","data":{"resultType":"vector","result":[]}}`}
+	f := &fakes{secrets: map[string]string{"bearer_token.token": "prom-token"}, respBody: `{"status":"success","data":{"resultType":"vector","result":[]}}`}
 	p, hf := loadFirstParty(t, "prometheus", f, map[string]string{"url": "http://prometheus.monitoring.svc:9090/"})
 	if err := hf.AcceptHosts([]string{"prometheus.monitoring.svc"}); err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func TestPrometheusPackage(t *testing.T) {
 // with its pinned key, and every call is recorded.
 func TestHostPackage(t *testing.T) {
 	hosts := `[{"name":"web-1","address":"web-1.example.com:22","user":"archie","paths":["/var/log"]}]`
-	f := &fakes{secrets: map[string]string{"ssh_key": "KEY"}, sshOut: "Filesystem 1B-blocks Used\n"}
+	f := &fakes{secrets: map[string]string{"ssh_key.private_key": "KEY"}, sshOut: "Filesystem 1B-blocks Used\n"}
 	p, hf := loadFirstParty(t, "host", f, map[string]string{"hosts": hosts})
 	if err := hf.Accept([]pkghost.DialTarget{{Host: "web-1.example.com", Port: 22, Protocol: pkghost.ProtocolSSH, HostKey: "SHA256:pinned"}}); err != nil {
 		t.Fatal(err)

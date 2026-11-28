@@ -266,10 +266,12 @@ type Version struct {
 	AcceptedByID    string    `db:"accepted_by_id"`
 	Capabilities    []byte    `db:"capabilities"`
 	Effects         []byte    `db:"effects"`
-	// Manifest and Script are a scripted package's declaration and code, nil
-	// for a version that is a binary.
-	Manifest  []byte    `db:"manifest"`
-	Script    []byte    `db:"script"`
+	// Manifest is a scripted package's declaration, nil for a binary.
+	Manifest []byte `db:"manifest"`
+	// Script is a scripted version's source. It is written when the version is
+	// registered and read with Script, never selected with the version, so
+	// listing versions doesn't load every script.
+	Script    []byte    `db:"-"`
 	CreatedAt time.Time `db:"created_at"`
 }
 
@@ -312,7 +314,7 @@ func (s *Store) Packages(ctx context.Context) ([]Package, error) {
 }
 
 const versionColumns = `id, package_id, version, path, sha256, catalogue_digest, declared, settings, accepted, accepted_by_id,
-	capabilities, effects, manifest, script, created_at`
+	capabilities, effects, manifest, created_at`
 
 // Versions returns every version of every package, oldest first.
 func (s *Store) Versions(ctx context.Context) ([]Version, error) {

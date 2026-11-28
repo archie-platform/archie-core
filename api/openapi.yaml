@@ -1724,6 +1724,40 @@ components:
     CreateInstallationInputBody:
       additionalProperties: false
       properties:
+        args:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        credentials:
+          additionalProperties:
+            type: string
+          description: Each credential slot and the credential, by name, that fills it
+          type: object
+        dial:
+          description: The ssh targets a scripted package may open sessions to, each with its pinned host key. Only the instance grants them
+          items:
+            $ref: "#/components/schemas/PkghostDialTarget"
+          type:
+            - array
+            - "null"
+        egress:
+          description: Every host the extension may reach. An empty list grants no egress
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        enabled:
+          type: boolean
+        env:
+          description: Host environment variables the extension may see; the instance's installations of the package bound them
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         name:
           description: "What a binding calls the installation. Default: the package's name"
           type: string
@@ -1737,9 +1771,25 @@ components:
             - org
             - person
           type: string
+        settings:
+          additionalProperties:
+            type: string
+          type: object
+        tools:
+          items:
+            $ref: "#/components/schemas/ConnectorsToolDecl"
+          type:
+            - array
+            - "null"
+        url:
+          type: string
+        version:
+          description: "An accepted version of the package to run. Default: the package's default version"
+          type: string
       required:
         - package
         - scope
+        - enabled
       type: object
     CreateSourceInputBody:
       additionalProperties: false

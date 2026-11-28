@@ -125,7 +125,7 @@ func (m *Module) packageNamed(ctx context.Context, name string) (packageVersions
 func withVersion(a store.Installed, v store.Version, pinned bool) store.Installed {
 	a.VersionID, a.Version, a.Path, a.SHA256 = v.ID, v.Version, v.Path, v.SHA256
 	a.Declared, a.Accepted, a.DeclaredSettings = v.Declared, v.Accepted, v.Settings
-	a.Capabilities, a.Effects = v.Capabilities, v.Effects
+	a.Capabilities, a.Effects, a.Manifest = v.Capabilities, v.Effects, v.Manifest
 	a.PinnedVersion = uuid.NullUUID{}
 	if pinned {
 		a.PinnedVersion = uuid.NullUUID{UUID: v.ID, Valid: true}
@@ -279,7 +279,7 @@ func checkVersionGrants(a store.Installed) error {
 			return err
 		}
 	}
-	return checkAccepted(a, installationRequest{Egress: a.Egress, Env: a.Env, Credentials: credentials})
+	return checkAccepted(a, InstallationRequest{Egress: a.Egress, Env: a.Env, Credentials: credentials})
 }
 
 func (m *Module) launchVersion(ctx context.Context, a store.Installed) error {
@@ -404,7 +404,7 @@ func (m *Module) install(ctx context.Context, in *installInput) (*httpapi.Reply[
 	if env == nil {
 		env = accepted.Env
 	}
-	return m.saveInstallation(ctx, auth, a, installationRequest{
+	return m.saveInstallation(ctx, auth, a, InstallationRequest{
 		Settings: req.Settings, Egress: egress, Env: env, Credentials: req.Credentials, Enabled: req.Enabled,
 	}, installed, false, store.Installed{})
 }
