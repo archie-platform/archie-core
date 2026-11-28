@@ -2,8 +2,6 @@ package connectors
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -18,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	pb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/pkghost"
 )
 
 var (
@@ -545,27 +544,10 @@ func (c *Connector) action(name string, input jsontext.Value) (action, error) {
 
 // Digest identifies one concrete action: its name and its exact input. The
 // connector SDK computes the same digest over what it ran.
-func Digest(action string, input jsontext.Value) string {
-	h := sha256.New()
-	h.Write([]byte(action))
-	h.Write([]byte{0})
-	h.Write(Canonical(input))
-	return hex.EncodeToString(h.Sum(nil))
-}
+func Digest(action string, input jsontext.Value) string { return pkghost.Digest(action, input) }
 
-// Canonical is the form an input is hashed and sent in. Two spellings of the
-// same JSON are the same action, so the bytes mustn't depend on spacing or key
-// order: an input that has been through a step record or a decision body comes
-// back spelled differently, and an action must still run as the one judged.
-// RFC 8785's form keeps a number's exact digits, so two large ids stay two
-// actions.
-func Canonical(input jsontext.Value) jsontext.Value {
-	out := slices.Clone(input)
-	if err := out.Canonicalize(jsontext.CanonicalizeRawInts(false)); err != nil {
-		return input
-	}
-	return out
-}
+// Canonical is the form an input is hashed and sent in; see pkghost.Canonical.
+func Canonical(input jsontext.Value) jsontext.Value { return pkghost.Canonical(input) }
 
 func effectFrom(e *pb.Effect) Effect {
 	return Effect{

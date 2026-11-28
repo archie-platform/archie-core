@@ -120,7 +120,7 @@ type Runtime struct {
 
 // Load compiles a package's TypeScript or JavaScript source into a runtime of
 // its own and runs its top level.
-func (e *Engine) Load(name, source string) (*Runtime, error) {
+func (e *Engine) Load(ctx context.Context, name, source string) (*Runtime, error) {
 	out := api.Transform(source, api.TransformOptions{Loader: api.LoaderTS, Target: api.ES2020, Sourcefile: name})
 	if len(out.Errors) > 0 {
 		return nil, fmt.Errorf("compile %s: %s", name, out.Errors[0].Text)
@@ -128,7 +128,7 @@ func (e *Engine) Load(name, source string) (*Runtime, error) {
 	vm := sobek.New()
 	vm.SetMaxCallStackSize(e.limits.MaxCallStack)
 	r := &Runtime{engine: e, name: name, vm: vm}
-	if _, err := r.run(context.Background(), func() (sobek.Value, error) { return vm.RunString(string(out.Code)) }); err != nil {
+	if _, err := r.run(ctx, func() (sobek.Value, error) { return vm.RunString(string(out.Code)) }); err != nil {
 		return nil, fmt.Errorf("load %s: %w", name, err)
 	}
 	return r, nil
@@ -148,6 +148,14 @@ func (r *Runtime) Bind(name string, fn func(ctx context.Context, args []any) (an
 		}
 		return r.vm.ToValue(out)
 	})
+}
+
+// Has reports whether the script defines a function named handler.
+func (r *Runtime) Has(handler string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := sobek.AssertFunction(r.vm.Get(handler))
+	return ok
 }
 
 // Call runs the script's function handler with input, a JSON document, and

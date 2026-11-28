@@ -1,5 +1,17 @@
 components:
   schemas:
+    AcceptPackageInputBody:
+      additionalProperties: false
+      properties:
+        manifest:
+          description: The package manifest
+        script:
+          description: The package script, TypeScript or JavaScript
+          type: string
+      required:
+        - manifest
+        - script
+      type: object
     AddMemberInputBody:
       additionalProperties: false
       properties:
@@ -9125,6 +9137,30 @@ paths:
       summary: List the packages the instance accepted
       tags:
         - Installations
+    post:
+      operationId: accept-package
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptPackageInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorsPackageState"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: "Accept a scripted package: its manifest is validated and the reason given when it is refused"
+      tags:
+        - Packages
   /api/packages/{name}:
     delete:
       operationId: remove-package

@@ -45,6 +45,10 @@ func (f *fakeRegistry) RegisterVersion(_ context.Context, p store.Package, v sto
 	return p, v, nil
 }
 
+func (f *fakeRegistry) RegisterPackage(_ context.Context, p store.Package, v store.Version, _ string) (store.Package, store.Version, error) {
+	return p, v, nil
+}
+
 func (f *fakeRegistry) AcceptVersion(context.Context, uuid.UUID, []byte, string) error { return nil }
 
 func (f *fakeRegistry) SetDefaultVersion(context.Context, uuid.UUID, uuid.UUID) error { return nil }

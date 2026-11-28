@@ -261,7 +261,11 @@ type Version struct {
 	AcceptedByID    string    `db:"accepted_by_id"`
 	Capabilities    []byte    `db:"capabilities"`
 	Effects         []byte    `db:"effects"`
-	CreatedAt       time.Time `db:"created_at"`
+	// Manifest and Script are a scripted package's declaration and code, nil
+	// for a version that is a binary.
+	Manifest  []byte    `db:"manifest"`
+	Script    []byte    `db:"script"`
+	CreatedAt time.Time `db:"created_at"`
 }
 
 // Override records that an organisation or a person switched off an
@@ -303,7 +307,7 @@ func (s *Store) Packages(ctx context.Context) ([]Package, error) {
 }
 
 const versionColumns = `id, package_id, version, path, sha256, catalogue_digest, declared, settings, accepted, accepted_by_id,
-	capabilities, effects, created_at`
+	capabilities, effects, manifest, script, created_at`
 
 // Versions returns every version of every package, oldest first.
 func (s *Store) Versions(ctx context.Context) ([]Version, error) {
@@ -328,6 +332,25 @@ var (
 	// ErrCatalogueChanged means the source changed or a newer catalogue was accepted during the fetch.
 	ErrCatalogueChanged = errors.New("the catalogue changed while the package was being fetched")
 )
+
+// RegisterPackage records a scripted package version accepted directly, with
+// no catalogue behind it, and returns both as stored. It is RegisterVersion
+// without the catalogue check.
+func (s *Store) RegisterPackage(ctx context.Context, p Package, v Version, by string) (Package, Version, error) {
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return Package{}, Version{}, fmt.Errorf("register %s %s: %w", p.Name, v.Version, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	p, v, err = registerVersion(ctx, tx, p, v, by)
+	if err != nil {
+		return Package{}, Version{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Package{}, Version{}, fmt.Errorf("register %s %s: %w", p.Name, v.Version, err)
+	}
+	return p, v, nil
+}
 
 // RegisterVersion records a version of p, creating p when it is new, and
 // returns both as stored. A version already stored with the same digest is
@@ -381,11 +404,11 @@ func registerVersion(ctx context.Context, tx *sqlx.Tx, p Package, v Version, by 
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO connectors.package_versions
-			(id, package_id, version, path, sha256, catalogue_digest, declared, settings, accepted, accepted_by_id, effects)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			(id, package_id, version, path, sha256, catalogue_digest, declared, settings, accepted, accepted_by_id, effects, manifest, script)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		ON CONFLICT (package_id, version) DO NOTHING`,
 		uuid.New(), stored.ID, v.Version, v.Path, v.SHA256, v.CatalogueDigest, orDefault(v.Declared, "{}"), orDefault(v.Settings, "[]"),
-		nilIfEmpty(v.Accepted), v.AcceptedByID, nilIfEmpty(v.Effects)); err != nil {
+		nilIfEmpty(v.Accepted), v.AcceptedByID, nilIfEmpty(v.Effects), nilIfEmpty(v.Manifest), v.Script); err != nil {
 		return Package{}, Version{}, fmt.Errorf("register %s %s: %w", p.Name, v.Version, err)
 	}
 	var got Version

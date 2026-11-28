@@ -40,7 +40,7 @@ func TestCallsAreBounded(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rt, err := New(testLimits()).Load("pkg.ts", tt.source)
+			rt, err := New(testLimits()).Load(context.Background(), "pkg.ts", tt.source)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -75,7 +75,7 @@ func TestHeapWatchdogInterruptsCallsInFlight(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go engine.Watch(ctx, 5*time.Millisecond)
-	rt, err := engine.Load("pkg.ts", `function f() { const keep = []; while (true) { keep.push("x".repeat(1 << 20) + keep.length); } }`)
+	rt, err := engine.Load(context.Background(), "pkg.ts", `function f() { const keep = []; while (true) { keep.push("x".repeat(1 << 20) + keep.length); } }`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,11 +88,11 @@ func TestHeapWatchdogInterruptsCallsInFlight(t *testing.T) {
 // package sets is not visible to another.
 func TestRuntimesDoNotShareState(t *testing.T) {
 	engine := New(testLimits())
-	a, err := engine.Load("a.ts", `globalThis.secret = "a"; function f() { return globalThis.secret; }`)
+	a, err := engine.Load(context.Background(), "a.ts", `globalThis.secret = "a"; function f() { return globalThis.secret; }`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := engine.Load("b.ts", `function f() { return typeof globalThis.secret; }`)
+	b, err := engine.Load(context.Background(), "b.ts", `function f() { return typeof globalThis.secret; }`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestRuntimesDoNotShareState(t *testing.T) {
 // TestBlockingHostFunctionStopsAtTheDeadline guards that a host function that
 // waits, as fetch does, ends with the call that made it.
 func TestBlockingHostFunctionStopsAtTheDeadline(t *testing.T) {
-	rt, err := New(testLimits()).Load("pkg.ts", `function f() { return wait(); }`)
+	rt, err := New(testLimits()).Load(context.Background(), "pkg.ts", `function f() { return wait(); }`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestBlockingHostFunctionStopsAtTheDeadline(t *testing.T) {
 
 // TestTypeScriptRuns checks the source is stripped of its types in-process.
 func TestTypeScriptRuns(t *testing.T) {
-	rt, err := New(testLimits()).Load("pkg.ts", `function f(x: {n: number}): number { return x.n + 1; }`)
+	rt, err := New(testLimits()).Load(context.Background(), "pkg.ts", `function f(x: {n: number}): number { return x.n + 1; }`)
 	if err != nil {
 		t.Fatal(err)
 	}

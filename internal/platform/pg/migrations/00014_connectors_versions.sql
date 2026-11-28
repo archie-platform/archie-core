@@ -5,12 +5,14 @@
 -- accepted when it is stored, and its installations carry the grants the
 -- administrator gave them. A version is immutable: the
 -- same version with a different digest is refused. capabilities and effects
--- are what the version declared when it last loaded.
+-- are what the version declared when it last loaded. A scripted package has
+-- a manifest and a script instead of a binary: both are read when it is
+-- accepted, and path stays empty.
 CREATE TABLE connectors.package_versions (
     id             uuid PRIMARY KEY,
     package_id     uuid NOT NULL REFERENCES connectors.packages (id) ON DELETE CASCADE,
     version        text NOT NULL,
-    path           text NOT NULL,
+    path           text NOT NULL DEFAULT '',
     sha256         text NOT NULL,
     declared       jsonb NOT NULL DEFAULT '{}',
     settings       jsonb NOT NULL DEFAULT '[]',
@@ -18,6 +20,8 @@ CREATE TABLE connectors.package_versions (
     accepted_by_id text NOT NULL DEFAULT '',
     capabilities   jsonb,
     effects        jsonb,
+    manifest       jsonb,
+    script         bytea,
     created_at     timestamptz NOT NULL DEFAULT now(),
     UNIQUE (package_id, version)
 );

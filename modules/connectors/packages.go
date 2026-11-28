@@ -743,6 +743,10 @@ func (m *Module) registerPackages(api huma.API) {
 	tags := []string{"Packages"}
 	write := httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindConnector)
 	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionCreate, governance.KindConnector), huma.Operation{
+		OperationID: "accept-package", Method: http.MethodPost, Path: "/api/packages",
+		Summary: "Accept a scripted package: its manifest is validated and the reason given when it is refused", Tags: tags,
+	}, m.acceptPackage)
+	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionCreate, governance.KindConnector), huma.Operation{
 		OperationID: "register-package-version", Method: http.MethodPost, Path: "/api/packages/{name}/versions",
 		Summary: "Fetch another catalogue version of an installed package", Tags: tags,
 	}, m.registerVersion)

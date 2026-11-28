@@ -22,6 +22,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/platform/seal"
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/script"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 	"github.com/archie-platform/archie-core/modules/governance"
 )
@@ -44,7 +45,9 @@ type Module struct {
 	sources       sourceStore
 	defaultSource store.Source
 	fetcher       *catalogue.Fetcher
-	pkgMu         sync.Mutex
+	// scripts compiles and runs package scripts.
+	scripts *script.Engine
+	pkgMu   sync.Mutex
 	// archieRelease is the archie release catalogue versions are checked
 	// against; empty means the release this binary was built as.
 	archieRelease string
@@ -159,6 +162,7 @@ type packageStore interface {
 // versionStore is where the versions of those packages are kept.
 type versionStore interface {
 	Versions(ctx context.Context) ([]store.Version, error)
+	RegisterPackage(ctx context.Context, p store.Package, v store.Version, by string) (store.Package, store.Version, error)
 	RegisterVersion(ctx context.Context, p store.Package, v store.Version, by string, generation int64, issuedAt time.Time) (store.Package, store.Version, error)
 	AcceptVersion(ctx context.Context, versionID uuid.UUID, accepted []byte, by string) error
 	SetDefaultVersion(ctx context.Context, packageID, versionID uuid.UUID) error
@@ -198,7 +202,7 @@ func NewModule(db *sqlx.DB, log *slog.Logger, sealing Sealing, artifactDir strin
 	st := store.New(db)
 	return &Module{
 		host: NewHost(log), store: st, sealer: sealer, log: log,
-		sources: st, fetcher: catalogue.NewFetcher(artifactDir),
+		sources: st, fetcher: catalogue.NewFetcher(artifactDir), scripts: script.New(script.DefaultLimits),
 		running: map[string]*Connector{}, engines: map[string]*Engine{}, guards: map[string]*Guard{}, failed: map[string]string{},
 		servers: map[string]*Server{}, stops: map[string]context.CancelFunc{},
 	}, nil
