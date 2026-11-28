@@ -13,6 +13,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
+
+	"github.com/archie-platform/archie-core/modules/audit"
 )
 
 var (
@@ -76,47 +78,91 @@ const actionColumns = `proposal_id, seq, connector, installation_id, action, tar
 
 // Store is the proposals module's Postgres store.
 type Store struct {
-	db *sqlx.DB
+	db  *sqlx.DB
+	rec audit.TxRecorder
 }
 
 // New returns a store on db.
 func New(db *sqlx.DB) *Store { return &Store{db: db} }
 
+// UseAudit records every proposal created or answered through rec, in the
+// transaction that makes the change.
+func (s *Store) UseAudit(rec audit.TxRecorder) { s.rec = rec }
+
+const auditCategory = "proposals"
+
+// snapshot is a proposal as an audit row stores it. Evidence is left out: it
+// can hold event payloads, and the proposal keeps it.
+type snapshot struct {
+	ID           uuid.UUID      `json:"id"`
+	Kind         string         `json:"kind"`
+	State        string         `json:"state"`
+	Needs        string         `json:"needs"`
+	Title        string         `json:"title"`
+	Summary      string         `json:"summary"`
+	Change       jsontext.Value `json:"change,omitzero"`
+	TargetKind   string         `json:"target_kind"`
+	TargetID     string         `json:"target_id"`
+	OriginRunID  string         `json:"origin_run_id,omitzero"`
+	ProposedByID string         `json:"proposed_by_id"`
+	AnsweredByID string         `json:"answered_by_id,omitzero"`
+	AnswerReason string         `json:"answer_reason,omitzero"`
+	Actions      int            `json:"actions,omitzero"`
+}
+
+func snapshotOf(p Proposal, actions int) snapshot {
+	out := snapshot{
+		ID: p.ID, Kind: p.Kind, State: p.State, Needs: p.Needs, Title: p.Title, Summary: p.Summary,
+		Change: p.Change, TargetKind: p.TargetKind, TargetID: p.TargetID,
+		ProposedByID: p.ProposedByID, AnsweredByID: p.AnsweredByID.String, AnswerReason: p.AnswerReason,
+		Actions: actions,
+	}
+	if p.OriginRunID.Valid {
+		out.OriginRunID = p.OriginRunID.UUID.String()
+	}
+	return out
+}
+
 // Create inserts a proposal with its actions. It reports false, and inserts
 // nothing, when a unique index already holds an equivalent open proposal.
 func (s *Store) Create(ctx context.Context, p Proposal, actions []Action) (bool, error) {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return false, fmt.Errorf("begin: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	res, err := tx.ExecContext(ctx, `
-		INSERT INTO proposals.proposals (id, org_id, kind, state, needs, title, summary, evidence, change,
-			target_kind, target_id, base_version, prompted_by, origin_run_id, proposed_by_id)
-		VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, $8, $9, $10, $11,
-			ARRAY(SELECT jsonb_array_elements_text($12::jsonb)::uuid), $13, $14)
-		ON CONFLICT DO NOTHING`,
-		p.ID, p.OrgID, p.Kind, p.Needs, p.Title, p.Summary, p.Evidence, p.Change,
-		p.TargetKind, p.TargetID, p.BaseVersion, string(p.PromptedBy), p.OriginRunID, p.ProposedByID)
-	if err != nil {
-		return false, fmt.Errorf("create proposal: %w", err)
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return false, nil
-	}
-	for _, a := range actions {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO proposals.actions (proposal_id, seq, connector, installation_id, action, target_kind, target_id,
-				input, digest, decision_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			p.ID, a.Seq, a.Connector, a.InstallationID, a.Action, a.TargetKind, a.TargetID, a.Input, a.Digest, a.DecisionID); err != nil {
-			return false, fmt.Errorf("create proposal action: %w", err)
+	created := false
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		res, err := tx.ExecContext(ctx, `
+			INSERT INTO proposals.proposals (id, org_id, kind, state, needs, title, summary, evidence, change,
+				target_kind, target_id, base_version, prompted_by, origin_run_id, proposed_by_id)
+			VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, $8, $9, $10, $11,
+				ARRAY(SELECT jsonb_array_elements_text($12::jsonb)::uuid), $13, $14)
+			ON CONFLICT DO NOTHING`,
+			p.ID, p.OrgID, p.Kind, p.Needs, p.Title, p.Summary, p.Evidence, p.Change,
+			p.TargetKind, p.TargetID, p.BaseVersion, string(p.PromptedBy), p.OriginRunID, p.ProposedByID)
+		if err != nil {
+			return fmt.Errorf("create proposal: %w", err)
 		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return nil
+		}
+		for _, a := range actions {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO proposals.actions (proposal_id, seq, connector, installation_id, action, target_kind, target_id,
+					input, digest, decision_id)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+				p.ID, a.Seq, a.Connector, a.InstallationID, a.Action, a.TargetKind, a.TargetID, a.Input, a.Digest, a.DecisionID); err != nil {
+				return fmt.Errorf("create proposal action: %w", err)
+			}
+		}
+		p.State = "pending"
+		if err := b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, "create", "proposal", p.ID.String(),
+			nil, snapshotOf(p, len(actions)))); err != nil {
+			return err
+		}
+		created = true
+		return nil
+	})
+	if err != nil {
+		return false, err
 	}
-	if err := tx.Commit(); err != nil {
-		return false, fmt.Errorf("commit proposal: %w", err)
-	}
-	return true, nil
+	return created, nil
 }
 
 // ByID returns one proposal.
@@ -229,16 +275,33 @@ func (s *Store) Refresh(ctx context.Context, orgID string, id uuid.UUID, summary
 // never both succeed.
 func (s *Store) Answer(ctx context.Context, orgID string, id uuid.UUID, state, byID, reason string) (Proposal, error) {
 	var out Proposal
-	err := s.db.GetContext(ctx, &out, `
-		UPDATE proposals.proposals
-		SET state = $3, answered_by_id = $4, answered_at = now(), answer_reason = $5
-		WHERE org_id = $1 AND id = $2 AND state = 'pending'
-		RETURNING `+proposalColumns, orgID, id, state, byID, reason)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Proposal{}, ErrAnswered
-	}
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		var before Proposal
+		err := tx.GetContext(ctx, &before, `
+			SELECT `+proposalColumns+` FROM proposals.proposals
+			WHERE org_id = $1 AND id = $2 AND state = 'pending' FOR UPDATE`, orgID, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrAnswered
+		}
+		if err != nil {
+			return fmt.Errorf("read proposal: %w", err)
+		}
+		if err := tx.GetContext(ctx, &out, `
+			UPDATE proposals.proposals
+			SET state = $3, answered_by_id = $4, answered_at = now(), answer_reason = $5
+			WHERE org_id = $1 AND id = $2 AND state = 'pending'
+			RETURNING `+proposalColumns, orgID, id, state, byID, reason); err != nil {
+			return fmt.Errorf("answer proposal: %w", err)
+		}
+		action := "reject"
+		if state == "approved" {
+			action = "accept"
+		}
+		return b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, action, "proposal", id.String(),
+			snapshotOf(before, 0), snapshotOf(out, 0)))
+	})
 	if err != nil {
-		return Proposal{}, fmt.Errorf("answer proposal: %w", err)
+		return Proposal{}, err
 	}
 	return out, nil
 }

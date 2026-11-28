@@ -21,6 +21,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/archie-platform/archie-core/modules/approvals"
+	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/events"
 	"github.com/archie-platform/archie-core/modules/governance"
@@ -130,6 +131,16 @@ type Module struct {
 func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, g Groups, w Workflows, p Policies, j Judge) *Module {
 	return &Module{orgID: orgID, store: store.New(db), groups: g, workflows: w, policies: p, judge: j, log: log}
 }
+
+// Recorder writes an audit event inside the transaction of the change it
+// records.
+type Recorder interface {
+	RecordTx(ctx context.Context, tx sqlx.ExecerContext, e audit.Event) (func(), error)
+}
+
+// UseAudit records every proposal created, accepted or rejected through r, in
+// the transaction that makes the change.
+func (m *Module) UseAudit(r Recorder) { m.store.UseAudit(r) }
 
 // UseAuthorizer attaches the access policies an answer is judged against.
 // Until one is attached, no answer is accepted.

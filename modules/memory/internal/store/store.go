@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+
+	"github.com/archie-platform/archie-core/modules/audit"
 )
 
 // Incident is the stored record of a run's investigation.
@@ -25,7 +27,8 @@ type Incident struct {
 
 // Store is the memory module's Postgres store.
 type Store struct {
-	db *sqlx.DB
+	db  *sqlx.DB
+	rec audit.TxRecorder
 }
 
 // New returns a store on db.

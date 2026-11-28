@@ -19,6 +19,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/archie-platform/archie-core/internal/platform/hub"
+	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/governance"
 	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
@@ -106,6 +107,20 @@ func (e *Engine) UseLive(h *hub.Hub) {
 		return
 	}
 	e.db.UseChange(func() { h.Publish(hub.Note{Topic: hub.WorkTopic}) })
+}
+
+// Recorder writes an audit event inside the transaction of the change it
+// records.
+type Recorder interface {
+	RecordTx(ctx context.Context, tx sqlx.ExecerContext, e audit.Event) (func(), error)
+}
+
+// UseAudit records every workflow, draft and run change an operator or an
+// agent makes through r, in the transaction that makes it.
+func (e *Engine) UseAudit(r Recorder) {
+	if e.db != nil {
+		e.db.UseAudit(r)
+	}
 }
 
 func newEngine(db *store.Store, work runWork, log *slog.Logger, opts Options) *Engine {
@@ -507,6 +522,8 @@ func (e *Engine) invoke(ctx context.Context, run store.Run, token uuid.UUID) (re
 	if err != nil {
 		return nil, nil, err
 	}
+	// Whatever the workflow changes through other modules is the run's doing.
+	ctx = audit.WithAgent(ctx, run.ID.String())
 	rc := newContext(ctx, e.work, run, token, steps)
 	result, err = wf(rc, run.Input)
 	return result, rc.ending, err

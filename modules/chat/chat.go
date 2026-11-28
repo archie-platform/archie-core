@@ -18,6 +18,7 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/hub"
 	"github.com/archie-platform/archie-core/modules/approvals"
+	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/chat/internal/store"
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/deliveries"
@@ -150,9 +151,12 @@ type actionStore interface {
 type Module struct {
 	orgID string
 	store conversations
-	log   *slog.Logger
-	hub   *hub.Hub
-	wake  chan struct{}
+	// audited is the store's hook for recording changes; nil in tests that
+	// replace the store.
+	audited interface{ UseAudit(audit.TxRecorder) }
+	log     *slog.Logger
+	hub     *hub.Hub
+	wake    chan struct{}
 
 	mu      sync.Mutex
 	deps    *Deps
@@ -162,9 +166,24 @@ type Module struct {
 // NewModule returns the chat module for orgID. Live readers of a turn are
 // told through h when it records something.
 func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, h *hub.Hub) *Module {
+	st := store.New(db)
 	return &Module{
-		orgID: orgID, store: store.New(db), log: log, hub: h,
+		orgID: orgID, store: st, audited: st, log: log, hub: h,
 		wake: make(chan struct{}, 1), running: map[uuid.UUID]context.CancelFunc{},
+	}
+}
+
+// Recorder writes an audit event inside the transaction of the change it
+// records.
+type Recorder interface {
+	RecordTx(ctx context.Context, tx sqlx.ExecerContext, e audit.Event) (func(), error)
+}
+
+// UseAudit records every conversation and turn change through r, in the
+// transaction that makes it.
+func (m *Module) UseAudit(r Recorder) {
+	if m.audited != nil {
+		m.audited.UseAudit(r)
 	}
 }
 

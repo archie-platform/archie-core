@@ -265,8 +265,8 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 		return nil, err
 	}
 	proposed := proposals.NewModule(db, log.With("module", "proposals"), orgID, hear, engine, policies, judge)
-	// A cause that keeps recurring becomes a root-cause proposal.
-	remember.UseProposals(proposed)
+	// A recurring cause becomes a root-cause proposal; every change commits with its audit row.
+	wireProposalsAndAudit(auditLog, engine, talk, proposed, remember)
 	// Approving an action that can't be undone needs a fresh passkey assertion.
 	proposed.UseConfirmer(settings)
 	sys.UseHealth(healthSources(checks, conns, engine, allow, settings, hear))
@@ -440,6 +440,17 @@ func wireAuditAndChanges(
 	policies.UseAudit(auditLog)
 	conns.UseAudit(auditLog)
 	allow.UseChangeRequests(changeRequests{tell: tell})
+}
+
+// wireProposalsAndAudit sends recurring causes to proposals, and makes every
+// change the runs, chat, proposals and memory modules make commit with its
+// audit row.
+func wireProposalsAndAudit(auditLog *audit.Module, engine *runs.Engine, talk *chat.Module, proposed *proposals.Module, remember *memory.Module) {
+	remember.UseProposals(proposed)
+	engine.UseAudit(auditLog)
+	talk.UseAudit(auditLog)
+	proposed.UseAudit(auditLog)
+	remember.UseAudit(auditLog)
 }
 
 type changeRequests struct {
