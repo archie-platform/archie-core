@@ -807,14 +807,14 @@ const (
 
 // afterApproval checks whether an approval is still valid after reassessment.
 // If the action still requires approval, a stricter verdict or a change to the
-// resolved target or effect requires a new request.
+// resolved target, observed target facts, or effect requires a new request.
 func afterApproval(approved, fresh judgement.Decision) (afterwards, string) {
 	switch {
 	case fresh.Level == judgement.Never:
 		return refuseAction, "refused after approval: " + fresh.Reason
 	case fresh.Level.Runs():
 		return runFresh, ""
-	case fresh.Action.Target != approved.Action.Target:
+	case fresh.Action.Target != approved.Action.Target || fresh.TargetFacts() != approved.TargetFacts():
 		return reaskPerson, "the target changed since it was approved"
 	case fresh.Action.Effect != approved.Action.Effect:
 		return reaskPerson, "the effect changed since it was approved"

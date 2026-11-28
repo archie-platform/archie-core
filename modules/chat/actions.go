@@ -222,9 +222,10 @@ func (m *Module) settled(ctx context.Context, d Deps, a store.Action, from, to, 
 	var held judgement.Decision
 	_ = json.Unmarshal(a.Decision, &held)
 	return d.Notifier.Notify(ctx, deliveries.Notification{
-		Key:   "chat:" + a.ID.String() + ":" + to,
-		Title: actionTitle(to) + ": " + held.Action.Connector + " " + held.Action.Name,
-		Body:  result,
+		Key:         "chat:" + a.ID.String() + ":" + to,
+		RecipientID: a.Owner,
+		Title:       actionTitle(to) + ": " + held.Action.Connector + " " + held.Action.Name,
+		Body:        result,
 	})
 }
 

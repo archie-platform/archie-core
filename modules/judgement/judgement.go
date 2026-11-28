@@ -77,6 +77,17 @@ type HardRule interface {
 	Refuses(ctx context.Context, a Action) (by, reason string, refused bool)
 }
 
+// ObservedFacts are the target facts observed by the impact guard's lookup
+// when judging an action. Reassessment compares them alongside Resolve's
+// Target so CMDB changes (owner, data class, target count) invalidate stale
+// approvals even when Resolve's Target is unchanged.
+type ObservedFacts struct {
+	Count         int    `json:"count,omitzero"`
+	DataClass     string `json:"data_class,omitzero"`
+	Owner         string `json:"owner,omitzero"`
+	OwnerIdentity string `json:"owner_identity,omitzero"`
+}
+
 // Decision is the judgement of one action.
 type Decision struct {
 	ID           uuid.UUID `json:"id"`
@@ -86,6 +97,9 @@ type Decision struct {
 	Action       Action    `json:"action"`
 	Level        Level     `json:"level"`
 	Verdicts     []Verdict `json:"verdicts"`
+	// Facts are the target facts observed by the built-in impact lookup during
+	// judgement, nil when no lookup ran.
+	Facts *ObservedFacts `json:"facts,omitzero"`
 	// RefusedBy names the hard rule that refused the action, if one did.
 	RefusedBy string `json:"refused_by,omitzero"`
 	// Workflow is the workflow the decision was made for. Execution checks it
@@ -116,7 +130,26 @@ func (d Decision) Owner() string {
 			return v.Owner
 		}
 	}
+	if d.Facts != nil && d.Facts.Owner != "" {
+		return d.Facts.Owner
+	}
 	return ""
+}
+
+// TargetFacts returns the target facts observed when judging d, falling back to
+// the impact guard's recorded owner when Facts is nil.
+func (d Decision) TargetFacts() ObservedFacts {
+	if d.Facts != nil {
+		f := *d.Facts
+		if f.Owner == "" {
+			f.Owner = d.Owner()
+		}
+		return f
+	}
+	if owner := d.Owner(); owner != "" {
+		return ObservedFacts{Owner: owner}
+	}
+	return ObservedFacts{}
 }
 
 // Request asks for one action to be judged. Key identifies the attempt to run
@@ -261,6 +294,8 @@ func (m *Module) decide(ctx context.Context, a Action) Decision {
 			guards = append(guards, extensionGuard{e})
 		}
 	}
+	factsRec := &factsRecorder{}
+	ctx = context.WithValue(ctx, factsRecorderKey{}, factsRec)
 	verdicts := make([]Verdict, len(guards))
 	var wg sync.WaitGroup
 	for i, g := range guards {
@@ -281,7 +316,7 @@ func (m *Module) decide(ctx context.Context, a Action) Decision {
 	if len(ceilings) > 0 {
 		level = lowest(ceilings...)
 	}
-	d := Decision{ActionTypeID: actionTypeID, Action: a, Level: level, Verdicts: verdicts}
+	d := Decision{ActionTypeID: actionTypeID, Action: a, Level: level, Verdicts: verdicts, Facts: factsRec.get()}
 	// A change request is a way to approve, so only a held action has one.
 	if m.changeRules != nil && level > ActAndTell && level < Never {
 		d.ChangeRequestRule, d.ChangeRequest = m.changeRules.Requires(ctx, a, level, verdicts)

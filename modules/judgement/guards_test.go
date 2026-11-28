@@ -129,4 +129,26 @@ func TestGuardsReturnTheDemoVerdicts(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("compiled impact guard records observed target facts on the decision", func(t *testing.T) {
+		facts := TargetFacts{Count: 2, DataClass: "customer", Owner: "alice", OwnerIdentity: "servicenow:alice"}
+		guards := CompiledGuards(Lookups{
+			Facts: fakeFacts{facts}, ActionTypes: actionTypeLevel{level: ActQuietly},
+			Events: fakeEvents{verified: true}, Calendar: fakeCalendar{},
+			Budgets: fakeBudgets{10, 100}, Counts: fakeCounts{}, Freezes: fakeFreeze{},
+		})
+		m := &Module{guards: guards}
+		d := m.decide(t.Context(), runner)
+		want := ObservedFacts{Count: 2, DataClass: "customer", Owner: "alice", OwnerIdentity: "servicenow:alice"}
+		if got := d.TargetFacts(); got != want {
+			t.Fatalf("TargetFacts = %+v, want %+v", got, want)
+		}
+		if got := d.Owner(); got != "alice" {
+			t.Fatalf("Owner = %q, want alice", got)
+		}
+	})
 }
+
+type fakeFreeze struct{}
+
+func (fakeFreeze) Frozen(context.Context) (bool, error) { return false, nil }

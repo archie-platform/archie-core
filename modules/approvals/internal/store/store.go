@@ -92,6 +92,9 @@ type Request struct {
 	DiscardedBecause sql.NullString `db:"discarded_because"`
 	InitiatorID      string         `db:"initiator_id"`
 	RequireSoD       bool           `db:"require_sod"`
+	// ApproverID is the Archie identity ID of the currently targeted approver
+	// for this escalation step, or empty when no individual is addressed.
+	ApproverID string `db:"approver_id"`
 }
 
 // Store is the approvals module's Postgres store.
@@ -116,7 +119,7 @@ func (s *Store) change() {
 
 const requestColumns = `id, org_id, run_id, key, decision_id, action_type_id, kind, digest, connector, installation_id, installation_scope, action, target_kind,
 	target_id, level, actions, irreversible, summary, state, deadline, created_at, answered_at, answered_by, answered_by_id, answered_via,
-	step, step_deadline, change_request, counted, discarded_because, initiator_id, require_sod`
+	step, step_deadline, change_request, counted, discarded_because, initiator_id, require_sod, approver_id`
 
 // Put inserts r or returns the existing request for the same organisation,
 // run and key.
@@ -128,12 +131,12 @@ func (s *Store) Put(ctx context.Context, r Request) (Request, error) {
 	}
 	err = s.db.GetContext(ctx, &out, `
 		INSERT INTO approvals.requests (id, org_id, run_id, key, decision_id, action_type_id, kind, digest, connector, installation_id,
-			installation_scope, action, target_kind, target_id, level, actions, irreversible, summary, state, deadline, step_deadline, change_request, initiator_id, require_sod)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb, $17, $18, $19, $20, $21, $22, $23, $24)
+			installation_scope, action, target_kind, target_id, level, actions, irreversible, summary, state, deadline, step_deadline, change_request, initiator_id, require_sod, approver_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb, $17, $18, $19, $20, $21, $22, $23, $24, $25)
 		ON CONFLICT (org_id, run_id, key) DO NOTHING
 		RETURNING `+requestColumns,
 		r.ID, r.OrgID, r.RunID, r.Key, r.DecisionID, r.ActionTypeID, r.Kind, r.Digest, r.Connector, r.InstallationID, r.InstallationScope, r.Action, r.TargetKind,
-		r.TargetID, r.Level, string(actions), r.Irreversible, r.Summary, r.State, r.Deadline, r.StepDeadline, r.ChangeRequest, r.InitiatorID, r.RequireSoD)
+		r.TargetID, r.Level, string(actions), r.Irreversible, r.Summary, r.State, r.Deadline, r.StepDeadline, r.ChangeRequest, r.InitiatorID, r.RequireSoD, r.ApproverID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s.Get(ctx, r.OrgID, r.RunID, r.Key)
 	}
@@ -177,16 +180,16 @@ func (s *Store) Answer(ctx context.Context, orgID string, id uuid.UUID, state, b
 	return out, nil
 }
 
-// Escalate advances a pending request to step and sets the deadline to until.
-// It returns false if the request has already reached that step or is no
-// longer pending.
-func (s *Store) Escalate(ctx context.Context, orgID string, id uuid.UUID, step int, until time.Time) (Request, bool, error) {
+// Escalate advances a pending request to step, updates the targeted approver,
+// and sets the deadline to until. It returns false if the request has already
+// reached that step or is no longer pending.
+func (s *Store) Escalate(ctx context.Context, orgID string, id uuid.UUID, step int, until time.Time, approverID string) (Request, bool, error) {
 	var out Request
 	err := s.db.GetContext(ctx, &out, `
 		UPDATE approvals.requests
-		SET step = $3, step_deadline = $4
+		SET step = $3, step_deadline = $4, approver_id = $5
 		WHERE org_id = $1 AND id = $2 AND state = 'pending' AND step < $3
-		RETURNING `+requestColumns, orgID, id, step, until)
+		RETURNING `+requestColumns, orgID, id, step, until, approverID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Request{}, false, nil
 	}

@@ -44,9 +44,10 @@ type Binding struct {
 	Connector string    `json:"connector"`
 	Action    string    `json:"action"`
 	// Input is the action's arguments in connectors.Canonical form.
-	Input  jsontext.Value    `json:"input"`
-	Target connectors.Target `json:"target"`
-	Effect connectors.Effect `json:"effect"`
+	Input       jsontext.Value          `json:"input"`
+	Target      connectors.Target       `json:"target"`
+	TargetFacts judgement.ObservedFacts `json:"target_facts,omitzero"`
+	Effect      connectors.Effect       `json:"effect"`
 	// Approvers are the people the request is put to, in escalation order. It
 	// is empty, not nil, when only people with authority may answer.
 	Approvers []string  `json:"approvers"`
@@ -109,7 +110,7 @@ func bindingFor(orgID string, id, request uuid.UUID, t store.Turn, d judgement.D
 	return Binding{
 		ID: id, Org: orgID, Session: t.SessionID, Turn: t.ID, Owner: t.Owner, Request: request,
 		Connector: d.Action.Connector, Action: d.Action.Name, Input: connectors.Canonical(d.Action.Input),
-		Target: d.Action.Target, Effect: d.Action.Effect, Approvers: approvers, Expires: expires.UTC(),
+		Target: d.Action.Target, TargetFacts: d.TargetFacts(), Effect: d.Action.Effect, Approvers: approvers, Expires: expires.UTC(),
 	}
 }
 
@@ -172,7 +173,7 @@ func changed(stored Binding, fresh judgement.Decision, approvers []string) strin
 		return "its connector or action changed since it was approved"
 	case !bytes.Equal(stored.Input, connectors.Canonical(fresh.Action.Input)):
 		return "its arguments changed since it was approved"
-	case stored.Target != fresh.Action.Target:
+	case stored.Target != fresh.Action.Target || stored.TargetFacts != fresh.TargetFacts():
 		return "its target changed since it was approved"
 	case stored.Effect != fresh.Action.Effect:
 		return "its effect changed since it was approved"

@@ -228,8 +228,8 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	}, log.With("module", "system"))
 
 	live := hub.New()
-	// Messages go to the composer and to every accepted connector that delivers
-	// them.
+	// Messages go to the composer and to the addressee's linked channels, or
+	// broadcast to every active message channel when there is no addressee.
 	tell := deliveries.NewModule(db, log.With("module", "deliveries"), orgID, live, conns)
 
 	engine := runs.New(db, log.With("module", "runs"), runs.Options{Owner: owner()})
@@ -426,6 +426,7 @@ func wireAuditAndChanges(
 ) {
 	hear.UseAudit(auditLog)
 	tell.UseAudit(auditLog)
+	tell.UseLinks(settings)
 	settings.UseAudit(func(ctx context.Context, e governance.AuditRecord) {
 		audit.Emit(ctx, auditLog, log, audit.Event{
 			Category: e.Category, Action: e.Action, ActorID: e.ActorID, ActorKind: e.ActorKind,
@@ -464,7 +465,11 @@ func (c changeRequests) Open(ctx context.Context, r approvals.Request) error {
 }
 
 func (c changeRequests) Withdraw(ctx context.Context, r approvals.Request) error {
-	return c.tell.WithdrawChangeRequest(ctx, r.RunID, r.ID, r.Key, "the approval expired")
+	reason := "the approval expired"
+	if r.State == approvals.StateDiscarded {
+		reason = "the approval was discarded"
+	}
+	return c.tell.WithdrawChangeRequest(ctx, r.RunID, r.ID, r.Key, reason)
 }
 
 // orgID is the one organisation until hosting is multi-tenant.

@@ -217,6 +217,8 @@ components:
           type: string
         answered_via:
           type: string
+        approver_id:
+          type: string
         deadline:
           format: date-time
           type: string
@@ -1830,6 +1832,8 @@ components:
           type: string
         ok:
           type: boolean
+        recipient:
+          type: string
         response:
           type: string
       required:
@@ -1861,6 +1865,8 @@ components:
         id:
           type: string
         kind:
+          type: string
+        recipient_id:
           type: string
         request_id:
           type: string
@@ -3805,6 +3811,8 @@ components:
           type: string
         dry:
           type: boolean
+        facts:
+          $ref: "#/components/schemas/JudgementObservedFacts"
         id:
           type: string
         key:
@@ -3927,6 +3935,19 @@ components:
       required:
         - trusted
         - at
+      type: object
+    JudgementObservedFacts:
+      additionalProperties: false
+      properties:
+        count:
+          format: int64
+          type: integer
+        data_class:
+          type: string
+        owner:
+          type: string
+        owner_identity:
+          type: string
       type: object
     JudgementPolicySetView:
       additionalProperties: false

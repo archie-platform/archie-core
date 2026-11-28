@@ -67,6 +67,8 @@ func TestBindingDigestCoversTheWholeAction(t *testing.T) {
 		{"the target's id", func(b *Binding) { b.Target.ID = "outbox" }},
 		{"a target removed", func(b *Binding) { b.Target = connectors.Target{} }},
 		{"the target's environment", func(b *Binding) { b.Target.Environment = "dev" }},
+		{"the target's data class", func(b *Binding) { b.TargetFacts.DataClass = "customer" }},
+		{"the target's blast radius", func(b *Binding) { b.TargetFacts.Count = 3 }},
 		{"the effect", func(b *Binding) { b.Effect.Reversibility = connectors.Recoverable }},
 		{"the approvers", func(b *Binding) { b.Approvers = []string{bob} }},
 		{"the expiry", func(b *Binding) { b.Expires = bindExpiry.Add(time.Hour) }},
@@ -279,6 +281,13 @@ func TestRunApprovedRunsOnlyWhatWasApprovedAndOnlyOnce(t *testing.T) {
 			name: "the target changed while pending",
 			change: func(f *approvalFixture) {
 				f.judge.fresh.Action.Target = connectors.Target{Kind: "mailbox", ID: "outbox", Environment: "prod"}
+			},
+			wantDiscard: "its target changed",
+		},
+		{
+			name: "the target's CMDB facts changed while Resolve target stayed identical",
+			change: func(f *approvalFixture) {
+				f.judge.fresh.Facts = &judgement.ObservedFacts{Count: 5, DataClass: "customer", Owner: alice}
 			},
 			wantDiscard: "its target changed",
 		},

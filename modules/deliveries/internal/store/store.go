@@ -24,6 +24,12 @@ type Message struct {
 	Title   string        `db:"title"`
 	Body    string        `db:"body"`
 	Key     string        `db:"key"`
+	// RecipientID is the Archie identity ID the message is addressed to, or
+	// empty for a broadcast message.
+	RecipientID string `db:"recipient_id"`
+	// Recipient is the linked channel identity (subject) on an external
+	// channel, or empty for composer or broadcast deliveries.
+	Recipient string `db:"recipient"`
 	// RequestID is the approval request a person answers, on a message that
 	// carries one.
 	RequestID uuid.NullUUID `db:"request_id"`
@@ -58,14 +64,14 @@ func (s *Store) Insert(ctx context.Context, m Message) (int64, bool, error) {
 	defer func() { _ = tx.Rollback() }()
 	var seq int64
 	err = tx.GetContext(ctx, &seq, `
-		INSERT INTO deliveries.messages (id, org_id, channel, kind, run_id, title, body, key, request_id, expires_at, sent_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $11 THEN now() END)
-		ON CONFLICT (org_id, channel, key) DO NOTHING
-		RETURNING seq`, m.ID, m.OrgID, m.Channel, m.Kind, m.RunID, m.Title, m.Body, m.Key, m.RequestID, m.ExpiresAt, m.Sent)
+		INSERT INTO deliveries.messages (id, org_id, channel, kind, run_id, title, body, key, recipient_id, recipient, request_id, expires_at, sent_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, CASE WHEN $13 THEN now() END)
+		ON CONFLICT (org_id, channel, recipient, key) DO NOTHING
+		RETURNING seq`, m.ID, m.OrgID, m.Channel, m.Kind, m.RunID, m.Title, m.Body, m.Key, m.RecipientID, m.Recipient, m.RequestID, m.ExpiresAt, m.Sent)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = tx.GetContext(ctx, &seq, `
-			SELECT seq FROM deliveries.messages WHERE org_id = $1 AND channel = $2 AND key = $3`,
-			m.OrgID, m.Channel, m.Key)
+			SELECT seq FROM deliveries.messages WHERE org_id = $1 AND channel = $2 AND recipient = $3 AND key = $4`,
+			m.OrgID, m.Channel, m.Recipient, m.Key)
 		if err != nil {
 			return 0, false, fmt.Errorf("read existing message: %w", err)
 		}
@@ -93,7 +99,7 @@ func (s *Store) Insert(ctx context.Context, m Message) (int64, bool, error) {
 func (s *Store) After(ctx context.Context, orgID, channel string, seq int64, limit int) ([]Message, error) {
 	var out []Message
 	if err := s.db.SelectContext(ctx, &out, `
-		SELECT seq, id, org_id, channel, kind, run_id, title, body, key, request_id, expires_at, created_at
+		SELECT seq, id, org_id, channel, kind, run_id, title, body, key, recipient_id, recipient, request_id, expires_at, created_at
 		FROM deliveries.messages WHERE org_id = $1 AND channel = $2 AND seq > $3
 		ORDER BY seq LIMIT $4`, orgID, channel, seq, limit); err != nil {
 		return nil, fmt.Errorf("list messages: %w", err)
@@ -106,7 +112,7 @@ func (s *Store) Latest(ctx context.Context, orgID, channel string, limit int) ([
 	var out []Message
 	if err := s.db.SelectContext(ctx, &out, `
 		SELECT * FROM (
-			SELECT seq, id, org_id, channel, kind, run_id, title, body, key, request_id, expires_at, created_at
+			SELECT seq, id, org_id, channel, kind, run_id, title, body, key, recipient_id, recipient, request_id, expires_at, created_at
 			FROM deliveries.messages WHERE org_id = $1 AND channel = $2
 			ORDER BY seq DESC LIMIT $3) latest
 		ORDER BY seq`, orgID, channel, limit); err != nil {
@@ -126,7 +132,7 @@ func (s *Store) Claim(ctx context.Context, backoff func(attempts int) time.Durat
 	defer func() { _ = tx.Rollback() }()
 	var m Message
 	err = tx.GetContext(ctx, &m, `
-		SELECT seq, id, org_id, channel, kind, run_id, title, body, key, request_id, expires_at, created_at, attempts
+		SELECT seq, id, org_id, channel, kind, run_id, title, body, key, recipient_id, recipient, request_id, expires_at, created_at, attempts
 		FROM deliveries.messages
 		WHERE sent_at IS NULL AND failed_at IS NULL AND next_attempt_at <= now()
 		ORDER BY seq LIMIT 1 FOR UPDATE SKIP LOCKED`)
@@ -154,6 +160,7 @@ type Attempt struct {
 	// composer message.
 	Key        string    `db:"key"`
 	Channel    string    `db:"channel"`
+	Recipient  string    `db:"recipient"`
 	MessageSeq int64     `db:"message_seq"`
 	Attempt    int       `db:"attempt"`
 	At         time.Time `db:"at"`
@@ -278,11 +285,11 @@ func (s *Store) AttemptsFor(ctx context.Context, orgID string, keys []string) ([
 	}
 	var out []Attempt
 	if err := s.db.SelectContext(ctx, &out, `
-		SELECT m.key, m.channel, a.message_seq, a.attempt, a.at, a.ok, a.response, a.error, a.duration_ms
+		SELECT m.key, m.channel, m.recipient, a.message_seq, a.attempt, a.at, a.ok, a.response, a.error, a.duration_ms
 		FROM deliveries.attempts a
 		JOIN deliveries.messages m ON m.seq = a.message_seq
 		WHERE m.org_id = $1 AND m.key = ANY($2) AND m.channel <> 'composer'
-		ORDER BY m.key, m.channel, a.attempt`, orgID, keys); err != nil {
+		ORDER BY m.key, m.channel, m.recipient, a.attempt`, orgID, keys); err != nil {
 		return nil, fmt.Errorf("list delivery attempts: %w", err)
 	}
 	return out, nil

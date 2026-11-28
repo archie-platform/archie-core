@@ -31,21 +31,23 @@ const (
 // messageView is a message's stored values for audit. The body is left out
 // because it can hold anything a run wrote; its size is kept instead.
 type messageView struct {
-	ID         uuid.UUID  `db:"id" json:"id"`
-	OrgID      string     `db:"org_id" json:"-"`
-	Channel    string     `db:"channel" json:"channel"`
-	Kind       string     `db:"kind" json:"kind"`
-	RunID      *uuid.UUID `db:"run_id" json:"run_id,omitzero"`
-	Title      string     `db:"title" json:"title"`
-	BodyBytes  int        `db:"body_bytes" json:"body_bytes"`
-	Key        string     `db:"key" json:"key"`
-	RequestID  *uuid.UUID `db:"request_id" json:"request_id,omitzero"`
-	ExpiresAt  *time.Time `db:"expires_at" json:"expires_at,omitzero"`
-	Attempts   int        `db:"attempts" json:"attempts"`
-	SentAt     *time.Time `db:"sent_at" json:"sent_at,omitzero"`
-	FailedAt   *time.Time `db:"failed_at" json:"failed_at,omitzero"`
-	ExternalID string     `db:"external_id" json:"external_id,omitzero"`
-	LastError  string     `db:"last_error" json:"last_error,omitzero"`
+	ID          uuid.UUID  `db:"id" json:"id"`
+	OrgID       string     `db:"org_id" json:"-"`
+	Channel     string     `db:"channel" json:"channel"`
+	Kind        string     `db:"kind" json:"kind"`
+	RunID       *uuid.UUID `db:"run_id" json:"run_id,omitzero"`
+	Title       string     `db:"title" json:"title"`
+	BodyBytes   int        `db:"body_bytes" json:"body_bytes"`
+	Key         string     `db:"key" json:"key"`
+	RecipientID string     `db:"recipient_id" json:"recipient_id,omitzero"`
+	Recipient   string     `db:"recipient" json:"recipient,omitzero"`
+	RequestID   *uuid.UUID `db:"request_id" json:"request_id,omitzero"`
+	ExpiresAt   *time.Time `db:"expires_at" json:"expires_at,omitzero"`
+	Attempts    int        `db:"attempts" json:"attempts"`
+	SentAt      *time.Time `db:"sent_at" json:"sent_at,omitzero"`
+	FailedAt    *time.Time `db:"failed_at" json:"failed_at,omitzero"`
+	ExternalID  string     `db:"external_id" json:"external_id,omitzero"`
+	LastError   string     `db:"last_error" json:"last_error,omitzero"`
 }
 
 // readMessage reads a message under a row lock. It returns nil when there is
@@ -53,7 +55,7 @@ type messageView struct {
 func readMessage(ctx context.Context, tx *sqlx.Tx, seq int64) (*messageView, error) {
 	var v messageView
 	err := tx.GetContext(ctx, &v, `
-		SELECT id, org_id, channel, kind, run_id, title, octet_length(body) AS body_bytes, key, request_id,
+		SELECT id, org_id, channel, kind, run_id, title, octet_length(body) AS body_bytes, key, recipient_id, recipient, request_id,
 		       expires_at, attempts, sent_at, failed_at, COALESCE(external_id, '') AS external_id,
 		       COALESCE(last_error, '') AS last_error
 		FROM deliveries.messages WHERE seq = $1 FOR UPDATE`, seq)

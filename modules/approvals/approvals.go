@@ -122,6 +122,9 @@ type Request struct {
 	// RequireSoD enforces four-eyes Segregation of Duties so the initiator
 	// cannot approve the request.
 	RequireSoD bool
+	// ApproverID is the identity ID of the currently targeted approver, or
+	// empty when no individual is addressed.
+	ApproverID string
 }
 
 // Answerer is the account that answered. Display names are not unique, so
@@ -201,6 +204,7 @@ type View struct {
 	AnsweredAt   time.Time `json:"answered_at,omitzero"`
 	InitiatorID  string    `json:"initiator_id,omitzero"`
 	RequireSoD   bool      `json:"require_sod,omitzero"`
+	ApproverID   string    `json:"approver_id,omitzero"`
 }
 
 // StepView is one action of an approval request, as the API shows it.
@@ -223,7 +227,7 @@ func (r Request) View() View {
 		Summary: r.Summary, State: r.State, Deadline: r.Deadline, Step: r.Step, StepDeadline: r.StepDeadline,
 		DecisionID: r.DecisionID, RequestedAt: r.RequestedAt, Steps: steps,
 		AnsweredBy: r.AnsweredBy, AnsweredByID: r.AnsweredByID, AnsweredVia: r.AnsweredVia, AnsweredAt: r.AnsweredAt,
-		InitiatorID: r.InitiatorID, RequireSoD: r.RequireSoD,
+		InitiatorID: r.InitiatorID, RequireSoD: r.RequireSoD, ApproverID: r.ApproverID,
 	}
 }
 
@@ -263,10 +267,22 @@ type Accounts interface {
 	Get(ctx context.Context, id governance.IdentityID) (governance.Identity, error)
 }
 
+// requestStore holds the approval lifecycle mutations so Ask, Escalate,
+// Expire, Discard and Accept can be tested without Postgres.
+type requestStore interface {
+	Put(ctx context.Context, r store.Request) (store.Request, error)
+	ByID(ctx context.Context, orgID string, id uuid.UUID) (store.Request, error)
+	Answer(ctx context.Context, orgID string, id uuid.UUID, state, by, byID, via string, at time.Time) (store.Request, error)
+	Escalate(ctx context.Context, orgID string, id uuid.UUID, step int, until time.Time, approverID string) (store.Request, bool, error)
+	Discard(ctx context.Context, orgID string, id uuid.UUID, because string) (store.Request, bool, error)
+	Count(ctx context.Context, orgID string, id uuid.UUID) (store.Request, bool, error)
+}
+
 // Module owns one organisation's approval requests.
 type Module struct {
 	orgID       string
 	store       *store.Store
+	requests    requestStore
 	tell        Delivery
 	wake        Signaller
 	actionTypes ActionTypes
@@ -282,10 +298,18 @@ type Module struct {
 
 // NewModule creates the approvals module for orgID.
 func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, tell Delivery, wake Signaller, actionTypes ActionTypes, policy Policy, accounts Accounts) *Module {
+	st := store.New(db)
 	return &Module{
-		orgID: orgID, store: store.New(db), tell: tell, wake: wake, actionTypes: actionTypes, policy: policy, accounts: accounts,
+		orgID: orgID, store: st, requests: st, tell: tell, wake: wake, actionTypes: actionTypes, policy: policy, accounts: accounts,
 		log: log, now: time.Now,
 	}
+}
+
+func (m *Module) reqStore() requestStore {
+	if m.requests != nil {
+		return m.requests
+	}
+	return m.store
 }
 
 // UseAudit configures the audit recorder notified on approval requests, decisions,
@@ -324,7 +348,8 @@ func (m *Module) Ask(ctx context.Context, runID uuid.UUID, key string, ds []judg
 	for _, st := range path {
 		total += st.Deadline()
 	}
-	row, err := m.store.Put(ctx, store.Request{
+	approverID := path[0].Account
+	row, err := m.reqStore().Put(ctx, store.Request{
 		ID: uuid.New(), OrgID: m.orgID, RunID: runID, Key: key,
 		DecisionID: first.ID, ActionTypeID: first.ActionTypeID, Kind: KindAction, Digest: first.Action.Digest, Level: level.String(),
 		Connector: first.Action.Connector, Action: first.Action.Name,
@@ -335,6 +360,7 @@ func (m *Module) Ask(ctx context.Context, runID uuid.UUID, key string, ds []judg
 		ChangeRequest: changeRequest,
 		InitiatorID:   initiatorOf(ctx),
 		RequireSoD:    requireSoDOf(ctx, level == judgement.Escalate || changeRequest || passkey),
+		ApproverID:    approverID,
 	})
 	if err != nil {
 		return Request{}, err
@@ -349,8 +375,9 @@ func (m *Module) Ask(ctx context.Context, runID uuid.UUID, key string, ds []judg
 		}
 	} else if err := m.tell.Ask(ctx, deliveries.ApprovalRequest{
 		RunID: r.RunID, RequestID: r.ID, Key: r.Key + ":ask",
-		Title: approvalTitle(ds),
-		Body:  r.Summary, ExpiresAt: r.StepDeadline,
+		RecipientID: r.ApproverID,
+		Title:       approvalTitle(ds),
+		Body:        r.Summary, ExpiresAt: r.StepDeadline,
 	}); err != nil {
 		return Request{}, fmt.Errorf("send approval request: %w", err)
 	}
@@ -420,7 +447,7 @@ func (m *Module) answerAs(ctx context.Context, id uuid.UUID, who Answerer, via s
 	if approved {
 		state = StateApproved
 	}
-	row, err = m.store.Answer(ctx, m.orgID, id, state, who.Name, who.ID, via, now)
+	row, err = m.reqStore().Answer(ctx, m.orgID, id, state, who.Name, who.ID, via, now)
 	if err != nil {
 		return Request{}, err
 	}
@@ -485,7 +512,7 @@ func (m *Module) askProposal(ctx context.Context, r *judgement.AutonomyProposal)
 	if r.ActionTypeID == uuid.Nil {
 		err = errors.New("autonomy approval request needs an action type id")
 	} else {
-		row, err = m.store.Put(ctx, store.Request{
+		row, err = m.reqStore().Put(ctx, store.Request{
 			ID: uuid.New(), OrgID: m.orgID, Key: "autonomy:" + r.ID.String(),
 			DecisionID: r.ID, ActionTypeID: r.ActionTypeID, Kind: KindAutonomy, Level: r.From.String(),
 			Connector: actionType.Connector, Action: actionType.Action, TargetKind: actionType.TargetKind, TargetID: actionType.Environment,
@@ -543,7 +570,7 @@ func proposalSummary(r *judgement.AutonomyProposal) string {
 // answered, since retrying won't help. An unlinked account returns
 // ErrUnlinked so the caller can tell it how to link.
 func (m *Module) Settle(ctx context.Context, id uuid.UUID, who governance.Subject, via string, approved bool) (bool, error) {
-	row, err := m.store.ByID(ctx, m.orgID, id)
+	row, err := m.reqStore().ByID(ctx, m.orgID, id)
 	if errors.Is(err, ErrNotFound) {
 		return false, nil
 	}
@@ -594,7 +621,7 @@ func (m *Module) Settle(ctx context.Context, id uuid.UUID, who governance.Subjec
 // external ITSM decision event. Missing, already-settled, expired, or
 // non-change-request items return (false, nil).
 func (m *Module) SettleChangeRequest(ctx context.Context, id uuid.UUID, connector, changeNumber string, approved bool) (bool, error) {
-	row, err := m.store.ByID(ctx, m.orgID, id)
+	row, err := m.reqStore().ByID(ctx, m.orgID, id)
 	if errors.Is(err, ErrNotFound) {
 		return false, nil
 	}
@@ -719,7 +746,7 @@ func checkSoD(row store.Request, who Answerer, approved bool) error {
 // Expire records a timeout without reducing the action type's autonomy:
 // receiving no response is not a denial.
 func (m *Module) Expire(ctx context.Context, id uuid.UUID) error {
-	row, err := m.store.Answer(ctx, m.orgID, id, StateExpired, "deadline", "", "clock", m.now().UTC())
+	row, err := m.reqStore().Answer(ctx, m.orgID, id, StateExpired, "deadline", "", "clock", m.now().UTC())
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return nil
@@ -740,7 +767,7 @@ func (m *Module) Expire(ctx context.Context, id uuid.UUID) error {
 		Outcome:      StateExpired,
 	})
 	withdrawn := ""
-	if row.ChangeRequest {
+	if row.ChangeRequest && m.changes != nil {
 		if err := m.changes.Withdraw(ctx, requestOf(row, judgement.Decision{})); err != nil {
 			return fmt.Errorf("withdraw change request: %w", err)
 		}
@@ -748,14 +775,16 @@ func (m *Module) Expire(ctx context.Context, id uuid.UUID) error {
 	}
 	if err := m.tell.Told(ctx, deliveries.ApprovalRequest{
 		RunID: row.RunID, RequestID: row.ID, Key: row.Key + ":ask",
-		Title: "Approval expired", Body: "The approval request expired without a response. The action did not run." + withdrawn,
+		RecipientID: row.ApproverID,
+		Title:       "Approval expired", Body: "The approval request expired without a response. The action did not run." + withdrawn,
 	}, "Expired without an answer."); err != nil {
 		return err
 	}
 	// Use a stable key so retrying the expiry does not duplicate the notification.
 	return m.tell.Notify(ctx, deliveries.Notification{
 		RunID: row.RunID, Key: row.Key + ":expired",
-		Title: "Approval timed out: " + named(row),
+		RecipientID: row.ApproverID,
+		Title:       "Approval timed out: " + named(row),
 		Body: "No one responded before the final escalation deadline, so " + named(row) +
 			" did not run." + withdrawn + " " + row.Summary,
 	})
@@ -811,7 +840,7 @@ func (m *Module) Outcomes(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]j
 }
 
 func (m *Module) pending(ctx context.Context, id uuid.UUID, now time.Time) (store.Request, error) {
-	row, err := m.store.ByID(ctx, m.orgID, id)
+	row, err := m.reqStore().ByID(ctx, m.orgID, id)
 	if err != nil {
 		return store.Request{}, err
 	}
@@ -841,7 +870,8 @@ func (m *Module) wakeWith(ctx context.Context, row store.Request, answer Answer)
 	}
 	return m.tell.Told(ctx, deliveries.ApprovalRequest{
 		RunID: row.RunID, RequestID: row.ID, Key: row.Key + ":ask",
-		Title: "Approval answered", Body: answerText(answer),
+		RecipientID: cmp.Or(answer.ByID, row.ApproverID),
+		Title:       "Approval answered", Body: answerText(answer),
 	}, answerText(answer))
 }
 
@@ -923,7 +953,7 @@ func requestOf(row store.Request, d judgement.Decision) Request {
 		ID: row.ID, Kind: row.Kind, RunID: row.RunID, Key: row.Key, Decision: d, DecisionID: row.DecisionID, Digest: row.Digest, ActionTypeID: row.ActionTypeID, RequestedAt: row.CreatedAt,
 		Connector: row.Connector, Action: row.Action, TargetKind: row.TargetKind, TargetID: row.TargetID,
 		Level: row.Level, Actions: row.Actions, Irreversible: row.Irreversible, Summary: row.Summary, State: row.State, Deadline: row.Deadline,
-		Step: row.Step, ChangeRequest: row.ChangeRequest, InitiatorID: row.InitiatorID, RequireSoD: row.RequireSoD,
+		Step: row.Step, ChangeRequest: row.ChangeRequest, InitiatorID: row.InitiatorID, RequireSoD: row.RequireSoD, ApproverID: row.ApproverID,
 	}
 	if row.StepDeadline.Valid {
 		r.StepDeadline = row.StepDeadline.Time

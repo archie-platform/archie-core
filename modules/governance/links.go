@@ -165,17 +165,81 @@ func (m *Module) Channels(ctx context.Context) (ChannelsBody, error) {
 	if err != nil {
 		return ChannelsBody{}, err
 	}
-	for _, name := range names {
-		rows, err := m.store.ListIdentitySubjects(ctx, string(p.IdentityID), name)
-		if err != nil {
-			return ChannelsBody{}, err
-		}
-		body.Connectors = append(body.Connectors, name)
-		for _, r := range rows {
-			body.Linked = append(body.Linked, ChannelLink{Connector: name, Subject: r.Subject, Name: r.Name, LinkedAt: r.BoundAt})
-		}
+	body.Connectors = append(body.Connectors, names...)
+	links, err := m.linkedChannelsFor(ctx, string(p.IdentityID), names)
+	if err != nil {
+		return ChannelsBody{}, err
+	}
+	if len(links) > 0 {
+		body.Linked = links
 	}
 	return body, nil
+}
+
+// LinkedChannels returns the linked channel identities for accountID across the
+// named connectors. When no connectors are named, it checks every linkable
+// channel configured on the module. Returns nil when accountID is empty,
+// unknown, or cannot act.
+func (m *Module) LinkedChannels(ctx context.Context, accountID string, connectors ...string) ([]ChannelLink, error) {
+	return linkedChannels(ctx, m.Get, m.channels, m.store.ListIdentitySubjects, accountID, connectors)
+}
+
+func linkedChannels(
+	ctx context.Context,
+	getIdentity func(context.Context, IdentityID) (Identity, error),
+	channels ChannelLinks,
+	listSubjects func(context.Context, string, string) ([]store.SubjectRow, error),
+	accountID string,
+	connectors []string,
+) ([]ChannelLink, error) {
+	if accountID == "" {
+		return nil, nil
+	}
+	identity, err := getIdentity(ctx, IdentityID(accountID))
+	if errors.Is(err, ErrIdentityNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if identity.Kind != KindUser || !identity.CanAct() {
+		return nil, nil
+	}
+	names := connectors
+	if len(names) == 0 {
+		if channels == nil {
+			return nil, nil
+		}
+		names, err = channels.LinkableChannels(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var out []ChannelLink
+	for _, name := range names {
+		rows, err := listSubjects(ctx, accountID, name)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			out = append(out, ChannelLink{Connector: name, Subject: r.Subject, Name: r.Name, LinkedAt: r.BoundAt})
+		}
+	}
+	return out, nil
+}
+
+func (m *Module) linkedChannelsFor(ctx context.Context, accountID string, connectors []string) ([]ChannelLink, error) {
+	var out []ChannelLink
+	for _, name := range connectors {
+		rows, err := m.store.ListIdentitySubjects(ctx, accountID, name)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			out = append(out, ChannelLink{Connector: name, Subject: r.Subject, Name: r.Name, LinkedAt: r.BoundAt})
+		}
+	}
+	return out, nil
 }
 
 // Unlink removes one of the signed-in account's channel links.

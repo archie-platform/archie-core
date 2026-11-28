@@ -1,6 +1,10 @@
 package judgement
 
 import (
+	"context"
+	"sync"
+
+	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/cost"
 	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/freeze"
 	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/impact"
@@ -43,11 +47,57 @@ type Lookups struct {
 	Freezes     Freezes
 }
 
+type factsRecorderKey struct{}
+
+type factsRecorder struct {
+	mu    sync.Mutex
+	facts *ObservedFacts
+}
+
+func (r *factsRecorder) record(f TargetFacts) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.facts = &ObservedFacts{
+		Count: f.Count, DataClass: f.DataClass, Owner: f.Owner, OwnerIdentity: f.OwnerIdentity,
+	}
+}
+
+func (r *factsRecorder) get() *ObservedFacts {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.facts == nil {
+		return nil
+	}
+	cp := *r.facts
+	return &cp
+}
+
+// recordingFacts wraps the impact guard's lookup so the decision records the
+// exact target facts observed during judgement.
+type recordingFacts struct {
+	inner TargetLookup
+}
+
+func (r recordingFacts) Facts(ctx context.Context, t connectors.Target) (TargetFacts, error) {
+	got, err := r.inner.Facts(ctx, t)
+	if err != nil {
+		return TargetFacts{}, err
+	}
+	if rec, ok := ctx.Value(factsRecorderKey{}).(*factsRecorder); ok && rec != nil {
+		rec.record(got)
+	}
+	return got, nil
+}
+
 // CompiledGuards returns the guards compiled into core, in the order they are
 // recorded. Each is called through the same Guard interface as a package guard.
 func CompiledGuards(l Lookups) []Guard {
+	facts := l.Facts
+	if facts != nil {
+		facts = recordingFacts{inner: facts}
+	}
 	return []Guard{
-		impact.Guard{Lookup: l.Facts, Defaults: l.Defaults},
+		impact.Guard{Lookup: facts, Defaults: l.Defaults},
 		reversibility.Guard{},
 		precedent.Guard{ActionTypes: l.ActionTypes},
 		provenance.Guard{Events: l.Events},

@@ -58,27 +58,35 @@ const (
 )
 
 // Notification is something a run tells people: what happened, what was done,
-// what is needed.
+// what is needed. When RecipientID is set, it routes only to that person's
+// linked channel identities; when empty, it broadcasts to every active channel.
 type Notification struct {
 	RunID uuid.UUID
 	// Key makes the notification idempotent; a workflow passes its step key so
 	// a replayed step doesn't notify twice.
-	Key   string
-	Title string
-	Body  string
+	Key string
+	// RecipientID is the Archie identity ID of the addressee, or empty to
+	// broadcast to every active channel.
+	RecipientID string
+	Title       string
+	Body        string
 }
 
 // ApprovalRequest is one judged action waiting for a person's answer. It is
 // carried like a notification, and adds the approval request an answer refers
-// to and when the request expires.
+// to and when the request expires. When RecipientID is set, it routes only to
+// that person's linked channel identities; when empty, it broadcasts.
 type ApprovalRequest struct {
 	RunID     uuid.UUID
 	RequestID uuid.UUID
 	// Key makes the request idempotent, as a notification's does.
-	Key       string
-	Title     string
-	Body      string
-	ExpiresAt time.Time
+	Key string
+	// RecipientID is the Archie identity ID of the targeted approver, or empty
+	// to broadcast to every active channel.
+	RecipientID string
+	Title       string
+	Body        string
+	ExpiresAt   time.Time
 }
 
 // ChangeRequest is an approval routed through an external ITSM system.
@@ -94,21 +102,23 @@ type ChangeRequest struct {
 // attempts recorded on the connector rows that carry the same message, one per
 // channel.
 type Message struct {
-	Seq       int64      `json:"seq"`
-	ID        uuid.UUID  `json:"id"`
-	Kind      string     `json:"kind"`
-	RunID     *uuid.UUID `json:"run_id,omitzero"`
-	RequestID *uuid.UUID `json:"request_id,omitzero"`
-	Title     string     `json:"title"`
-	Body      string     `json:"body"`
-	ExpiresAt *time.Time `json:"expires_at,omitzero"`
-	CreatedAt time.Time  `json:"created_at"`
-	Attempts  []Attempt  `json:"attempts,omitzero"`
+	Seq         int64      `json:"seq"`
+	ID          uuid.UUID  `json:"id"`
+	Kind        string     `json:"kind"`
+	RunID       *uuid.UUID `json:"run_id,omitzero"`
+	RequestID   *uuid.UUID `json:"request_id,omitzero"`
+	RecipientID string     `json:"recipient_id,omitzero"`
+	Title       string     `json:"title"`
+	Body        string     `json:"body"`
+	ExpiresAt   *time.Time `json:"expires_at,omitzero"`
+	CreatedAt   time.Time  `json:"created_at"`
+	Attempts    []Attempt  `json:"attempts,omitzero"`
 }
 
 // Attempt is one delivery attempt on one channel.
 type Attempt struct {
 	Channel    string    `json:"channel"`
+	Recipient  string    `json:"recipient,omitzero"`
 	Attempt    int       `json:"attempt"`
 	At         time.Time `json:"at"`
 	OK         bool      `json:"ok"`
@@ -123,17 +133,59 @@ type Channels interface {
 	Get(ctx context.Context, name string) (*connectors.Connector, bool)
 }
 
+// ChannelLinks resolves an Archie identity ID to its linked channel accounts
+// across the named connectors.
+type ChannelLinks interface {
+	LinkedChannels(ctx context.Context, accountID string, connectors ...string) ([]governance.ChannelLink, error)
+}
+
 // Module delivers one organisation's notifications, approval requests and
 // answers.
 type Module struct {
 	orgID    string
 	store    *store.Store
+	inserts  inserter
 	outcomes outcomes
 	access   governance.Authorizer
+	links    ChannelLinks
 	hub      *hub.Hub
 	channels Channels
+	sender   channelSender
 	log      *slog.Logger
 	poll     time.Duration
+}
+
+// inserter stores a queued or composer message row.
+type inserter interface {
+	Insert(ctx context.Context, m store.Message) (int64, bool, error)
+}
+
+// channelSender abstracts channel lookup and delivery so routing and delivery
+// can be tested without launching connector processes.
+type channelSender interface {
+	DeliveringNames(ctx context.Context, delivery string) []string
+	DeliverTo(ctx context.Context, channel, deliveryType string, raw []byte, key string) (string, error)
+}
+
+type connectorSender struct {
+	channels Channels
+}
+
+func (s connectorSender) DeliveringNames(ctx context.Context, delivery string) []string {
+	list := s.channels.Delivering(ctx, delivery)
+	names := make([]string, 0, len(list))
+	for _, c := range list {
+		names = append(names, c.Name())
+	}
+	return names
+}
+
+func (s connectorSender) DeliverTo(ctx context.Context, channel, deliveryType string, raw []byte, key string) (string, error) {
+	c, ok := s.channels.Get(ctx, channel)
+	if !ok {
+		return "", fmt.Errorf("connector %q isn't running", channel)
+	}
+	return c.Deliver(ctx, deliveryType, raw, key)
 }
 
 // outcomes records how each attempt to deliver a message ended.
@@ -158,22 +210,45 @@ func (m *Module) UseAudit(a Auditor) { m.store.UseAudit(a) }
 // delivered.
 func (m *Module) UseAccess(a governance.Authorizer) { m.access = a }
 
+// UseLinks sets the lookup that resolves an addressed person's linked channel
+// identities. Without it, addressed messages land only in the composer and are
+// never broadcast.
+func (m *Module) UseLinks(l ChannelLinks) { m.links = l }
+
 // NewModule returns the deliveries module for orgID, announcing new messages
 // on h and sending them on every connector in channels that delivers them.
 func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, h *hub.Hub, channels Channels) *Module {
 	st := store.New(db)
-	return &Module{orgID: orgID, store: st, outcomes: st, hub: h, channels: channels, log: log, poll: time.Second}
+	return &Module{
+		orgID: orgID, store: st, inserts: st, outcomes: st, hub: h,
+		channels: channels, sender: connectorSender{channels: channels}, log: log, poll: time.Second,
+	}
 }
 
-// Notify delivers n on every channel. Delivering the same key again changes
-// nothing.
+func (m *Module) channelSender() channelSender {
+	if m.sender != nil {
+		return m.sender
+	}
+	return connectorSender{channels: m.channels}
+}
+
+func (m *Module) messageInserter() inserter {
+	if m.inserts != nil {
+		return m.inserts
+	}
+	return m.store
+}
+
+// Notify delivers n to the addressee's linked channels, or broadcasts to every
+// active channel when RecipientID is empty. Delivering the same key again
+// changes nothing.
 func (m *Module) Notify(ctx context.Context, n Notification) error {
 	if n.Key == "" {
 		return errors.New("a notification needs a key")
 	}
 	return m.send(ctx, store.Message{
 		ID: uuid.New(), Kind: KindNotification, RunID: uuid.NullUUID{UUID: n.RunID, Valid: n.RunID != uuid.Nil},
-		Title: n.Title, Body: n.Body, Key: n.Key,
+		RecipientID: n.RecipientID, Title: n.Title, Body: n.Body, Key: n.Key,
 	})
 }
 
@@ -181,40 +256,39 @@ func (m *Module) Notify(ctx context.Context, n Notification) error {
 // channel has accepted it. The key makes the delivery idempotent on the
 // channel, so a step that is replayed after a crash does not send twice.
 func (m *Module) Send(ctx context.Context, channel, chatID, text, key string) error {
-	c, ok := m.channels.Get(ctx, channel)
-	if !ok {
-		return fmt.Errorf("connector %q isn't running", channel)
-	}
 	raw, err := json.Marshal(map[string]string{"chat_id": chatID, "text": text})
 	if err != nil {
 		return err
 	}
-	if _, err := c.Deliver(ctx, connectors.DeliveryChatMessage, raw, key); err != nil {
+	if _, err := m.channelSender().DeliverTo(ctx, channel, connectors.DeliveryChatMessage, raw, key); err != nil {
 		return fmt.Errorf("send to %s chat %s: %w", channel, chatID, err)
 	}
 	return nil
 }
 
-// Ask delivers an approval request on every channel. Asking again for the same
-// key changes nothing.
+// Ask delivers an approval request to the addressee's linked channels, or
+// broadcasts to every active channel when RecipientID is empty. Asking again
+// for the same key changes nothing.
 func (m *Module) Ask(ctx context.Context, a ApprovalRequest) error {
 	if a.Key == "" {
 		return errors.New("an approval request needs a key")
 	}
 	return m.send(ctx, store.Message{
 		ID: uuid.New(), Kind: KindApprovalRequest, RunID: uuid.NullUUID{UUID: a.RunID, Valid: a.RunID != uuid.Nil},
-		RequestID: uuid.NullUUID{UUID: a.RequestID, Valid: a.RequestID != uuid.Nil},
-		Title:     a.Title, Body: a.Body, Key: a.Key, ExpiresAt: sql.NullTime{Time: a.ExpiresAt, Valid: !a.ExpiresAt.IsZero()},
+		RequestID:   uuid.NullUUID{UUID: a.RequestID, Valid: a.RequestID != uuid.Nil},
+		RecipientID: a.RecipientID, Title: a.Title, Body: a.Body, Key: a.Key,
+		ExpiresAt: sql.NullTime{Time: a.ExpiresAt, Valid: !a.ExpiresAt.IsZero()},
 	})
 }
 
 // Told records what someone answered, so the composer shows the answer beside
-// the request it settles.
+// the request it settles. When a.RecipientID is set, external delivery routes
+// only to that person's linked channels.
 func (m *Module) Told(ctx context.Context, a ApprovalRequest, answer string) error {
 	return m.send(ctx, store.Message{
 		ID: uuid.New(), Kind: KindApprovalAnswer, RunID: uuid.NullUUID{UUID: a.RunID, Valid: a.RunID != uuid.Nil},
-		RequestID: uuid.NullUUID{UUID: a.RequestID, Valid: a.RequestID != uuid.Nil},
-		Title:     a.Title, Body: answer, Key: a.Key + ":answer",
+		RequestID:   uuid.NullUUID{UUID: a.RequestID, Valid: a.RequestID != uuid.Nil},
+		RecipientID: a.RecipientID, Title: a.Title, Body: answer, Key: a.Key + ":answer",
 	})
 }
 
@@ -224,20 +298,21 @@ func (m *Module) OpenChangeRequest(ctx context.Context, cr ChangeRequest) error 
 	if cr.Key == "" {
 		return errors.New("a change request needs a key")
 	}
-	targets := m.channels.Delivering(ctx, connectors.DeliveryChangeRequest)
+	targets := m.channelSender().DeliveringNames(ctx, connectors.DeliveryChangeRequest)
 	if len(targets) == 0 {
 		return errors.New("no running connector supports change_request delivery")
 	}
-	if _, _, err := m.store.Insert(ctx, store.Message{
+	ins := m.messageInserter()
+	if _, _, err := ins.Insert(ctx, store.Message{
 		ID: uuid.New(), OrgID: m.orgID, Channel: channelComposer, Kind: KindNotification,
 		RunID: uuid.NullUUID{UUID: cr.RunID, Valid: cr.RunID != uuid.Nil},
 		Title: cr.ShortDescription, Body: cr.Description, Key: cr.Key + ":change_request:opened", Sent: true,
 	}); err != nil {
 		return err
 	}
-	for _, c := range targets {
-		if _, _, err := m.store.Insert(ctx, store.Message{
-			ID: uuid.New(), OrgID: m.orgID, Channel: c.Name(), Kind: KindChangeRequest,
+	for _, channel := range targets {
+		if _, _, err := ins.Insert(ctx, store.Message{
+			ID: uuid.New(), OrgID: m.orgID, Channel: channel, Kind: KindChangeRequest,
 			RunID:     uuid.NullUUID{UUID: cr.RunID, Valid: cr.RunID != uuid.Nil},
 			RequestID: uuid.NullUUID{UUID: cr.RequestID, Valid: cr.RequestID != uuid.Nil},
 			Title:     cr.ShortDescription, Body: cr.Description, Key: cr.Key + ":change_request", Sent: false,
@@ -254,9 +329,10 @@ func (m *Module) WithdrawChangeRequest(ctx context.Context, runID, requestID uui
 	if key == "" {
 		return errors.New("a change request withdrawal needs a key")
 	}
-	for _, c := range m.channels.Delivering(ctx, connectors.DeliveryChangeRequestWithdraw) {
-		if _, _, err := m.store.Insert(ctx, store.Message{
-			ID: uuid.New(), OrgID: m.orgID, Channel: c.Name(), Kind: KindChangeRequestWithdraw,
+	ins := m.messageInserter()
+	for _, channel := range m.channelSender().DeliveringNames(ctx, connectors.DeliveryChangeRequestWithdraw) {
+		if _, _, err := ins.Insert(ctx, store.Message{
+			ID: uuid.New(), OrgID: m.orgID, Channel: channel, Kind: KindChangeRequestWithdraw,
 			RunID:     uuid.NullUUID{UUID: runID, Valid: runID != uuid.Nil},
 			RequestID: uuid.NullUUID{UUID: requestID, Valid: requestID != uuid.Nil},
 			Title:     reason, Body: key + ":change_request", Key: key + ":change_request_withdraw", Sent: false,
@@ -276,26 +352,87 @@ func (m *Module) RequestByExternalID(ctx context.Context, channel, externalID st
 	return m.store.RequestByExternalID(ctx, m.orgID, channel, externalID)
 }
 
+// deliveryTarget is one external channel and optional linked identity to queue
+// a message for.
+type deliveryTarget struct {
+	channel   string
+	recipient string
+}
+
 // send writes msg to the composer, which wakes its readers, and queues it for
-// every connector that delivers messages. Work sends the queued rows.
+// external channels. When msg.RecipientID is set, only that person's linked
+// channel identities on active connectors receive it; broadcast happens only
+// when msg.RecipientID is empty.
 func (m *Module) send(ctx context.Context, msg store.Message) error {
-	msg.OrgID, msg.Channel, msg.Sent = m.orgID, channelComposer, true
-	seq, created, err := m.store.Insert(ctx, msg)
+	ins := m.messageInserter()
+	msg.OrgID, msg.Channel, msg.Recipient, msg.Sent = m.orgID, channelComposer, "", true
+	seq, created, err := ins.Insert(ctx, msg)
 	if err != nil {
 		return err
 	}
-	if created {
+	if created && m.hub != nil {
 		m.hub.Publish(hub.Note{Topic: topicComposer, Seq: seq})
 	}
-	for _, c := range m.channels.Delivering(ctx, connectors.DeliveryMessage) {
-		// Each channel keeps its own row, so each carries its own id.
+	targets, err := m.externalTargets(ctx, msg.RecipientID)
+	if err != nil {
+		return err
+	}
+	for _, target := range targets {
+		// Each channel and recipient keeps its own row and id.
 		row := msg
-		row.ID, row.Channel, row.Sent = uuid.New(), c.Name(), false
-		if _, _, err := m.store.Insert(ctx, row); err != nil {
+		row.ID, row.Channel, row.Recipient, row.Sent = uuid.New(), target.channel, target.recipient, false
+		if _, _, err := ins.Insert(ctx, row); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// externalTargets returns the external channel rows a message should queue.
+// An empty recipientID broadcasts to every active message channel. A non-empty
+// recipientID resolves that person's linked identities across active channels
+// and never falls back to broadcast.
+func (m *Module) externalTargets(ctx context.Context, recipientID string) ([]deliveryTarget, error) {
+	active := m.channelSender().DeliveringNames(ctx, connectors.DeliveryMessage)
+	if len(active) == 0 {
+		return nil, nil
+	}
+	if recipientID == "" {
+		targets := make([]deliveryTarget, 0, len(active))
+		for _, ch := range active {
+			targets = append(targets, deliveryTarget{channel: ch})
+		}
+		return targets, nil
+	}
+	if m.links == nil {
+		m.log.WarnContext(ctx, "addressed delivery skipped external channels: channel links lookup not configured", "recipient_id", recipientID)
+		return nil, nil
+	}
+	links, err := m.links.LinkedChannels(ctx, recipientID, active...)
+	if err != nil {
+		return nil, fmt.Errorf("resolve channel links for %s: %w", recipientID, err)
+	}
+	activeSet := make(map[string]bool, len(active))
+	for _, ch := range active {
+		activeSet[ch] = true
+	}
+	seen := make(map[deliveryTarget]bool, len(links))
+	targets := make([]deliveryTarget, 0, len(links))
+	for _, link := range links {
+		if !activeSet[link.Connector] || link.Subject == "" {
+			continue
+		}
+		t := deliveryTarget{channel: link.Connector, recipient: link.Subject}
+		if seen[t] {
+			continue
+		}
+		seen[t] = true
+		targets = append(targets, t)
+	}
+	if len(targets) == 0 {
+		m.log.InfoContext(ctx, "addressee has no linked external channels; delivered to composer only", "recipient_id", recipientID)
+	}
+	return targets, nil
 }
 
 // SentBy reports whether the channel confirmed a message under any of ids, and
@@ -380,15 +517,15 @@ func (m *Module) recordFailure(ctx context.Context, msg store.Message, cause err
 }
 
 func (m *Module) sendTo(ctx context.Context, msg store.Message) (string, error) {
-	c, ok := m.channels.Get(ctx, msg.Channel)
-	if !ok {
-		return "", fmt.Errorf("connector %q isn't running", msg.Channel)
-	}
 	deliveryType, raw, err := deliveryPayload(msg)
 	if err != nil {
 		return "", err
 	}
-	return c.Deliver(ctx, deliveryType, raw, msg.Key)
+	key := msg.Key
+	if msg.Recipient != "" {
+		key = msg.Key + ":" + msg.Recipient
+	}
+	return m.channelSender().DeliverTo(ctx, msg.Channel, deliveryType, raw, key)
 }
 
 func deliveryPayload(msg store.Message) (deliveryType string, raw []byte, err error) {
@@ -412,6 +549,9 @@ func deliveryPayload(msg store.Message) (deliveryType string, raw []byte, err er
 		}
 		if msg.Kind == KindApprovalRequest && msg.RequestID.Valid {
 			input["approval_request_id"] = msg.RequestID.UUID.String()
+		}
+		if msg.Recipient != "" {
+			input["recipient"] = msg.Recipient
 		}
 		raw, err = json.Marshal(input)
 		return connectors.DeliveryMessage, raw, err
@@ -479,13 +619,16 @@ func (m *Module) messages(ctx context.Context, in *messagesInput) (*httpapi.Repl
 	byKey := make(map[string][]Attempt, len(rows))
 	for _, a := range attempts {
 		byKey[a.Key] = append(byKey[a.Key], Attempt{
-			Channel: a.Channel, Attempt: a.Attempt, At: a.At, OK: a.OK,
+			Channel: a.Channel, Recipient: a.Recipient, Attempt: a.Attempt, At: a.At, OK: a.OK,
 			Response: a.Response, Error: a.Error, DurationMS: a.DurationMS,
 		})
 	}
 	out := make([]Message, 0, len(rows))
 	for _, row := range rows {
-		msg := Message{Seq: row.Seq, ID: row.ID, Kind: row.Kind, Title: row.Title, Body: row.Body, CreatedAt: row.CreatedAt, Attempts: byKey[row.Key]}
+		msg := Message{
+			Seq: row.Seq, ID: row.ID, Kind: row.Kind, RecipientID: row.RecipientID,
+			Title: row.Title, Body: row.Body, CreatedAt: row.CreatedAt, Attempts: byKey[row.Key],
+		}
 		if row.RunID.Valid {
 			msg.RunID = &row.RunID.UUID
 		}

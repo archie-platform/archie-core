@@ -3,7 +3,9 @@ package runs
 import (
 	"context"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/google/uuid"
@@ -16,13 +18,19 @@ import (
 )
 
 // TestAfterApprovalDiscardsAnApprovalThatNoLongerMatchesTheAction checks that
-// a changed target or effect, or a stricter verdict, invalidates the approval.
+// a changed target, changed observed target facts, changed effect, or stricter
+// verdict invalidates the approval.
 func TestAfterApprovalDiscardsAnApprovalThatNoLongerMatchesTheAction(t *testing.T) {
 	decided := func(level judgement.Level, mutate func(*judgement.Decision)) judgement.Decision {
-		d := judgement.Decision{Level: level, Action: judgement.Action{
-			Target: connectors.Target{Kind: "service", ID: "api", Environment: "prod"},
-			Effect: connectors.Effect{Summary: "restart"},
-		}}
+		facts := judgement.ObservedFacts{Count: 1, DataClass: "temp", Owner: "alice", OwnerIdentity: "servicenow:alice"}
+		d := judgement.Decision{
+			Level: level,
+			Action: judgement.Action{
+				Target: connectors.Target{Kind: "service", ID: "api", Environment: "prod"},
+				Effect: connectors.Effect{Summary: "restart"},
+			},
+			Facts: &facts,
+		}
 		if mutate != nil {
 			mutate(&d)
 		}
@@ -41,6 +49,21 @@ func TestAfterApprovalDiscardsAnApprovalThatNoLongerMatchesTheAction(t *testing.
 		}), want: reaskPerson},
 		{name: "a changed environment requires new approval", fresh: decided(judgement.ProposeAndWait, func(d *judgement.Decision) {
 			d.Action.Target.Environment = "staging"
+		}), want: reaskPerson},
+		{name: "a changed target owner with identical Resolve target requires new approval", fresh: decided(judgement.ProposeAndWait, func(d *judgement.Decision) {
+			f := *d.Facts
+			f.Owner, f.OwnerIdentity = "bob", "servicenow:bob"
+			d.Facts = &f
+		}), want: reaskPerson},
+		{name: "a changed target data class with identical Resolve target requires new approval", fresh: decided(judgement.ProposeAndWait, func(d *judgement.Decision) {
+			f := *d.Facts
+			f.DataClass = "customer"
+			d.Facts = &f
+		}), want: reaskPerson},
+		{name: "a changed target count with identical Resolve target requires new approval", fresh: decided(judgement.ProposeAndWait, func(d *judgement.Decision) {
+			f := *d.Facts
+			f.Count = 4
+			d.Facts = &f
 		}), want: reaskPerson},
 		{name: "a changed effect requires new approval", fresh: decided(judgement.ProposeAndWait, func(d *judgement.Decision) {
 			d.Action.Effect.Summary = "delete"
@@ -135,4 +158,244 @@ func TestWaitThroughPathMovesOnAtEachDeadlineAndExpiresAtTheEnd(t *testing.T) {
 			}
 		})
 	}
+}
+
+// scriptedFacts returns each entry in turn for consecutive Impact guard lookups.
+type scriptedFacts struct {
+	calls int
+	seq   []judgement.TargetFacts
+}
+
+func (s *scriptedFacts) Facts(context.Context, connectors.Target) (judgement.TargetFacts, error) {
+	idx := min(s.calls, len(s.seq)-1)
+	s.calls++
+	return s.seq[idx], nil
+}
+
+// factsJudge looks up scripted CMDB target facts on every Assess call while
+// keeping Resolve's connectors.Target unchanged, so tests exercise target-change
+// detection on CMDB facts (owner, data class, target count).
+type factsJudge struct {
+	facts    *scriptedFacts
+	target   connectors.Target
+	effect   connectors.Effect
+	executed []string
+}
+
+func (j *factsJudge) Assess(ctx context.Context, req judgement.Request) (judgement.Decision, error) {
+	action := judgement.Action{
+		Connector: req.Connector, Name: req.Action, Input: req.Input,
+		Digest: connectors.Digest(req.Action, req.Input),
+		Target: j.target, Effect: j.effect,
+	}
+	f, err := j.facts.Facts(ctx, j.target)
+	if err != nil {
+		return judgement.Decision{}, err
+	}
+	observed := judgement.ObservedFacts{
+		Count: f.Count, DataClass: f.DataClass, Owner: f.Owner, OwnerIdentity: f.OwnerIdentity,
+	}
+	return judgement.Decision{
+		ID: uuid.New(), Key: req.Key, ActionTypeID: uuid.New(),
+		Action: action, Level: judgement.ProposeAndWait, Facts: &observed,
+		Verdicts: []judgement.Verdict{{Guard: "impact", Ceiling: judgement.ProposeAndWait, Owner: f.Owner}},
+	}, nil
+}
+
+func (j *factsJudge) Execute(_ context.Context, d judgement.Decision, _ jsontext.Value, _ string) (string, error) {
+	j.executed = append(j.executed, "unattended:"+d.Action.Name)
+	return "ok", nil
+}
+
+func (j *factsJudge) ExecuteApproved(_ context.Context, d judgement.Decision, a judgement.Approval, _ jsontext.Value, _ string) (string, error) {
+	if !a.Covers(d) {
+		return "", judgement.ErrUnapproved
+	}
+	j.executed = append(j.executed, a.ByID+":"+d.Action.Name)
+	return "ok", nil
+}
+
+func (j *factsJudge) ForRun(context.Context, uuid.UUID) ([]judgement.Decision, error) {
+	return nil, nil
+}
+
+type ownerPathSettings struct {
+	onePersonPath
+	delegate governance.PathStep
+}
+
+func (s ownerPathSettings) EscalationPath(_ context.Context, owner string, _ bool) ([]governance.PathStep, error) {
+	path := []governance.PathStep{{Account: owner, Name: owner}}
+	if s.delegate.Account != "" && s.delegate.Account != owner {
+		path = append(path, s.delegate)
+	}
+	return path, nil
+}
+
+// routingApprover records each approval lifecycle event with the targeted
+// approver ID so end-to-end run tests verify prompts, escalations, expiry
+// reports, discards, and accepts.
+type routingApprover struct {
+	approverByReq map[uuid.UUID]string
+	events        []string
+	accepted      []uuid.UUID
+	discarded     []uuid.UUID
+}
+
+func (a *routingApprover) Ask(_ context.Context, _ uuid.UUID, _ string, ds []judgement.Decision, path []governance.PathStep) (approvals.Request, error) {
+	if a.approverByReq == nil {
+		a.approverByReq = map[uuid.UUID]string{}
+	}
+	id := uuid.New()
+	target := path[0].Account
+	a.approverByReq[id] = target
+	a.events = append(a.events, "ask:"+target)
+	return approvals.Request{ID: id, State: approvals.StatePending, Decision: ds[0], ApproverID: target}, nil
+}
+
+func (a *routingApprover) Escalate(_ context.Context, id uuid.UUID, step int, to governance.PathStep) error {
+	a.approverByReq[id] = to.Account
+	a.events = append(a.events, "escalate:"+strconv.Itoa(step)+":"+to.Account)
+	return nil
+}
+
+func (a *routingApprover) Expire(_ context.Context, id uuid.UUID) error {
+	a.events = append(a.events, "expire:"+a.approverByReq[id])
+	return nil
+}
+
+func (a *routingApprover) Accept(_ context.Context, id uuid.UUID) error {
+	a.accepted = append(a.accepted, id)
+	a.events = append(a.events, "accept:"+a.approverByReq[id])
+	return nil
+}
+
+func (a *routingApprover) Discard(_ context.Context, id uuid.UUID, _ string) error {
+	a.discarded = append(a.discarded, id)
+	a.events = append(a.events, "discard:"+a.approverByReq[id])
+	return nil
+}
+
+// roundSignals answers each distinct approval wait key in order with the next
+// configured answer, or leaves it unanswered when the slice is empty.
+type roundSignals struct {
+	fakeWork
+	answers []approvals.Answer
+	byKey   map[string]int
+}
+
+func (s *roundSignals) Signalled(_ context.Context, _ uuid.UUID, key string) (jsontext.Value, bool, error) {
+	if len(s.answers) == 0 {
+		return nil, false, nil
+	}
+	if s.byKey == nil {
+		s.byKey = map[string]int{}
+	}
+	idx, ok := s.byKey[key]
+	if !ok {
+		idx = len(s.byKey)
+		s.byKey[key] = idx
+	}
+	if idx >= len(s.answers) {
+		return nil, false, nil
+	}
+	raw, err := json.Marshal(s.answers[idx])
+	return raw, true, err
+}
+
+// TestEndToEndEscalationExpiryAndTargetChangeChecks guards the two end-to-end
+// approval lifecycle checks:
+//  1. Escalation expiry: an unanswered request asks the owner, escalates to the
+//     delegate, expires with the expiry report addressed to the final targeted
+//     approver, and executes nothing.
+//  2. Target-change detection beyond Resolve: when CMDB target facts (owner and
+//     data class) change after approval while Resolve's target stays identical,
+//     reassessment discards the first approval without counting it, re-asks the
+//     new owner, and runs the action once only after the new owner approves.
+func TestEndToEndEscalationExpiryAndTargetChangeChecks(t *testing.T) {
+	t.Run("escalation expiry addresses owner, escalates to delegate, expires without acting", func(t *testing.T) {
+		facts := &scriptedFacts{seq: []judgement.TargetFacts{
+			{Count: 1, DataClass: "temp", Owner: "alice", OwnerIdentity: "servicenow:alice"},
+		}}
+		judge := &factsJudge{
+			facts:  facts,
+			target: connectors.Target{Kind: "host", ID: "web-1", Environment: "staging"},
+			effect: connectors.Effect{Reversibility: connectors.Irreversible, Summary: "clean temp"},
+		}
+		initial, err := judge.Assess(t.Context(), judgement.Request{
+			Key: "act:1", Connector: "host", Action: "clean", Input: jsontext.Value(`{"path":"/tmp"}`),
+		})
+		if err != nil {
+			t.Fatalf("initial Assess: %v", err)
+		}
+		ask := &routingApprover{}
+		settings := ownerPathSettings{delegate: governance.PathStep{Account: "bob", Name: "Bob"}}
+		rc := newContext(t.Context(), &roundSignals{}, store.Run{ID: uuid.New()}, uuid.New(), nil)
+
+		out, err := settleOne(rc, judge, ask, settings, initial)
+		if err != nil {
+			t.Fatalf("settleOne: %v", err)
+		}
+		if out.State != approvals.StateExpired {
+			t.Fatalf("outcome state = %q, want %q", out.State, approvals.StateExpired)
+		}
+		if len(judge.executed) != 0 {
+			t.Fatalf("executed = %q, want no execution on expiry", judge.executed)
+		}
+		if len(ask.accepted) != 0 {
+			t.Fatalf("accepted = %d, want 0", len(ask.accepted))
+		}
+		wantEvents := []string{"ask:alice", "escalate:1:bob", "expire:bob"}
+		if !slices.Equal(ask.events, wantEvents) {
+			t.Fatalf("events = %q, want %q", ask.events, wantEvents)
+		}
+	})
+
+	t.Run("CMDB target-facts change discards first approval and re-routes to the new owner", func(t *testing.T) {
+		facts := &scriptedFacts{seq: []judgement.TargetFacts{
+			{Count: 1, DataClass: "temp", Owner: "alice", OwnerIdentity: "servicenow:alice"},
+			// Before execution, ownership and data class change while Resolve target stays web-1/staging.
+			{Count: 1, DataClass: "customer", Owner: "bob", OwnerIdentity: "servicenow:bob"},
+			// Reassessment after Bob approves sees the same updated facts.
+			{Count: 1, DataClass: "customer", Owner: "bob", OwnerIdentity: "servicenow:bob"},
+		}}
+		judge := &factsJudge{
+			facts:  facts,
+			target: connectors.Target{Kind: "host", ID: "web-1", Environment: "staging"},
+			effect: connectors.Effect{Reversibility: connectors.Irreversible, Summary: "clean temp"},
+		}
+		initial, err := judge.Assess(t.Context(), judgement.Request{
+			Key: "act:1", Connector: "host", Action: "clean", Input: jsontext.Value(`{"path":"/tmp"}`),
+		})
+		if err != nil {
+			t.Fatalf("initial Assess: %v", err)
+		}
+		ask := &routingApprover{}
+		work := &roundSignals{answers: []approvals.Answer{
+			{Approved: true, By: "Alice", ByID: "alice", Via: "telegram"},
+			{Approved: true, By: "Bob", ByID: "bob", Via: "slack"},
+		}}
+		rc := newContext(t.Context(), work, store.Run{ID: uuid.New()}, uuid.New(), nil)
+
+		out, err := settleOne(rc, judge, ask, ownerPathSettings{}, initial)
+		if err != nil {
+			t.Fatalf("settleOne: %v", err)
+		}
+		if out.State != approvals.StateApproved || out.By != "Bob" {
+			t.Fatalf("outcome = %+v, want approved by Bob", out)
+		}
+		if len(ask.discarded) != 1 {
+			t.Fatalf("discarded = %d, want 1 (Alice's stale approval)", len(ask.discarded))
+		}
+		if len(ask.accepted) != 1 || ask.accepted[0] == ask.discarded[0] {
+			t.Fatalf("accepted = %v, discarded = %v; want only Bob's approval counted", ask.accepted, ask.discarded)
+		}
+		if !slices.Equal(judge.executed, []string{"bob:clean"}) {
+			t.Fatalf("executed = %q, want [bob:clean]", judge.executed)
+		}
+		wantEvents := []string{"ask:alice", "discard:alice", "ask:bob", "accept:bob"}
+		if !slices.Equal(ask.events, wantEvents) {
+			t.Fatalf("events = %q, want %q", ask.events, wantEvents)
+		}
+	})
 }
