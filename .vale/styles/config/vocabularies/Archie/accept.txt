@@ -2,7 +2,6 @@
 (?i)approvers?
 (?i)archipelago
 (?i)canonicalis(?:e[ds]?|ing)
-(?i)carina
 (?i)confirmers?
 (?i)fulfilment
 (?i)glassmorphism

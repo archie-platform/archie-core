@@ -58,7 +58,7 @@ mode = "embedded"
 # Pinned to a verified digest -- archie-agent has no published semver tag
 # yet (a release publishes :latest and :sha-<commit>). See
 # deployments/systemd-user-service.md#6-pinning-the-archie-agent-image.
-image = "git.catlow.cloud/sam/archie-agent@sha256:<digest>"
+image = "registry.example.com/archie/archie-agent@sha256:<digest>"
 pull_policy = "missing"
 
 [budgets]

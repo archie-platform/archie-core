@@ -2,6 +2,8 @@ name: Quality
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -12,11 +14,14 @@ concurrency:
 
 jobs:
   check:
-    runs-on: archie-quality
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
+
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: Verify unprivileged user namespaces
         run: unshare --user --map-root-user --net true

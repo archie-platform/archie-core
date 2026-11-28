@@ -97,7 +97,7 @@ services:
     # name by digest. The digest a task container actually runs is pinned in
     # the daemon's own [containers] image, so nothing here decides it. See
     # deployments/systemd-user-service.md#6-pinning-the-archie-agent-image.
-    image: git.catlow.cloud/sam/archie-agent:latest
+    image: archie-agent:latest
 
   # ── example agent profile image ─────────────────────────────────────
   # The agent image plus network lookup tools, for a workflow that names

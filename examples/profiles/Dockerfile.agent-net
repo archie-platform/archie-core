@@ -3,7 +3,7 @@
 # the network-investigator profile package (archipelago: profiles/network-investigator).
 #
 # Build: docker compose build agent-net
-ARG AGENT_IMAGE=git.catlow.cloud/sam/archie-agent:latest
+ARG AGENT_IMAGE=archie-agent:latest
 FROM ${AGENT_IMAGE}
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

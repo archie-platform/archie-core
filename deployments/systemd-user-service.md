@@ -147,7 +147,7 @@ explicit reference, pinned the same way, is:
 mode = "embedded"
 
 [containers]
-image = "git.catlow.cloud/sam/archie-agent@sha256:<digest>"
+image = "registry.example.com/archie/archie-agent@sha256:<digest>"
 pull_policy = "missing"
 ```
 
@@ -172,7 +172,7 @@ fall back to a host model loop.
 ## 6. Pinning the archie-agent Image
 
 The release pipeline publishes
-`git.catlow.cloud/sam/archie-agent` as `:v<version>` and `:sha-<commit>` when
+`registry.example.com/archie/archie-agent` as `:v<version>` and `:sha-<commit>` when
 the commit carries a release tag; an ordinary push to `main` publishes nothing
 for the agent image, and `:latest` moves only when the release pipeline promotes
 a release. A distribution zip pins the image its own release
@@ -184,14 +184,14 @@ need byte-for-byte reproducibility (a tag can be overwritten, a digest cannot):
 
 ```toml
 [containers]
-image = "git.catlow.cloud/sam/archie-agent:v<version>"
+image = "registry.example.com/archie/archie-agent:v<version>"
 # or
-image = "git.catlow.cloud/sam/archie-agent@sha256:<digest>"
+image = "registry.example.com/archie/archie-agent@sha256:<digest>"
 ```
 
 A reference on a registry that needs a login needs the credential in
 `[containers].registry_auth` -- the release's own
-`git.catlow.cloud/sam/archie-agent` digest is one, since an anonymous pull
+`registry.example.com/archie/archie-agent` digest is one, since an anonymous pull
 cannot reach it:
 
 ```toml

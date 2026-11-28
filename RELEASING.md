@@ -1,56 +1,38 @@
 # Releasing
 
-One `v*` tag names a release. One version covers every process in the host
-bundle (`archied`, `archie-gateway`, `archie-state-store`, `archie-ui`,
-`archie-messaging`) and the `archie-agent` image. No release comes from a
-laptop.
+One `v*` tag names a release of the `archie` backend. The dashboard is
+released from archie-frontend on its own tags, and the Helm chart and Compose
+file pin a backend and dashboard pair that work together.
 
 ## Cutting a release
 
-Dispatch the **release** workflow (`.github/workflows/release.yml`) with
-`major`, `minor`, `patch` or an exact version. It runs `task release` on
-`main`, which refuses a dirty tree or an existing tag and then tags `vx.y.z`,
-and pushes the tag with `DEPLOY_TOKEN`. A push made with the job token
-wouldn't start other workflows, so the user token is what lets the tag start
-the deploy.
+```bash
+task release RELEASE=minor        # or major, patch, or an exact version
+git push origin "$(git describe --exact-match --match 'v*' HEAD)"
+```
+
+`task release` refuses a dirty tree, a branch other than `main` and an
+existing tag, then tags `vx.y.z`. Push only the new tag: the local clone also
+holds tags from the earlier history, which this repository never carries.
 
 ## What a release publishes
 
-The tag push runs `deploy.yml`:
+The tag push runs `.github/workflows/release.yml`:
 
-- **Gate.** `task check dist TEST_FLAGS=-count=1` and `govulncheck`. The
-  same run builds the binaries the zip ships, so it compiles nothing again
-  after the gate.
-- **Images.** `archied:v<version>` and `archie-agent:v<version>`, plus
-  `sha-<commit>` tags. `:latest` moves only on promotion.
-- **The signed release.** `archied release publish` signs a statement
-  (version, `issued_at`, zip digest, agent image by digest) with
-  `RELEASE_SIGNING_KEY` and pushes it with the distribution zip to
-  `git.catlow.cloud/sam/archie` as `v<version>` and `next`. It never moves
-  `stable`.
-- **The release page** on Gitea, listing the commit subjects since the
-  previous tag. The statement links to it.
+- **Gate.** `task check TEST_FLAGS=-count=1` and `govulncheck`.
+- **Image.** `ghcr.io/archie-platform/archie:v<version>` with an SBOM and
+  provenance, signed with cosign keyless signing.
+- **Release page.** The commit subjects since the previous tag, with a static
+  `linux/amd64` binary and its SHA-256 sum attached.
 
-Actions run the workflow from the tagged commit, so a fix to `deploy.yml`
+Actions run the workflow from the tagged commit, so a fix to `release.yml`
 reaches a release only if it is an ancestor of the tag. Cut a new release
 rather than committing the fix on top of a tagged one.
 
-## Promote
-
-Dispatch the **promote** workflow (`.github/workflows/promote.yml`) with a
-`version`. It retags `stable` to that release and moves the `archied` and
-`archie-agent` images' `:latest` to it. Promotion refuses a prerelease and a
-release issued before the one `stable` names, the same replay rule hosts
-enforce. The same thing by hand:
+## Verifying an image
 
 ```bash
-archied release promote -version 1.63.0 \
-  -latest git.catlow.cloud/sam/archied,git.catlow.cloud/sam/archie-agent
+cosign verify ghcr.io/archie-platform/archie:v1.64.0 \
+  --certificate-identity-regexp '^https://github.com/archie-platform/archie-core/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
-
-## Secrets
-
-| Name | Used by |
-|---|---|
-| `DEPLOY_TOKEN` | release, deploy, promote: the registry push, the tag push and the package links |
-| `RELEASE_SIGNING_KEY` | deploy: signs the release statement |

@@ -4,7 +4,7 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/samcharles93/archie
+  repository: ghcr.io/archie-platform/archie
   tag: "v1.0.0"
   # Set digest (e.g. "sha256:...") to pin the exact immutable artifact in staging and prod.
   digest: ""

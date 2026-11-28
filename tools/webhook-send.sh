@@ -88,10 +88,10 @@ else
     github-issue)
       # The receiver only queues an issue event that is open, not a pull
       # request, and whose action could newly make it eligible.
-      PAYLOAD="$(printf '{"action":"opened","issue":{"number":42,"title":"Test issue from webhook-send.sh","body":"Filed by tools/webhook-send.sh.","state":"open","html_url":"https://github.com/samcharles93/archie-core/issues/42","assignees":[],"labels":[]},"repository":{"name":"archie-core","full_name":"samcharles93/archie-core","html_url":"https://github.com/samcharles93/archie-core","owner":{"login":"samcharles93"}},"sender":{"login":"webhook-send"}}')"
+      PAYLOAD="$(printf '{"action":"opened","issue":{"number":42,"title":"Test issue from webhook-send.sh","body":"Filed by tools/webhook-send.sh.","state":"open","html_url":"https://github.com/archie-platform/archie-core/issues/42","assignees":[],"labels":[]},"repository":{"name":"archie-core","full_name":"archie-platform/archie-core","html_url":"https://github.com/archie-platform/archie-core","owner":{"login":"archie-platform"}},"sender":{"login":"webhook-send"}}')"
       ;;
     github-push)
-      PAYLOAD='{"ref":"refs/heads/main","repository":{"name":"archie-core","full_name":"samcharles93/archie-core","owner":{"login":"samcharles93"}},"commits":[{"id":"c0ffee1","message":"Test commit from webhook-send.sh"}],"pusher":{"name":"webhook-send"}}'
+      PAYLOAD='{"ref":"refs/heads/main","repository":{"name":"archie-core","full_name":"archie-platform/archie-core","owner":{"login":"archie-platform"}},"commits":[{"id":"c0ffee1","message":"Test commit from webhook-send.sh"}],"pusher":{"name":"webhook-send"}}'
       ;;
     sentry)
       PAYLOAD='{"action":"created","data":{"issue":{"title":"Test error from webhook-send.sh","culprit":"app/main.go"}},"project":"archie"}'

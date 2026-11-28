@@ -11,8 +11,8 @@
 
 set -euo pipefail
 
-MODULE="github.com/samcharles93/archie-core"
-SOURCE_GIT="https://git.catlow.cloud/sam/archie.git"
+MODULE="github.com/archie-platform/archie-core"
+SOURCE_GIT="https://github.com/archie-platform/archie-core.git"
 # Where releases come from: an OCI repository and the base64 ed25519 key that
 # must have signed them. A self-hosted source sets both.
 DEFAULT_RELEASES="git.catlow.cloud/sam/archie"

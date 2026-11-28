@@ -32,12 +32,12 @@ mode = "embedded"
 url = ""
 
 # Task containers run the agent image `task image:agent` builds locally
-# (docker-compose.yml tags it git.catlow.cloud/sam/archie-agent:latest), and
+# (docker-compose.yml tags it archie-agent:latest), and
 # the "missing" pull policy never pulls over the local build. There is no
 # code-level default image: an unset containers.image fails validation at
 # startup.
 [containers]
-image = "git.catlow.cloud/sam/archie-agent:latest"
+image = "archie-agent:latest"
 
 # `task dev` runs archie-state-store via dev:state-store, which passes no
 # -listen, so the listen below is the port the store binds. It must agree with
