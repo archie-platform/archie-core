@@ -17,6 +17,7 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/deletions"
 	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/connectors/sandbox"
 )
 
 const defaultShutdownGrace = 30 * time.Second
@@ -50,6 +51,7 @@ type Config struct {
 	ShutdownGrace    time.Duration    `toml:"-"`
 	Catalogue        CatalogueConfig  `toml:"catalogue"`
 	Extensions       ExtensionsConfig `toml:"extensions"`
+	Sandbox          SandboxConfig    `toml:"sandbox"`
 }
 
 // CatalogueConfig overrides the default extension catalogue source and disables
@@ -81,6 +83,54 @@ type ExtensionsConfig struct {
 	CertFile      string                               `toml:"cert_file"`
 	KeyFile       string                               `toml:"key_file"`
 	Remote        map[string]connectors.RemoteEndpoint `toml:"remote"`
+}
+
+// SandboxConfig configures core's sandbox host, accepted image authority, and
+// OpenShell gateway client.
+type SandboxConfig struct {
+	AgentImage     string          `toml:"agent_image"`
+	ScriptImage    string          `toml:"script_image"`
+	ServicesHost   string          `toml:"services_host"`
+	MaxLifetimeRaw string          `toml:"max_lifetime"`
+	MaxLifetime    time.Duration   `toml:"-"`
+	OpenShell      OpenShellConfig `toml:"openshell"`
+}
+
+// OpenShellConfig configures core's connection to the OpenShell gateway.
+// Bootstrap tokens supplied via Token or ARCHIE_OPENSHELL_TOKEN_FILE are sealed
+// into core's credential store and resolved from there afterwards.
+type OpenShellConfig struct {
+	Address         string `toml:"address"`
+	Workspace       string `toml:"workspace"`
+	Instance        string `toml:"instance"`
+	TokenCredential string `toml:"token_credential"`
+	Token           string `toml:"token"`
+	CAFile          string `toml:"ca_file"`
+	CertFile        string `toml:"cert_file"`
+	KeyFile         string `toml:"key_file"`
+}
+
+func (s SandboxConfig) toConnectorsConfig() connectors.SandboxConfig {
+	cfg := connectors.SandboxConfig{
+		Authority: sandbox.ImageAuthority{
+			Agent:  s.AgentImage,
+			Script: s.ScriptImage,
+		},
+		ServicesHost: s.ServicesHost,
+		MaxLifetime:  s.MaxLifetime,
+	}
+	if s.OpenShell.Address != "" {
+		cfg.OpenShell = &connectors.OpenShellConfig{
+			Address:         s.OpenShell.Address,
+			Workspace:       s.OpenShell.Workspace,
+			Instance:        s.OpenShell.Instance,
+			TokenCredential: s.OpenShell.TokenCredential,
+			CAFile:          s.OpenShell.CAFile,
+			CertFile:        s.OpenShell.CertFile,
+			KeyFile:         s.OpenShell.KeyFile,
+		}
+	}
+	return cfg
 }
 
 // DatabaseConfig holds the two connection URLs. The owner runs migrations at
@@ -182,6 +232,13 @@ func LoadConfig(path string) (Config, error) {
 		}
 		cfg.ShutdownGrace = d
 	}
+	if cfg.Sandbox.MaxLifetimeRaw != "" {
+		d, err := time.ParseDuration(cfg.Sandbox.MaxLifetimeRaw)
+		if err != nil || d <= 0 {
+			return Config{}, fmt.Errorf("config %s: sandbox.max_lifetime must be a positive duration", configLabel(path))
+		}
+		cfg.Sandbox.MaxLifetime = d
+	}
 	dir, err := deletions.Dir(cfg.StateDir)
 	if err != nil {
 		return Config{}, fmt.Errorf("config %s: %w", configLabel(path), err)
@@ -252,6 +309,18 @@ func applyEnv(cfg *Config) error {
 		{envKey: "ARCHIE_EXTENSIONS_CA_FILE", target: &cfg.Extensions.CAFile},
 		{envKey: "ARCHIE_EXTENSIONS_CERT_FILE", target: &cfg.Extensions.CertFile},
 		{envKey: "ARCHIE_EXTENSIONS_KEY_FILE", target: &cfg.Extensions.KeyFile},
+		{envKey: "ARCHIE_SANDBOX_AGENT_IMAGE", target: &cfg.Sandbox.AgentImage},
+		{envKey: "ARCHIE_SANDBOX_SCRIPT_IMAGE", target: &cfg.Sandbox.ScriptImage},
+		{envKey: "ARCHIE_SANDBOX_SERVICES_HOST", target: &cfg.Sandbox.ServicesHost},
+		{envKey: "ARCHIE_SANDBOX_MAX_LIFETIME", target: &cfg.Sandbox.MaxLifetimeRaw},
+		{envKey: "ARCHIE_OPENSHELL_ADDRESS", target: &cfg.Sandbox.OpenShell.Address},
+		{envKey: "ARCHIE_OPENSHELL_WORKSPACE", target: &cfg.Sandbox.OpenShell.Workspace},
+		{envKey: "ARCHIE_OPENSHELL_INSTANCE", target: &cfg.Sandbox.OpenShell.Instance},
+		{envKey: "ARCHIE_OPENSHELL_TOKEN_CREDENTIAL", target: &cfg.Sandbox.OpenShell.TokenCredential},
+		{envKey: "ARCHIE_OPENSHELL_TOKEN", fileKey: "ARCHIE_OPENSHELL_TOKEN_FILE", target: &cfg.Sandbox.OpenShell.Token},
+		{envKey: "ARCHIE_OPENSHELL_CA_FILE", target: &cfg.Sandbox.OpenShell.CAFile},
+		{envKey: "ARCHIE_OPENSHELL_CERT_FILE", target: &cfg.Sandbox.OpenShell.CertFile},
+		{envKey: "ARCHIE_OPENSHELL_KEY_FILE", target: &cfg.Sandbox.OpenShell.KeyFile},
 	}
 	for _, o := range overrides {
 		val, ok, err := envOrFile(o.envKey, o.fileKey)
@@ -336,6 +405,9 @@ func (c Config) validate() error {
 	}
 	if (c.Catalogue.Username != "") != (c.Catalogue.Password != "") {
 		errs = append(errs, errors.New("catalogue.username and catalogue.password must be set together"))
+	}
+	if (c.Sandbox.OpenShell.CertFile != "") != (c.Sandbox.OpenShell.KeyFile != "") {
+		errs = append(errs, errors.New("sandbox.openshell.cert_file and sandbox.openshell.key_file must be set together"))
 	}
 	return errors.Join(errs...)
 }

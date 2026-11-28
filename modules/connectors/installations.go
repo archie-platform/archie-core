@@ -160,6 +160,9 @@ func (m *Module) createInstallation(ctx context.Context, in *createInstallationI
 		return nil, huma.NewError(http.StatusConflict, pkg.Name+" has no default version")
 	}
 	name := cmp.Or(req.Name, pkg.Name)
+	if name == SandboxToolName {
+		return nil, huma.NewError(http.StatusBadRequest, "sandbox is a reserved core host name")
+	}
 	if !validName.MatchString(name) {
 		return nil, huma.NewError(http.StatusBadRequest, "an installation needs a lowercase name")
 	}

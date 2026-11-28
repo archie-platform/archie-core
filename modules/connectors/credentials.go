@@ -251,6 +251,9 @@ func pickCredentialByID(creds []store.Credential, s Scope, id uuid.UUID) (store.
 // It is how a setting references a credential by name without the dashboard
 // ever reading the value.
 func (m *Module) BearerToken(ctx context.Context, name string) (string, error) {
+	if m.isGatewayCredential(name) {
+		return "", fmt.Errorf("credential %q is reserved for the sandbox gateway", name)
+	}
 	c, ok, err := m.credentialFor(ctx, ScopeFromContext(ctx), name)
 	if err != nil {
 		return "", err
@@ -272,6 +275,9 @@ func (m *Module) BearerTokenByID(ctx context.Context, id uuid.UUID) (string, err
 	if !ok {
 		return "", fmt.Errorf("credential %s doesn't exist", id)
 	}
+	if m.isGatewayCredential(c.Name) {
+		return "", fmt.Errorf("credential %q is reserved for the sandbox gateway", c.Name)
+	}
 	return m.resolveBearerToken(ctx, c)
 }
 
@@ -282,7 +288,7 @@ func (m *Module) BearerCredentialName(ctx context.Context, id uuid.UUID) (string
 	if err != nil {
 		return "", false, err
 	}
-	if !ok || c.Kind != "bearer" {
+	if !ok || c.Kind != "bearer" || m.isGatewayCredential(c.Name) {
 		return "", false, nil
 	}
 	return c.Name, true, nil
@@ -298,7 +304,7 @@ func (m *Module) BearerCredentialNames(ctx context.Context) (map[uuid.UUID]strin
 	s := ScopeFromContext(ctx)
 	out := make(map[uuid.UUID]string)
 	for _, c := range creds {
-		if c.Kind == "bearer" && credentialUsable(s, c) {
+		if c.Kind == "bearer" && !m.isGatewayCredential(c.Name) && credentialUsable(s, c) {
 			out[c.ID] = c.Name
 		}
 	}
@@ -395,6 +401,9 @@ func (m *Module) secrets(ctx context.Context, a store.Installed) (map[string]str
 	}
 	out := map[string]string{}
 	for slot, credName := range slots {
+		if m.isGatewayCredential(credName) {
+			return nil, fmt.Errorf("credential %q for slot %q is reserved for the sandbox gateway", credName, slot)
+		}
 		c, ok, err := m.credentialFor(ctx, scopeOf(a.Owner()), credName)
 		if err != nil {
 			return nil, err

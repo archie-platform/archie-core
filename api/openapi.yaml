@@ -1588,6 +1588,25 @@ components:
       required:
         - declared
       type: object
+    ConnectorsSandboxStatusView:
+      additionalProperties: false
+      properties:
+        active:
+          items:
+            $ref: "#/components/schemas/SandboxActiveSandbox"
+          type:
+            - array
+            - "null"
+        authority:
+          $ref: "#/components/schemas/SandboxImageAuthority"
+        backend:
+          type: string
+        configured:
+          type: boolean
+      required:
+        - configured
+        - active
+      type: object
     ConnectorsServerEffects:
       additionalProperties: false
       properties:
@@ -5830,6 +5849,41 @@ components:
         - created_at
         - steps
         - enabled
+      type: object
+    SandboxActiveSandbox:
+      additionalProperties: false
+      properties:
+        action_class:
+          type: string
+        id:
+          type: string
+        image:
+          type: string
+        kind:
+          type: string
+        read_only:
+          type: boolean
+        started_at:
+          format: date-time
+          type: string
+        step_key:
+          type: string
+        task:
+          type: string
+      required:
+        - id
+        - task
+        - kind
+        - image
+        - started_at
+      type: object
+    SandboxImageAuthority:
+      additionalProperties: false
+      properties:
+        agent:
+          type: string
+        script:
+          type: string
       type: object
     Schema:
       additionalProperties: false
@@ -10606,6 +10660,25 @@ paths:
       summary: Restart a parked or ended run from a step, keeping the results of the steps before it
       tags:
         - Runs
+  /api/sandboxes:
+    get:
+      operationId: list-sandboxes
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorsSandboxStatusView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Inspect core's sandbox host, accepted images, and active sandboxes
+      tags:
+        - Sandboxes
   /api/schedules:
     get:
       operationId: list-schedules

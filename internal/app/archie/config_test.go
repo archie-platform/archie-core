@@ -168,3 +168,66 @@ server_name = "vault-ext.archie-prod.svc"
 		t.Fatalf("expected paired catalogue error, got %v", err)
 	}
 }
+
+// TestLoadConfigSandboxOpenShell guards TOML, env, and *_FILE configuration for
+// core's sandbox host, image authority, and sealed OpenShell gateway token.
+func TestLoadConfigSandboxOpenShell(t *testing.T) {
+	id, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const adminSHA = "6666666666666666666666666666666666666666666666666666666666666666"
+	const dsn = "postgres://archie_app:pass@db:5432/archie" //nolint:gosec // test fixture DSN without real credentials
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	tokenFile := filepath.Join(dir, "gateway-token")
+	if err := os.WriteFile(tokenFile, []byte("fake-openshell-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tomlBody := `
+listen = "0.0.0.0:8080"
+admin_token_sha256 = "` + adminSHA + `"
+age_identity = "` + id.String() + `"
+state_dir = "` + filepath.Join(dir, "state") + `"
+
+[database]
+url = "` + dsn + `"
+
+[sandbox]
+agent_image = "ghcr.io/archie-platform/agent@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+script_image = "ghcr.io/archie-platform/script@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+services_host = "archie.archie-prod.svc"
+max_lifetime = "45m"
+
+[sandbox.openshell]
+address = "archie-openshell-gateway:8080"
+workspace = "archie-prod"
+instance = "prod-01"
+token_credential = "openshell-gateway"
+ca_file = "/etc/archie/openshell-tls/ca.crt"
+`
+	if err := os.WriteFile(path, []byte(tomlBody), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ARCHIE_OPENSHELL_TOKEN_FILE", tokenFile)
+
+	cfg, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if cfg.Sandbox.MaxLifetime != 45*time.Minute || cfg.Sandbox.ServicesHost != "archie.archie-prod.svc" {
+		t.Fatalf("unexpected sandbox config: %+v", cfg.Sandbox)
+	}
+	if cfg.Sandbox.OpenShell.Address != "archie-openshell-gateway:8080" || cfg.Sandbox.OpenShell.Token != "fake-openshell-token" {
+		t.Fatalf("unexpected openshell config: %+v", cfg.Sandbox.OpenShell)
+	}
+	cc := cfg.Sandbox.toConnectorsConfig()
+	if cc.OpenShell == nil || cc.Authority.Agent == "" || cc.Authority.Script == "" {
+		t.Fatalf("unexpected converted connectors SandboxConfig: %+v", cc)
+	}
+
+	t.Setenv("ARCHIE_OPENSHELL_CERT_FILE", "/etc/archie/openshell-tls/tls.crt")
+	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "must be set together") {
+		t.Fatalf("expected paired openshell client cert/key error, got %v", err)
+	}
+}

@@ -80,6 +80,9 @@ func (m *Module) mcpCredentials(ctx context.Context, a store.Installed, httpTran
 	headers := map[string]string{}
 	for _, slot := range slices.Sorted(maps.Keys(slots)) {
 		name := slots[slot]
+		if m.isGatewayCredential(name) {
+			return nil, nil, fmt.Errorf("credential %q for slot %q is reserved for the sandbox gateway", name, slot)
+		}
 		c, ok, err := m.credentialFor(ctx, scopeOf(a.Owner()), name)
 		if err != nil {
 			return nil, nil, err
