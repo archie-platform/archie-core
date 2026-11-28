@@ -9,9 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+
+	"github.com/archie-platform/archie-core/modules/audit"
 )
 
 // ErrNotFound means there is no such session, turn or action.
@@ -81,11 +84,69 @@ type Action struct {
 
 // Store is the chat module's Postgres store.
 type Store struct {
-	db *sqlx.DB
+	db  *sqlx.DB
+	rec audit.TxRecorder
 }
 
 // New returns a store on db.
 func New(db *sqlx.DB) *Store { return &Store{db: db} }
+
+// UseAudit records every conversation and turn change through rec, in the
+// transaction that makes it.
+func (s *Store) UseAudit(rec audit.TxRecorder) { s.rec = rec }
+
+const auditCategory = "chat"
+
+// SessionSnapshot is a conversation as an audit row stores it. The title can
+// quote what was said, so only its length is kept.
+type SessionSnapshot struct {
+	ID          uuid.UUID `json:"id"`
+	Owner       string    `json:"owner_id"`
+	TitleLength int       `json:"title_length"`
+	Tainted     bool      `json:"tainted"`
+}
+
+// SnapshotSession returns the audit snapshot of a conversation.
+func SnapshotSession(s Session) SessionSnapshot {
+	return SessionSnapshot{ID: s.ID, Owner: s.Owner, TitleLength: utf8.RuneCountInString(s.Title), Tainted: s.Tainted}
+}
+
+// TurnSnapshot is a turn as an audit row stores it. The message and the reply
+// are personal data that is erased with the conversation, so an audit row
+// holds their lengths and never their text.
+type TurnSnapshot struct {
+	ID          uuid.UUID `json:"id"`
+	SessionID   uuid.UUID `json:"session_id,omitzero"`
+	State       string    `json:"state"`
+	Cancel      bool      `json:"cancel,omitzero"`
+	Page        string    `json:"page,omitzero"`
+	TextLength  int       `json:"text_length,omitzero"`
+	ReplyLength int       `json:"reply_length,omitzero"`
+	Failed      bool      `json:"failed,omitzero"`
+}
+
+// SnapshotTurn returns the audit snapshot of a turn.
+func SnapshotTurn(t Turn) TurnSnapshot {
+	return TurnSnapshot{
+		ID: t.ID, SessionID: t.SessionID, State: t.State, Cancel: t.Cancel, Page: t.Page,
+		TextLength: utf8.RuneCountInString(t.Text), ReplyLength: utf8.RuneCountInString(t.Reply),
+		Failed: t.Error != "",
+	}
+}
+
+// lockSession reads one of owner's conversations for update inside tx.
+func lockSession(ctx context.Context, tx *sqlx.Tx, orgID, owner string, id uuid.UUID) (Session, error) {
+	var out Session
+	err := tx.GetContext(ctx, &out, `
+		SELECT `+sessionColumns+` FROM chat.sessions WHERE org_id = $1 AND owner_id = $2 AND id = $3 FOR UPDATE`, orgID, owner, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Session{}, ErrNotFound
+	}
+	if err != nil {
+		return Session{}, fmt.Errorf("read session: %w", err)
+	}
+	return out, nil
+}
 
 const turnColumns = `seq, id, session_id, state, text, page, page_label, reply, reasoning, error, cancel, created_at, started_at, finished_at,
 	(SELECT s.owner_id FROM chat.sessions s WHERE s.id = chat.turns.session_id) AS owner_id`
@@ -98,10 +159,17 @@ const owned = `session_id IN (SELECT s.id FROM chat.sessions s WHERE s.org_id = 
 // CreateSession stores a new conversation owned by owner.
 func (s *Store) CreateSession(ctx context.Context, orgID, owner string, id uuid.UUID) (Session, error) {
 	var out Session
-	if err := s.db.GetContext(ctx, &out, `
-		INSERT INTO chat.sessions (id, org_id, owner_id) VALUES ($1, $2, $3)
-		RETURNING `+sessionColumns, id, orgID, owner); err != nil {
-		return Session{}, fmt.Errorf("create session: %w", err)
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		if err := tx.GetContext(ctx, &out, `
+			INSERT INTO chat.sessions (id, org_id, owner_id) VALUES ($1, $2, $3)
+			RETURNING `+sessionColumns, id, orgID, owner); err != nil {
+			return fmt.Errorf("create session: %w", err)
+		}
+		return b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, "create", "session", id.String(),
+			nil, SnapshotSession(out)))
+	})
+	if err != nil {
+		return Session{}, err
 	}
 	return out, nil
 }
@@ -155,9 +223,20 @@ func (s *Store) SessionTainted(ctx context.Context, orgID, owner string, id uuid
 
 // Rename sets the title of one of owner's conversations.
 func (s *Store) Rename(ctx context.Context, orgID, owner string, id uuid.UUID, title string) error {
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE chat.sessions SET title = $4 WHERE org_id = $1 AND owner_id = $2 AND id = $3`, orgID, owner, id, title)
-	return affected(res, err, "rename session")
+	return audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		before, err := lockSession(ctx, tx, orgID, owner, id)
+		if err != nil {
+			return err
+		}
+		after := before
+		after.Title = title
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE chat.sessions SET title = $4 WHERE org_id = $1 AND owner_id = $2 AND id = $3`, orgID, owner, id, title); err != nil {
+			return fmt.Errorf("rename session: %w", err)
+		}
+		return b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, "update", "session", id.String(),
+			SnapshotSession(before), SnapshotSession(after)))
+	})
 }
 
 // TitleIfUntitled sets a title only on a conversation that has none, so a
@@ -172,33 +251,41 @@ func (s *Store) TitleIfUntitled(ctx context.Context, orgID string, id uuid.UUID,
 
 // DeleteSession removes one of owner's conversations with its turns.
 func (s *Store) DeleteSession(ctx context.Context, orgID, owner string, id uuid.UUID) error {
-	res, err := s.db.ExecContext(ctx, `
-		DELETE FROM chat.sessions WHERE org_id = $1 AND owner_id = $2 AND id = $3`, orgID, owner, id)
-	return affected(res, err, "delete session")
+	return audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		before, err := lockSession(ctx, tx, orgID, owner, id)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM chat.sessions WHERE org_id = $1 AND owner_id = $2 AND id = $3`, orgID, owner, id); err != nil {
+			return fmt.Errorf("delete session: %w", err)
+		}
+		return b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, "delete", "session", id.String(),
+			SnapshotSession(before), nil))
+	})
 }
 
 // AddTurn stores a turn as queued in one of owner's conversations and marks
 // the conversation active.
 func (s *Store) AddTurn(ctx context.Context, orgID, owner string, t Turn) (Turn, error) {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return Turn{}, fmt.Errorf("begin: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	res, err := tx.ExecContext(ctx, `
-		UPDATE chat.sessions SET updated_at = now() WHERE org_id = $1 AND owner_id = $2 AND id = $3`, orgID, owner, t.SessionID)
-	if err := affected(res, err, "touch session"); err != nil {
-		return Turn{}, err
-	}
 	var out Turn
-	if err := tx.GetContext(ctx, &out, `
-		INSERT INTO chat.turns (id, org_id, session_id, state, text, page, page_label)
-		VALUES ($1, $2, $3, 'queued', $4, $5, $6)
-		RETURNING `+turnColumns, t.ID, orgID, t.SessionID, t.Text, t.Page, t.PageLabel); err != nil {
-		return Turn{}, fmt.Errorf("add turn: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return Turn{}, fmt.Errorf("commit turn: %w", err)
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE chat.sessions SET updated_at = now() WHERE org_id = $1 AND owner_id = $2 AND id = $3`, orgID, owner, t.SessionID)
+		if err := affected(res, err, "touch session"); err != nil {
+			return err
+		}
+		if err := tx.GetContext(ctx, &out, `
+			INSERT INTO chat.turns (id, org_id, session_id, state, text, page, page_label)
+			VALUES ($1, $2, $3, 'queued', $4, $5, $6)
+			RETURNING `+turnColumns, t.ID, orgID, t.SessionID, t.Text, t.Page, t.PageLabel); err != nil {
+			return fmt.Errorf("add turn: %w", err)
+		}
+		return b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, "create", "turn", t.ID.String(),
+			nil, SnapshotTurn(out)))
+	})
+	if err != nil {
+		return Turn{}, err
 	}
 	return out, nil
 }
@@ -266,41 +353,81 @@ func (s *Store) Claim(ctx context.Context) (Turn, bool, error) {
 
 // Finish ends a running turn with its outcome.
 func (s *Store) Finish(ctx context.Context, id uuid.UUID, state, reply, reasoning, failure string) error {
-	if _, err := s.db.ExecContext(ctx, `
-		UPDATE chat.turns SET state = $2, reply = $3, reasoning = $4, error = $5, finished_at = now()
-		WHERE id = $1 AND state IN ('queued', 'running')`, id, state, reply, reasoning, failure); err != nil {
-		return fmt.Errorf("finish turn: %w", err)
-	}
-	return nil
+	return audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		var before Turn
+		err := tx.GetContext(ctx, &before, `
+			SELECT `+turnColumns+` FROM chat.turns WHERE id = $1 AND state IN ('queued', 'running') FOR UPDATE`, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("finish turn: %w", err)
+		}
+		after := before
+		after.State, after.Reply, after.Reasoning, after.Error = state, reply, reasoning, failure
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE chat.turns SET state = $2, reply = $3, reasoning = $4, error = $5, finished_at = now()
+			WHERE id = $1`, id, state, reply, reasoning, failure); err != nil {
+			return fmt.Errorf("finish turn: %w", err)
+		}
+		return b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, "finish", "turn", id.String(),
+			SnapshotTurn(before), SnapshotTurn(after)))
+	})
 }
 
 // RequestCancel asks one of owner's turns to stop. A queued turn is cancelled
 // at once and reported true; a running one stops when its worker sees the
 // request.
 func (s *Store) RequestCancel(ctx context.Context, orgID, owner string, id uuid.UUID) (bool, error) {
-	var state string
-	err := s.db.GetContext(ctx, &state, `
-		UPDATE chat.turns SET cancel = true,
-			state = CASE WHEN state = 'queued' THEN 'cancelled' ELSE state END,
-			finished_at = CASE WHEN state = 'queued' THEN now() ELSE finished_at END
-		WHERE `+owned+` AND id = $3 RETURNING state`, orgID, owner, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, ErrNotFound
-	}
+	cancelled := false
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		var before Turn
+		err := tx.GetContext(ctx, &before, `
+			SELECT `+turnColumns+` FROM chat.turns WHERE `+owned+` AND id = $3 FOR UPDATE`, orgID, owner, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("cancel turn: %w", err)
+		}
+		var after Turn
+		if err := tx.GetContext(ctx, &after, `
+			UPDATE chat.turns SET cancel = true,
+				state = CASE WHEN state = 'queued' THEN 'cancelled' ELSE state END,
+				finished_at = CASE WHEN state = 'queued' THEN now() ELSE finished_at END
+			WHERE id = $1 RETURNING `+turnColumns, id); err != nil {
+			return fmt.Errorf("cancel turn: %w", err)
+		}
+		cancelled = after.State == "cancelled"
+		return b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, "cancel", "turn", id.String(),
+			SnapshotTurn(before), SnapshotTurn(after)))
+	})
 	if err != nil {
-		return false, fmt.Errorf("cancel turn: %w", err)
+		return false, err
 	}
-	return state == "cancelled", nil
+	return cancelled, nil
 }
 
 // Interrupted fails every turn left running by a process that stopped, and
 // returns them.
 func (s *Store) Interrupted(ctx context.Context, reason string) ([]uuid.UUID, error) {
 	var out []uuid.UUID
-	if err := s.db.SelectContext(ctx, &out, `
-		UPDATE chat.turns SET state = 'failed', error = $1, finished_at = now()
-		WHERE state = 'running' RETURNING id`, reason); err != nil {
-		return nil, fmt.Errorf("fail interrupted turns: %w", err)
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		if err := tx.SelectContext(ctx, &out, `
+			UPDATE chat.turns SET state = 'failed', error = $1, finished_at = now()
+			WHERE state = 'running' RETURNING id`, reason); err != nil {
+			return fmt.Errorf("fail interrupted turns: %w", err)
+		}
+		for _, id := range out {
+			if err := b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, "finish", "turn", id.String(),
+				TurnSnapshot{ID: id, State: "running"}, TurnSnapshot{ID: id, State: "failed", Failed: true})); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return out, nil
 }

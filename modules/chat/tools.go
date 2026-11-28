@@ -15,6 +15,7 @@ import (
 	"github.com/samcharles93/ai-sdk/core"
 
 	"github.com/archie-platform/archie-core/internal/platform/prompts"
+	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/chat/internal/store"
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/governance"
@@ -382,7 +383,7 @@ func (m *Module) memoryTools(d Deps, t store.Turn) []dashboardTool {
 				if err := m.memoryWrite(ctx, t); err != nil {
 					return "", err
 				}
-				n, err := d.Memory.Remember(ctx, t.Owner, in.Text)
+				n, err := d.Memory.Remember(audit.WithAgent(ctx, t.ID.String()), t.Owner, in.Text)
 				return "remembered as " + n.ID.String(), err
 			})),
 		m.builtinTool(d, governance.ActionUpdate, governance.KindMemory, typedTool("memory_propose_shared", "Propose a fact for everyone in the organisation. An administrator reviews the proposal before anyone else can read it.",
@@ -394,7 +395,7 @@ func (m *Module) memoryTools(d Deps, t store.Turn) []dashboardTool {
 				if err := m.memoryWrite(ctx, t); err != nil {
 					return "", err
 				}
-				n, err := d.Memory.Propose(ctx, t.Owner, in.Text)
+				n, err := d.Memory.Propose(audit.WithAgent(ctx, t.ID.String()), t.Owner, in.Text)
 				return "proposed for review as " + n.ID.String(), err
 			})),
 		m.builtinTool(d, governance.ActionUpdate, governance.KindMemory, typedTool("memory_forget", "Forget one of the facts the person you are talking to remembers, by its id.",
@@ -406,7 +407,7 @@ func (m *Module) memoryTools(d Deps, t store.Turn) []dashboardTool {
 				if err := m.memoryWrite(ctx, t); err != nil {
 					return "", err
 				}
-				ok, err := d.Memory.Forget(ctx, t.Owner, in.ID)
+				ok, err := d.Memory.Forget(audit.WithAgent(ctx, t.ID.String()), t.Owner, in.ID)
 				if err != nil {
 					// A pending record is an error, not a success: the sentinel says
 					// the note was deleted and the record is pending, which the model
