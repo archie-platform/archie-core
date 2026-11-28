@@ -22,6 +22,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/platform/seal"
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
+	internalSandbox "github.com/archie-platform/archie-core/modules/connectors/internal/sandbox"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/script"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 	"github.com/archie-platform/archie-core/modules/governance"
@@ -70,6 +71,11 @@ type Module struct {
 	// entry that outlives its failure does no harm.
 	failedAt map[string]time.Time
 	launched map[string]launchedInfo
+	// sandboxHost runs sandboxed agents and scripts behind sandbox.Backend.
+	sandboxHost *internalSandbox.Host
+	// gatewayCreds marks sealed credential names reserved for the sandbox
+	// gateway so no package or MCP server can resolve them.
+	gatewayCreds map[string]bool
 	// recheck, when set, re-checks saved configuration against a connector's
 	// new declarations; an error refuses them.
 	recheck Recheck
@@ -213,6 +219,7 @@ func NewModule(db *sqlx.DB, log *slog.Logger, sealing Sealing, artifactDir strin
 		sources: st, fetcher: catalogue.NewFetcher(artifactDir), scripts: script.New(script.DefaultLimits), packages: st,
 		running: map[string]*Connector{}, engines: map[string]*Engine{}, guards: map[string]*Guard{}, failed: map[string]string{},
 		servers: map[string]*Server{}, stops: map[string]context.CancelFunc{},
+		gatewayCreds: map[string]bool{ReservedGatewayCredential: true},
 	}, nil
 }
 
@@ -307,6 +314,9 @@ func (m *Module) Get(ctx context.Context, ref string) (*Connector, bool) {
 
 // Tool returns the connector or MCP server ref names for the caller.
 func (m *Module) Tool(ctx context.Context, ref string) (Tool, bool) {
+	if ref == SandboxToolName {
+		return m.sandboxAsTool()
+	}
 	mem, ok := m.resolve(ctx, ref)
 	if !ok {
 		return nil, false
@@ -318,6 +328,9 @@ func (m *Module) Tool(ctx context.Context, ref string) (Tool, bool) {
 // whoever asks. A decision records the installation it resolved, and executing
 // that decision runs there, whatever scope the approver acts for.
 func (m *Module) Installed(id string) (Tool, bool) {
+	if id == SandboxInstallationID.String() {
+		return m.sandboxAsTool()
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if c, ok := m.running[id]; ok {
@@ -462,8 +475,8 @@ func (m *Module) label(id string) string {
 }
 
 // Ready reports an extension that failed to start or whose process has exited,
-// and an MCP server that doesn't answer.
-func (m *Module) Ready(context.Context) error {
+// an MCP server that doesn't answer, or an unreachable sandbox gateway.
+func (m *Module) Ready(ctx context.Context) error {
 	m.mu.RLock()
 	var problems []string
 	for id, reason := range m.failed {
@@ -485,6 +498,9 @@ func (m *Module) Ready(context.Context) error {
 			problems = append(problems, labels[id]+": "+err.Error())
 		}
 	}
+	if err := m.SandboxReady(ctx); err != nil {
+		problems = append(problems, "sandbox: "+err.Error())
+	}
 	if len(problems) == 0 {
 		return nil
 	}
@@ -492,7 +508,7 @@ func (m *Module) Ready(context.Context) error {
 	return errors.New(strings.Join(problems, "; "))
 }
 
-// Close stops every connector, secret engine and MCP server.
+// Close stops every connector, secret engine, MCP server, and sandbox host.
 func (m *Module) Close() {
 	m.mu.Lock()
 	stops, servers := m.stops, m.servers

@@ -47,6 +47,59 @@ data:
     server_name = {{ $ep.serverName | quote }}
     {{- end }}
     {{- end }}
+    {{- $openshellAddr := .Values.config.sandbox.openshell.address }}
+    {{- if and (not $openshellAddr) .Values.openshellGateway.enabled }}
+    {{- $openshellAddr = printf "%s:%v" (include "archie.openshellFullname" .) .Values.openshellGateway.service.port }}
+    {{- end }}
+    {{- $servicesHost := .Values.config.sandbox.servicesHost }}
+    {{- if and (not $servicesHost) $openshellAddr }}
+    {{- $servicesHost = include "archie.fullname" . }}
+    {{- end }}
+    {{- if or $openshellAddr .Values.config.sandbox.agentImage .Values.config.sandbox.scriptImage }}
+
+    [sandbox]
+    {{- if .Values.config.sandbox.agentImage }}
+    agent_image = {{ .Values.config.sandbox.agentImage | quote }}
+    {{- end }}
+    {{- if .Values.config.sandbox.scriptImage }}
+    script_image = {{ .Values.config.sandbox.scriptImage | quote }}
+    {{- end }}
+    {{- if $servicesHost }}
+    services_host = {{ $servicesHost | quote }}
+    {{- end }}
+    {{- if .Values.config.sandbox.maxLifetime }}
+    max_lifetime = {{ .Values.config.sandbox.maxLifetime | quote }}
+    {{- end }}
+    {{- if $openshellAddr }}
+
+    [sandbox.openshell]
+    address = {{ $openshellAddr | quote }}
+    {{- if .Values.config.sandbox.openshell.workspace }}
+    workspace = {{ .Values.config.sandbox.openshell.workspace | quote }}
+    {{- end }}
+    {{- if .Values.config.sandbox.openshell.instance }}
+    instance = {{ .Values.config.sandbox.openshell.instance | quote }}
+    {{- end }}
+    {{- $tokenCred := .Values.config.sandbox.openshell.tokenCredential }}
+    {{- if and (not $tokenCred) .Values.config.sandbox.openshell.tokenSecret }}
+    {{- $tokenCred = "openshell-gateway" }}
+    {{- end }}
+    {{- if $tokenCred }}
+    token_credential = {{ $tokenCred | quote }}
+    {{- end }}
+    {{- if .Values.config.sandbox.openshell.tls.existingSecret }}
+    {{- if .Values.config.sandbox.openshell.tls.caKey }}
+    ca_file = {{ printf "%s/%s" .Values.config.sandbox.openshell.tls.mountPath .Values.config.sandbox.openshell.tls.caKey | quote }}
+    {{- end }}
+    {{- if .Values.config.sandbox.openshell.tls.certKey }}
+    cert_file = {{ printf "%s/%s" .Values.config.sandbox.openshell.tls.mountPath .Values.config.sandbox.openshell.tls.certKey | quote }}
+    {{- end }}
+    {{- if .Values.config.sandbox.openshell.tls.keyKey }}
+    key_file = {{ printf "%s/%s" .Values.config.sandbox.openshell.tls.mountPath .Values.config.sandbox.openshell.tls.keyKey | quote }}
+    {{- end }}
+    {{- end }}
+    {{- end }}
+    {{- end }}
   {{- if and .Values.bootstrap.enabled .Values.bootstrap.publicUrl }}
   bootstrap.toml: |
     public_url = {{ .Values.bootstrap.publicUrl | quote }}

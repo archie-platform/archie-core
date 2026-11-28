@@ -66,6 +66,29 @@ config:
       mountPath: "/etc/archie/extensions-tls"
     # Map extension key or name to { address: "ext.ns.svc:50051", serverName: "ext.internal" }.
     remote: {}
+  sandbox:
+    # Host-accepted container images (sandbox actions cannot pick an arbitrary image).
+    agentImage: ""
+    scriptImage: ""
+    # Hostname sandboxes use to reach Archie service endpoints (defaults to the archie Service name when openshellGateway is enabled).
+    servicesHost: ""
+    maxLifetime: "1h"
+    openshell:
+      # Overrides the in-cluster openshellGateway Service address when set.
+      address: ""
+      workspace: ""
+      instance: ""
+      tokenCredential: ""
+      # Optional Secret containing the OpenShell gateway bearer token, sealed into core's store on startup.
+      tokenSecret: ""
+      tokenSecretKey: "token"
+      tls:
+        # Secret holding ca.crt and optional tls.crt/tls.key for gateway client TLS/mTLS.
+        existingSecret: ""
+        mountPath: "/etc/archie/openshell-tls"
+        caKey: "ca.crt"
+        certKey: ""
+        keyKey: ""
 
 secrets:
   # Secret holding database-url, age-identity, and admin-token-sha256 for runtime pods.

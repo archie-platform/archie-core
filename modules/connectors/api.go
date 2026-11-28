@@ -105,6 +105,7 @@ func (m *Module) Register(api huma.API) {
 	m.registerCatalogue(api)
 	m.registerExtensions(api)
 	m.registerPackages(api)
+	m.registerSandboxes(api)
 }
 
 type acceptRequest struct {
@@ -146,6 +147,9 @@ func (m *Module) acceptAs(ctx context.Context, in *packageInput, contract string
 	m.pkgMu.Lock()
 	defer m.pkgMu.Unlock()
 	name, req := in.Name, in.Body
+	if name == SandboxToolName {
+		return nil, huma.NewError(http.StatusBadRequest, "sandbox is a reserved core host name")
+	}
 	if !validName.MatchString(name) || req.Path == "" || req.SHA256 == "" {
 		return nil, huma.NewError(http.StatusBadRequest, "a connector needs a lowercase name, a path and a sha256")
 	}

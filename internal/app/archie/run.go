@@ -108,7 +108,10 @@ func Run(ctx context.Context, configPath string) error {
 		_ = db.Close()
 		return err
 	}
-	defer b.close()
+	defer b.close(ctx)
+	if err := configureSandbox(ctx, b.conns, cfg); err != nil {
+		return err
+	}
 
 	work, stop := context.WithCancel(ctx)
 	defer stop()
@@ -347,6 +350,24 @@ func configureConnectors(conns *connectors.Module, cfg Config) error {
 	return nil
 }
 
+func configureSandbox(ctx context.Context, conns *connectors.Module, cfg Config) error {
+	if cfg.Sandbox.OpenShell.Token != "" {
+		credName := cfg.Sandbox.OpenShell.TokenCredential
+		if credName == "" {
+			credName = connectors.ReservedGatewayCredential
+		}
+		if err := conns.SealGatewayToken(ctx, credName, cfg.Sandbox.OpenShell.Token); err != nil {
+			return fmt.Errorf("seal openshell gateway token: %w", err)
+		}
+	}
+	if cfg.Sandbox.OpenShell.Address != "" {
+		if err := conns.ConfigureSandbox(ctx, cfg.Sandbox.toConnectorsConfig()); err != nil {
+			return fmt.Errorf("sandbox host: %w", err)
+		}
+	}
+	return nil
+}
+
 func newHealthChecks(db *sqlx.DB, draining *atomic.Bool) *health.Registry {
 	checks := health.NewRegistry()
 	checks.RegisterStartup("database", db.PingContext)
@@ -360,8 +381,11 @@ func newHealthChecks(db *sqlx.DB, draining *atomic.Bool) *health.Registry {
 	return checks
 }
 
-// close stops the connectors and then the database.
-func (b *binary) close() {
+// close stops the sandbox host, connectors, and then the database.
+func (b *binary) close(ctx context.Context) {
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	_ = b.conns.CloseSandbox(shutdownCtx)
 	b.conns.Close()
 	_ = b.db.Close()
 }

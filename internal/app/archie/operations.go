@@ -85,6 +85,9 @@ func (o *operations) Start(ctx context.Context) error {
 	if err := o.conns.Start(ctx); err != nil {
 		return fmt.Errorf("read accepted connectors: %w", err)
 	}
+	if err := o.conns.SweepSandboxes(ctx); err != nil {
+		o.log.WarnContext(ctx, "sweep orphaned sandboxes at startup", "error", err)
+	}
 
 	// Nothing below can fail, so a retry cannot launch a connector or a loop twice.
 	o.checks.Register("connectors", o.conns.Ready)

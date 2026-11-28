@@ -90,6 +90,10 @@ spec:
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: {{ .Values.telemetry.otlpEndpoint | quote }}
             {{- end }}
+            {{- if .Values.config.sandbox.openshell.tokenSecret }}
+            - name: ARCHIE_OPENSHELL_TOKEN_FILE
+              value: /run/secrets/archie-openshell/{{ .Values.config.sandbox.openshell.tokenSecretKey }}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -147,6 +151,16 @@ spec:
               mountPath: /run/secrets/archie-catalogue
               readOnly: true
             {{- end }}
+            {{- if .Values.config.sandbox.openshell.tls.existingSecret }}
+            - name: openshell-tls
+              mountPath: {{ .Values.config.sandbox.openshell.tls.mountPath }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.config.sandbox.openshell.tokenSecret }}
+            - name: openshell-token
+              mountPath: /run/secrets/archie-openshell
+              readOnly: true
+            {{- end }}
       volumes:
         - name: config
           configMap:
@@ -197,6 +211,21 @@ spec:
             items:
               - key: {{ .Values.config.catalogue.authSecretKey }}
                 path: config.json
+        {{- end }}
+        {{- if .Values.config.sandbox.openshell.tls.existingSecret }}
+        - name: openshell-tls
+          secret:
+            secretName: {{ .Values.config.sandbox.openshell.tls.existingSecret }}
+            defaultMode: 292 # 0444: read-only in pod-private tmpfs for arbitrary UID/GID when fsGroup is omitted
+        {{- end }}
+        {{- if .Values.config.sandbox.openshell.tokenSecret }}
+        - name: openshell-token
+          secret:
+            secretName: {{ .Values.config.sandbox.openshell.tokenSecret }}
+            defaultMode: 292 # 0444: read-only in pod-private tmpfs for arbitrary UID/GID when fsGroup is omitted
+            items:
+              - key: {{ .Values.config.sandbox.openshell.tokenSecretKey }}
+                path: {{ .Values.config.sandbox.openshell.tokenSecretKey }}
         {{- end }}
   {{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
   volumeClaimTemplates:
