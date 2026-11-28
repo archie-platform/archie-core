@@ -696,7 +696,14 @@ func askThroughPath(rc *Context, ask Approver, settings Settings, key string, ds
 		escalate = escalate || d.Level == judgement.Escalate
 	}
 	path, err := rc.Step("path:"+key, func(ctx context.Context, _ string) ([]governance.PathStep, error) {
-		return settings.EscalationPath(ctx, owner, escalate)
+		p, err := settings.EscalationPath(ctx, owner, escalate)
+		if err != nil {
+			return nil, err
+		}
+		if rc.run.DeadlineAt.Valid {
+			p = capPathToDeadline(p, time.Until(rc.run.DeadlineAt.Time))
+		}
+		return p, nil
 	})
 	if err != nil {
 		return approvals.Request{}, approvals.Answer{}, err
@@ -724,6 +731,21 @@ func askThroughPath(rc *Context, ask Approver, settings Settings, key string, ds
 		request.State = approvals.StateDenied
 	}
 	return request, answer, nil
+}
+
+func capPathToDeadline(path []governance.PathStep, remaining time.Duration) []governance.PathStep {
+	if len(path) == 0 {
+		return nil
+	}
+	left := max(remaining, 0)
+	out := make([]governance.PathStep, len(path))
+	for i, s := range path {
+		d := min(s.Deadline(), left)
+		s.DeadlineMS = d.Milliseconds()
+		out[i] = s
+		left -= d
+	}
+	return out
 }
 
 // runJudged runs the action judged as d, on approval when there is one, and

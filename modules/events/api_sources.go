@@ -493,9 +493,9 @@ func (m *Module) getTriggerDraft(ctx context.Context, in *triggerInput) (*httpap
 	if err != nil {
 		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
 	}
-	var tb TriggerBody
-	if err := json.Unmarshal(d.Body, &tb); err != nil {
-		return nil, huma.Error500InternalServerError("couldn't decode the trigger draft", err)
+	tb, err := decodeDraftBody[TriggerBody](d, "trigger")
+	if err != nil {
+		return nil, err
 	}
 	return httpapi.OK(triggerDraftView{
 		ArtefactID: d.ArtefactID, Name: d.Name, Body: tb,
@@ -514,6 +514,7 @@ type putTriggerDraftInput struct {
 		Filter            map[string]string `json:"filter,omitzero"`
 		When              string            `json:"when,omitzero"`
 		Inputs            map[string]string `json:"inputs,omitzero"`
+		Within            string            `json:"within,omitzero"`
 		WorkflowID        string            `json:"workflow_id" format:"uuid"`
 		EventTypeID       string            `json:"event_type_id,omitzero" format:"uuid"`
 		MappingID         string            `json:"mapping_id,omitzero" format:"uuid"`
@@ -530,7 +531,7 @@ func (m *Module) putTriggerDraft(ctx context.Context, in *putTriggerDraftInput) 
 	req := triggerWriteBody{
 		Name: rec.artefact.Name, Owner: in.Body.Owner, Purpose: in.Body.Purpose,
 		SourceID: in.Body.SourceID, DeclaredEventType: in.Body.DeclaredEventType,
-		Filter: in.Body.Filter, When: in.Body.When, Inputs: in.Body.Inputs,
+		Filter: in.Body.Filter, When: in.Body.When, Inputs: in.Body.Inputs, Within: in.Body.Within,
 		WorkflowID: in.Body.WorkflowID, EventTypeID: in.Body.EventTypeID, MappingID: in.Body.MappingID,
 		EndCondition: in.Body.EndCondition, ReviewAt: in.Body.ReviewAt,
 	}
@@ -552,9 +553,9 @@ func (m *Module) putTriggerDraft(ctx context.Context, in *putTriggerDraftInput) 
 	if err != nil {
 		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
 	}
-	var tb TriggerBody
-	if err := json.Unmarshal(d.Body, &tb); err != nil {
-		return nil, huma.Error500InternalServerError("couldn't decode the trigger draft", err)
+	tb, err := decodeDraftBody[TriggerBody](d, "trigger")
+	if err != nil {
+		return nil, err
 	}
 	return httpapi.OK(triggerDraftView{
 		ArtefactID: d.ArtefactID, Name: d.Name, Body: tb,

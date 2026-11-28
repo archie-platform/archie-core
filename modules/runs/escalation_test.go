@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -157,6 +158,31 @@ func TestWaitThroughPathMovesOnAtEachDeadlineAndExpiresAtTheEnd(t *testing.T) {
 				t.Fatalf("expired = %v, approved = %v", expired, answer.Approved)
 			}
 		})
+	}
+}
+
+// TestCapPathToDeadlineAndExpiry guards the event-relative deadline contract
+// ("within X of this event"): an escalation path is capped to the remaining
+// budget until the event deadline so escalation and expiry cannot overshoot it.
+func TestCapPathToDeadlineAndExpiry(t *testing.T) {
+	path := []governance.PathStep{
+		{Account: "a", DeadlineMS: (10 * time.Minute).Milliseconds()},
+		{Account: "b", DeadlineMS: (10 * time.Minute).Milliseconds()},
+	}
+	capped := capPathToDeadline(path, 6*time.Minute)
+	if capped[0].Deadline() != 6*time.Minute || capped[1].Deadline() != 0 {
+		t.Fatalf("capped deadlines = [%v, %v], want [6m, 0s]", capped[0].Deadline(), capped[1].Deadline())
+	}
+	zeroed := capPathToDeadline(path, -time.Second)
+	work := &signalAfter{}
+	rc := newContext(context.Background(), work, store.Run{ID: uuid.New()}, uuid.New(), nil)
+	ask := &escalations{}
+	_, expired, err := waitThroughPath(rc, ask, "k", approvals.Request{ID: uuid.New()}, zeroed)
+	if err != nil {
+		t.Fatalf("waitThroughPath: %v", err)
+	}
+	if !expired || len(ask.steps) != 1 || ask.expired != 1 {
+		t.Fatalf("got expired=%v steps=%v expiredCount=%d, want true [1] 1", expired, ask.steps, ask.expired)
 	}
 }
 

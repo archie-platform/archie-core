@@ -82,6 +82,8 @@ type Run struct {
 	// CallDepth is how many workflow.call steps lie between this run and the
 	// run that started the chain.
 	CallDepth int `db:"call_depth"`
+	// DeadlineAt is the optional event-relative deadline for this run.
+	DeadlineAt sql.NullTime `db:"deadline_at"`
 }
 
 // Step is one recorded step of a run.
@@ -133,19 +135,26 @@ type NewRun struct {
 	// ParentSignal is the signal key to send the run that called this one
 	// when this run ends; empty for a run nothing waits on.
 	ParentSignal string
+	// DeadlineAt caps the run (and any approvals it asks) by an absolute
+	// event-relative deadline.
+	DeadlineAt *time.Time
 }
 
 // Start inserts a queued run. A run with the same organisation and start key
 // is not inserted again; its id is returned instead.
 func (s *Store) Start(ctx context.Context, n NewRun) (uuid.UUID, error) {
 	key := sql.NullString{String: n.StartKey, Valid: n.StartKey != ""}
+	var deadline sql.NullTime
+	if n.DeadlineAt != nil && !n.DeadlineAt.IsZero() {
+		deadline = sql.NullTime{Time: n.DeadlineAt.UTC(), Valid: true}
+	}
 	var id uuid.UUID
 	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
 		err := tx.GetContext(ctx, &id, `
-			INSERT INTO runs.runs (id, org_id, workflow_id, workflow_version, start_key, input, state, dry, overlay)
-			VALUES ($1, $2, $3, $4, $5, $6, 'queued', $7, $8)
+			INSERT INTO runs.runs (id, org_id, workflow_id, workflow_version, start_key, input, state, dry, overlay, deadline_at)
+			VALUES ($1, $2, $3, $4, $5, $6, 'queued', $7, $8, $9)
 			ON CONFLICT (org_id, start_key) DO NOTHING
-			RETURNING id`, uuid.New(), n.OrgID, nullID(n.WorkflowID), n.Version, key, n.Input, n.Dry, nullJSON(n.Overlay))
+			RETURNING id`, uuid.New(), n.OrgID, nullID(n.WorkflowID), n.Version, key, n.Input, n.Dry, nullJSON(n.Overlay), deadline)
 		if errors.Is(err, sql.ErrNoRows) && key.Valid {
 			return tx.GetContext(ctx, &id, `SELECT id FROM runs.runs WHERE org_id = $1 AND start_key = $2`, n.OrgID, n.StartKey)
 		}
@@ -227,7 +236,7 @@ func (s *Store) Claim(ctx context.Context, owner string, token uuid.UUID, ttl ti
 			ORDER BY created_at
 			FOR UPDATE SKIP LOCKED
 			LIMIT 1)
-		RETURNING r.id, r.org_id, r.workflow_id, '' AS workflow, r.workflow_version, r.input, r.attempts, r.dry, r.overlay, r.call_depth`, token, owner, ttl.Seconds())
+		RETURNING r.id, r.org_id, r.workflow_id, '' AS workflow, r.workflow_version, r.input, r.attempts, r.dry, r.overlay, r.call_depth, r.deadline_at`, token, owner, ttl.Seconds())
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, false, nil
 	}

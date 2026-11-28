@@ -11,6 +11,7 @@ CREATE TABLE runs.runs (
     lease_token      uuid,
     lease_owner      text,
     lease_expires_at timestamptz,
+    deadline_at      timestamptz,
     wake_at          timestamptz,
     waiting_for      text,
     cancel_requested boolean NOT NULL DEFAULT false,

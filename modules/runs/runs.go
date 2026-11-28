@@ -32,6 +32,7 @@ type StartRequest struct {
 	WorkflowID uuid.UUID
 	Key        string
 	Input      jsontext.Value
+	DeadlineAt *time.Time
 }
 
 // Options tune the engine. Zero values take the defaults.
@@ -363,7 +364,7 @@ func newRun(ctx context.Context, finder workflowFinder, req StartRequest) (store
 		return store.NewRun{}, refusal{fmt.Errorf("workflow %q: %w", w.Name, err)}
 	}
 	return store.NewRun{
-		OrgID: req.OrgID, WorkflowID: w.ID, Version: w.Version, StartKey: req.Key, Input: input,
+		OrgID: req.OrgID, WorkflowID: w.ID, Version: w.Version, StartKey: req.Key, Input: input, DeadlineAt: req.DeadlineAt,
 	}, nil
 }
 

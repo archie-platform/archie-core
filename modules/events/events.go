@@ -1087,8 +1087,20 @@ func (m *Module) noteUnmatched(ctx context.Context, tx *sqlx.Tx, e store.Event) 
 // again.
 func (m *Module) startRun(ctx context.Context, e store.Event, t store.Trigger, input jsontext.Value) (uuid.UUID, *noRunReason, error) {
 	ctx = governance.WithPrincipal(ctx, governance.WorkloadPrincipal(governance.DefaultOrgID))
+	var deadline *time.Time
+	if t.WithinSeconds.Valid && t.WithinSeconds.Int64 > 0 {
+		anchor := e.ReceivedAt
+		if e.OccurredAt.Valid && !e.OccurredAt.Time.IsZero() {
+			anchor = e.OccurredAt.Time
+		}
+		if anchor.IsZero() {
+			anchor = time.Now().UTC()
+		}
+		d := anchor.Add(time.Duration(t.WithinSeconds.Int64) * time.Second).UTC()
+		deadline = &d
+	}
 	runID, err := m.runs.Start(ctx, runs.StartRequest{
-		OrgID: e.OrgID, WorkflowID: t.WorkflowID, Key: e.ID.String() + ":" + t.ID.String(), Input: input,
+		OrgID: e.OrgID, WorkflowID: t.WorkflowID, Key: e.ID.String() + ":" + t.ID.String(), Input: input, DeadlineAt: deadline,
 	})
 	if errors.Is(err, governance.ErrDenied) {
 		m.log.WarnContext(ctx, "trigger not permitted to start its workflow", "event", e.ID, "trigger", t.ID, "error", err)

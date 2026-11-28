@@ -2468,6 +2468,234 @@ components:
       required:
         - id
       type: object
+    EventsScheduleBody:
+      additionalProperties: false
+      properties:
+        at_time:
+          format: date-time
+          type:
+            - string
+            - "null"
+        cron:
+          type: string
+        every_seconds:
+          format: int64
+          type:
+            - integer
+            - "null"
+        inputs:
+          additionalProperties:
+            type: string
+          type: object
+        kind:
+          type: string
+        next_run_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        time_zone:
+          type: string
+        workflow_id:
+          type: string
+      required:
+        - kind
+        - workflow_id
+      type: object
+    EventsScheduleDraftView:
+      additionalProperties: false
+      properties:
+        artefact_id:
+          type: string
+        base_version:
+          format: int64
+          type: integer
+        body:
+          $ref: "#/components/schemas/EventsScheduleBody"
+        name:
+          type: string
+        revision:
+          format: int64
+          type: integer
+        updated_at:
+          format: date-time
+          type: string
+        updated_by:
+          type: string
+      required:
+        - artefact_id
+        - name
+        - body
+        - revision
+        - updated_by
+        - updated_at
+      type: object
+    EventsScheduleRunView:
+      additionalProperties: false
+      properties:
+        error:
+          type: string
+        event_id:
+          type: string
+        finished_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        id:
+          type: string
+        result:
+          enum:
+            - running
+            - succeeded
+            - failed
+            - skipped
+          type: string
+        run_id:
+          type: string
+        schedule_id:
+          type: string
+        scheduled_for:
+          format: date-time
+          type: string
+        started_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - schedule_id
+        - scheduled_for
+        - started_at
+        - result
+      type: object
+    EventsScheduleView:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        cron:
+          type: string
+        enabled:
+          type: boolean
+        end_condition: {}
+        every:
+          type: string
+        id:
+          type: string
+        inputs:
+          additionalProperties:
+            type: string
+          type: object
+        kind:
+          type: string
+        last_run_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        name:
+          type: string
+        next_run_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        owner:
+          type: string
+        purpose:
+          type: string
+        review_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        status:
+          enum:
+            - pending_approval
+            - armed
+            - paused
+          type: string
+        time_zone:
+          type: string
+        version:
+          format: int64
+          type: integer
+        workflow:
+          type: string
+        workflow_id:
+          type: string
+      required:
+        - id
+        - name
+        - kind
+        - time_zone
+        - workflow_id
+        - workflow
+        - enabled
+        - status
+      type: object
+    EventsScheduleWriteBody:
+      additionalProperties: false
+      properties:
+        at:
+          description: One-shot run timestamp
+          format: date-time
+          type:
+            - string
+            - "null"
+        cron:
+          description: 5-field cron expression or @hourly/@daily/@weekly/@monthly/@yearly macro
+          type: string
+        disabled:
+          type: boolean
+        end_condition: {}
+        every:
+          description: Fixed interval such as 1h (at least 1m)
+          type: string
+        expected_version:
+          format: int64
+          minimum: 0
+          type:
+            - integer
+            - "null"
+        inputs:
+          additionalProperties:
+            type: string
+          type: object
+        kind:
+          enum:
+            - ""
+            - cron
+            - interval
+            - once
+          type: string
+        name:
+          description: Lowercase letters, digits and hyphens, unique among schedules
+          type: string
+        owner:
+          type: string
+        pending:
+          type: boolean
+        purpose:
+          type: string
+        review_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        time_zone:
+          description: IANA time zone for cron evaluation; defaults to UTC
+          type: string
+        workflow_id:
+          format: uuid
+          type: string
+      required:
+        - name
+        - workflow_id
+      type: object
     EventsSourceCreated:
       additionalProperties: false
       properties:
@@ -2591,15 +2819,15 @@ components:
           type: object
         mapping_id:
           type: string
-        schedule_every_seconds:
-          format: int64
-          type:
-            - integer
-            - "null"
         source_id:
           type: string
         when:
           type: string
+        within_seconds:
+          format: int64
+          type:
+            - integer
+            - "null"
         workflow_id:
           type: string
       required:
@@ -2672,8 +2900,6 @@ components:
         end_condition: {}
         event_type_id:
           type: string
-        every:
-          type: string
         filter:
           additionalProperties:
             type: string
@@ -2714,6 +2940,8 @@ components:
           type: integer
         when:
           type: string
+        within:
+          type: string
         workflow:
           type: string
         workflow_id:
@@ -2733,7 +2961,7 @@ components:
       additionalProperties: false
       properties:
         declared_event_type:
-          description: The event kind declared by the connector that fires it; fixed when every is set
+          description: The event kind declared by the connector that fires it
           type: string
         disabled:
           type: boolean
@@ -2742,11 +2970,6 @@ components:
         event_type_id:
           description: Fire only for events identified as this event type of the source
           format: uuid
-          type: string
-        every:
-          description: Fire on an interval instead of on events, such as 1h
-          examples:
-            - 1h
           type: string
         expected_version:
           description: Latest version edited from, for optimistic concurrency
@@ -2788,11 +3011,16 @@ components:
             - string
             - "null"
         source_id:
-          description: The source whose events fire it; none when every is set
+          description: The source whose events fire it
           format: uuid
           type: string
         when:
           description: Optional CEL boolean condition evaluated over the event
+          type: string
+        within:
+          description: Optional event-relative deadline duration (e.g. 15m) bounding runs and approvals started by this trigger
+          examples:
+            - 15m
           type: string
         workflow_id:
           description: The workflow each match runs
@@ -2800,6 +3028,8 @@ components:
           type: string
       required:
         - name
+        - source_id
+        - declared_event_type
         - workflow_id
       type: object
     EventtypeHeaderCondition:
@@ -4795,6 +5025,47 @@ components:
             - array
             - "null"
       type: object
+    PutScheduleDraftInputBody:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        cron:
+          type: string
+        end_condition: {}
+        every:
+          type: string
+        inputs:
+          additionalProperties:
+            type: string
+          type: object
+        kind:
+          type: string
+        owner:
+          type: string
+        purpose:
+          type: string
+        review_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        revision:
+          format: int64
+          minimum: 0
+          type: integer
+        time_zone:
+          type: string
+        workflow_id:
+          format: uuid
+          type: string
+      required:
+        - revision
+        - workflow_id
+      type: object
     PutTriggerDraftInputBody:
       additionalProperties: false
       properties:
@@ -4833,6 +5104,8 @@ components:
           format: uuid
           type: string
         when:
+          type: string
+        within:
           type: string
         workflow_id:
           format: uuid
@@ -4963,6 +5236,22 @@ components:
         from:
           description: The step to retry from, by id or as the trail names it; by default the step that parked the run
           type: string
+      type: object
+    RevertScheduleInputBody:
+      additionalProperties: false
+      properties:
+        expected_version:
+          format: int64
+          minimum: 0
+          type:
+            - integer
+            - "null"
+        version:
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - version
       type: object
     RevertTriggerInputBody:
       additionalProperties: false
@@ -10317,6 +10606,384 @@ paths:
       summary: Restart a parked or ended run from a step, keeping the results of the steps before it
       tags:
         - Runs
+  /api/schedules:
+    get:
+      operationId: list-schedules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/EventsScheduleView"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List schedules
+      tags:
+        - Schedules
+    post:
+      operationId: create-schedule
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventsScheduleWriteBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsScheduleView"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Create a cron, interval or one-shot schedule
+      tags:
+        - Schedules
+  /api/schedules/{id}:
+    delete:
+      operationId: delete-schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Retire a schedule
+      tags:
+        - Schedules
+    get:
+      operationId: get-schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsScheduleView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get a schedule with its cron timing, next run and artefact record
+      tags:
+        - Schedules
+    put:
+      operationId: put-schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventsScheduleWriteBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsScheduleView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Update a schedule
+      tags:
+        - Schedules
+  /api/schedules/{id}/approve:
+    post:
+      operationId: approve-schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsScheduleView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Approve a pending schedule and publish it
+      tags:
+        - Schedules
+  /api/schedules/{id}/draft:
+    delete:
+      operationId: discard-schedule-draft
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Discard a schedule's unpublished draft
+      tags:
+        - Schedules
+    get:
+      operationId: get-schedule-draft
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsScheduleDraftView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get a schedule's unpublished draft
+      tags:
+        - Schedules
+    put:
+      operationId: put-schedule-draft
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutScheduleDraftInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsScheduleDraftView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Save a schedule's unpublished draft
+      tags:
+        - Schedules
+  /api/schedules/{id}/pause:
+    post:
+      operationId: pause-schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsScheduleView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Pause a schedule
+      tags:
+        - Schedules
+  /api/schedules/{id}/resume:
+    post:
+      operationId: resume-schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsScheduleView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Resume a paused schedule
+      tags:
+        - Schedules
+  /api/schedules/{id}/revert:
+    post:
+      operationId: revert-schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevertScheduleInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsScheduleView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Revert a schedule to an earlier published version
+      tags:
+        - Schedules
+  /api/schedules/{id}/run:
+    post:
+      operationId: run-schedule-now
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsScheduleRunView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Run a schedule now without shifting its next scheduled time
+      tags:
+        - Schedules
+  /api/schedules/{id}/runs:
+    get:
+      operationId: list-schedule-runs
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/EventsScheduleRunView"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List execution history of a schedule
+      tags:
+        - Schedules
   /api/secret-engines:
     get:
       operationId: list-secret-engines

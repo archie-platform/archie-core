@@ -2,12 +2,14 @@ package proposals
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"log/slog"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -19,36 +21,47 @@ import (
 	"github.com/archie-platform/archie-core/modules/runs"
 )
 
-type fakeGroupsForTest struct{}
+type fakeGroupsForTest struct {
+	savedSchedules []events.ScheduleSpec
+}
 
-func (fakeGroupsForTest) Group(context.Context, uuid.UUID) (events.Group, bool, error) {
+func (*fakeGroupsForTest) Group(context.Context, uuid.UUID) (events.Group, bool, error) {
 	return events.Group{}, false, nil
 }
 
-func (fakeGroupsForTest) GroupEvents(context.Context, uuid.UUID, int) ([]events.Stored, error) {
+func (*fakeGroupsForTest) GroupEvents(context.Context, uuid.UUID, int) ([]events.Stored, error) {
 	return nil, nil
 }
 
-func (fakeGroupsForTest) Replayed(context.Context, uuid.UUID, string, uuid.UUID) error {
+func (*fakeGroupsForTest) Replayed(context.Context, uuid.UUID, string, uuid.UUID) error {
 	return nil
 }
 
-func (fakeGroupsForTest) SaveTrigger(context.Context, events.TriggerSpec) error { return nil }
+func (*fakeGroupsForTest) SaveTrigger(context.Context, events.TriggerSpec) error { return nil }
 
-func (fakeGroupsForTest) TriggerNamed(context.Context, string) (uuid.UUID, bool, error) {
+func (*fakeGroupsForTest) TriggerNamed(context.Context, string) (uuid.UUID, bool, error) {
 	return uuid.Nil, false, nil
 }
 
-func (fakeGroupsForTest) PreviewTrigger(context.Context, events.TriggerPreviewRequest) (events.DryRunPreview, error) {
+func (*fakeGroupsForTest) PreviewTrigger(context.Context, events.TriggerPreviewRequest) (events.DryRunPreview, error) {
 	return events.DryRunPreview{}, nil
 }
 
-func (fakeGroupsForTest) RunTriggerForEvents(context.Context, events.TriggerSpec, []events.Stored) (int, error) {
+func (*fakeGroupsForTest) RunTriggerForEvents(context.Context, events.TriggerSpec, []events.Stored) (int, error) {
 	return 0, nil
 }
 
-func (fakeGroupsForTest) ValidateTriggerExpressions(context.Context, string, map[string]string, *uuid.UUID, map[string]runs.InputSpec) ([]string, error) {
+func (*fakeGroupsForTest) ValidateTriggerExpressions(context.Context, string, map[string]string, *uuid.UUID, map[string]runs.InputSpec) ([]string, error) {
 	return nil, nil
+}
+
+func (f *fakeGroupsForTest) SaveSchedule(_ context.Context, s events.ScheduleSpec) error {
+	f.savedSchedules = append(f.savedSchedules, s)
+	return nil
+}
+
+func (*fakeGroupsForTest) ScheduleNamed(context.Context, string) (uuid.UUID, bool, error) {
+	return uuid.Nil, false, nil
 }
 
 type fakeWorkflowsForTest struct{}
@@ -101,7 +114,7 @@ func TestPublishTriggerRequiresOwnerAndPurpose(t *testing.T) {
 	validDoc := runs.InvestigateDocument()
 	m := &Module{
 		orgID:     "default",
-		groups:    fakeGroupsForTest{},
+		groups:    &fakeGroupsForTest{},
 		workflows: fakeWorkflowsForTest{},
 		policies:  fakePoliciesForTest{},
 		log:       slog.New(slog.DiscardHandler),
@@ -217,6 +230,72 @@ func TestTriggerDraftLineageAndOwnerLookup(t *testing.T) {
 			if want[d.Kind] != d.Ref {
 				t.Fatalf("dep %s = %q, want %q", d.Kind, d.Ref, want[d.Kind])
 			}
+		}
+	})
+}
+
+// TestRootCauseFixPublishesHourlyScheduleWithEndCondition guards the Vision
+// amendment rule for #8: a schedule proposed from a root-cause fix must carry
+// an end condition or review date, and approving the proposal saves an @hourly
+// schedule artefact carrying them.
+func TestRootCauseFixPublishesHourlyScheduleWithEndCondition(t *testing.T) {
+	fg := &fakeGroupsForTest{}
+	m := &Module{
+		orgID:     "default",
+		groups:    fg,
+		schedules: fg,
+		workflows: fakeWorkflowsForTest{},
+		policies:  fakePoliciesForTest{},
+		log:       slog.New(slog.DiscardHandler),
+	}
+
+	t.Run("schedule without end condition or review date is rejected", func(t *testing.T) {
+		err := m.checkRootCauseSchedule(t.Context(), &rootCauseSchedule{
+			ID:   uuid.New(),
+			Name: "verify-disk-full",
+			Cron: "@hourly",
+		})
+		if !errors.Is(err, ErrInvalid) {
+			t.Fatalf("checkRootCauseSchedule = %v, want ErrInvalid", err)
+		}
+	})
+
+	t.Run("approved root-cause fix saves hourly schedule with end condition", func(t *testing.T) {
+		reviewAt := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
+		change := rootCauseChange{
+			Cause: "disk-full",
+			Schedule: &rootCauseSchedule{
+				ID:           uuid.New(),
+				Name:         "verify-web1-disk-full",
+				Owner:        "alice",
+				Purpose:      "Verify hourly that disk-full on host web-1 has not recurred.",
+				Cron:         "@hourly",
+				EndCondition: jsontext.Value(`{"clean_runs_consecutive":3}`),
+				ReviewAt:     &reviewAt,
+				Workflow:     runs.InvestigateDocument(),
+			},
+		}
+		raw, err := json.Marshal(change)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := store.Proposal{
+			ID:           uuid.New(),
+			OrgID:        "default",
+			Kind:         KindRootCauseFix,
+			State:        StateApproved,
+			Change:       raw,
+			AnsweredByID: sql.NullString{String: "approver-1", Valid: true},
+		}
+		if err := m.publishRootCauseFix(t.Context(), p); err != nil {
+			t.Fatalf("publishRootCauseFix: %v", err)
+		}
+		if len(fg.savedSchedules) != 1 {
+			t.Fatalf("savedSchedules = %d, want 1", len(fg.savedSchedules))
+		}
+		got := fg.savedSchedules[0]
+		if got.Cron != "@hourly" || got.Owner != "alice" || len(got.EndCondition) == 0 || got.ReviewAt == nil {
+			t.Fatalf("saved schedule = %+v, want @hourly owner=alice end_condition & review_at", got)
 		}
 	})
 }

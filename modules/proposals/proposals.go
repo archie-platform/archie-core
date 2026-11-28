@@ -8,6 +8,7 @@
 package proposals
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -96,6 +97,12 @@ type Groups interface {
 	ValidateTriggerExpressions(ctx context.Context, when string, inputs map[string]string, mappingID *uuid.UUID, specs map[string]runs.InputSpec) ([]string, error)
 }
 
+// Schedules stores and looks up recurring schedules published by proposals.
+type Schedules interface {
+	SaveSchedule(ctx context.Context, s events.ScheduleSpec) error
+	ScheduleNamed(ctx context.Context, name string) (uuid.UUID, bool, error)
+}
+
 // OwnerLookup resolves the Archie owner identity for an event target candidate.
 type OwnerLookup interface {
 	LookupTargetOwner(ctx context.Context, kind, id string) (owner string, ok bool, err error)
@@ -131,6 +138,7 @@ type Module struct {
 	store       *store.Store
 	artefacts   *artefacts.Store
 	groups      Groups
+	schedules   Schedules
 	workflows   Workflows
 	policies    Policies
 	judge       Judge
@@ -143,9 +151,10 @@ type Module struct {
 // NewModule returns the proposals module for orgID.
 func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, g Groups, w Workflows, p Policies, j Judge) *Module {
 	st := store.New(db)
+	scheds, _ := g.(Schedules)
 	return &Module{
 		orgID: orgID, store: st, artefacts: artefacts.NewWithStore(st),
-		groups: g, workflows: w, policies: p, judge: j, log: log,
+		groups: g, schedules: scheds, workflows: w, policies: p, judge: j, log: log,
 	}
 }
 
@@ -323,13 +332,7 @@ func (m *Module) checkProposal(ctx context.Context, n NewProposal) (jsontext.Val
 	}
 	switch n.Kind {
 	case KindRootCauseFix:
-		var c struct {
-			Cause string `json:"cause"`
-		}
-		if err := json.Unmarshal(change, &c); err != nil || c.Cause == "" {
-			return nil, "", fmt.Errorf("%w: a root-cause fix names its cause", ErrInvalid)
-		}
-		return change, NeedsOwner, nil
+		return m.checkRootCauseProposal(ctx, change)
 	case KindWorkflowChange:
 		var c struct {
 			Name     string `json:"name"`
@@ -388,14 +391,100 @@ func (m *Module) judged(ctx context.Context, proposal uuid.UUID, seq int, a NewA
 	}, nil
 }
 
+const (
+	defaultRootCauseReviewDays = 7
+	defaultRootCauseCleanRuns  = 3
+)
+
+type rootCauseSchedule struct {
+	ID           uuid.UUID      `json:"id"`
+	Name         string         `json:"name"`
+	Owner        string         `json:"owner,omitzero"`
+	Purpose      string         `json:"purpose"`
+	Cron         string         `json:"cron"`
+	EndCondition jsontext.Value `json:"end_condition,omitzero"`
+	ReviewAt     *time.Time     `json:"review_at,omitzero"`
+	Workflow     string         `json:"workflow,omitzero"`
+}
+
+type rootCauseChange struct {
+	Cause    string             `json:"cause"`
+	Schedule *rootCauseSchedule `json:"schedule,omitzero"`
+}
+
+func (m *Module) checkRootCauseProposal(ctx context.Context, change jsontext.Value) (jsontext.Value, string, error) {
+	var c rootCauseChange
+	if err := json.Unmarshal(change, &c); err != nil || c.Cause == "" {
+		return nil, "", fmt.Errorf("%w: a root-cause fix names its cause", ErrInvalid)
+	}
+	if c.Schedule != nil {
+		if err := m.checkRootCauseSchedule(ctx, c.Schedule); err != nil {
+			return nil, "", err
+		}
+	}
+	return change, NeedsOwner, nil
+}
+
+func (m *Module) checkRootCauseSchedule(ctx context.Context, s *rootCauseSchedule) error {
+	if !validName.MatchString(s.Name) {
+		return &runs.InvalidError{Problems: []runs.Problem{{Path: "schedule.name", Message: "lowercase letters, digits and hyphens, starting with a letter"}}}
+	}
+	if len(s.EndCondition) == 0 && s.ReviewAt == nil {
+		return fmt.Errorf("%w: a root-cause fix schedule requires an end_condition or review_at", ErrInvalid)
+	}
+	if len(s.EndCondition) > 0 && !s.EndCondition.IsValid() {
+		return fmt.Errorf("%w: schedule end_condition must be valid JSON", ErrInvalid)
+	}
+	doc := cmp.Or(s.Workflow, runs.InvestigateDocument())
+	if _, err := runs.ParseDocument(doc); err != nil {
+		return err
+	}
+	if m.schedules != nil {
+		if id, found, err := m.schedules.ScheduleNamed(ctx, s.Name); err == nil && found && id != s.ID {
+			return fmt.Errorf("%w: a schedule named %s already exists", ErrTaken, s.Name)
+		}
+	}
+	return nil
+}
+
 // ProposeRootCause proposes a root-cause fix for a cause that keeps recurring
-// on a target. There is at most one open proposal per target and cause.
+// on a target, including an hourly verification schedule carrying an end
+// condition and review date. There is at most one open proposal per target and
+// cause.
 func (m *Module) ProposeRootCause(ctx context.Context, req memory.FixRequest) error {
 	evidence, err := evidenceOf(map[string]any{"cause": req.Cause, "incidents": req.Incidents})
 	if err != nil {
 		return err
 	}
-	change, err := json.Marshal(map[string]string{"cause": req.Cause})
+	schedID := uuid.New()
+	reviewAt := time.Now().UTC().Add(defaultRootCauseReviewDays * 24 * time.Hour)
+	ecRaw, err := json.Marshal(events.ScheduleEndCondition{
+		Until:                &reviewAt,
+		CleanRunsConsecutive: defaultRootCauseCleanRuns,
+	})
+	if err != nil {
+		return fmt.Errorf("encode schedule end condition: %w", err)
+	}
+	owner := ""
+	if m.ownerLookup != nil {
+		if found, ok, lerr := m.ownerLookup.LookupTargetOwner(ctx, req.Target.Kind, req.Target.ID); lerr == nil && ok {
+			owner = strings.TrimSpace(found)
+		}
+	}
+	rcChange := rootCauseChange{
+		Cause: req.Cause,
+		Schedule: &rootCauseSchedule{
+			ID:           schedID,
+			Name:         rootCauseScheduleName(req.Target, req.Cause, schedID),
+			Owner:        owner,
+			Purpose:      fmt.Sprintf("Verify hourly that %s on %s %s has not recurred.", req.Cause, req.Target.Kind, req.Target.ID),
+			Cron:         "@hourly",
+			EndCondition: ecRaw,
+			ReviewAt:     &reviewAt,
+			Workflow:     runs.InvestigateDocument(),
+		},
+	}
+	change, err := json.Marshal(rcChange)
 	if err != nil {
 		return fmt.Errorf("encode the change: %w", err)
 	}
@@ -407,6 +496,17 @@ func (m *Module) ProposeRootCause(ctx context.Context, req memory.FixRequest) er
 		OriginRunID: req.RunID, ProposedByID: string(governance.SystemID),
 	})
 	return err
+}
+
+func rootCauseScheduleName(target memory.Target, cause string, id uuid.UUID) string {
+	slug := strings.Trim(nameChars.ReplaceAllString(strings.ToLower("verify-"+target.ID+"-"+cause), "-"), "-")
+	if slug == "" {
+		slug = "verify-fix"
+	}
+	if len(slug) > 50 {
+		slug = strings.Trim(slug[:50], "-")
+	}
+	return slug + "-" + id.String()[:6]
 }
 
 // Approve records the signed-in person's approval of a proposal and applies
@@ -578,6 +678,8 @@ func ownerOf(decisions []judgement.Decision) string {
 func (m *Module) apply(ctx context.Context, p store.Proposal) error {
 	var err error
 	switch p.Kind {
+	case KindRootCauseFix:
+		err = m.publishRootCauseFix(ctx, p)
 	case KindTrigger:
 		err = m.publishTrigger(ctx, p)
 	case KindWorkflowChange:
@@ -606,6 +708,47 @@ func (m *Module) apply(ctx context.Context, p store.Proposal) error {
 	}
 	_, err = m.store.Publish(ctx, m.orgID, p.ID)
 	return err
+}
+
+func (m *Module) publishRootCauseFix(ctx context.Context, p store.Proposal) error {
+	var c rootCauseChange
+	if err := json.Unmarshal(p.Change, &c); err != nil {
+		return fmt.Errorf("read the root-cause fix: %w", err)
+	}
+	if c.Schedule == nil {
+		return nil
+	}
+	s := c.Schedule
+	if len(s.EndCondition) == 0 && s.ReviewAt == nil {
+		return fmt.Errorf("%w: root-cause fix schedule must carry an end condition or review date", ErrInvalid)
+	}
+	by := p.AnsweredByID.String
+	owner := cmp.Or(strings.TrimSpace(s.Owner), by)
+	purpose := cmp.Or(strings.TrimSpace(s.Purpose), p.Summary)
+	doc := cmp.Or(s.Workflow, runs.InvestigateDocument())
+	approvalID := p.ID
+	workflow, _, err := m.workflows.InstallWithMeta(ctx, m.orgID, s.Name, doc, by, runs.WorkflowMeta{
+		Owner: owner, Purpose: purpose, ApprovalID: &approvalID,
+	})
+	if err != nil {
+		return fmt.Errorf("install root-cause schedule workflow: %w", err)
+	}
+	var originRun *uuid.UUID
+	if p.OriginRunID.Valid {
+		id := p.OriginRunID.UUID
+		originRun = &id
+	}
+	actionClasses, _ := runs.ActionClassesOfDocument(doc)
+	if m.schedules == nil {
+		return nil
+	}
+	return m.schedules.SaveSchedule(ctx, events.ScheduleSpec{
+		ID: s.ID, Name: s.Name, Owner: owner, Purpose: purpose,
+		Kind: "cron", Cron: cmp.Or(strings.TrimSpace(s.Cron), "@hourly"),
+		WorkflowID: workflow, ActionClasses: actionClasses,
+		EndCondition: s.EndCondition, ReviewAt: s.ReviewAt,
+		AuthorID: by, ApprovalID: &approvalID, OriginRunID: originRun,
+	})
 }
 
 func (m *Module) publishWorkflow(ctx context.Context, p store.Proposal) error {

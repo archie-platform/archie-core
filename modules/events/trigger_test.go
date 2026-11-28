@@ -56,7 +56,6 @@ func TestSavingATriggerChecksItsEventType(t *testing.T) {
 		{name: "an undeclared event type is refused", source: hookSource, connector: "pager", declaredEventType: "incident.closed", wantAt: "body.declared_event_type"},
 		{name: "a connector that never loaded is refused", source: hookSource, connector: "other", declaredEventType: "incident.opened", wantAt: "body.declared_event_type"},
 		{name: "an unknown source is refused", source: uuid.NullUUID{UUID: uuid.New(), Valid: true}, connector: "pager", declaredEventType: "incident.opened", wantAt: "body.source_id"},
-		{name: "a schedule is exempt", connector: "pager", declaredEventType: scheduleType},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
