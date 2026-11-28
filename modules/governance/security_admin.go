@@ -18,6 +18,10 @@ const SecurityAdminTTL = 15 * time.Minute
 // capability, so a ceremony begun for an approval can't stand in for it.
 const securityAdminSubject = "security_admin"
 
+// ErrLastSecurityAdmin means a revocation would leave the organisation with
+// nobody able to administer its access policies.
+var ErrLastSecurityAdmin = errors.New("the organisation needs at least one security administrator")
+
 // errNoSecurityAdminStore means the module was built without storage.
 var errNoSecurityAdminStore = errors.New("security administration store is not configured")
 
@@ -143,7 +147,7 @@ func (s *securityAdmin) activate(ctx context.Context, token string, credential [
 	if err := s.store.PutSecurityAdminActivation(ctx, a); err != nil {
 		return SecurityAdminActivation{}, s.unavailable(ctx, "record the activation", err)
 	}
-	s.record(ctx, p, "security_admin.activate", map[string]any{"expires_at": a.ExpiresAt})
+	s.record(ctx, p, "security_admin.activate", p.IdentityID, map[string]any{"expires_at": a.ExpiresAt})
 	return a, nil
 }
 
@@ -172,18 +176,26 @@ func (s *securityAdmin) state(ctx context.Context) (securityAdminState, error) {
 	return securityAdminState{Held: true, Active: true, ExpiresAt: &expires}, nil
 }
 
-// assign grants or revokes the capability for identity in org. The caller must
-// have passed require, so only a holder with an active activation assigns it.
-func (s *securityAdmin) assign(ctx context.Context, org OrgID, identity, by IdentityID, grant bool) error {
+// assign grants or revokes the capability for identity in org, recording who
+// did it. The caller must have passed require, so only a holder with an active
+// activation assigns it, and the store refuses a revocation that would leave
+// the organisation without one.
+func (s *securityAdmin) assign(ctx context.Context, org OrgID, identity IdentityID, by Principal, grant bool) error {
+	action := "security_admin.grant"
 	var err error
 	if grant {
-		err = s.store.GrantSecurityAdmin(ctx, org, identity, by)
+		err = s.store.GrantSecurityAdmin(ctx, org, identity, by.IdentityID)
 	} else {
+		action = "security_admin.revoke"
 		err = s.store.RevokeSecurityAdmin(ctx, org, identity)
 	}
-	if err != nil {
+	switch {
+	case errors.Is(err, ErrLastSecurityAdmin):
+		return huma.Error409Conflict("This is the organisation's last security administrator. Give someone else security administration first.")
+	case err != nil:
 		return s.unavailable(ctx, "change security administration", err)
 	}
+	s.record(ctx, by, action, identity, map[string]any{"org": string(org)})
 	return nil
 }
 
@@ -234,17 +246,19 @@ func (s *securityAdmin) live(ctx context.Context, p Principal) (SecurityAdminAct
 	if err := s.store.DeleteSecurityAdminActivation(ctx, session); err != nil {
 		return SecurityAdminActivation{}, false, err
 	}
-	s.record(ctx, p, "security_admin.expire", map[string]any{"activated_at": a.ActivatedAt, "expired_at": a.ExpiresAt})
+	s.record(ctx, p, "security_admin.expire", p.IdentityID, map[string]any{"activated_at": a.ActivatedAt, "expired_at": a.ExpiresAt})
 	return SecurityAdminActivation{}, false, nil
 }
 
-func (s *securityAdmin) record(ctx context.Context, p Principal, action string, detail any) {
+// record writes one audit event: who acted, what they did, and the identity it
+// was done to.
+func (s *securityAdmin) record(ctx context.Context, actor Principal, action string, subject IdentityID, detail any) {
 	if s.audit == nil {
 		return
 	}
 	s.audit(ctx, AuditRecord{
-		Category: "governance", Action: action, ActorID: string(p.IdentityID), ActorKind: string(p.Kind),
-		ResourceKind: string(KindIdentity), ResourceID: string(p.IdentityID), Outcome: "success", Detail: detail,
+		Category: "governance", Action: action, ActorID: string(actor.IdentityID), ActorKind: string(actor.Kind),
+		ResourceKind: string(KindIdentity), ResourceID: string(subject), Outcome: "success", Detail: detail,
 	})
 }
 

@@ -10,6 +10,10 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
+// ErrLastSecurityAdmin means a revocation would leave the organisation with
+// nobody holding the capability.
+var ErrLastSecurityAdmin = errors.New("the organisation needs at least one security administrator")
+
 // SecurityAdminActivationRow is one activated session in
 // governance.security_admin_activations.
 type SecurityAdminActivationRow struct {
@@ -33,9 +37,32 @@ func (s *Store) GrantSecurityAdmin(ctx context.Context, orgID, identityID, grant
 }
 
 // RevokeSecurityAdmin removes identity's capability in org, along with any
-// activation it holds, so a revocation ends the elevated access it granted.
+// activation it holds, so a revocation ends the elevated access it granted. It
+// refuses when identity is the organisation's last holder, which is decided
+// under the organisation's own row lock: two revocations racing for the last
+// two holders run one after the other, and the second sees the first's removal.
 func (s *Store) RevokeSecurityAdmin(ctx context.Context, orgID, identityID string) error {
 	return s.withTx(ctx, func(tx *sqlx.Tx) error {
+		if _, err := tx.ExecContext(ctx, `
+			SELECT 1 FROM governance.orgs WHERE id = $1 FOR UPDATE`, orgID); err != nil {
+			return fmt.Errorf("lock org %s: %w", orgID, err)
+		}
+		var holders struct {
+			Target int `db:"target"`
+			Others int `db:"others"`
+		}
+		if err := tx.GetContext(ctx, &holders, `
+			SELECT count(*) FILTER (WHERE identity_id = $2) AS target,
+			       count(*) FILTER (WHERE identity_id <> $2) AS others
+			FROM governance.security_admin_grants WHERE org_id = $1`, orgID, identityID); err != nil {
+			return fmt.Errorf("count security administrators of %s: %w", orgID, err)
+		}
+		if holders.Target == 0 {
+			return nil
+		}
+		if holders.Others == 0 {
+			return fmt.Errorf("%w: %s", ErrLastSecurityAdmin, identityID)
+		}
 		if _, err := tx.ExecContext(ctx, `
 			DELETE FROM governance.security_admin_grants WHERE identity_id = $1 AND org_id = $2`,
 			identityID, orgID); err != nil {

@@ -1,6 +1,7 @@
 package governance
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"net/http"
@@ -21,6 +22,12 @@ func (f *fakeSecurityAdmin) GrantSecurityAdmin(_ context.Context, _ OrgID, ident
 }
 
 func (f *fakeSecurityAdmin) RevokeSecurityAdmin(_ context.Context, _ OrgID, identity IdentityID) error {
+	if !f.grants[identity] {
+		return nil
+	}
+	if len(f.grants) == 1 {
+		return ErrLastSecurityAdmin
+	}
 	delete(f.grants, identity)
 	return nil
 }
@@ -90,6 +97,9 @@ func TestSecurityAdminGatesAdministration(t *testing.T) {
 	owner := actor("root", RoleOwner)
 	admin := actor("adm", RoleAdmin)
 
+	// assign exercises the route that grants or revokes the capability instead
+	// of a policy edit: nil leaves it alone, true grants it, false revokes it.
+	grants := func(v bool) *bool { return &v }
 	tests := []struct {
 		name string
 		by   Principal
@@ -97,11 +107,13 @@ func TestSecurityAdminGatesAdministration(t *testing.T) {
 		// activation lasts, zero for none and a negative value for a lapsed one.
 		granted   bool
 		activated time.Duration
+		// alsoGranted names a second holder of the capability.
+		alsoGranted IdentityID
 		// sessionless presents a credential that opens no sign-in session.
 		sessionless bool
-		// assign exercises the route that grants the capability instead of a
-		// policy edit.
-		assign     bool
+		assign      *bool
+		// target is who the capability is assigned to; empty means "dev".
+		target     IdentityID
 		want       int
 		wantEdit   bool
 		wantGrant  bool
@@ -120,9 +132,18 @@ func TestSecurityAdminGatesAdministration(t *testing.T) {
 		},
 		{
 			name: "a holder with an activation grants the capability", by: owner, granted: true, activated: SecurityAdminTTL,
-			assign: true, want: http.StatusOK, wantGrant: true,
+			assign: grants(true), want: http.StatusOK, wantGrant: true, wantAudits: []string{"security_admin.grant"},
 		},
-		{name: "a non-holder can't grant the capability", by: admin, assign: true, want: http.StatusForbidden},
+		{name: "a non-holder can't grant the capability", by: admin, assign: grants(true), want: http.StatusForbidden},
+		{
+			name: "a holder revokes another administrator", by: owner, granted: true, alsoGranted: "dev",
+			activated: SecurityAdminTTL, assign: grants(false), want: http.StatusOK,
+			wantAudits: []string{"security_admin.revoke"},
+		},
+		{
+			name: "revoking the last administrator is refused", by: owner, granted: true, activated: SecurityAdminTTL,
+			assign: grants(false), target: owner.IdentityID, want: http.StatusConflict, wantGrant: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -131,6 +152,9 @@ func TestSecurityAdminGatesAdministration(t *testing.T) {
 			sec := &fakeSecurityAdmin{grants: map[IdentityID]bool{}, activations: map[string]SecurityAdminActivation{}}
 			if tt.granted {
 				sec.grants[tt.by.IdentityID] = true
+			}
+			if tt.alsoGranted != "" {
+				sec.grants[tt.alsoGranted] = true
 			}
 			if tt.activated != 0 {
 				session := sessionName(tt.by)
@@ -153,13 +177,14 @@ func TestSecurityAdminGatesAdministration(t *testing.T) {
 				ctx = WithSessionKey(ctx, sessionName(tt.by))
 			}
 
-			people := []Member{member(tt.by.IdentityID, roleOf(tt.by), LifecycleActive), member("dev", RoleDeveloper, LifecycleActive)}
+			target := cmp.Or(tt.target, "dev")
+			people := []Member{member(tt.by.IdentityID, roleOf(tt.by), LifecycleActive), member(target, RoleDeveloper, LifecycleActive)}
 			var err error
 			var edited bool
-			if tt.assign {
+			if tt.assign != nil {
 				api := &memberAPI{dir: &fakeDirectory{members: people}, sec: admin, log: securityAdminLogger()}
-				in := &setSecurityAdminInput{ID: string(DefaultOrgID), Identity: "dev"}
-				in.Body.Granted = true
+				in := &setSecurityAdminInput{ID: string(DefaultOrgID), Identity: string(target)}
+				in.Body.Granted = *tt.assign
 				_, err = api.setSecurityAdmin(ctx, in)
 			} else {
 				policies := &fakePolicies{stored: ShippedOrgPolicies(DefaultOrgID), org: []Principal{tt.by}}
@@ -174,9 +199,9 @@ func TestSecurityAdminGatesAdministration(t *testing.T) {
 			if edited != tt.wantEdit {
 				t.Fatalf("policy edited = %v, want %v", edited, tt.wantEdit)
 			}
-			if tt.assign {
-				if granted := sec.grants["dev"]; granted != tt.wantGrant {
-					t.Fatalf("capability granted to dev = %v, want %v", granted, tt.wantGrant)
+			if tt.assign != nil {
+				if granted := sec.grants[target]; granted != tt.wantGrant {
+					t.Fatalf("capability held by %s = %v, want %v", target, granted, tt.wantGrant)
 				}
 			}
 			for _, action := range tt.wantAudits {

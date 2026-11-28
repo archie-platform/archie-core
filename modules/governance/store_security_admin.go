@@ -2,6 +2,8 @@ package governance
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -47,12 +49,16 @@ func (m *Module) GrantSecurityAdmin(ctx context.Context, org OrgID, identity, gr
 }
 
 // RevokeSecurityAdmin removes identity's capability in org and ends the
-// activations it holds.
+// activations it holds. It refuses the organisation's last holder.
 func (m *Module) RevokeSecurityAdmin(ctx context.Context, org OrgID, identity IdentityID) error {
 	if m.store == nil {
 		return errNoSecurityAdminStore
 	}
-	return m.store.RevokeSecurityAdmin(ctx, string(org), string(identity))
+	err := m.store.RevokeSecurityAdmin(ctx, string(org), string(identity))
+	if errors.Is(err, store.ErrLastSecurityAdmin) {
+		return fmt.Errorf("%w: %s", ErrLastSecurityAdmin, identity)
+	}
+	return err
 }
 
 // SecurityAdminActivation returns the activation recorded for a session.

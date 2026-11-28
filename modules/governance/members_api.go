@@ -268,7 +268,7 @@ func (a *memberAPI) setSecurityAdmin(ctx context.Context, in *setSecurityAdminIn
 	if _, held := roleHeld(members, target, ""); !held {
 		return nil, huma.Error404NotFound("That person is not a member.")
 	}
-	if err := a.sec.assign(ctx, org, target, p.IdentityID, in.Body.Granted); err != nil {
+	if err := a.sec.assign(ctx, org, target, p, in.Body.Granted); err != nil {
 		return nil, err
 	}
 	return httpapi.OK(memberSecurityAdminBody{Identity: target, Granted: in.Body.Granted}), nil
