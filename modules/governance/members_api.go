@@ -41,11 +41,12 @@ type memberAPI struct {
 	dir    memberDirectory
 	people personInviter
 	authz  func() Authorizer
+	sec    *securityAdmin
 	log    *slog.Logger
 }
 
 func (m *Module) members() *memberAPI {
-	return &memberAPI{dir: m, people: m, authz: m.authz, log: m.log}
+	return &memberAPI{dir: m, people: m, authz: m.authz, sec: m.security(), log: m.log}
 }
 
 type membersBody struct {
@@ -81,6 +82,19 @@ type setMemberInput struct {
 	}
 }
 
+type setSecurityAdminInput struct {
+	ID       string `path:"id" doc:"Organisation ID"`
+	Identity string `path:"identity" doc:"Identity ID of the member"`
+	Body     struct {
+		Granted bool `json:"granted" doc:"Whether the member holds security administration"`
+	}
+}
+
+type memberSecurityAdminBody struct {
+	Identity IdentityID `json:"identity"`
+	Granted  bool       `json:"granted" doc:"Whether the member now holds security administration"`
+}
+
 type removeMemberInput struct {
 	ID        string `path:"id" doc:"Organisation ID"`
 	Identity  string `path:"identity" doc:"Identity ID of the member"`
@@ -114,6 +128,7 @@ func (m *Module) RegisterAccess(api huma.API) {
 	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("add-org-member", http.MethodPost, "/api/orgs/{id}/members", "Add a person by email or provider subject", http.StatusCreated), a.add)
 	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("set-org-member", http.MethodPut, "/api/orgs/{id}/members/{identity}", "Give a member a role", 0), a.set)
 	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("remove-org-member", http.MethodDelete, "/api/orgs/{id}/members/{identity}", "Remove a membership", http.StatusNoContent), a.remove)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("set-org-member-security-admin", http.MethodPut, "/api/orgs/{id}/members/{identity}/security-admin", "Grant or revoke security administration", 0), a.setSecurityAdmin)
 	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("suspend-org-member", http.MethodPost, "/api/orgs/{id}/members/{identity}/suspend", "Suspend a member's identity", http.StatusNoContent), a.suspend)
 	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("reactivate-org-member", http.MethodPost, "/api/orgs/{id}/members/{identity}/reactivate", "Reactivate a member's identity", http.StatusNoContent), a.reactivate)
 	m.registerPolicies(api, op)
@@ -166,6 +181,9 @@ func (a *memberAPI) set(ctx context.Context, in *setMemberInput) (*httpapi.Reply
 	if err != nil {
 		return nil, err
 	}
+	if err := a.sec.requireCaller(ctx); err != nil {
+		return nil, err
+	}
 	want := Membership{IdentityID: target, OrgID: org, WorkspaceID: WorkspaceID(in.Body.Workspace), Role: Role(in.Body.Role)}
 	if err := checkGrantable(want); err != nil {
 		return nil, err
@@ -201,6 +219,9 @@ func (a *memberAPI) remove(ctx context.Context, in *removeMemberInput) (*struct{
 	if err != nil {
 		return nil, err
 	}
+	if err := a.sec.requireCaller(ctx); err != nil {
+		return nil, err
+	}
 	if target == SystemID {
 		return nil, a.failed(ctx, "remove the member", ErrSystemImmutable)
 	}
@@ -223,6 +244,34 @@ func (a *memberAPI) remove(ctx context.Context, in *removeMemberInput) (*struct{
 		return nil, a.failed(ctx, "remove the member", err)
 	}
 	return nil, nil
+}
+
+// setSecurityAdmin grants or revokes security administration for a member. Only
+// an identity that already holds it, activated for this session, may assign it,
+// so nobody can widen their own access to the policies that constrain them.
+func (a *memberAPI) setSecurityAdmin(ctx context.Context, in *setSecurityAdminInput) (*httpapi.Reply[memberSecurityAdminBody], error) {
+	org, target := OrgID(in.ID), IdentityID(in.Identity)
+	p, err := actingOrg(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.sec.require(ctx, p); err != nil {
+		return nil, err
+	}
+	if target == SystemID {
+		return nil, a.failed(ctx, "change security administration", ErrSystemImmutable)
+	}
+	members, err := a.dir.ListMembers(ctx, org)
+	if err != nil {
+		return nil, a.failed(ctx, "read the members", err)
+	}
+	if _, held := roleHeld(members, target, ""); !held {
+		return nil, huma.Error404NotFound("That person is not a member.")
+	}
+	if err := a.sec.assign(ctx, org, target, p.IdentityID, in.Body.Granted); err != nil {
+		return nil, err
+	}
+	return httpapi.OK(memberSecurityAdminBody{Identity: target, Granted: in.Body.Granted}), nil
 }
 
 func (a *memberAPI) suspend(ctx context.Context, in *memberPath) (*struct{}, error) {
@@ -275,6 +324,9 @@ func (a *memberAPI) add(ctx context.Context, in *addMemberInput) (*httpapi.Reply
 		return nil, err
 	}
 	subject, email := strings.TrimSpace(in.Body.Subject), strings.TrimSpace(in.Body.Email)
+	if err := a.sec.requireCaller(ctx); err != nil {
+		return nil, err
+	}
 	if (subject == "") == (email == "") {
 		return nil, huma.Error400BadRequest("Give either an email or a provider subject.")
 	}

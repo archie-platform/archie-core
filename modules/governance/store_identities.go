@@ -556,9 +556,14 @@ func (m *Module) ResolveAccountSession(ctx context.Context, token string) (Ident
 	return resolveAccountSession(ctx, m.store, sessionHash(token), settings.SessionIdleTimeoutS, settings.SessionMaxLifetimeS, time.Now().UTC())
 }
 
-// SignOutAccount deletes the session associated with token.
+// SignOutAccount deletes the session associated with token, ending any security
+// administration activation made in it.
 func (m *Module) SignOutAccount(ctx context.Context, token string) error {
-	return m.store.DeleteAccountSession(ctx, sessionHash(token))
+	hash := sessionHash(token)
+	if err := m.store.DeleteSecurityAdminActivation(ctx, hash); err != nil {
+		return err
+	}
+	return m.store.DeleteAccountSession(ctx, hash)
 }
 
 // RevokeSessionsBySubject deletes every active session belonging to the

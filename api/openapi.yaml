@@ -2686,6 +2686,18 @@ components:
         - kind
         - display_name
       type: object
+    GovernanceMemberSecurityAdminBody:
+      additionalProperties: false
+      properties:
+        granted:
+          description: Whether the member now holds security administration
+          type: boolean
+        identity:
+          type: string
+      required:
+        - identity
+        - granted
+      type: object
     GovernanceMembersBody:
       additionalProperties: false
       properties:
@@ -2958,6 +2970,18 @@ components:
       required:
         - credential
       type: object
+    GovernancePasskeyPrompt:
+      additionalProperties: false
+      properties:
+        options:
+          description: The assertion request to hand to the browser's WebAuthn API
+        token:
+          description: The ceremony token to send back with the assertion
+          type: string
+      required:
+        - token
+        - options
+      type: object
     GovernancePasskeysBody:
       additionalProperties: false
       properties:
@@ -3064,6 +3088,23 @@ components:
         - email
         - display_name
         - password
+      type: object
+    GovernanceSecurityAdminState:
+      additionalProperties: false
+      properties:
+        active:
+          description: Whether this session has activated it with a passkey assertion
+          type: boolean
+        expires_at:
+          description: When the activation lapses, so the dashboard can tell you before it does
+          format: date-time
+          type: string
+        held:
+          description: Whether security administration is granted to you
+          type: boolean
+      required:
+        - held
+        - active
       type: object
     GovernanceSettingsRequest:
       additionalProperties: false
@@ -4933,6 +4974,18 @@ components:
         writeOnly:
           type: boolean
       type: object
+    SecurityAdminActivateInputBody:
+      additionalProperties: false
+      properties:
+        credential:
+          description: The passkey assertion, as the browser serialised it
+        token:
+          description: The token the ceremony was started with
+          type: string
+      required:
+        - token
+        - credential
+      type: object
     SendInputBody:
       additionalProperties: false
       properties:
@@ -4967,6 +5020,15 @@ components:
           type: string
       required:
         - role
+      type: object
+    SetSecurityAdminInputBody:
+      additionalProperties: false
+      properties:
+        granted:
+          description: Whether the member holds security administration
+          type: boolean
+      required:
+        - granted
       type: object
     SetUpInputBody:
       additionalProperties: false
@@ -8361,6 +8423,46 @@ paths:
       summary: Reactivate a member's identity
       tags:
         - Access
+  /api/orgs/{id}/members/{identity}/security-admin:
+    put:
+      operationId: set-org-member-security-admin
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+        - description: Identity ID of the member
+          in: path
+          name: identity
+          required: true
+          schema:
+            description: Identity ID of the member
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetSecurityAdminInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceMemberSecurityAdminBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Grant or revoke security administration
+      tags:
+        - Access
   /api/orgs/{id}/members/{identity}/suspend:
     post:
       operationId: suspend-org-member
@@ -9260,6 +9362,68 @@ paths:
       summary: Accept a package and start it
       tags:
         - Secret engines
+  /api/security-admin/activation:
+    get:
+      operationId: get-security-admin-activation
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceSecurityAdminState"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Report this session's security administration state
+      tags:
+        - Access
+    post:
+      operationId: activate-security-admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SecurityAdminActivateInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceSecurityAdminState"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Activate security administration for this session
+      tags:
+        - Access
+  /api/security-admin/activation/begin:
+    post:
+      operationId: begin-security-admin-activation
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernancePasskeyPrompt"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Start the passkey assertion that activates security administration
+      tags:
+        - Access
   /api/settings:
     get:
       operationId: get-settings

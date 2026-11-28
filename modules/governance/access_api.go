@@ -30,11 +30,12 @@ type decisionSearch interface {
 type accessAPI struct {
 	policies  policyAdmin
 	decisions decisionSearch
+	sec       *securityAdmin
 	log       *slog.Logger
 }
 
 func (m *Module) access() *accessAPI {
-	return &accessAPI{policies: m, decisions: m, log: m.log}
+	return &accessAPI{policies: m, decisions: m, sec: m.security(), log: m.log}
 }
 
 type policiesBody struct {
@@ -101,6 +102,9 @@ func (a *accessAPI) putPolicy(ctx context.Context, in *policyInput) (*httpapi.Re
 	if err != nil {
 		return nil, err
 	}
+	if err := a.sec.requireCaller(ctx); err != nil {
+		return nil, err
+	}
 	if err := NewEngine(nil).Validate(value); err != nil {
 		return nil, a.failed(ctx, "save the policy", err)
 	}
@@ -114,6 +118,9 @@ func (a *accessAPI) putPolicy(ctx context.Context, in *policyInput) (*httpapi.Re
 func (a *accessAPI) deletePolicy(ctx context.Context, in *policyInput) (*struct{}, error) {
 	value, err := a.scoped(ctx, in.Body)
 	if err != nil {
+		return nil, err
+	}
+	if err := a.sec.requireCaller(ctx); err != nil {
 		return nil, err
 	}
 	if IsShippedPolicy(value) {

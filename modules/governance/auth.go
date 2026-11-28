@@ -38,6 +38,9 @@ func (m *Module) Authenticator(adminHash string) httpapi.Authenticator {
 
 func (a authenticator) Authenticate(ctx context.Context, r *http.Request) (context.Context, bool, error) {
 	if c, err := r.Cookie(httpapi.SessionCookie); err == nil {
+		// The session the request came through is what a security
+		// administration activation is tied to.
+		ctx = WithSessionKey(ctx, sessionHash(c.Value))
 		value, err := a.creds.ResolveAccountSession(ctx, c.Value)
 		return a.acting(ctx, value, err)
 	}
