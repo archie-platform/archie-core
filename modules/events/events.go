@@ -30,6 +30,7 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/httpjson"
 	"github.com/archie-platform/archie-core/modules/approvals"
+	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/events/internal/mapping"
 	"github.com/archie-platform/archie-core/modules/events/internal/match"
@@ -135,6 +136,16 @@ func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, sealer Sealer, c Con
 	m.parse = m.parseWith
 	return m
 }
+
+// Auditor writes an audit row inside the transaction that makes a change, and
+// returns a function to run after that transaction commits.
+type Auditor interface {
+	RecordTx(ctx context.Context, tx sqlx.ExecerContext, e audit.Event) (func(), error)
+}
+
+// UseAudit sets the auditor that every change to a source, event type, mapping
+// or trigger writes through. Until it is set those changes fail.
+func (m *Module) UseAudit(a Auditor) { m.store.UseAudit(a) }
 
 // sourceReader looks up sources by ID or an existing webhook alias.
 type sourceReader interface {

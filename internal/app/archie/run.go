@@ -259,7 +259,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	requests.mountWebhooks(mux, hear)
 	engine.UseReferrers(hear)
 	judge := newJudgement(db, log, conns, actionTypes, policies, settings, hear)
-	wireAuditAndChanges(log, auditLog, settings, allow, policies, conns, tell)
+	wireAuditAndChanges(log, auditLog, settings, allow, policies, conns, tell, hear)
 	remember, err := wireMemory(db, log, cfg.StateDir, checks)
 	if err != nil {
 		return nil, err
@@ -426,7 +426,10 @@ func wireAuditAndChanges(
 	policies *judgement.Policies,
 	conns *connectors.Module,
 	tell *deliveries.Module,
+	hear *events.Module,
 ) {
+	hear.UseAudit(auditLog)
+	tell.UseAudit(auditLog)
 	settings.UseAudit(func(ctx context.Context, e governance.AuditRecord) {
 		audit.Emit(ctx, auditLog, log, audit.Event{
 			Category: e.Category, Action: e.Action, ActorID: e.ActorID, ActorKind: e.ActorKind,

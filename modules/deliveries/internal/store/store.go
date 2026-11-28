@@ -37,23 +37,33 @@ type Message struct {
 
 // Store is the deliveries module's Postgres store.
 type Store struct {
-	db *sqlx.DB
+	db    *sqlx.DB
+	audit Recorder
 }
 
 // New returns a store on db.
 func New(db *sqlx.DB) *Store { return &Store{db: db} }
 
 // Insert stores m unless a message with its key exists on its channel, and
-// returns the stored message's position either way.
+// returns the stored message's position either way. A new message is audited
+// in the same transaction.
 func (s *Store) Insert(ctx context.Context, m Message) (int64, bool, error) {
+	if s.audit == nil {
+		return 0, false, errors.New("audit recorder is not configured")
+	}
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return 0, false, fmt.Errorf("begin insert message: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
 	var seq int64
-	err := s.db.GetContext(ctx, &seq, `
+	err = tx.GetContext(ctx, &seq, `
 		INSERT INTO deliveries.messages (id, org_id, channel, kind, run_id, title, body, key, request_id, expires_at, sent_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $11 THEN now() END)
 		ON CONFLICT (org_id, channel, key) DO NOTHING
 		RETURNING seq`, m.ID, m.OrgID, m.Channel, m.Kind, m.RunID, m.Title, m.Body, m.Key, m.RequestID, m.ExpiresAt, m.Sent)
 	if errors.Is(err, sql.ErrNoRows) {
-		err = s.db.GetContext(ctx, &seq, `
+		err = tx.GetContext(ctx, &seq, `
 			SELECT seq FROM deliveries.messages WHERE org_id = $1 AND channel = $2 AND key = $3`,
 			m.OrgID, m.Channel, m.Key)
 		if err != nil {
@@ -64,6 +74,18 @@ func (s *Store) Insert(ctx context.Context, m Message) (int64, bool, error) {
 	if err != nil {
 		return 0, false, fmt.Errorf("insert message: %w", err)
 	}
+	after, err := readMessage(ctx, tx, seq)
+	if err != nil {
+		return 0, false, err
+	}
+	done, err := s.recordMessage(ctx, tx, "create", nil, after, nil)
+	if err != nil {
+		return 0, false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, false, fmt.Errorf("commit insert message: %w", err)
+	}
+	done()
 	return seq, true, nil
 }
 
@@ -144,7 +166,7 @@ type Attempt struct {
 // Sent records that a channel confirmed a message, with the attempt that
 // confirmed it.
 func (s *Store) Sent(ctx context.Context, seq int64, attempt int, externalID string, took time.Duration) error {
-	return s.attempt(ctx, seq, attempt, attemptOutcome{ok: true, response: externalID, took: took},
+	return s.attempt(ctx, seq, attempt, "sent", attemptOutcome{ok: true, response: externalID, took: took},
 		`UPDATE deliveries.messages SET sent_at = now(), external_id = $2, last_error = NULL WHERE seq = $1`, externalID)
 }
 
@@ -185,14 +207,14 @@ func (s *Store) RequestByExternalID(ctx context.Context, orgID, channel, externa
 // Failed records why an attempt failed, along with the attempt that failed.
 // The lease that Claim set still decides when the next attempt is due.
 func (s *Store) Failed(ctx context.Context, seq int64, attempt int, reason string, took time.Duration) error {
-	return s.attempt(ctx, seq, attempt, attemptOutcome{failure: reason, took: took},
+	return s.attempt(ctx, seq, attempt, "attempt_failed", attemptOutcome{failure: reason, took: took},
 		`UPDATE deliveries.messages SET last_error = $2 WHERE seq = $1`, reason)
 }
 
 // GaveUp records the final attempt of a delivery and marks the message failed,
 // so no worker claims it again.
 func (s *Store) GaveUp(ctx context.Context, seq int64, attempt int, reason string, took time.Duration) error {
-	return s.attempt(ctx, seq, attempt, attemptOutcome{failure: reason, took: took},
+	return s.attempt(ctx, seq, attempt, "gave_up", attemptOutcome{failure: reason, took: took},
 		`UPDATE deliveries.messages SET failed_at = now(), last_error = $2 WHERE seq = $1`, reason)
 }
 
@@ -204,14 +226,26 @@ type attemptOutcome struct {
 	took     time.Duration
 }
 
-// attempt marks the message row and stores the attempt in one transaction, so
-// a retried message never loses the reason it was retried.
-func (s *Store) attempt(ctx context.Context, seq int64, attempt int, outcome attemptOutcome, mark, value string) error {
+// attempt marks the message row, stores the attempt and writes the audit row
+// in one transaction, so a retried message never loses the reason it was
+// retried and a change never commits unaudited. action names how the attempt
+// ended.
+func (s *Store) attempt(ctx context.Context, seq int64, attempt int, action string, outcome attemptOutcome, mark, value string) error {
+	if s.audit == nil {
+		return errors.New("audit recorder is not configured")
+	}
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	before, err := readMessage(ctx, tx, seq)
+	if err != nil {
+		return err
+	}
+	if before == nil {
+		return fmt.Errorf("record delivery: message %d not found", seq)
+	}
 	if _, err := tx.ExecContext(ctx, mark, seq, value); err != nil {
 		return fmt.Errorf("record delivery: %w", err)
 	}
@@ -221,9 +255,18 @@ func (s *Store) attempt(ctx context.Context, seq int64, attempt int, outcome att
 		seq, attempt, outcome.ok, outcome.response, outcome.failure, outcome.took.Milliseconds()); err != nil {
 		return fmt.Errorf("record delivery attempt: %w", err)
 	}
+	after, err := readMessage(ctx, tx, seq)
+	if err != nil {
+		return err
+	}
+	done, err := s.recordMessage(ctx, tx, action, before, after, map[string]any{"attempt": attempt})
+	if err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("record delivery attempt: %w", err)
 	}
+	done()
 	return nil
 }
 
