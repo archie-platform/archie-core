@@ -24,9 +24,8 @@ type Recorder interface {
 func (s *Store) UseAudit(r Recorder) { s.audit = r }
 
 const (
-	auditCategory  = "deliveries"
-	auditSubsystem = "deliveries"
-	auditKind      = "message"
+	auditCategory = "deliveries"
+	auditKind     = "message"
 )
 
 // messageView is a message's stored values for audit. The body is left out
@@ -75,7 +74,7 @@ func (s *Store) recordMessage(ctx context.Context, tx *sqlx.Tx, action string, b
 		detail["before"] = before
 	}
 	maps.Copy(detail, extra)
-	actor, kind := audit.ActorOf(ctx, auditSubsystem)
+	actor, kind := audit.ActorOf(ctx)
 	done, err := s.audit.RecordTx(ctx, tx, audit.Event{
 		OrgID:        after.OrgID,
 		Category:     auditCategory,

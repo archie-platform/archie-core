@@ -25,8 +25,7 @@ type Recorder interface {
 func (s *Store) UseAudit(r Recorder) { s.audit = r }
 
 const (
-	auditCategory  = "events"
-	auditSubsystem = "events"
+	auditCategory = "events"
 
 	actionCreate = "create"
 	actionUpdate = "update"
@@ -98,7 +97,7 @@ func (s *Store) audited(ctx context.Context, t target, change func(tx *sqlx.Tx) 
 			action = actionCreate
 		}
 	}
-	actor, kind := audit.ActorOf(ctx, auditSubsystem)
+	actor, kind := audit.ActorOf(ctx)
 	done, err := s.audit.RecordTx(ctx, tx, audit.Event{
 		OrgID:        t.orgID,
 		Category:     auditCategory,
