@@ -1,0 +1,210 @@
+{
+  "name": "servicenow",
+  "version": "0.1.0",
+  "display_name": "ServiceNow",
+  "description": "Change approvals and incident updates as events; CMDB ownership and change calendar blackouts as lookups; incidents and change requests as deliveries.",
+  "settings": [
+    {
+      "key": "instance_url",
+      "label": "Instance URL",
+      "description": "The base URL of the ServiceNow instance.",
+      "type": "string",
+      "required": true,
+      "example": "https://example.service-now.com"
+    },
+    {
+      "key": "data_class_field",
+      "label": "Data class field",
+      "description": "The CMDB column that holds a configuration item's data class. Defaults to u_data_class.",
+      "type": "string",
+      "example": "u_data_class"
+    },
+    {
+      "key": "submit_state",
+      "label": "Change state that requests approval",
+      "description": "The change_request state value Archie sets when it raises a change. Defaults to -3 (Authorize).",
+      "type": "string",
+      "example": "-3"
+    }
+  ],
+  "grants": {
+    "hosts": ["*"],
+    "secrets": ["api.username", "api.password", "webhook_token.token"]
+  },
+  "events": [
+    {
+      "name": "change.approved",
+      "schema": {
+        "type": "object",
+        "required": ["number", "sys_id", "approval"],
+        "properties": {
+          "number": {"type": "string"},
+          "sys_id": {"type": "string"},
+          "approval": {"const": "approved"},
+          "state": {"type": "string"},
+          "short_description": {"type": "string"},
+          "updated_at": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "change.rejected",
+      "schema": {
+        "type": "object",
+        "required": ["number", "sys_id", "approval"],
+        "properties": {
+          "number": {"type": "string"},
+          "sys_id": {"type": "string"},
+          "approval": {"const": "rejected"},
+          "state": {"type": "string"},
+          "short_description": {"type": "string"},
+          "updated_at": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "incident.updated",
+      "schema": {
+        "type": "object",
+        "required": ["number", "sys_id"],
+        "properties": {
+          "number": {"type": "string"},
+          "sys_id": {"type": "string"},
+          "state": {"type": "string"},
+          "priority": {"type": "string"},
+          "short_description": {"type": "string"},
+          "mod_count": {"type": "string"},
+          "updated_at": {"type": "string"}
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create_incident",
+      "description": "Create an incident carrying Archie's findings, verdicts and the exact actions. Returns the incident number.",
+      "class": "delivery",
+      "input": {
+        "type": "object",
+        "required": ["short_description"],
+        "additionalProperties": false,
+        "properties": {
+          "short_description": {"type": "string", "minLength": 1, "maxLength": 160},
+          "description": {"type": "string", "maxLength": 4000},
+          "urgency": {"enum": ["1", "2", "3"]},
+          "impact": {"enum": ["1", "2", "3"]},
+          "cmdb_ci": {"type": "string", "description": "Name of the configuration item the incident concerns."},
+          "findings": {"$ref": "#/$defs/findings"},
+          "verdicts": {"$ref": "#/$defs/verdicts"},
+          "actions": {"$ref": "#/$defs/actions"}
+        },
+        "$defs": {
+          "findings": {"type": "array", "items": {"type": "object", "required": ["text"], "additionalProperties": false, "properties": {"text": {"type": "string"}, "evidence": {"type": "string"}, "strength": {"enum": ["weak", "moderate", "strong"]}}}},
+          "verdicts": {"type": "array", "items": {"type": "object", "required": ["guard", "ceiling"], "additionalProperties": false, "properties": {"guard": {"type": "string"}, "ceiling": {"type": "integer", "minimum": 0, "maximum": 5}, "findings": {"type": "array", "items": {"type": "object", "required": ["text"], "additionalProperties": false, "properties": {"text": {"type": "string"}, "evidence": {"type": "string"}, "strength": {"enum": ["weak", "moderate", "strong"]}}}}, "blind_spots": {"type": "array", "items": {"type": "string"}}}}},
+          "actions": {"type": "array", "items": {"type": "object", "required": ["operation"], "additionalProperties": false, "properties": {"operation": {"type": "string"}, "input": {}, "digest": {"type": "string"}, "target": {"type": "string"}}}}
+        }
+      },
+      "effect": {"reversibility": "recoverable", "summary": "creates an incident in ServiceNow"},
+      "idempotent": true
+    },
+    {
+      "name": "update_incident",
+      "description": "Add a work note to an incident, and optionally set its state or close notes. Returns the incident number.",
+      "class": "delivery",
+      "input": {
+        "type": "object",
+        "required": ["number"],
+        "additionalProperties": false,
+        "properties": {
+          "number": {"type": "string", "pattern": "^INC[0-9]+$"},
+          "work_note": {"type": "string", "maxLength": 4000},
+          "state": {"type": "string", "description": "The incident state value to set."},
+          "close_notes": {"type": "string", "maxLength": 4000},
+          "findings": {"type": "array", "items": {"type": "object", "required": ["text"], "additionalProperties": false, "properties": {"text": {"type": "string"}, "evidence": {"type": "string"}, "strength": {"enum": ["weak", "moderate", "strong"]}}}},
+          "verdicts": {"type": "array", "items": {"type": "object", "required": ["guard", "ceiling"], "additionalProperties": false, "properties": {"guard": {"type": "string"}, "ceiling": {"type": "integer", "minimum": 0, "maximum": 5}, "findings": {"type": "array", "items": {"type": "object", "required": ["text"], "additionalProperties": false, "properties": {"text": {"type": "string"}, "evidence": {"type": "string"}, "strength": {"enum": ["weak", "moderate", "strong"]}}}}, "blind_spots": {"type": "array", "items": {"type": "string"}}}}},
+          "actions": {"type": "array", "items": {"type": "object", "required": ["operation"], "additionalProperties": false, "properties": {"operation": {"type": "string"}, "input": {}, "digest": {"type": "string"}, "target": {"type": "string"}}}}
+        }
+      },
+      "effect": {"reversibility": "recoverable", "summary": "updates an incident in ServiceNow"},
+      "idempotent": true
+    },
+    {
+      "name": "change_request",
+      "description": "Raise a change request for approval, carrying Archie's findings, verdicts and the exact actions. Returns the change number, which the approval event names.",
+      "class": "delivery",
+      "input": {
+        "type": "object",
+        "required": ["short_description", "description"],
+        "properties": {
+          "short_description": {"type": "string", "maxLength": 160},
+          "description": {"type": "string"},
+          "cmdb_ci": {"type": "string", "description": "Name of the configuration item the change concerns."},
+          "findings": {"type": "array", "items": {"type": "object", "required": ["text"], "additionalProperties": false, "properties": {"text": {"type": "string"}, "evidence": {"type": "string"}, "strength": {"enum": ["weak", "moderate", "strong"]}}}},
+          "verdicts": {"type": "array", "items": {"type": "object", "required": ["guard", "ceiling"], "additionalProperties": false, "properties": {"guard": {"type": "string"}, "ceiling": {"type": "integer", "minimum": 0, "maximum": 5}, "findings": {"type": "array", "items": {"type": "object", "required": ["text"], "additionalProperties": false, "properties": {"text": {"type": "string"}, "evidence": {"type": "string"}, "strength": {"enum": ["weak", "moderate", "strong"]}}}}, "blind_spots": {"type": "array", "items": {"type": "string"}}}}},
+          "actions": {"type": "array", "items": {"type": "object", "required": ["operation"], "additionalProperties": false, "properties": {"operation": {"type": "string"}, "input": {}, "digest": {"type": "string"}, "target": {"type": "string"}}}}
+        }
+      },
+      "effect": {"reversibility": "recoverable", "summary": "raises a change request in ServiceNow"},
+      "idempotent": true
+    },
+    {
+      "name": "change_request_withdraw",
+      "description": "Cancel the change request raised under a delivery key, with the reason as a work note.",
+      "class": "delivery",
+      "input": {
+        "type": "object",
+        "required": ["key", "reason"],
+        "properties": {
+          "key": {"type": "string", "minLength": 1},
+          "reason": {"type": "string"}
+        }
+      },
+      "effect": {"reversibility": "recoverable", "summary": "cancels a change request in ServiceNow"},
+      "idempotent": true
+    },
+    {
+      "name": "target_facts",
+      "description": "What the CMDB records about a target: the application owner, the data class and whether the target is known.",
+      "class": "lookup",
+      "input": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": {"type": "string"},
+          "id": {"type": "string"},
+          "environment": {"type": "string"}
+        }
+      },
+      "effect": {"read_only": true, "summary": "reads CMDB ownership facts"}
+    },
+    {
+      "name": "ownership",
+      "description": "The CMDB application owner of a server or application, with the owner's delegate, the support group, the environment and the data class. The server is read first, then its application, then the application's owner.",
+      "class": "lookup",
+      "input": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "description": "A server or application name."}
+        }
+      },
+      "effect": {"read_only": true, "summary": "reads CMDB ownership"}
+    },
+    {
+      "name": "change_blackouts",
+      "description": "Change calendar blackout windows that end after the given time, as JSON {blackouts:[{from,to,reason}]} in UTC. Defaults to now.",
+      "class": "lookup",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "after": {"type": "string", "description": "RFC 3339 time."}
+        }
+      },
+      "effect": {"read_only": true, "summary": "reads the change calendar"}
+    }
+  ],
+  "capabilities": {"intake": true, "tick": true, "target_facts": true},
+  "webhook": {"scheme": "bearer", "header": "Authorization", "prefix": "Bearer ", "secret": "webhook_token.token"}
+}
