@@ -23,6 +23,8 @@ type Setting struct {
 	Required    bool     `json:"required,omitempty"`
 	Type        string   `json:"type,omitempty"`
 	Options     []string `json:"options,omitempty"`
+	// Example is a sample value the dashboard shows beside the field.
+	Example string `json:"example,omitempty"`
 }
 
 // Setting types. The empty type is a string.

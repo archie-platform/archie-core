@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
@@ -154,6 +156,8 @@ type CatalogueEntry struct {
 	// UpdateAvailable says the catalogue offers a newer one.
 	DefaultVersion  string `json:"default_version,omitempty"`
 	UpdateAvailable bool   `json:"update_available"`
+	// RollbackVersion is the highest accepted version below the default.
+	RollbackVersion string `json:"rollback_version,omitempty"`
 }
 
 // CatalogueVersion is one version the catalogue offers.
@@ -163,7 +167,24 @@ type CatalogueVersion struct {
 	Grants   catalogue.Grants `json:"grants"`
 	Settings []Setting        `json:"settings"`
 	// Registered says the instance has fetched this version.
-	Registered bool `json:"registered"`
+	Registered bool               `json:"registered"`
+	Released   string             `json:"released,omitempty"`
+	Changes    []catalogue.Change `json:"changes"`
+	MinArchie  string             `json:"min_archie,omitempty"`
+	// Compatible is false when MinArchie is above the running release.
+	Compatible bool `json:"compatible"`
+	// AddedGrants is what the version asks for beyond the grants accepted for
+	// the default version. All lists are empty when the package isn't installed.
+	AddedGrants catalogue.Grants `json:"added_grants"`
+	// AddedSettings are the settings the version declares and the default
+	// version doesn't.
+	AddedSettings []AddedSetting `json:"added_settings"`
+}
+
+// AddedSetting is a setting a version declares that the default version doesn't.
+type AddedSetting struct {
+	Key      string `json:"key"`
+	Required bool   `json:"required"`
 }
 
 func (m *Module) listCatalogue(ctx context.Context, _ *struct{}) (*httpapi.Reply[[]CatalogueEntry], error) {
@@ -183,35 +204,129 @@ func (m *Module) listCatalogue(ctx context.Context, _ *struct{}) (*httpapi.Reply
 	}
 	out := make([]CatalogueEntry, 0, len(doc.Extensions))
 	for _, e := range doc.Extensions {
-		latest, _ := e.Latest()
-		entry := CatalogueEntry{
-			Name: e.Name, DisplayName: e.DisplayName, Description: e.Description, Contract: e.Contract,
-			Group: string(store.GroupOf(e.Contract)), Latest: latest.Version, Versions: make([]CatalogueVersion, 0, len(e.Versions)),
-		}
-		var registered map[string]bool
+		var pv *packageVersions
 		if i := slices.IndexFunc(pkgs, func(p store.Package) bool { return p.Name == e.Name }); i >= 0 {
-			entry.Installed = true
-			registered = map[string]bool{}
+			pv = &packageVersions{pkg: pkgs[i]}
 			for _, v := range versions {
-				if v.PackageID != pkgs[i].ID {
-					continue
-				}
-				registered[v.Version] = true
-				if v.ID == pkgs[i].DefaultVersion.UUID {
-					entry.DefaultVersion = v.Version
+				if v.PackageID == pkgs[i].ID {
+					pv.versions = append(pv.versions, v)
 				}
 			}
-			entry.UpdateAvailable = entry.DefaultVersion != "" && catalogue.Newer(latest.Version, entry.DefaultVersion)
 		}
-		for _, v := range e.Versions {
-			entry.Versions = append(entry.Versions, CatalogueVersion{
-				Version: v.Version, Digest: v.Digest, Grants: v.Grants, Settings: catalogueSettings(v.Settings),
-				Registered: registered[v.Version],
-			})
+		entry, err := m.catalogueEntry(e, pv)
+		if err != nil {
+			m.log.ErrorContext(ctx, "read the installed package", "package", e.Name, "error", err)
+			return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the package versions")
 		}
 		out = append(out, entry)
 	}
 	return httpapi.OK(out), nil
+}
+
+// installedBaseline is what an installed package's default version holds: the
+// grants the operator accepted and the settings it declares. Offered versions
+// are compared against it.
+type installedBaseline struct {
+	grants   catalogue.Grants
+	settings map[string]bool
+}
+
+// baselineOf returns the baseline of pv's default version, or false when there
+// is none to compare against.
+func baselineOf(pv *packageVersions) (installedBaseline, bool, error) {
+	if pv == nil {
+		return installedBaseline{}, false, nil
+	}
+	def, ok := pv.defaultVersion()
+	if !ok {
+		return installedBaseline{}, false, nil
+	}
+	grants, _, err := grantsOf(def.Accepted)
+	if err != nil {
+		return installedBaseline{}, false, err
+	}
+	declared, _ := settingsOf(def.Settings)
+	settings := make(map[string]bool, len(declared))
+	for _, s := range declared {
+		settings[s.Key] = true
+	}
+	return installedBaseline{grants: grants, settings: settings}, true, nil
+}
+
+// catalogueEntry builds the API entry for e. pv is the installed package of
+// the same name, or nil.
+func (m *Module) catalogueEntry(e catalogue.Entry, pv *packageVersions) (CatalogueEntry, error) {
+	latest, _ := e.Latest()
+	entry := CatalogueEntry{
+		Name: e.Name, DisplayName: e.DisplayName, Description: e.Description, Contract: e.Contract,
+		Group: string(store.GroupOf(e.Contract)), Latest: latest.Version, Versions: make([]CatalogueVersion, 0, len(e.Versions)),
+	}
+	base, hasBase, err := baselineOf(pv)
+	if err != nil {
+		return CatalogueEntry{}, err
+	}
+	registered := map[string]bool{}
+	if pv != nil {
+		entry.Installed = true
+		for _, v := range pv.versions {
+			registered[v.Version] = true
+		}
+		if def, ok := pv.defaultVersion(); ok {
+			entry.DefaultVersion = def.Version
+		}
+		entry.RollbackVersion = pv.rollbackVersion()
+		entry.UpdateAvailable = entry.DefaultVersion != "" && catalogue.Newer(latest.Version, entry.DefaultVersion)
+	}
+	for _, v := range e.Versions {
+		cv := CatalogueVersion{
+			Version: v.Version, Digest: v.Digest, Grants: v.Grants, Settings: catalogueSettings(v.Settings),
+			Registered: registered[v.Version], Released: v.Released, MinArchie: v.MinArchie,
+			Changes: append([]catalogue.Change{}, v.Changes...), Compatible: v.CompatibleWith(m.archieVersion()),
+			AddedGrants: catalogue.Grants{}.Normalised(), AddedSettings: []AddedSetting{},
+		}
+		if hasBase {
+			cv.AddedGrants = base.grants.Added(v.Grants.Normalised())
+			for _, s := range v.Settings {
+				if !base.settings[s.Key] {
+					cv.AddedSettings = append(cv.AddedSettings, AddedSetting{Key: s.Key, Required: s.Required})
+				}
+			}
+		}
+		entry.Versions = append(entry.Versions, cv)
+	}
+	return entry, nil
+}
+
+// archieVersion is the archie release the instance runs.
+func (m *Module) archieVersion() string { return cmp.Or(m.archieRelease, buildinfo.Version) }
+
+// requireCompatible refuses a catalogue version whose min_archie is above the
+// running release. The check reads the catalogue because the version rows don't
+// store it. A version the catalogue no longer lists has no requirement to check.
+func (m *Module) requireCompatible(ctx context.Context, name, version string) error {
+	doc, _, err := m.readCatalogue(ctx)
+	if err != nil {
+		return catalogueError(err)
+	}
+	entry, ok := doc.Entry(name)
+	if !ok {
+		return nil
+	}
+	v, ok := entry.Version(version)
+	if !ok {
+		return nil
+	}
+	return incompatible(name, v, m.archieVersion())
+}
+
+// incompatible is the 409 for a version that needs a newer archie than the
+// one running, or nil when it runs here.
+func incompatible(name string, v catalogue.Version, running string) error {
+	if v.CompatibleWith(running) {
+		return nil
+	}
+	return huma.NewError(http.StatusConflict,
+		fmt.Sprintf("%s %s needs archie %s or later, and this is archie %s", name, v.Version, v.MinArchie, running))
 }
 
 // catalogueSettings converts the settings a catalogue version declares.

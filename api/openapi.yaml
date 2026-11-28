@@ -428,6 +428,23 @@ components:
       required:
         - capture
       type: object
+    CatalogueChange:
+      additionalProperties: false
+      properties:
+        kind:
+          enum:
+            - added
+            - changed
+            - fixed
+            - security
+            - removed
+          type: string
+        text:
+          type: string
+      required:
+        - kind
+        - text
+      type: object
     CatalogueGrants:
       additionalProperties: false
       properties:
@@ -677,6 +694,17 @@ components:
         - path
         - sha256
       type: object
+    ConnectorsAddedSetting:
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+        required:
+          type: boolean
+      required:
+        - key
+        - required
+      type: object
     ConnectorsCall:
       additionalProperties: false
       properties:
@@ -773,6 +801,8 @@ components:
           type: string
         name:
           type: string
+        rollback_version:
+          type: string
         update_available:
           type: boolean
         versions:
@@ -812,12 +842,32 @@ components:
     ConnectorsCatalogueVersion:
       additionalProperties: false
       properties:
+        added_grants:
+          $ref: "#/components/schemas/CatalogueGrants"
+        added_settings:
+          items:
+            $ref: "#/components/schemas/ConnectorsAddedSetting"
+          type:
+            - array
+            - "null"
+        changes:
+          items:
+            $ref: "#/components/schemas/CatalogueChange"
+          type:
+            - array
+            - "null"
+        compatible:
+          type: boolean
         digest:
           type: string
         grants:
           $ref: "#/components/schemas/CatalogueGrants"
+        min_archie:
+          type: string
         registered:
           type: boolean
+        released:
+          type: string
         settings:
           items:
             $ref: "#/components/schemas/ConnectorsSetting"
@@ -832,6 +882,10 @@ components:
         - grants
         - settings
         - registered
+        - changes
+        - compatible
+        - added_grants
+        - added_settings
       type: object
     ConnectorsCredentialKind:
       additionalProperties: false
@@ -1362,6 +1416,8 @@ components:
       additionalProperties: false
       properties:
         description:
+          type: string
+        example:
           type: string
         key:
           type: string

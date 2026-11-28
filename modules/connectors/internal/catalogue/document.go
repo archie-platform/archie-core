@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,7 +41,47 @@ type Version struct {
 	// the form before the extension first runs. The running extension's own
 	// declaration is what its settings are checked against.
 	Settings []Setting `json:"settings,omitzero"`
-	binary   *ociBinary
+	// Released is the release date, YYYY-MM-DD.
+	Released string `json:"released,omitempty"`
+	// Changes are the release notes.
+	Changes []Change `json:"changes,omitempty"`
+	// MinArchie is the lowest archie release this version runs on. Empty means any.
+	MinArchie string `json:"min_archie,omitempty"`
+	binary    *ociBinary
+}
+
+// Change kinds, in the order release notes list them.
+const (
+	ChangeAdded    = "added"
+	ChangeChanged  = "changed"
+	ChangeFixed    = "fixed"
+	ChangeSecurity = "security"
+	ChangeRemoved  = "removed"
+)
+
+var changeKinds = []string{ChangeAdded, ChangeChanged, ChangeFixed, ChangeSecurity, ChangeRemoved}
+
+// Change is one line of a version's release notes.
+type Change struct {
+	Kind string `json:"kind" enum:"added,changed,fixed,security,removed"`
+	Text string `json:"text"`
+}
+
+// IsRelease reports whether running is a release version: a plain semantic
+// version. A git revision, "dev" or a version with a prerelease suffix such as
+// "-dirty" is a development build.
+func IsRelease(running string) bool {
+	v := canonical(running)
+	return semver.IsValid(v) && semver.Prerelease(v) == "" && semver.Build(v) == ""
+}
+
+// CompatibleWith reports whether the version runs on the given archie build. A
+// development build is compatible with every version.
+func (v Version) CompatibleWith(running string) bool {
+	if v.MinArchie == "" || !IsRelease(running) {
+		return true
+	}
+	return semver.Compare(canonical(running), canonical(v.MinArchie)) >= 0
 }
 
 // Setting is one value an operator enters for an extension to run. Its fields
@@ -53,6 +94,7 @@ type Setting struct {
 	Required    bool     `json:"required,omitempty"`
 	Type        string   `json:"type,omitempty"`
 	Options     []string `json:"options,omitempty"`
+	Example     string   `json:"example,omitempty"`
 }
 
 // Document is a signed list of extensions.
@@ -159,6 +201,9 @@ func (e Entry) Normalised() (Entry, error) {
 		case v.Artifact == "":
 			return Entry{}, fmt.Errorf("catalogue entry %q %s: an artifact is required", e.Name, v.Version)
 		}
+		if err := v.checkNotes(); err != nil {
+			return Entry{}, fmt.Errorf("catalogue entry %q %s: %w", e.Name, v.Version, err)
+		}
 		seen[v.Version] = true
 		v.Digest = d
 		v.Grants = v.Grants.Normalised()
@@ -166,6 +211,28 @@ func (e Entry) Normalised() (Entry, error) {
 	}
 	e.Versions = versions
 	return e, nil
+}
+
+// checkNotes checks the release date, release notes and minimum archie release
+// a catalogue states for a version.
+func (v Version) checkNotes() error {
+	if v.Released != "" {
+		if _, err := time.Parse(time.DateOnly, v.Released); err != nil {
+			return errors.New("released is a date as YYYY-MM-DD")
+		}
+	}
+	if v.MinArchie != "" && !semver.IsValid(canonical(v.MinArchie)) {
+		return errors.New("min_archie is a semantic version")
+	}
+	for _, c := range v.Changes {
+		if !slices.Contains(changeKinds, c.Kind) {
+			return fmt.Errorf("change kind %q is one of %s", c.Kind, strings.Join(changeKinds, ", "))
+		}
+		if strings.TrimSpace(c.Text) == "" {
+			return errors.New("a change needs text")
+		}
+	}
+	return nil
 }
 
 // Verify checks the signature over body and decodes it. The signature is the

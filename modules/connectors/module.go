@@ -45,6 +45,9 @@ type Module struct {
 	defaultSource store.Source
 	fetcher       *catalogue.Fetcher
 	pkgMu         sync.Mutex
+	// archieRelease is the archie release catalogue versions are checked
+	// against; empty means the release this binary was built as.
+	archieRelease string
 
 	mu  sync.RWMutex
 	idx index
