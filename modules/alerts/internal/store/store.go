@@ -219,10 +219,11 @@ func (s *Store) Reopen(ctx context.Context, orgID string, id uuid.UUID) (Alert, 
 		RETURNING `+alertColumns)
 }
 
-// AttachRun records the run working an alert.
-func (s *Store) AttachRun(ctx context.Context, orgID string, id, runID uuid.UUID) error {
-	if _, err := s.db.ExecContext(ctx, `
-		UPDATE alerts.alerts SET run_id = $3, updated_at = now() WHERE org_id = $1 AND id = $2`, orgID, id, runID); err != nil {
+// AttachRun records the run working an alert, unless it already has one.
+func AttachRun(ctx context.Context, tx *sqlx.Tx, orgID string, id, runID uuid.UUID) error {
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE alerts.alerts SET run_id = COALESCE(run_id, $3), updated_at = now()
+		WHERE org_id = $1 AND id = $2`, orgID, id, runID); err != nil {
 		return fmt.Errorf("attach run: %w", err)
 	}
 	return nil

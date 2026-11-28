@@ -55,6 +55,7 @@ type Runs interface {
 	Start(ctx context.Context, req runs.StartRequest) (uuid.UUID, error)
 	CheckTrigger(ctx context.Context, orgID string, workflow uuid.UUID) error
 	WorkflowName(ctx context.Context, orgID string, workflow uuid.UUID) (string, error)
+	Cancel(ctx context.Context, orgID string, id uuid.UUID) error
 }
 
 // Deliveries recognises the echo of a message Archie sent. It returns the run
@@ -100,6 +101,7 @@ const listenRetry = 5 * time.Second
 // Alerts follows the alerts a source's events open and resolve.
 type Alerts interface {
 	Observe(ctx context.Context, tx *sqlx.Tx, e alerts.Event) (*alerts.Alert, func(), error)
+	AttachRun(ctx context.Context, tx *sqlx.Tx, alert alerts.Alert, runID uuid.UUID) error
 }
 
 // UseAlerts makes dispatch open and resolve alerts for sources that declare
@@ -718,7 +720,8 @@ func (m *Module) dispatch(tx *sqlx.Tx, e store.Event) (bool, error) {
 	if err != nil || linked {
 		return false, err
 	}
-	if err := m.observeAlert(ctx, tx, e); err != nil {
+	alert, err := m.observeAlert(ctx, tx, e)
+	if err != nil {
 		return false, err
 	}
 	triggers, err := store.Triggers(ctx, tx, e.OrgID, e.SourceID, e.DeclaredEventType, e.EventTypeID)
@@ -727,7 +730,7 @@ func (m *Module) dispatch(tx *sqlx.Tx, e store.Event) (bool, error) {
 	}
 	matched, refused := false, false
 	for _, t := range triggers {
-		outcome, err := m.fire(ctx, tx, e, t)
+		outcome, err := m.fire(ctx, tx, e, t, alert)
 		if err != nil {
 			return false, err
 		}
@@ -744,20 +747,42 @@ func (m *Module) dispatch(tx *sqlx.Tx, e store.Event) (bool, error) {
 	return matched, nil
 }
 
-// observeAlert lets the alerts module open or resolve the alert e describes.
-func (m *Module) observeAlert(ctx context.Context, tx *sqlx.Tx, e store.Event) error {
-	if m.alerts == nil || !e.SourceID.Valid {
-		return nil
+// alertStateFilter is a trigger filter key that matches the state of the
+// alert the event opened or resolved, instead of a field of the event.
+const alertStateFilter = "alert.state"
+
+// alertStateMatches reports whether the trigger's alert state condition, if it
+// has one, holds. A trigger that names a state matches only an event that
+// changed an alert into it.
+func alertStateMatches(filter map[string]string, alert *alerts.Alert) bool {
+	want, ok := filter[alertStateFilter]
+	if !ok {
+		return true
 	}
-	_, done, err := m.alerts.Observe(ctx, tx, alerts.Event{
+	return alert != nil && alert.State == want
+}
+
+// observeAlert lets the alerts module open or resolve the alert e describes,
+// and stops the run that was working an alert when the alert resolves.
+func (m *Module) observeAlert(ctx context.Context, tx *sqlx.Tx, e store.Event) (*alerts.Alert, error) {
+	if m.alerts == nil || !e.SourceID.Valid {
+		return nil, nil
+	}
+	alert, done, err := m.alerts.Observe(ctx, tx, alerts.Event{
 		ID: e.ID, OrgID: e.OrgID, SourceID: e.SourceID.UUID, DeclaredType: e.DeclaredEventType,
 		Fields: e.Fields, OccurredAt: e.OccurredAt.Time, Own: e.Own,
 	})
 	if err != nil {
-		return fmt.Errorf("follow alert for event %s: %w", e.ID, err)
+		return nil, fmt.Errorf("follow alert for event %s: %w", e.ID, err)
 	}
 	m.afterCommit = append(m.afterCommit, done)
-	return nil
+	if alert != nil && alert.State == alerts.StateResolved && alert.RunID != nil {
+		err := m.runs.Cancel(governance.WithPrincipal(ctx, governance.WorkloadPrincipal(governance.DefaultOrgID)), e.OrgID, *alert.RunID)
+		if err != nil && !errors.Is(err, runs.ErrEnded) {
+			return nil, fmt.Errorf("stop the run working alert %s: %w", alert.ID, err)
+		}
+	}
+	return alert, nil
 }
 
 func (m *Module) dispatchBuiltin(ctx context.Context, tx *sqlx.Tx, e store.Event) (bool, error) {
@@ -796,11 +821,15 @@ const (
 
 // fire starts the run trigger t asks for when e matches its filter, and
 // records the dispatch.
-func (m *Module) fire(ctx context.Context, tx *sqlx.Tx, e store.Event, t store.Trigger) (outcome, error) {
+func (m *Module) fire(ctx context.Context, tx *sqlx.Tx, e store.Event, t store.Trigger, alert *alerts.Alert) (outcome, error) {
 	var filter map[string]string
 	if err := json.Unmarshal(t.Filter, &filter); err != nil {
 		return notMatched, fmt.Errorf("trigger %s filter: %w", t.ID, err)
 	}
+	if !alertStateMatches(filter, alert) {
+		return notMatched, nil
+	}
+	delete(filter, alertStateFilter)
 	if !match.Fields(e.Fields, filter) {
 		return notMatched, nil
 	}
@@ -815,7 +844,7 @@ func (m *Module) fire(ctx context.Context, tx *sqlx.Tx, e store.Event, t store.T
 			return noRun, err
 		}
 		if why == nil {
-			return fired, m.recordStarted(ctx, tx, e, t, runID, mapped)
+			return fired, m.recordStarted(ctx, tx, e, t, runID, mapped, alert)
 		}
 	}
 	return noRun, recordNoRun(ctx, tx, e, t, why)
@@ -823,7 +852,12 @@ func (m *Module) fire(ctx context.Context, tx *sqlx.Tx, e store.Event, t store.T
 
 // recordStarted records the run trigger t started for e, and counts the match
 // against the trigger's mapping when one was applied.
-func (m *Module) recordStarted(ctx context.Context, tx *sqlx.Tx, e store.Event, t store.Trigger, runID uuid.UUID, mapped bool) error {
+func (m *Module) recordStarted(ctx context.Context, tx *sqlx.Tx, e store.Event, t store.Trigger, runID uuid.UUID, mapped bool, alert *alerts.Alert) error {
+	if alert != nil {
+		if err := m.alerts.AttachRun(ctx, tx, *alert, runID); err != nil {
+			return err
+		}
+	}
 	if mapped {
 		if err := store.CountMatch(ctx, tx, t.MappingID.UUID); err != nil {
 			return err

@@ -205,6 +205,8 @@ func (s *startRecorder) Start(ctx context.Context, _ runs.StartRequest) (uuid.UU
 	return uuid.New(), s.err
 }
 
+func (*startRecorder) Cancel(context.Context, string, uuid.UUID) error { return nil }
+
 func (*startRecorder) CheckTrigger(context.Context, string, uuid.UUID) error { return nil }
 
 func (*startRecorder) WorkflowName(context.Context, string, uuid.UUID) (string, error) {

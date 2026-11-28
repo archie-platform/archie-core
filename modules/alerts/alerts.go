@@ -92,6 +92,13 @@ func (m *Module) Observe(ctx context.Context, tx *sqlx.Tx, e Event) (*Alert, fun
 
 func nop() {}
 
+// AttachRun records the run an event's trigger started for alert, in the
+// transaction that dispatches the event. An alert keeps the first run
+// attached to it.
+func (m *Module) AttachRun(ctx context.Context, tx *sqlx.Tx, alert Alert, runID uuid.UUID) error {
+	return store.AttachRun(ctx, tx, m.orgID, alert.ID, runID)
+}
+
 func (m *Module) open(ctx context.Context, tx *sqlx.Tx, rule store.Rule, e Event) (*Alert, func(), error) {
 	doc, key, err := read(e, rule)
 	if err != nil {
