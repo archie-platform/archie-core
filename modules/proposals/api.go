@@ -12,8 +12,10 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/modules/approvals"
+	"github.com/archie-platform/archie-core/modules/events"
 	"github.com/archie-platform/archie-core/modules/governance"
 	"github.com/archie-platform/archie-core/modules/judgement"
+	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
 	"github.com/archie-platform/archie-core/modules/proposals/internal/store"
 	"github.com/archie-platform/archie-core/modules/runs"
 )
@@ -93,20 +95,29 @@ type View struct {
 
 // Trigger is the trigger a trigger proposal adds.
 type Trigger struct {
-	GroupID           uuid.UUID      `json:"group_id"`
-	Name              string         `json:"name"`
-	SourceID          uuid.UUID      `json:"source_id"`
-	DeclaredEventType string         `json:"declared_event_type"`
-	Filter            jsontext.Value `json:"filter"`
+	GroupID           uuid.UUID         `json:"group_id"`
+	ArtefactID        *uuid.UUID        `json:"artefact_id,omitzero"`
+	Name              string            `json:"name"`
+	Owner             string            `json:"owner,omitzero"`
+	Purpose           string            `json:"purpose,omitzero"`
+	SourceID          uuid.UUID         `json:"source_id"`
+	DeclaredEventType string            `json:"declared_event_type"`
+	Filter            jsontext.Value    `json:"filter"`
+	When              string            `json:"when,omitzero"`
+	Inputs            map[string]string `json:"inputs,omitzero"`
+	EndCondition      jsontext.Value    `json:"end_condition,omitzero"`
+	ReviewAt          *time.Time        `json:"review_at,omitzero"`
+	Findings          []string          `json:"findings,omitzero"`
 	// Workflow is the workflow document the trigger would start.
 	Workflow   string `json:"workflow"`
 	PolicyKind string `json:"policy_kind" enum:"hard_rules,change_request"`
 	// Policy is Cedar policy text added to the set in force when approved.
 	Policy string `json:"policy"`
 	// DryRun reports the latest dry run since the proposal was last edited.
-	DryRun           *runs.DryReport `json:"dry_run,omitzero"`
-	DryEventID       *uuid.UUID      `json:"dry_event_id,omitzero"`
-	InstalledVersion *int            `json:"installed_version,omitzero"`
+	DryRun           *runs.DryReport       `json:"dry_run,omitzero"`
+	DryPreview       *events.DryRunPreview `json:"dry_preview,omitzero"`
+	DryEventID       *uuid.UUID            `json:"dry_event_id,omitzero"`
+	InstalledVersion *int                  `json:"installed_version,omitzero"`
 }
 
 // ActionView is a proposed action and the judgement it was shown with.
@@ -201,10 +212,21 @@ func (m *Module) triggerView(ctx context.Context, p store.Proposal) (Trigger, er
 	if err != nil {
 		return Trigger{}, err
 	}
+	owner, purpose, endCondition, reviewAt, err := m.triggerArtefactMeta(ctx, p, c)
+	if err != nil && !errors.Is(err, artefacts.ErrNotFound) {
+		return Trigger{}, err
+	}
+	var artefactID *uuid.UUID
+	if p.ArtefactID.Valid {
+		id := p.ArtefactID.UUID
+		artefactID = &id
+	}
 	t := Trigger{
-		GroupID: c.GroupID, Name: c.Name, SourceID: c.SourceID, DeclaredEventType: c.DeclaredEventType, Filter: filter,
-		Workflow: c.Workflow, PolicyKind: c.PolicyKind, Policy: c.Policy, DryEventID: c.DryEventID,
-		InstalledVersion: c.InstalledVersion,
+		GroupID: c.GroupID, ArtefactID: artefactID, Name: c.Name, Owner: owner, Purpose: purpose,
+		SourceID: c.SourceID, DeclaredEventType: c.DeclaredEventType, Filter: filter,
+		When: c.When, Inputs: c.Inputs, EndCondition: endCondition, ReviewAt: reviewAt, Findings: c.Findings,
+		Workflow: c.Workflow, PolicyKind: c.PolicyKind, Policy: c.Policy,
+		DryPreview: c.DryPreview, DryEventID: c.DryEventID, InstalledVersion: c.InstalledVersion,
 	}
 	if c.DryRunID != nil {
 		rep, ok, err := m.workflows.DryReport(ctx, m.orgID, *c.DryRunID)
@@ -297,7 +319,14 @@ func (m *Module) propose(ctx context.Context, in *proposeInput) (*httpapi.Reply[
 	return httpapi.OK(v), nil
 }
 
-func (m *Module) proposeForGroup(ctx context.Context, in *idInput) (*httpapi.Reply[View], error) {
+type proposeGroupInput struct {
+	ID   string `path:"id" format:"uuid"`
+	Body *struct {
+		OriginRunID *uuid.UUID `json:"origin_run_id,omitzero"`
+	}
+}
+
+func (m *Module) proposeForGroup(ctx context.Context, in *proposeGroupInput) (*httpapi.Reply[View], error) {
 	id, err := uuid.Parse(in.ID)
 	if err != nil {
 		return nil, huma.Error400BadRequest("ID must be a UUID")
@@ -309,7 +338,11 @@ func (m *Module) proposeForGroup(ctx context.Context, in *idInput) (*httpapi.Rep
 	case !found:
 		return nil, huma.Error404NotFound("no such group")
 	}
-	p, err := m.proposeTrigger(ctx, g)
+	var originRunID *uuid.UUID
+	if in.Body != nil {
+		originRunID = in.Body.OriginRunID
+	}
+	p, err := m.proposeTrigger(ctx, g, originRunID)
 	if err != nil {
 		return nil, m.problem(ctx, "propose a trigger", err)
 	}
@@ -327,10 +360,16 @@ func (m *Module) getProposal(ctx context.Context, in *idInput) (*httpapi.Reply[V
 type editInput struct {
 	ID   string `path:"id" format:"uuid"`
 	Body struct {
-		Name       string `json:"name"`
-		Workflow   string `json:"workflow" doc:"The workflow document"`
-		PolicyKind string `json:"policy_kind" enum:"hard_rules,change_request"`
-		Policy     string `json:"policy,omitzero" doc:"Cedar policy text added when the proposal is approved"`
+		Name         string             `json:"name"`
+		Owner        *string            `json:"owner,omitzero"`
+		Purpose      *string            `json:"purpose,omitzero"`
+		When         *string            `json:"when,omitzero"`
+		Inputs       *map[string]string `json:"inputs,omitzero"`
+		EndCondition jsontext.Value     `json:"end_condition,omitzero"`
+		ReviewAt     *time.Time         `json:"review_at,omitzero"`
+		Workflow     string             `json:"workflow" doc:"The workflow document"`
+		PolicyKind   string             `json:"policy_kind" enum:"hard_rules,change_request"`
+		Policy       string             `json:"policy,omitzero" doc:"Cedar policy text added when the proposal is approved"`
 	}
 }
 
@@ -340,10 +379,18 @@ func (m *Module) editProposal(ctx context.Context, in *editInput) (*httpapi.Repl
 		return nil, err
 	}
 	req := in.Body
-	if err := m.check(ctx, req.Name, req.Workflow, req.PolicyKind, req.Policy); err != nil {
-		return nil, invalid(err)
-	}
-	if err := m.edit(ctx, p, req.Name, req.Workflow, req.PolicyKind, req.Policy); err != nil {
+	if err := m.edit(ctx, p, triggerEdit{
+		Name:         req.Name,
+		Owner:        req.Owner,
+		Purpose:      req.Purpose,
+		When:         req.When,
+		Inputs:       req.Inputs,
+		EndCondition: req.EndCondition,
+		ReviewAt:     req.ReviewAt,
+		Workflow:     req.Workflow,
+		PolicyKind:   req.PolicyKind,
+		Policy:       req.Policy,
+	}); err != nil {
 		return nil, m.problem(ctx, "edit proposal", err)
 	}
 	return m.respond(ctx, p.ID)
@@ -482,20 +529,24 @@ func invalid(err error) error {
 // logs the ones that are the server's own.
 func (m *Module) problem(ctx context.Context, what string, err error) error {
 	var invalidDoc *runs.InvalidError
+	var statusErr huma.StatusError
 	switch {
-	case errors.Is(err, ErrNotFound):
+	case errors.As(err, &statusErr):
+		return statusErr
+	case errors.Is(err, ErrNotFound), errors.Is(err, artefacts.ErrNotFound):
 		return huma.Error404NotFound("no such proposal")
 	case errors.Is(err, ErrAnswered), errors.Is(err, ErrNotBound), errors.Is(err, errNoEvent):
 		return huma.Error409Conflict(err.Error())
-	case errors.Is(err, ErrTaken):
+	case errors.Is(err, ErrTaken), errors.Is(err, artefacts.ErrNameTaken), errors.Is(err, artefacts.ErrDraftConflict):
 		return huma.Error409Conflict(err.Error())
 	case errors.Is(err, approvals.ErrNeedsFreshAuthentication):
 		return huma.NewError(http.StatusPreconditionRequired, err.Error())
-	case errors.Is(err, ErrNotSignedIn), errors.Is(err, ErrNotApprover), errors.Is(err, approvals.ErrFreshAuthenticationFailed):
+	case errors.Is(err, ErrNotSignedIn), errors.Is(err, ErrNotApprover), errors.Is(err, approvals.ErrFreshAuthenticationFailed), errors.Is(err, artefacts.ErrPublishRefused):
 		return huma.Error403Forbidden(err.Error())
 	case errors.Is(err, ErrNoConfirmation):
 		return huma.Error409Conflict(err.Error())
-	case errors.Is(err, ErrReasonRequired), errors.Is(err, ErrInvalid), errors.Is(err, ErrRefused):
+	case errors.Is(err, ErrReasonRequired), errors.Is(err, ErrInvalid), errors.Is(err, ErrRefused),
+		errors.Is(err, artefacts.ErrOwnerRequired), errors.Is(err, artefacts.ErrPurposeRequired):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.As(err, &invalidDoc), errors.Is(err, judgement.ErrInvalidPolicy):
 		return invalid(err)

@@ -267,9 +267,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	if err != nil {
 		return nil, err
 	}
-	proposed := proposals.NewModule(db, log.With("module", "proposals"), orgID, hear, engine, policies, judge)
-	wireProposalsAndAudit(auditLog, engine, talk, proposed, remember, hear, policies, actionTypes)
-	proposed.UseConfirmer(settings)
+	proposed := newProposals(db, log, orgID, hear, engine, policies, judge, auditLog, talk, remember, actionTypes, conns, settings)
 	sys.UseHealth(healthSources(checks, conns, engine, allow, settings, hear))
 	apiModules{
 		settings: settings, conns: conns, system: sys, tell: tell, allow: allow, actionTypes: actionTypes, policies: policies,
@@ -563,4 +561,35 @@ func actionClassCeiling(actionTypes *judgement.ActionTypes) artefacts.ClassCeili
 		}
 		return level, true, nil
 	}
+}
+
+func newProposals(db *sqlx.DB, log *slog.Logger, orgID string, hear *events.Module, engine *runs.Engine, policies *judgement.Policies, judge *judgement.Module, auditLog *audit.Module, talk *chat.Module, remember *memory.Module, actionTypes *judgement.ActionTypes, conns *connectors.Module, settings *governance.Module) *proposals.Module {
+	proposed := proposals.NewModule(db, log.With("module", "proposals"), orgID, hear, engine, policies, judge)
+	wireProposalsAndAudit(auditLog, engine, talk, proposed, remember, hear, policies, actionTypes)
+	proposed.UseOwnerLookup(targetOwnerLookup{conns: conns, settings: settings})
+	proposed.UseConfirmer(settings)
+	return proposed
+}
+
+type targetOwnerLookup struct {
+	conns    *connectors.Module
+	settings *governance.Module
+}
+
+func (l targetOwnerLookup) LookupTargetOwner(ctx context.Context, kind, id string) (string, bool, error) {
+	if l.conns == nil || l.settings == nil || id == "" {
+		return "", false, nil
+	}
+	facts, err := l.conns.TargetFacts(ctx, connectors.Target{Kind: kind, ID: id})
+	if err != nil {
+		return "", false, err
+	}
+	if facts.OwnerIdentity == "" {
+		return "", false, nil
+	}
+	account, ok, err := l.settings.AccountOf(ctx, facts.OwnerIdentity)
+	if err != nil {
+		return "", false, err
+	}
+	return account, ok && account != "", nil
 }

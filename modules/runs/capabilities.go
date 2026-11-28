@@ -3,13 +3,17 @@ package runs
 import (
 	"context"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
 	"gopkg.in/yaml.v3"
 
 	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
 // Capabilities reports what a connector declared when it last loaded. ok is
@@ -204,4 +208,84 @@ func recheckWorkflows(bodies map[string]string, connector string, caps connector
 		}
 	}
 	return problems, nil
+}
+
+// WorkflowActionClasses returns the distinct action classes a published workflow
+// and any workflows it calls can start, used to judge publishing triggers or
+// schedules that start it (R57).
+func (e *Engine) WorkflowActionClasses(ctx context.Context, orgID string, id uuid.UUID) ([]string, error) {
+	if e == nil || e.wf == nil {
+		return nil, nil
+	}
+	seen := map[uuid.UUID]bool{}
+	classes := map[string]struct{}{}
+	if err := e.collectWorkflowActionClasses(ctx, orgID, id, seen, classes); err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(classes)), nil
+}
+
+func (e *Engine) collectWorkflowActionClasses(ctx context.Context, orgID string, id uuid.UUID, seen map[uuid.UUID]bool, classes map[string]struct{}) error {
+	if id == uuid.Nil || seen[id] {
+		return nil
+	}
+	seen[id] = true
+	w, err := e.wf.Workflow(ctx, orgID, id, 0)
+	if errors.Is(err, store.ErrNoWorkflow) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if doc, perr := ParseDocument(w.Body); perr == nil {
+		collectStepActionClasses(doc.Steps, classes)
+	}
+	for _, calleeID := range w.Calls {
+		if err := e.collectWorkflowActionClasses(ctx, orgID, calleeID, seen, classes); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ActionClassesOfDocument returns the sorted action classes declared in a
+// workflow YAML document without requiring it to be published yet.
+func ActionClassesOfDocument(yamlDoc string) ([]string, error) {
+	doc, err := ParseDocument(yamlDoc)
+	if err != nil {
+		return nil, err
+	}
+	classes := map[string]struct{}{}
+	collectStepActionClasses(doc.Steps, classes)
+	return slices.Sorted(maps.Keys(classes)), nil
+}
+
+func collectStepActionClasses(steps []Step, classes map[string]struct{}) {
+	for _, step := range steps {
+		switch step.Type {
+		case typeAction:
+			var s actionSettings
+			if decodes(step, &s) && s.Connector != "" && s.Name != "" {
+				classes[s.Connector+":"+s.Name] = struct{}{}
+			}
+		case typeMessage:
+			var s messageSettings
+			if decodes(step, &s) && s.Channel != "" {
+				classes[s.Channel+":"+connectors.DeliveryChatMessage] = struct{}{}
+			}
+		case typeAgent:
+			var s agentSettings
+			if decodes(step, &s) && !s.ReadOnly {
+				classes["agent:run"] = struct{}{}
+			}
+		}
+		for _, branch := range step.Parallel {
+			collectStepActionClasses(branch, classes)
+		}
+		if step.Switch != nil {
+			for _, branch := range step.Switch.Cases {
+				collectStepActionClasses(branch, classes)
+			}
+		}
+	}
 }

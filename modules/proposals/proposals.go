@@ -91,6 +91,14 @@ type Groups interface {
 	SaveTrigger(ctx context.Context, t events.TriggerSpec) error
 	// TriggerNamed returns the live trigger with the name, if there is one.
 	TriggerNamed(ctx context.Context, name string) (uuid.UUID, bool, error)
+	PreviewTrigger(ctx context.Context, req events.TriggerPreviewRequest) (events.DryRunPreview, error)
+	RunTriggerForEvents(ctx context.Context, spec events.TriggerSpec, evs []events.Stored) (int, error)
+	ValidateTriggerExpressions(ctx context.Context, when string, inputs map[string]string, mappingID *uuid.UUID, specs map[string]runs.InputSpec) ([]string, error)
+}
+
+// OwnerLookup resolves the Archie owner identity for an event target candidate.
+type OwnerLookup interface {
+	LookupTargetOwner(ctx context.Context, kind, id string) (owner string, ok bool, err error)
 }
 
 // Workflows installs workflow documents, starts runs and manages dry runs.
@@ -119,16 +127,17 @@ type Judge interface {
 
 // Module holds one organisation's proposals and shared artefact base.
 type Module struct {
-	orgID     string
-	store     *store.Store
-	artefacts *artefacts.Store
-	groups    Groups
-	workflows Workflows
-	policies  Policies
-	judge     Judge
-	authz     governance.Authorizer
-	confirm   approvals.Confirmer
-	log       *slog.Logger
+	orgID       string
+	store       *store.Store
+	artefacts   *artefacts.Store
+	groups      Groups
+	workflows   Workflows
+	policies    Policies
+	judge       Judge
+	ownerLookup OwnerLookup
+	authz       governance.Authorizer
+	confirm     approvals.Confirmer
+	log         *slog.Logger
 }
 
 // NewModule returns the proposals module for orgID.
@@ -142,6 +151,10 @@ func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, g Groups, w Workflow
 
 // Artefacts returns the proposals module's shared artefacts store API.
 func (m *Module) Artefacts() *artefacts.Store { return m.artefacts }
+
+// UseOwnerLookup configures target owner resolution when drafting triggers from
+// unmatched event groups.
+func (m *Module) UseOwnerLookup(l OwnerLookup) { m.ownerLookup = l }
 
 // UsePublishJudge configures the judgement gate evaluated when publishing an
 // artefact version.
@@ -435,25 +448,8 @@ func (m *Module) Approve(ctx context.Context, id uuid.UUID, assertion *approvals
 // action that would not be bound to the approval.
 func (m *Module) readyToApprove(ctx context.Context, p store.Proposal, actions []store.Action, decisions []judgement.Decision, who string) error {
 	if p.Kind == KindTrigger {
-		c, err := readTrigger(p)
-		if err != nil {
+		if err := m.checkTriggerReady(ctx, p); err != nil {
 			return err
-		}
-		if err := m.check(ctx, c.Name, c.Workflow, c.PolicyKind, c.Policy); err != nil {
-			return err
-		}
-		switch _, err := m.workflows.WorkflowNamed(ctx, m.orgID, c.Name); {
-		case errors.Is(err, runs.ErrNoWorkflow):
-		case err != nil:
-			return fmt.Errorf("check the workflow name: %w", err)
-		default:
-			return fmt.Errorf("%w: a workflow named %s already exists; rename the proposal", ErrTaken, c.Name)
-		}
-		switch id, found, err := m.groups.TriggerNamed(ctx, c.Name); {
-		case err != nil:
-			return fmt.Errorf("check the trigger name: %w", err)
-		case found && id != c.TriggerID:
-			return fmt.Errorf("%w: a trigger named %s already exists; rename the proposal", ErrTaken, c.Name)
 		}
 	}
 	trial := p
@@ -462,6 +458,40 @@ func (m *Module) readyToApprove(ctx context.Context, p store.Proposal, actions [
 	trial.AnsweredAt.Time, trial.AnsweredAt.Valid = time.Now(), true
 	_, err := bind(trial, actions, decisions)
 	return err
+}
+
+func (m *Module) checkTriggerReady(ctx context.Context, p store.Proposal) error {
+	c, err := readTrigger(p)
+	if err != nil {
+		return err
+	}
+	if err := m.checkTriggerChange(ctx, c); err != nil {
+		return err
+	}
+	owner, purpose, _, _, err := m.triggerArtefactMeta(ctx, p, c)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(owner) == "" {
+		return artefacts.ErrOwnerRequired
+	}
+	if strings.TrimSpace(purpose) == "" {
+		return artefacts.ErrPurposeRequired
+	}
+	switch _, err := m.workflows.WorkflowNamed(ctx, m.orgID, c.Name); {
+	case errors.Is(err, runs.ErrNoWorkflow):
+	case err != nil:
+		return fmt.Errorf("check the workflow name: %w", err)
+	default:
+		return fmt.Errorf("%w: a workflow named %s already exists; rename the proposal", ErrTaken, c.Name)
+	}
+	switch id, found, err := m.groups.TriggerNamed(ctx, c.Name); {
+	case err != nil:
+		return fmt.Errorf("check the trigger name: %w", err)
+	case found && id != c.TriggerID:
+		return fmt.Errorf("%w: a trigger named %s already exists; rename the proposal", ErrTaken, c.Name)
+	}
+	return nil
 }
 
 // Confirmation starts the passkey ceremony approving a proposal with an

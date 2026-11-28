@@ -1,11 +1,12 @@
 package eventtype
 
 import (
+	"bytes"
+	stdjson "encoding/json"
 	json "encoding/json/v2"
 	"maps"
 	"mime"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -103,8 +104,10 @@ func (s Signature) Key() string {
 }
 
 func decode(body []byte) (any, bool) {
+	dec := stdjson.NewDecoder(bytes.NewReader(body))
+	dec.UseNumber()
 	var v any
-	if err := json.Unmarshal(body, &v); err != nil {
+	if err := dec.Decode(&v); err != nil {
 		return nil, false
 	}
 	return v, true
@@ -114,7 +117,7 @@ func valueType(v any) ValueType {
 	switch v.(type) {
 	case string:
 		return TypeString
-	case float64:
+	case stdjson.Number:
 		return TypeNumber
 	case bool:
 		return TypeBool
@@ -187,8 +190,8 @@ func scalarText(v any) (string, bool) {
 	switch typed := v.(type) {
 	case string:
 		return typed, true
-	case float64:
-		return strconv.FormatFloat(typed, 'f', -1, 64), true
+	case stdjson.Number:
+		return typed.String(), true
 	case bool:
 		if typed {
 			return "true", true
