@@ -21,6 +21,7 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/governance"
 )
 
@@ -48,6 +49,9 @@ type BundleApplyReply struct {
 	Empty     bool       `json:"empty"`
 	Formatted string     `json:"formatted"`
 	Diff      BundleDiff `json:"diff"`
+	// RestartError reports extensions that didn't restart on a version the
+	// apply recorded. The apply itself committed.
+	RestartError string `json:"restart_error,omitzero"`
 }
 
 type bundleStore interface {
@@ -73,25 +77,37 @@ func (s pgBundleStore) ApplyBundle(ctx context.Context, desired Bundle, stage st
 // administration activated for its session.
 type policyGuard func(context.Context) error
 
+// defaultPromoter restarts the installations that follow a package on the
+// version the package now runs by default, and puts them back if one fails.
+type defaultPromoter interface {
+	PromoteDefaults(ctx context.Context, names []string) error
+}
+
 type bundleAPI struct {
-	store bundleStore
-	guard policyGuard
-	log   *slog.Logger
+	store    bundleStore
+	promoter defaultPromoter
+	guard    policyGuard
+	log      *slog.Logger
 }
 
 // RegisterBundleAPI registers Cedar-gated promotion bundle endpoints on api.
 // When db is nil (as during OpenAPI generation), routes are registered without
-// a backing store.
-func RegisterBundleAPI(api huma.API, db *sqlx.DB, log *slog.Logger, guard policyGuard) {
+// a backing store. conns restarts the extensions whose default version an apply
+// moved, which only the serving process can do.
+func RegisterBundleAPI(api huma.API, db *sqlx.DB, conns *connectors.Module, log *slog.Logger, guard policyGuard) {
 	var st bundleStore
+	var promoter defaultPromoter
 	if db != nil {
 		st = pgBundleStore{db: db, log: log}
+		if conns != nil {
+			promoter = conns
+		}
 	}
-	registerBundleRoutes(api, st, log, guard)
+	registerBundleRoutes(api, st, promoter, log, guard)
 }
 
-func registerBundleRoutes(api huma.API, store bundleStore, log *slog.Logger, guard policyGuard) {
-	a := &bundleAPI{store: store, guard: guard, log: log}
+func registerBundleRoutes(api huma.API, store bundleStore, promoter defaultPromoter, log *slog.Logger, guard policyGuard) {
+	a := &bundleAPI{store: store, promoter: promoter, guard: guard, log: log}
 	tags := []string{"Bundles"}
 	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSettings).Sensitive(), huma.Operation{
 		OperationID: "export-bundle", Method: http.MethodGet, Path: "/api/bundles/export",
@@ -206,14 +222,34 @@ func (a *bundleAPI) apply(ctx context.Context, in *bundleApplyInput) (*httpapi.R
 		a.log.ErrorContext(ctx, "apply bundle", "error", err)
 		return nil, huma.Error500InternalServerError("couldn't apply bundle")
 	}
-	return httpapi.OK(BundleApplyReply{
+	reply := BundleApplyReply{
 		Digest:    digest,
 		DryRun:    in.Body.DryRun,
 		Applied:   !in.Body.DryRun && !d.Empty(),
 		Empty:     d.Empty(),
 		Formatted: d.Format(),
 		Diff:      d,
-	}), nil
+	}
+	if reply.Applied {
+		reply.RestartError = a.restartExtensions(ctx, movedPackages(d))
+	}
+	return httpapi.OK(reply), nil
+}
+
+// restartExtensions points the running extensions at the versions the apply just
+// committed. The apply succeeded whatever happens here, so a failure is logged
+// and reported rather than undone.
+func (a *bundleAPI) restartExtensions(ctx context.Context, names []string) string {
+	if len(names) == 0 || a.promoter == nil {
+		return ""
+	}
+	// The apply already committed: a caller hanging up must not leave half the
+	// extensions on their old version.
+	if err := a.promoter.PromoteDefaults(context.WithoutCancel(ctx), names); err != nil {
+		a.log.ErrorContext(ctx, "restart extensions on the version the bundle recorded", "error", err)
+		return err.Error()
+	}
+	return ""
 }
 
 func validateApplyInput(bundleYAML, bindingsYAML string) (Bundle, string, error) {
@@ -511,12 +547,17 @@ func runBundleApplyCLI(ctx context.Context, configPath string, args []string, st
 	if strings.TrimSpace(*bundlePath) == "" {
 		return 1, errors.New("-bundle is required")
 	}
-	diff, digest, err := runApplyTransport(ctx, configPath, *bundlePath, *bindingsPath, *expectDigest, *apiURL, *dryRun)
+	diff, digest, viaAPI, err := runApplyTransport(ctx, configPath, *bundlePath, *bindingsPath, *expectDigest, *apiURL, *dryRun)
 	if err != nil {
 		return 1, err
 	}
 	if err := writeDiffOutput(stdout, *format, digest, diff, *dryRun); err != nil {
 		return 1, err
+	}
+	if !viaAPI && !*dryRun && *format == "text" {
+		if err := writeRestartNotice(stdout, diff); err != nil {
+			return 1, err
+		}
 	}
 	if *detailedExit && !diff.Empty() {
 		return 2, nil
@@ -524,39 +565,52 @@ func runBundleApplyCLI(ctx context.Context, configPath string, args []string, st
 	return 0, nil
 }
 
-func runApplyTransport(ctx context.Context, configPath, bundlePath, bindingsPath, expectDigest, apiURL string, dryRun bool) (BundleDiff, string, error) {
+// writeRestartNotice tells an operator applying straight to the database that
+// the defaults moved without the extensions that follow them being restarted,
+// which only the serving process can do.
+func writeRestartNotice(w io.Writer, diff BundleDiff) error {
+	names := movedPackages(diff)
+	if len(names) == 0 {
+		return nil
+	}
+	_, err := fmt.Fprintf(w, "package defaults moved for %s\nrunning extensions pick these up when the server restarts them, or straight away when the bundle is applied through the API\n",
+		strings.Join(names, ", "))
+	return err
+}
+
+func runApplyTransport(ctx context.Context, configPath, bundlePath, bindingsPath, expectDigest, apiURL string, dryRun bool) (BundleDiff, string, bool, error) {
 	client, useAPI, err := LoadBundleClient(apiURL)
 	if err != nil {
-		return BundleDiff{}, "", err
+		return BundleDiff{}, "", false, err
 	}
 	if !useAPI {
 		b, err := ValidateBundleFile(bundlePath, bindingsPath)
 		if err != nil {
-			return BundleDiff{}, "", err
+			return BundleDiff{}, "", false, err
 		}
 		digest, err := b.Digest()
 		if err != nil {
-			return BundleDiff{}, "", err
+			return BundleDiff{}, "", false, err
 		}
 		diff, err := ApplyBundlePinned(ctx, configPath, bundlePath, bindingsPath, expectDigest, dryRun)
 		if err != nil {
-			return BundleDiff{}, "", err
+			return BundleDiff{}, "", false, err
 		}
-		return diff, digest, nil
+		return diff, digest, false, nil
 	}
 	rawBundle, err := os.ReadFile(bundlePath) //nolint:gosec // operator-supplied bundle path
 	if err != nil {
-		return BundleDiff{}, "", fmt.Errorf("read bundle %s: %w", bundlePath, err)
+		return BundleDiff{}, "", false, fmt.Errorf("read bundle %s: %w", bundlePath, err)
 	}
 	rawBindings, err := readOptionalFile(bindingsPath)
 	if err != nil {
-		return BundleDiff{}, "", err
+		return BundleDiff{}, "", false, err
 	}
 	reply, err := client.Apply(ctx, string(rawBundle), rawBindings, expectDigest, dryRun)
 	if err != nil {
-		return BundleDiff{}, "", err
+		return BundleDiff{}, "", false, err
 	}
-	return reply.Diff, reply.Digest, nil
+	return reply.Diff, reply.Digest, true, nil
 }
 
 func readOptionalFile(path string) (string, error) {

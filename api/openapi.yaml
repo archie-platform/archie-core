@@ -192,6 +192,8 @@ components:
           type: boolean
         formatted:
           type: string
+        restart_error:
+          type: string
       required:
         - digest
         - dry_run

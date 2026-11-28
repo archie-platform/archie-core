@@ -2,6 +2,7 @@ package connectors
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jmoiron/sqlx"
@@ -69,4 +70,34 @@ func SetDefaultVersions(ctx context.Context, tx sqlx.ExecerContext, want []Packa
 		return fmt.Errorf("set default versions: %w", err)
 	}
 	return nil
+}
+
+// PromoteDefaults restarts the installations that follow each named package on
+// the version it now runs by default. It goes through the promotion path, so
+// every follower's grants and saved configuration are checked before anything
+// restarts, and a follower that fails to start is reported instead of being
+// left in place silently. A bundle apply calls it once its own transaction has
+// committed, because the default it moved only reaches a running extension on
+// the next launch. A package name it can't resolve is reported alongside the
+// rest.
+func (m *Module) PromoteDefaults(ctx context.Context, names []string) error {
+	m.pkgMu.Lock()
+	defer m.pkgMu.Unlock()
+	var errs []error
+	for _, name := range names {
+		pv, err := m.packageNamed(ctx, name)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		v, ok := pv.defaultVersion()
+		if !ok {
+			errs = append(errs, fmt.Errorf("%s has no default version", name))
+			continue
+		}
+		if err := m.promote(ctx, pv.pkg, v); err != nil {
+			errs = append(errs, fmt.Errorf("%s %s: %w", name, v.Version, err))
+		}
+	}
+	return errors.Join(errs...)
 }

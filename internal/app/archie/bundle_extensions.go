@@ -85,3 +85,15 @@ func checkExtensions(held []connectors.PackageVersion, want []BundlePackage) err
 	}
 	return fmt.Errorf("%w:\n%w", errExtensionsRefused, errors.Join(problems...))
 }
+
+// movedPackages names the packages whose default version an apply moves, so the
+// installations that follow them can be restarted on the new version.
+func movedPackages(diff BundleDiff) []string {
+	var out []string
+	for _, c := range diff.Extensions {
+		if c.Op != DiffRemove {
+			out = append(out, c.Name)
+		}
+	}
+	return out
+}
