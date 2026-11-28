@@ -49,7 +49,7 @@ func (m *Module) AcceptPackage(ctx context.Context, manifest, source []byte, by 
 	sum.Write([]byte{0})
 	sum.Write(source)
 	return m.store.RegisterPackage(ctx,
-		store.Package{Name: mf.Name, Contract: store.ContractConnector, DisplayName: mf.DisplayName, Description: mf.Description},
+		store.Package{Name: mf.Name, Contract: contractOf(mf), DisplayName: mf.DisplayName, Description: mf.Description},
 		store.Version{
 			Version: mf.Version, SHA256: hex.EncodeToString(sum.Sum(nil)), Manifest: canonical, Script: source,
 			Accepted: accepted, AcceptedByID: by,
@@ -73,4 +73,13 @@ func (m *Module) acceptPackage(ctx context.Context, in *acceptPackageInput) (*ht
 		return nil, m.packageError(ctx, err)
 	}
 	return httpapi.OK(packageState{Name: p.Name, State: "running"}), nil
+}
+
+// contractOf is the kind of package a manifest declares: a guard when it
+// answers judge, a connector otherwise.
+func contractOf(m *pkghost.Manifest) string {
+	if m.Capabilities.Judge {
+		return store.ContractGuard
+	}
+	return store.ContractConnector
 }

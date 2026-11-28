@@ -597,6 +597,9 @@ func (m *Module) launchWith(ctx context.Context, a store.Installed, save func(co
 		return nil
 	}
 	if a.Contract == store.ContractGuard {
+		if len(a.Manifest) > 0 {
+			return m.launchScriptedGuard(ctx, a, spec)
+		}
 		return m.startGuard(ctx, a, spec)
 	}
 	var c *Connector
@@ -654,6 +657,25 @@ func (m *Module) processSpec(ctx context.Context, a store.Installed) (Spec, erro
 		Name: a.Name, Key: a.ID.String(), Path: a.Path, SHA256: a.SHA256,
 		Env: a.Env, Egress: a.Egress, Settings: settings, Secrets: secrets,
 	}, nil
+}
+
+// launchScriptedGuard runs a guard package in-process and records it as running.
+func (m *Module) launchScriptedGuard(ctx context.Context, a store.Installed, spec Spec) error {
+	id := a.ID.String()
+	source, err := m.packages.Script(ctx, a.VersionID)
+	if err != nil {
+		return m.fail(ctx, id, a.Name, err)
+	}
+	g, err := m.startScriptedGuard(ctx, a, spec, source, m.packages.StateFor(a.ID, a.OrgID))
+	if err != nil {
+		return m.fail(ctx, id, a.Name, err)
+	}
+	m.mu.Lock()
+	m.guards[id] = g
+	delete(m.failed, id)
+	m.mu.Unlock()
+	m.log.InfoContext(ctx, "guard started", "guard", a.Name, "installation", id, "scope", a.Scope)
+	return nil
 }
 
 // startGuard launches a guard and records it as running.
@@ -787,12 +809,15 @@ func (m *Module) release(id string) {
 // process, so there is no extension process whose exit could be reported. The
 // caller holds m.mu.
 func (m *Module) inProcess(id string) bool {
-	c, ok := m.running[id]
-	if !ok {
-		return false
+	if c, ok := m.running[id]; ok {
+		_, scripted := c.client.(*scriptedClient)
+		return scripted
 	}
-	_, scripted := c.client.(*scriptedClient)
-	return scripted
+	if g, ok := m.guards[id]; ok {
+		_, scripted := g.client.(*scriptedGuardClient)
+		return scripted
+	}
+	return false
 }
 
 // releaseAs stops whatever ran as a's installation and records what it is

@@ -94,3 +94,41 @@ func TestReadyCountsAScriptedInstallationAsAlive(t *testing.T) {
 		t.Fatalf("Ready = %v, want nil", err)
 	}
 }
+
+const guardManifest = `{
+  "name": "demo-guard", "version": "1.0.0",
+  "capabilities": {"judge": true, "advisory": true}
+}`
+
+const guardSource = `
+function judge(a) {
+  return {ceiling: a.effect.reversibility === "irreversible" ? 3 : 1,
+          findings: [{text: "action " + a.operation + " on " + a.target.id, strength: "moderate"}]};
+}
+`
+
+// TestScriptedGuardAnswersThroughTheGuardInterface guards the SDK guard path:
+// judgement calls a guard package through the same Guard, request and answer
+// as an extension guard, and the package's advisory flag reaches the verdict.
+func TestScriptedGuardAnswersThroughTheGuardInterface(t *testing.T) {
+	m := &Module{scripts: script.New(script.DefaultLimits), log: slog.Default(), host: NewHost(slog.Default()), guards: map[string]*Guard{}}
+	a := store.Installed{ID: uuid.New(), PackageName: "demo-guard", Manifest: []byte(guardManifest), SHA256: "digest"}
+	g, err := m.startScriptedGuard(t.Context(), a, Spec{}, []byte(guardSource), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !g.Advisory() || g.Name() != "demo-guard" {
+		t.Fatalf("guard = %s advisory=%v", g.Name(), g.Advisory())
+	}
+	ans, err := g.Judge(t.Context(), GuardRequest{
+		Name: "restart", Input: []byte(`{}`), Target: Target{Kind: "host", ID: "web-1"},
+		Effect: Effect{Reversibility: Irreversible},
+	})
+	if err != nil || ans.Ceiling != 3 || len(ans.Findings) != 1 || ans.Findings[0].Text != "action restart on web-1" || ans.Findings[0].Strength != "moderate" {
+		t.Fatalf("answer = %+v, err = %v", ans, err)
+	}
+	m.guards[a.ID.String()] = g
+	if err := m.Ready(t.Context()); err != nil {
+		t.Fatalf("Ready = %v, want a scripted guard counted as alive", err)
+	}
+}
