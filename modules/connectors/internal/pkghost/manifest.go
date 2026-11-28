@@ -158,8 +158,12 @@ type Capabilities struct {
 	Intake bool `json:"intake,omitzero"`
 	// Tick: core calls the package on a schedule for events it polls.
 	Tick bool `json:"tick,omitzero"`
-	// Judge: the package is a guard.
+	// Judge: the package is a guard. A guard package declares no operations,
+	// events, intake or tick: it answers judge and nothing else.
 	Judge bool `json:"judge,omitzero"`
+	// Advisory: the guard's verdicts are recorded and set no ceiling, until an
+	// evaluation shows its judgement can be relied on.
+	Advisory bool `json:"advisory,omitzero"`
 	// TargetFacts: a lookup named target_facts tells what the system of
 	// record knows about a target.
 	TargetFacts bool `json:"target_facts,omitzero"`
@@ -329,10 +333,26 @@ func (m *Manifest) checkCapabilities() error {
 	if (c.Intake || c.Tick) && len(m.Events) == 0 {
 		return errors.New("a package that emits events declares at least one event type")
 	}
+	if err := m.checkGuard(); err != nil {
+		return err
+	}
 	if c.TargetFacts {
 		if o, ok := m.ops["target_facts"]; !ok || o.Class != ClassLookup {
 			return errors.New("target_facts needs a lookup operation named target_facts")
 		}
+	}
+	return nil
+}
+
+// checkGuard holds a guard package to answering judge and nothing else, so its
+// kind is plain from its manifest.
+func (m *Manifest) checkGuard() error {
+	c := m.Capabilities
+	if c.Advisory && !c.Judge {
+		return errors.New("advisory is for a guard: set judge too")
+	}
+	if c.Judge && (len(m.Operations) > 0 || len(m.Events) > 0 || c.Intake || c.Tick || c.TargetFacts) {
+		return errors.New("a guard package answers judge and nothing else: it declares no operations, events, intake or tick")
 	}
 	return nil
 }

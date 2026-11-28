@@ -57,7 +57,10 @@ type Package struct {
 // refuses a script that lacks a handler the manifest needs, so the mismatch
 // surfaces when the package is accepted and not on its first call.
 func New(m *Manifest, script Caller) (*Package, error) {
-	need := []string{handlerRun}
+	var need []string
+	if len(m.Operations) > 0 {
+		need = append(need, handlerRun)
+	}
 	for _, o := range m.Operations {
 		if o.Class == ClassAction || o.Class == ClassDelivery {
 			need = append(need, handlerResolve)

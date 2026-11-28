@@ -26,7 +26,7 @@ const validManifest = `{
     {"name": "status", "class": "lookup", "effect": {"read_only": true}},
     {"name": "api_key", "class": "secret", "effect": {"read_only": true, "secret_access": true}}
   ],
-  "capabilities": {"intake": true, "tick": true, "judge": true},
+  "capabilities": {"intake": true, "tick": true},
   "link_url": "https://demo.example.com/link/{code}",
   "webhook": {"header": "X-Signature", "prefix": "sha256=", "secret": "webhook_key"}
 }`
@@ -54,6 +54,12 @@ func TestManifestIsRefusedWithTheReason(t *testing.T) {
 			return strings.Replace(s, `"webhook": {"header": "X-Signature", "prefix": "sha256=", "secret": "webhook_key"}`, `"webhook": null`, 1)
 		}, "webhook"},
 		{"webhook secret not granted", func(s string) string { return strings.Replace(s, `"secret": "webhook_key"}`, `"secret": "other"}`, 1) }, "secret grant"},
+		{"guard that also declares operations", func(s string) string {
+			return strings.Replace(s, `"capabilities": {"intake": true, "tick": true}`, `"capabilities": {"intake": true, "tick": true, "judge": true}`, 1)
+		}, "answers judge and nothing else"},
+		{"advisory without judge", func(s string) string {
+			return strings.Replace(s, `"capabilities": {"intake": true, "tick": true}`, `"capabilities": {"intake": true, "tick": true, "advisory": true}`, 1)
+		}, "advisory is for a guard"},
 		{"link url without code", func(s string) string { return strings.Replace(s, `/{code}`, ``, 1) }, "{code}"},
 	}
 	for _, tt := range tests {
@@ -175,8 +181,20 @@ func TestEntryPointsRunOnlyWhatWasJudged(t *testing.T) {
 			t.Fatalf("err = %v, want undeclared", err)
 		}
 	})
-	t.Run("judge returns the verdict", func(t *testing.T) {
-		v, err := p.Judge(ctx, pkghost.Action{Operation: "restart", Input: judged, Digest: digest, Target: pkghost.Target{Kind: "host", ID: "web-1"}})
+	t.Run("a guard package returns the verdict", func(t *testing.T) {
+		m, err := pkghost.ParseManifest([]byte(`{"name": "g", "version": "1", "capabilities": {"judge": true}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rt, err := script.New(script.DefaultLimits).Load(ctx, "g", `function judge(a) { return {ceiling: 2, findings: [{text: "target " + a.target.id, strength: "weak"}]}; }`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := pkghost.New(m, rt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := g.Judge(ctx, pkghost.Action{Operation: "restart", Input: judged, Digest: digest, Target: pkghost.Target{Kind: "host", ID: "web-1"}})
 		if err != nil || v.Ceiling != 2 || len(v.Findings) != 1 || v.Findings[0].Text != "target web-1" {
 			t.Fatalf("verdict = %+v, err = %v", v, err)
 		}
