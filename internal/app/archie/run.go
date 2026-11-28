@@ -428,7 +428,7 @@ func (a answers) Signal(ctx context.Context, id uuid.UUID, key string, payload j
 func newJudgement(db *sqlx.DB, log *slog.Logger, conns *connectors.Module, actionTypes *judgement.ActionTypes, policies *judgement.Policies, settings *governance.Module, heard judgement.Events) *judgement.Module {
 	guards := judgement.CompiledGuards(judgement.Lookups{
 		Facts: judgement.RecordedFacts{Source: conns, Accounts: settings}, Defaults: settings, ActionTypes: actionTypes,
-		Events: heard, Calendar: settings, Budgets: settings, Counts: judgement.NewSpend(db, orgID), Freezes: settings,
+		Events: heard, Calendar: calendar{schedule: settings, external: conns}, Budgets: settings, Counts: judgement.NewSpend(db, orgID), Freezes: settings,
 	})
 	judge := judgement.NewModule(db, log.With("module", "judgement"), orgID, conns, []judgement.HardRule{policies}, guards, actionTypes)
 	judge.UseExtensions(conns)
