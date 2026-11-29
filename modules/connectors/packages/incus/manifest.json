@@ -1,0 +1,113 @@
+{
+  "name": "incus",
+  "version": "0.1.0",
+  "display_name": "Incus",
+  "description": "Lists Incus containers, runs an allow-list of read-only commands inside them, takes container snapshots, and deletes cache directories confined to per-container paths. Settings name the endpoint, the containers and their cache paths, the read-only commands and the snapshot window; the client credential slot holds the certificate and its key. Nothing inside a container is disposable.",
+  "settings": [
+    {
+      "key": "endpoint",
+      "label": "Endpoint",
+      "description": "The Incus API base URL, over https. Its host must be one the installation accepts.",
+      "type": "string",
+      "required": true,
+      "example": "https://incus.example.com:8443"
+    },
+    {
+      "key": "containers",
+      "label": "Containers",
+      "description": "The containers it may act on, as JSON: project, name, environment, and the cache paths a delete may remove something under. A container not listed is never touched.",
+      "type": "string",
+      "required": true,
+      "example": "[{\"project\": \"default\", \"name\": \"web-1\", \"environment\": \"production\", \"cache_paths\": [\"/var/cache/runner\"]}]"
+    },
+    {
+      "key": "commands",
+      "label": "Read-only commands",
+      "description": "The read-only commands an agent may ask for, as JSON: a name and the fixed argv run inside a container. The agent supplies no argument.",
+      "type": "string",
+      "example": "[{\"name\": \"disk_usage\", \"argv\": [\"/usr/bin/df\", \"-P\", \"-B1\"]}]"
+    },
+    {
+      "key": "default_environment",
+      "label": "Default environment",
+      "description": "The environment reported for a container that names none.",
+      "type": "string"
+    },
+    {
+      "key": "snapshot_window",
+      "label": "Snapshot window",
+      "description": "How recent a snapshot must be for a delete to count as recoverable, as a duration such as 24h. Without one, every delete is irreversible.",
+      "type": "string",
+      "example": "24h"
+    }
+  ],
+  "grants": {
+    "hosts": ["*"],
+    "secrets": ["client.pem"]
+  },
+  "operations": [
+    {
+      "name": "list_containers",
+      "description": "The configured containers in a project, with their state.",
+      "class": "lookup",
+      "input": {
+        "type": "object",
+        "required": ["project"],
+        "additionalProperties": false,
+        "properties": {
+          "project": {"type": "string"}
+        }
+      },
+      "effect": {"read_only": true, "summary": "lists containers in a project"}
+    },
+    {
+      "name": "run_command",
+      "description": "Run one command from the read-only allow-list inside a container, and return its exit code and output.",
+      "class": "lookup",
+      "input": {
+        "type": "object",
+        "required": ["project", "container", "command"],
+        "additionalProperties": false,
+        "properties": {
+          "project": {"type": "string"},
+          "container": {"type": "string"},
+          "command": {"type": "string", "description": "The name of a command from the read-only allow-list."}
+        }
+      },
+      "effect": {"read_only": true, "summary": "runs an allow-listed read-only command inside a container"}
+    },
+    {
+      "name": "snapshot_container",
+      "description": "Take a snapshot of a container. The snapshot's name comes from the idempotency key, so a retry finds the snapshot it took instead of taking another.",
+      "class": "action",
+      "input": {
+        "type": "object",
+        "required": ["project", "container"],
+        "additionalProperties": false,
+        "properties": {
+          "project": {"type": "string"},
+          "container": {"type": "string"}
+        }
+      },
+      "effect": {"reversibility": "recoverable", "summary": "takes a snapshot of the container; deleting the snapshot undoes it"},
+      "idempotent": true
+    },
+    {
+      "name": "delete_cache",
+      "description": "Delete a path and everything under it inside a container. The path must be under one of the container's configured cache paths, and the path is resolved inside the container first so a symlink can't lead outside them. Removing a path that is already gone succeeds, so a retry is safe.",
+      "class": "action",
+      "input": {
+        "type": "object",
+        "required": ["project", "container", "path"],
+        "additionalProperties": false,
+        "properties": {
+          "project": {"type": "string"},
+          "container": {"type": "string"},
+          "path": {"type": "string", "description": "An absolute path under one of the container's cache paths."}
+        }
+      },
+      "effect": {"reversibility": "irreversible", "summary": "deletes a path and everything under it inside a container; recoverable only from a snapshot taken within the snapshot window, and nothing inside a container is disposable"},
+      "idempotent": true
+    }
+  ]
+}
