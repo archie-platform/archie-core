@@ -382,6 +382,9 @@ func (m *Module) putModelPolicy(ctx context.Context, in *struct{ Body ModelPolic
 
 // aliasOf returns the dashboard's name for a stored role.
 func aliasOf(role string) string {
+	if role == roleDecision {
+		return "decision model"
+	}
 	if role == roleAgent {
 		return "default"
 	}
