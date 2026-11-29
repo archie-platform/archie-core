@@ -313,6 +313,9 @@ tasks:
       - task: proto:check
       - task: db:check
       - task: openapi:check
+      # Compile once before the parallel checks, so that with a cold build
+      # cache they don't each compile the same packages at the same time.
+      - task: build:check
       - task: check:readonly
 
   wt:check:
@@ -345,7 +348,6 @@ tasks:
       - task: proto:lint
       - task: vet
       - task: lint
-      - task: build:check
       - task: test
       - task: fix:check
 

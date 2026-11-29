@@ -39,7 +39,9 @@ jobs:
             ~/.cache/go-build
             ~/.cache/golangci-lint
           key: go-${{ runner.os }}-${{ hashFiles('go.sum', 'tools/go.sum') }}-${{ github.sha }}
-          restore-keys: go-${{ runner.os }}-${{ hashFiles('go.sum', 'tools/go.sum') }}-
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum', 'tools/go.sum') }}-
+            go-${{ runner.os }}-
 
       - name: Install quality tools
         run: |
