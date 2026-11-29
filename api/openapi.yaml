@@ -2320,6 +2320,11 @@ components:
       properties:
         declared_event_type:
           type: string
+        dispatch_attempts:
+          format: int64
+          type: integer
+        dispatch_error:
+          type: string
         dispatched_at:
           format: date-time
           type: string
