@@ -33,3 +33,32 @@ func TestNewRowGrouping(t *testing.T) {
 		t.Errorf("own delivery was keyed or not linked to its run: %+v", own)
 	}
 }
+
+// TestSubjectKeyFollowsTheEventType guards what a withdrawal can stop: two
+// events about the same subject share the subject key whatever their declared
+// event type, an event about another subject doesn't, and a source whose key
+// fields pick nothing gives no subject, so no withdrawal acts on a guess.
+func TestSubjectKeyFollowsTheEventType(t *testing.T) {
+	src := store.Source{ID: hookID, KeyFields: []byte(`["issue.number"]`)}
+	event := func(eventType, fields string) store.Event {
+		return newRow("o", src, connectors.Event{Type: eventType, SourceEventID: eventType, Fields: []byte(fields)}, nil, false, uuid.Nil)
+	}
+	opened := event("issue.opened", `{"issue":{"number":12}}`)
+	withdrawn := event("issue.withdrawn", `{"issue":{"number":12}}`)
+	otherIssue := event("issue.opened", `{"issue":{"number":13}}`)
+	if opened.GroupKey == withdrawn.GroupKey {
+		t.Fatal("different event types shared a group key")
+	}
+	if opened.SubjectKey == "" || opened.SubjectKey != withdrawn.SubjectKey {
+		t.Fatalf("the same issue gave different subject keys: %q, %q", opened.SubjectKey, withdrawn.SubjectKey)
+	}
+	if opened.SubjectKey == otherIssue.SubjectKey {
+		t.Fatal("two issues shared a subject key")
+	}
+
+	blind := store.Source{ID: hookID}
+	unkeyed := newRow("o", blind, connectors.Event{Type: "issue.withdrawn", SourceEventID: "w", Fields: []byte(`{"issue":{"number":12}}`)}, nil, false, uuid.Nil)
+	if unkeyed.SubjectKey != "" {
+		t.Fatalf("a source with no matching key fields gave the subject key %q", unkeyed.SubjectKey)
+	}
+}

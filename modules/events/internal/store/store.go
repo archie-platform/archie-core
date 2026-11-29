@@ -106,6 +106,10 @@ type Event struct {
 	GroupKey    sql.NullString `db:"group_key"`
 	// Scan into []byte to preserve SQL NULL for events with no group.
 	GroupFilter []byte `db:"group_filter"`
+	// SubjectKey names what the event is about, whatever its declared event
+	// type, so an event that withdraws the subject finds the work it started.
+	// It is empty for an echo and for an event whose key fields pick nothing.
+	SubjectKey string `db:"subject_key"`
 	// Verification is how the delivery was verified: Signed (an HMAC
 	// signature), TokenVerified (a bearer token) or Unsigned (an approved
 	// source that checks nothing). It is empty for an event that arrived
@@ -264,11 +268,11 @@ func (s *Store) UpdateSource(ctx context.Context, src Source) error {
 func (s *Store) Insert(ctx context.Context, e Event) (bool, error) {
 	res, err := s.db.NamedExecContext(ctx, `
 		INSERT INTO events.events (id, org_id, source_id, declared_event_type, source_event_id, link_key, fields, body,
-		                           occurred_at, own, origin_run_id, group_key, group_filter, verification, headers,
-		                           remote_addr, event_type_id)
+		                           occurred_at, own, origin_run_id, group_key, group_filter, subject_key, verification,
+		                           headers, remote_addr, event_type_id)
 		VALUES (:id, :org_id, :source_id, :declared_event_type, :source_event_id, :link_key, :fields, :body,
-		        :occurred_at, :own, :origin_run_id, :group_key, :group_filter, :verification, :headers,
-		        :remote_addr, :event_type_id)
+		        :occurred_at, :own, :origin_run_id, :group_key, :group_filter, :subject_key, :verification,
+		        :headers, :remote_addr, :event_type_id)
 		ON CONFLICT DO NOTHING`, e)
 	if err != nil {
 		return false, fmt.Errorf("store event: %w", err)
@@ -295,7 +299,7 @@ func (s *Store) Dispatch(ctx context.Context, fn func(ctx context.Context, tx *s
 	err = tx.GetContext(ctx, &e, `
 		SELECT id, org_id, source_id, declared_event_type, source_event_id, link_key, linked_to, fields, body,
 		       occurred_at, received_at, matched, dispatched_at, own, origin_run_id, group_key, group_filter,
-		       event_type_id
+		       subject_key, event_type_id
 		FROM events.events WHERE dispatched_at IS NULL AND (dispatch_after IS NULL OR dispatch_after <= now())
 		ORDER BY received_at FOR UPDATE SKIP LOCKED LIMIT 1`)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -433,6 +437,22 @@ func RecordNoRun(ctx context.Context, tx *sqlx.Tx, eventID, triggerID uuid.UUID,
 		return fmt.Errorf("record dispatch outcome: %w", err)
 	}
 	return nil
+}
+
+// RunsForSubject returns the runs started from events of source about the same
+// subject as the event except, so a withdrawal can stop them without working
+// out again what the subject is.
+func RunsForSubject(ctx context.Context, tx *sqlx.Tx, orgID string, sourceID uuid.UUID, subjectKey string, except uuid.UUID) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	if err := tx.SelectContext(ctx, &out, `
+		SELECT d.run_id FROM events.dispatches d
+		JOIN events.events e ON e.id = d.event_id
+		WHERE e.org_id = $1 AND e.source_id = $2 AND e.subject_key = $3 AND e.id <> $4
+		  AND d.run_id IS NOT NULL
+		ORDER BY d.created_at`, orgID, sourceID, subjectKey, except); err != nil {
+		return nil, fmt.Errorf("read the runs of a subject: %w", err)
+	}
+	return out, nil
 }
 
 // UpsertTrigger creates the trigger kind row t.ID names, or replaces it.
