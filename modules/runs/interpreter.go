@@ -240,10 +240,20 @@ func (d Deps) runSteps(rc *Context, p *progress, steps []Step) (parked bool, err
 	return false, nil
 }
 
-// runStep resolves settings from the run's inputs and earlier results, and
-// saves the result under the step ID if the step runs.
+// runStep runs a top-level step and records its outcome for the trail.
 func (d Deps) runStep(rc *Context, p *progress, s Step, index int) error {
 	name := s.name(index)
+	res, ran, err := d.execute(rc, p, s, name)
+	if err != nil || !ran {
+		return err
+	}
+	return rc.Done(rc.Context(), name, res)
+}
+
+// execute resolves settings from the run's inputs and earlier results, and
+// saves the result under the step ID if the step runs. It reports whether the
+// step ran rather than being skipped by its condition.
+func (d Deps) execute(rc *Context, p *progress, s Step, name string) (res StepResult, ran bool, err error) {
 	values := scope(p.inputs, p.results)
 	if s.When != "" {
 		// The condition reads only the inputs and recorded results, so a replay
@@ -252,13 +262,17 @@ func (d Deps) runStep(rc *Context, p *progress, s Step, index int) error {
 			_, err := rc.Step("skip:"+name, func(context.Context, string) (string, error) {
 				return s.When, nil
 			})
-			return err
+			return StepResult{}, false, err
 		}
 	}
-	res, err := stepTypes[s.Type].run(d, rc, p, name, renderSettings(s.Settings, values))
+	if s.Switch != nil {
+		res, err = d.runSwitch(rc, p, s.Switch, name, values)
+	} else {
+		res, err = stepTypes[s.Type].run(d, rc, p, name, renderSettings(s.Settings, values))
+	}
 	if err != nil {
 		if s.OnFailure != onFailureContinue || !stepFailed(err) {
-			return err
+			return StepResult{}, false, err
 		}
 		res = StepResult{Summary: err.Error()}
 	}
@@ -266,7 +280,36 @@ func (d Deps) runStep(rc *Context, p *progress, s Step, index int) error {
 		p.results[s.ID] = res
 	}
 	p.last = res.Summary
-	return rc.Done(rc.Context(), name, res)
+	return res, true, nil
+}
+
+// runSwitch runs the steps of the case named by the value of sw.On, else the
+// default case, else nothing. The value comes from recorded inputs and results,
+// so a resumed run picks the same case and the steps it already finished replay
+// from the journal. A nested step without an id is journaled under its path,
+// which stays unique because a case name has no slash.
+func (d Deps) runSwitch(rc *Context, p *progress, sw *SwitchStep, name string, values map[string]any) (StepResult, error) {
+	chosen := stringify(lookupPath(values, strings.TrimSpace(sw.On)))
+	steps, ok := sw.Cases[chosen]
+	if !ok {
+		chosen, steps = switchDefault, sw.Cases[switchDefault]
+	}
+	for i, s := range steps {
+		if rc.ending != nil {
+			break
+		}
+		if p.stopped && s.Type != typeNotify {
+			continue
+		}
+		childName := s.ID
+		if childName == "" {
+			childName = fmt.Sprintf("%s/%s/%s", name, chosen, s.name(i))
+		}
+		if _, _, err := d.execute(rc, p, s, childName); err != nil {
+			return StepResult{}, fmt.Errorf("case %s: %w", chosen, err)
+		}
+	}
+	return StepResult{Summary: p.last}, nil
 }
 
 // stepFailed reports whether err is the step's own failure, which on_failure
@@ -282,7 +325,8 @@ func stepFailed(err error) bool {
 }
 
 func agentUse(doc Document) (aliases []string, withMemory bool) {
-	for _, s := range doc.Steps {
+	for _, located := range flatten(doc.Steps) {
+		s := located.step
 		var settings agentSettings
 		switch s.Type {
 		case typeAgent:
@@ -320,9 +364,10 @@ func modelAlias(alias string) string {
 // approval leaves everything held before it unsettled.
 func settlesAtEnd(doc Document) bool {
 	settled := true
-	for _, s := range doc.Steps {
+	for _, located := range flatten(doc.Steps) {
+		s := located.step
 		switch {
-		case s.Type == typeApproval && s.When == "" && s.OnFailure != onFailureContinue:
+		case s.Type == typeApproval && s.When == "" && s.OnFailure != onFailureContinue && !strings.Contains(located.at, ".switch."):
 			settled = true
 		case s.Type == typeApproval:
 			// A conditional approval may not run, and one that continues past

@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -55,6 +57,8 @@ type SwitchStep struct {
 	Cases map[string][]Step `yaml:"cases"`
 }
 
+const switchDefault = "default"
+
 // RetryPolicy is how often a failed step runs again, and how long it waits
 // between attempts.
 type RetryPolicy struct {
@@ -74,6 +78,32 @@ func (s Step) name(index int) string {
 		return s.ID
 	}
 	return fmt.Sprintf("%s@%d", s.Type, index)
+}
+
+// located is a step with its field path in the document.
+type located struct {
+	at   string
+	step Step
+}
+
+// flatten lists every step of a document, including those in switch cases, in
+// document order. A switch's cases follow it in name order.
+func flatten(steps []Step) []located {
+	return flattenAt("steps", steps, nil)
+}
+
+func flattenAt(prefix string, steps []Step, out []located) []located {
+	for i, s := range steps {
+		at := fmt.Sprintf("%s[%d]", prefix, i)
+		out = append(out, located{at: at, step: s})
+		if s.Switch == nil {
+			continue
+		}
+		for _, name := range slices.Sorted(maps.Keys(s.Switch.Cases)) {
+			out = flattenAt(at+".switch.cases."+name, s.Switch.Cases[name], out)
+		}
+	}
+	return out
 }
 
 // Problem describes a validation issue at a field path.

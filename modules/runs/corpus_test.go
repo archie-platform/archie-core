@@ -38,9 +38,48 @@ func TestCorpusChecksAsItsStepTypesLand(t *testing.T) {
 	}{
 		{name: "investigate checks", file: "investigate"},
 		{
-			name: "feasibility waits for repositories and switch", file: "feasibility",
-			want: slices.Concat(notYet("repo.prepare"),
-				[]string{"switch steps are not supported yet"}),
+			name: "feasibility waits for repository and forge steps", file: "feasibility",
+			want: notYet("repo.prepare", "forge.close-issue"),
+		},
+		{
+			name: "a switch's cases check like sequences and their ids are visible after it",
+			yaml: `inputs: {kind: {type: string}}
+steps:
+  - id: route
+    switch:
+      on: inputs.kind
+      cases:
+        bug:
+          - {id: fix, type: agent.run, settings: {mission: m}}
+          - {type: run.notify, settings: {title: "{{ steps.fix.summary }}"}}
+        default:
+          - {id: other, type: agent.run, settings: {mission: m}}
+  - {type: run.notify, settings: {title: "{{ steps.fix.summary }} {{ steps.other.summary }}"}}
+`,
+		},
+		{
+			name: "a switch is refused when it is malformed or reads what it cannot see",
+			yaml: `inputs: {kind: {type: string}}
+steps:
+  - {type: run.notify, settings: {title: x}, switch: {on: inputs.kind, cases: {a: [{type: run.notify}]}}}
+  - switch: {on: inputs.kind}
+  - switch: {on: inputs.other, cases: {a: [{type: run.notify}]}}
+  - switch: {on: inputs.kind, cases: {a/b: [{type: run.notify}], empty: []}}
+  - switch:
+      on: inputs.kind
+      cases:
+        a: [{id: shared, type: run.notify}, {type: run.notify, settings: {title: "{{ steps.late.summary }}"}}]
+        b: [{id: shared, type: run.notify}, {type: run.notify, settings: {title: "{{ steps.shared.summary }}"}}]
+`,
+			want: []string{
+				"a switch step has cases, not a type, settings or parallel branches",
+				"switch needs at least one case",
+				`the workflow declares no input "other"`,
+				`case "a/b" is empty or contains /`,
+				`case "empty" has no steps`,
+				`step id "shared" is declared in another case too`,
+				`no earlier step has id "late"`,
+			},
 		},
 		{
 			name: "implement waits for repositories and gates", file: "implement",
