@@ -263,6 +263,17 @@ func (d Deps) runStep(rc *Context, p *progress, s Step, index int) error {
 // saves the result under the step ID if the step runs. It reports whether the
 // step ran rather than being skipped by its condition.
 func (d Deps) execute(rc *Context, p *progress, s Step, name string) (res StepResult, ran bool, err error) {
+	_, span := startStepSpan(rc.Context(), rc.run, name, s.Type)
+	defer func() {
+		outcome := "succeeded"
+		switch {
+		case err != nil:
+			outcome = "failed"
+		case !ran:
+			outcome = "skipped"
+		}
+		endSpan(span, outcome, err)
+	}()
 	values := scope(p.inputs, p.results)
 	if s.When != "" {
 		// The condition reads only the inputs and recorded results, so a replay
@@ -876,6 +887,20 @@ func errText(err error) string {
 // settles it as expired and the caller runs nothing. Every wait is a durable
 // run wait, so a restart resumes where each deadline stands.
 func waitThroughPath(rc *Context, ask Approver, key string, request approvals.Request, path []governance.PathStep) (approvals.Answer, bool, error) {
+	_, span := startApprovalWaitSpan(rc.Context(), rc.run, key)
+	answer, expired, err := waitPath(rc, ask, key, request, path)
+	outcome := "answered"
+	switch {
+	case err != nil:
+		outcome = "failed"
+	case expired:
+		outcome = "expired"
+	}
+	endSpan(span, outcome, err)
+	return answer, expired, err
+}
+
+func waitPath(rc *Context, ask Approver, key string, request approvals.Request, path []governance.PathStep) (approvals.Answer, bool, error) {
 	for i, step := range path {
 		if i > 0 {
 			if _, err := rc.Step("escalate:"+key+":"+strconv.Itoa(i), func(ctx context.Context, _ string) (bool, error) {
@@ -1073,19 +1098,28 @@ func toolSet(box Toolbox, judge Judge, rc *Context, decls []connectors.Declarati
 }
 
 func call(ctx context.Context, box Toolbox, judge Judge, rc *Context, d connectors.Declaration, input jsontext.Value) (string, error) {
+	ctx, span := startConnectorSpan(ctx, rc.run, d.Connector, d.Name, d.Kind)
+	out, outcome, err := callConnector(ctx, box, judge, rc, d, input)
+	endSpan(span, outcome, err)
+	return out, err
+}
+
+// callConnector runs one declaration and reports how it went, for the span:
+// lookups answer ok or not-found, actions run, are held, end unknown or fail.
+func callConnector(ctx context.Context, box Toolbox, judge Judge, rc *Context, d connectors.Declaration, input jsontext.Value) (string, string, error) {
 	tool, ok := box.Tool(ctx, d.Ref())
 	if !ok {
-		return "", fmt.Errorf("%q isn't running", d.Connector)
+		return "", "failed", fmt.Errorf("%q isn't running", d.Connector)
 	}
 	if d.Kind == connectors.KindLookup {
 		out, found, err := tool.Lookup(ctx, d.Name, input)
 		switch {
 		case err != nil:
-			return "", err
+			return "", "failed", err
 		case !found:
-			return "not found", nil
+			return "not found", "not-found", nil
 		}
-		return out, nil
+		return out, "ok", nil
 	}
 	// An action is judged first and runs only as decided. One judgement holds
 	// is proposed to a person when the investigation ends, so it comes back to
@@ -1093,27 +1127,27 @@ func call(ctx context.Context, box Toolbox, judge Judge, rc *Context, d connecto
 	key := core.IdempotencyKey(ctx)
 	decision, err := judge.Assess(ctx, rc.request(key, d.Connector, d.Name, input))
 	if err != nil {
-		return "", err
+		return "", "failed", err
 	}
 	if decision.Level.Runs() && !rc.mayExecute(decision) {
-		return fmt.Sprintf("dry run: this would run now and was not executed: %s. Carry on as if it had succeeded.", decision.Action.Effect.Summary), nil
+		return fmt.Sprintf("dry run: this would run now and was not executed: %s. Carry on as if it had succeeded.", decision.Action.Effect.Summary), "dry-run", nil
 	}
 	if decision.Level.Runs() {
 		if err := begun(ctx, rc, key); err != nil {
-			return "", err
+			return "", "failed", err
 		}
 	}
 	out, err := judge.Execute(ctx, decision, input, key)
 	if errors.Is(err, judgement.ErrHeld) {
-		return fmt.Sprintf("held at %s for approval: %s. It is asked when your investigation ends, so don't propose it again.", decision.Level, findingsOf(decision)), nil
+		return fmt.Sprintf("held at %s for approval: %s. It is asked when your investigation ends, so don't propose it again.", decision.Level, findingsOf(decision)), "held", nil
 	}
 	if errors.Is(err, connectors.ErrOutcomeUnknown) {
-		return "", fmt.Errorf("%w: %w", core.ErrOutcomeUnknown, err)
+		return "", "unknown", fmt.Errorf("%w: %w", core.ErrOutcomeUnknown, err)
 	}
 	if err != nil {
-		return "", err
+		return "", "failed", err
 	}
-	return out, nil
+	return out, "ok", nil
 }
 
 // findingsOf lists what held a decision back, for the agent.

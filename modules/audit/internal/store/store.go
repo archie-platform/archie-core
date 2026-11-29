@@ -4,7 +4,10 @@ package store
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -98,4 +101,68 @@ func nullTime(t time.Time) *time.Time {
 		return nil
 	}
 	return &t
+}
+
+const (
+	// pruneBatch is one delete's bound; pruneMaxBatches keeps a single sweep
+	// from owning the table for an unbounded time. The budget is shared
+	// across every category the sweep prunes.
+	pruneBatch      = 10_000
+	pruneMaxBatches = 100
+	// pruneLockKey names the transaction-scoped advisory lock a sweep takes.
+	pruneLockKey = "archie.audit.prune"
+)
+
+// ErrPruneBusy reports that another retention sweep holds the lock.
+var ErrPruneBusy = errors.New("audit retention sweep already running")
+
+// Prune deletes this organisation's events of each category in cutoffs older
+// than that category's cutoff, in bounded batches under a transaction-scoped
+// advisory lock, and returns the total removed. The categories are the
+// caller's policy: nothing else is deleted.
+func (s *Store) Prune(ctx context.Context, orgID string, cutoffs map[string]time.Time) (int64, error) {
+	if len(cutoffs) == 0 {
+		return 0, nil
+	}
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("prune audit events: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var locked bool
+	if err := tx.QueryRowxContext(ctx, `SELECT pg_try_advisory_xact_lock(hashtext($1))`, pruneLockKey).Scan(&locked); err != nil {
+		return 0, fmt.Errorf("audit prune lock: %w", err)
+	}
+	if !locked {
+		return 0, ErrPruneBusy
+	}
+	var total int64
+	budget := pruneMaxBatches
+	for _, category := range slices.Sorted(maps.Keys(cutoffs)) {
+		cutoff := cutoffs[category].UTC()
+		for budget > 0 {
+			res, err := tx.ExecContext(ctx, `
+				DELETE FROM audit.events WHERE id IN (
+					SELECT id FROM audit.events
+					WHERE org_id = $1 AND category = $2 AND at < $3
+					LIMIT $4
+				)`, orgID, category, cutoff, pruneBatch)
+			if err != nil {
+				return 0, fmt.Errorf("prune audit events: %w", err)
+			}
+			removed, err := res.RowsAffected()
+			if err != nil {
+				return 0, fmt.Errorf("prune audit events: %w", err)
+			}
+			total += removed
+			budget--
+			if removed < pruneBatch {
+				break
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("prune audit events: %w", err)
+	}
+	return total, nil
 }

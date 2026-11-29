@@ -18,7 +18,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/governance"
 	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/guard"
 	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/impact"
 	"github.com/archie-platform/archie-core/modules/judgement/internal/store"
@@ -232,11 +234,17 @@ type Module struct {
 	changeRules ChangeRules
 	// extensions are the guard extensions asked alongside the built-in guards.
 	extensions GuardExtensions
+	// audit records each extension guard's verdict in the audit trail.
+	audit audit.Recorder
 	// timeout bounds one guard; zero means guardTimeout.
 	timeout time.Duration
 	log     *slog.Logger
 	now     func() time.Time
 }
+
+// UseAudit configures the audit recorder notified of every extension guard
+// evaluation, tied to the package digest that answered.
+func (m *Module) UseAudit(r audit.Recorder) { m.audit = r }
 
 // UseChangeRules makes the module ask rules whether a held action's approval
 // goes through a change request.
@@ -274,7 +282,45 @@ func (m *Module) Assess(ctx context.Context, req Request) (Decision, error) {
 	d.ID, d.RunID, d.Key, d.At, d.Dry = uuid.New(), req.RunID, req.Key, m.now().UTC(), req.Dry
 	d.Workflow = req.Workflow
 	d.Calls = calls.take()
-	return m.record(ctx, d)
+	rec, err := m.record(ctx, d)
+	// Verdicts past the compiled guards came from guard extensions; each is
+	// recorded in the audit trail tied to the package digest that answered.
+	m.auditExtensionEvals(ctx, rec, len(m.guards))
+	return rec, err
+}
+
+// auditExtensionEvals records one audit event for each extension guard's
+// verdict on the decision, with the standing it gave and the package digest
+// it came from.
+func (m *Module) auditExtensionEvals(ctx context.Context, d Decision, from int) {
+	for _, v := range d.Verdicts[from:] {
+		outcome := "held"
+		switch {
+		case v.Failed != "":
+			outcome = "failed"
+		case v.Ceiling.Runs():
+			outcome = "allowed"
+		}
+		var evalDates []string
+		for _, j := range v.Judges {
+			if j.EvalDate != "" {
+				evalDates = append(evalDates, j.EvalDate)
+			}
+		}
+		audit.Emit(ctx, m.audit, m.log, audit.Event{
+			Category:     "extensions",
+			Action:       "guard.evaluated",
+			ActorID:      string(governance.SystemID),
+			ResourceKind: "guard_package",
+			ResourceID:   v.Digest,
+			Outcome:      outcome,
+			Detail: map[string]any{
+				"guard": v.Guard, "version": v.Version, "ceiling": v.Ceiling.String(),
+				"advisory": v.Advisory, "failed": v.Failed, "eval_dates": evalDates,
+				"connector": d.Action.Connector, "action": d.Action.Name, "run_id": d.RunID.String(),
+			},
+		})
+	}
 }
 
 // decide runs the hard rules, then every guard in parallel, and folds their

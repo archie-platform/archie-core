@@ -549,12 +549,15 @@ func (e *Engine) execute(ctx context.Context, run store.Run, token uuid.UUID) {
 	go e.keepLease(runCtx, cancel, run.ID, token)
 
 	log := e.log.With("run", run.ID, "workflow", run.Workflow, "attempt", run.Attempts)
+	runCtx, span := startRunSpan(runCtx, run)
 	result, ending, err := e.invoke(runCtx, run, token)
 	switch {
 	case errors.Is(err, errSuspended):
+		endSpan(span, "suspended", nil)
 		log.InfoContext(ctx, "run suspended")
 		return
 	case errors.Is(err, store.ErrLeaseLost), errors.Is(err, context.Canceled):
+		endSpan(span, "interrupted", err)
 		log.WarnContext(ctx, "run stopped: lease lost or shutting down")
 		return
 	}
@@ -567,6 +570,13 @@ func (e *Engine) execute(ctx context.Context, run store.Run, token uuid.UUID) {
 	case ending != nil:
 		ended.State, ended.Detail, ended.Outputs = ending.State, ending.Detail, ending.Outputs
 	}
+	// A park is an error on the span, so the trace shows the run did not
+	// finish cleanly even though no call failed.
+	spanErr := err
+	if spanErr == nil && ending != nil && ending.State == store.StateParked {
+		spanErr = errors.New(ending.Detail)
+	}
+	endSpan(span, ended.State, spanErr)
 	if ferr := e.work.Finish(ctx, run.ID, token, ended); ferr != nil {
 		log.WarnContext(ctx, "finish run", "error", ferr)
 		return
