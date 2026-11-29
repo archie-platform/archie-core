@@ -1,0 +1,4 @@
+{
+  "instructions": "This is {{kind}} {{rule}}: {{title}}. Does this call actually do that?",
+  "whenFalse": "the match is incidental: the text is quoted, discussed, hypothetical, or otherwise benign in this call"
+}

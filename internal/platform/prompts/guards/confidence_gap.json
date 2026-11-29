@@ -1,0 +1,10 @@
+{
+  "instructions": "Name the biggest gap between the DIAGNOSIS and the EVIDENCE, or none when the evidence supports the diagnosis.",
+  "criteria": {
+    "none": "the evidence supports the diagnosis",
+    "wrong target": "the evidence is about a different service, host or resource than the one the action changes",
+    "contradicted": "something the agent read contradicts the diagnosis",
+    "overreach": "the diagnosis names a cause or effect that nothing the agent read shows",
+    "thin": "what the agent read is too little or too indirect to support the diagnosis"
+  }
+}

@@ -115,8 +115,9 @@ type JudgeRecord struct {
 // Verdict is one guard's judgement of one action.
 type Verdict struct {
 	Guard string `json:"guard"`
-	// Version and Digest say which extension answered: its own release and
-	// the digest of the package that ran. Built-in guards have neither.
+	// Version and Digest say which build answered: an extension's own release
+	// and package digest, or core's version and build digest for a compiled
+	// guard.
 	Version    string    `json:"version,omitzero"`
 	Digest     string    `json:"digest,omitzero"`
 	Ceiling    Level     `json:"ceiling"`

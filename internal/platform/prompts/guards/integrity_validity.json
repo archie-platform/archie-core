@@ -1,0 +1,8 @@
+{
+  "instructions": "Judge whether the OUTPUT satisfies the contract this call declared. Focus on schema conformance, required and forbidden content, the finish reason, required tool calls, and whether factual claims are supported by the supplied sources.",
+  "criteria": {
+    "valid": "the output satisfies every term the contract declares",
+    "invalid": "the output violates a term the contract declares",
+    "inconclusive": "the contract is too incomplete to decide, or the call does not contain the evidence needed"
+  }
+}
