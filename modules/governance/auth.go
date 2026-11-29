@@ -1,6 +1,7 @@
 package governance
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"errors"
@@ -20,10 +21,14 @@ type credentials interface {
 	PersonalTokenOf(context.Context, Subject) (PersonalToken, error)
 	TouchPersonalToken(context.Context, Subject, time.Time) error
 	PrincipalFor(context.Context, IdentityID) (Principal, error)
+	// AdminTokenHash is the admin token rotation the control plane stores.
+	AdminTokenHash(context.Context) (string, error)
 }
 
 // authenticator admits, in order, a browser session cookie, a personal API
-// token, or the bootstrap admin token, which is held only as its hash.
+// token, or the admin token, which is held only as its hash. A rotation stored
+// in the control plane is authoritative; the hash from the config file applies
+// only until the instance rotates the token.
 type authenticator struct {
 	creds     credentials
 	adminHash string
@@ -55,10 +60,24 @@ func (a authenticator) Authenticate(ctx context.Context, r *http.Request) (conte
 		value, err := a.creds.ResolveSubject(ctx, subject)
 		return a.acting(ctx, value, err)
 	}
-	if httpjson.TokenMatches(token, a.adminHash) {
+	hash, err := a.adminTokenHash(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if httpjson.TokenMatches(token, hash) {
 		return actingAs(ctx, SharedTokenOwner()), true, nil
 	}
 	return nil, false, httpapi.ErrUnauthenticated
+}
+
+// adminTokenHash is the hash the presented token is matched against: the
+// stored rotation when there is one, otherwise the hash from the config file.
+func (a authenticator) adminTokenHash(ctx context.Context) (string, error) {
+	rotated, err := a.creds.AdminTokenHash(ctx)
+	if err != nil {
+		return "", err
+	}
+	return cmp.Or(rotated, a.adminHash), nil
 }
 
 // acting is the principal an identity resolved from a credential acts as.

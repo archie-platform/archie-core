@@ -49,7 +49,10 @@ var (
 	ErrSubjectUnbound      = errors.New("credential subject is not bound to an identity")
 	ErrIdentityInactive    = errors.New("identity may not act")
 	ErrSetupComplete       = errors.New("administrator has already been set up")
-	ErrSSOOnly             = errors.New("password sign-in is disabled by SSO-only policy")
+	// ErrNoAuthenticationSettings means the instance has not been set up, so
+	// there is no row to keep a rotated admin token hash in.
+	ErrNoAuthenticationSettings = errors.New("instance authentication settings are not set up")
+	ErrSSOOnly                  = errors.New("password sign-in is disabled by SSO-only policy")
 )
 
 // Identity is a persistent actor (user, bot, service account, or system) and

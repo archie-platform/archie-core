@@ -192,6 +192,9 @@ func installStarter(ctx context.Context, engine *runs.Engine) error {
 	if _, err := engine.InstallShipped(ctx, orgID, runs.ProposalWorkflow, runs.ProposalDocument(), string(governance.SystemID)); err != nil {
 		return fmt.Errorf("install the proposal workflow: %w", err)
 	}
+	if _, err := engine.InstallShipped(ctx, orgID, runs.CuratorWorkflow, runs.CuratorDocument(), string(governance.SystemID)); err != nil {
+		return fmt.Errorf("install the curator pass workflow: %w", err)
+	}
 	return nil
 }
 

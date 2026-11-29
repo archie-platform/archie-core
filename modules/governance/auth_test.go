@@ -18,6 +18,8 @@ type fakeCredentials struct {
 	tokens     map[Subject]PersonalToken
 	subjects   map[Subject]Identity
 	principals map[IdentityID]Principal
+	// rotatedAdminHash is the admin token rotation the control plane stores.
+	rotatedAdminHash string
 }
 
 func (f fakeCredentials) ResolveAccountSession(_ context.Context, token string) (Identity, error) {
@@ -50,13 +52,20 @@ func (f fakeCredentials) PrincipalFor(_ context.Context, id IdentityID) (Princip
 	return f.principals[id], nil
 }
 
+func (f fakeCredentials) AdminTokenHash(context.Context) (string, error) {
+	return f.rotatedAdminHash, nil
+}
+
 // TestAuthenticateRequest guards the API's credential check: a session
 // cookie or personal token acts as its own identity with that identity's
-// role, the bootstrap admin token acts as the instance owner, and a
-// tampered, expired or inactive credential is refused rather than acting as
-// anyone.
+// role, the admin token acts as the instance owner, and a tampered, expired
+// or inactive credential is refused rather than acting as anyone. It also
+// guards the one precedence rule for the admin token: a rotation stored in the
+// control plane replaces the hash from the config file, so the seeded token
+// stops working the moment the instance rotates it.
 func TestAuthenticateRequest(t *testing.T) {
-	const admin = "a-plainly-fake-admin-token" //nolint:gosec // test fixture, not a credential
+	const admin = "a-plainly-fake-admin-token"           //nolint:gosec // test fixture, not a credential
+	const rotated = "a-plainly-fake-rotated-admin-token" //nolint:gosec // test fixture, not a credential
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	past := now.Add(-time.Hour)
 	owner := Identity{ID: "owner", Kind: KindUser, Lifecycle: LifecycleActive}
@@ -78,10 +87,12 @@ func TestAuthenticateRequest(t *testing.T) {
 	}
 	tests := []struct {
 		name, cookie, bearer, adminHash string
-		wantErr                         error
-		wantID                          IdentityID
-		wantRole                        Role
-		wantAdmin                       bool
+		// rotatedHash is the admin token hash the control plane stores.
+		rotatedHash string
+		wantErr     error
+		wantID      IdentityID
+		wantRole    Role
+		wantAdmin   bool
 	}{
 		{name: "no credential", wantErr: httpapi.ErrUnauthenticated},
 		{name: "owner session", cookie: "owner-session", wantID: "owner", wantRole: RoleOwner, wantAdmin: true},
@@ -94,11 +105,14 @@ func TestAuthenticateRequest(t *testing.T) {
 		{name: "expired personal token", bearer: expiredToken, wantErr: httpapi.ErrUnauthenticated},
 		{name: "unknown personal token", bearer: "archie_pat_00", wantErr: httpapi.ErrUnauthenticated}, //nolint:gosec // G101: a token no store holds, which must be refused.
 		{name: "admin token", bearer: admin, adminHash: httpjson.TokenHash(admin), wantID: SystemID, wantRole: RoleOwner, wantAdmin: true},
+		{name: "rotated admin token", bearer: rotated, adminHash: httpjson.TokenHash(admin), rotatedHash: httpjson.TokenHash(rotated), wantID: SystemID, wantRole: RoleOwner, wantAdmin: true},
+		{name: "the seeded token stops working once one is rotated", bearer: admin, adminHash: httpjson.TokenHash(admin), rotatedHash: httpjson.TokenHash(rotated), wantErr: httpapi.ErrUnauthenticated},
 		{name: "wrong admin token", bearer: "other", adminHash: httpjson.TokenHash(admin), wantErr: httpapi.ErrUnauthenticated},
 		{name: "no admin hash locks the admin token out", bearer: admin, wantErr: httpapi.ErrUnauthenticated},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			creds.rotatedAdminHash = tt.rotatedHash
 			auth := authenticator{creds: creds, adminHash: tt.adminHash, now: func() time.Time { return now }}
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/thing", nil)
 			if tt.cookie != "" {

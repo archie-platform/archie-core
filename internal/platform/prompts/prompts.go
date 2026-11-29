@@ -34,6 +34,9 @@ var recordCause string
 //go:embed model-probe.md
 var modelProbe string
 
+//go:embed curator_pass.md
+var curatorPass string
+
 //go:embed first_run_drafting.md
 var firstRunDrafting string
 
@@ -70,6 +73,10 @@ func RecordCause() string { return recordCause }
 // ModelProbe is the one question a saved model is tested with, so the operator
 // learns the endpoint, model and key work before relying on them.
 func ModelProbe() string { return modelProbe }
+
+// CuratorPass is the mission of the curator pass workflow: what a scheduled
+// pass reviews and what it reports, when no person asked for it.
+func CuratorPass() string { return curatorPass }
 
 //go:embed chat_system.tmpl
 var chatSystem string
