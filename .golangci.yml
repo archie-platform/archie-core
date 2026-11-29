@@ -117,8 +117,6 @@ linters:
             - github.com/archie-platform/archie-core/internal/contracts/connector
             - github.com/archie-platform/archie-core/internal/contracts/guard
             - github.com/archie-platform/archie-core/internal/contracts/secretengine
-            # The archie-agent service still imports it, so it cannot move yet.
-            - github.com/archie-platform/archie-core/internal/sandboxagent
           deny:
             - {pkg: "github.com/archie-platform/archie-core/internal", desc: "legacy code; only internal/platform is shared with modules"}
             - {pkg: "github.com/nats-io", desc: "the single binary has no message bus"}

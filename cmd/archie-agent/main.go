@@ -18,7 +18,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/app/agentworker"
 	"github.com/archie-platform/archie-core/internal/infrastructure/egress"
 	"github.com/archie-platform/archie-core/internal/logging"
-	"github.com/archie-platform/archie-core/internal/sandboxagent"
+	"github.com/archie-platform/archie-core/internal/platform/sandboxagent"
 )
 
 type workerRunner func(context.Context, agentworker.Settings, *slog.Logger) error

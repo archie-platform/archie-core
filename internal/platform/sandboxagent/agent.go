@@ -27,7 +27,7 @@ import (
 	"github.com/samcharles93/ai-sdk/runtime"
 
 	"github.com/archie-platform/archie-core/internal/platform/prompts"
-	"github.com/archie-platform/archie-core/internal/sandboxagent/tools"
+	"github.com/archie-platform/archie-core/internal/platform/sandboxagent/tools"
 )
 
 // Environment variable names the sandbox host and the step set. The tool
