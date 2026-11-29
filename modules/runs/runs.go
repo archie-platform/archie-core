@@ -372,6 +372,9 @@ func newRun(ctx context.Context, finder workflowFinder, req StartRequest) (store
 	if err := doc.checkInputs(decodeInputs(input)); err != nil {
 		return store.NewRun{}, refusal{fmt.Errorf("workflow %q: %w", w.Name, err)}
 	}
+	if err := checkRepository(doc, input); err != nil {
+		return store.NewRun{}, refusal{fmt.Errorf("workflow %q: %w", w.Name, err)}
+	}
 	return store.NewRun{
 		OrgID: req.OrgID, WorkflowID: w.ID, Version: w.Version, StartKey: req.Key, Input: input, DeadlineAt: req.DeadlineAt,
 	}, nil

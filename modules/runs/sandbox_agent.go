@@ -283,25 +283,37 @@ func sandboxSystem(org, instructions string, s sandboxAgentSettings, angle strin
 	return strings.Join(parts, "\n\n")
 }
 
-// sandboxPolicy is the action that starts one agent. It asks for no egress, no
-// credentials and no workspace: the agent works through the tool endpoint and
-// the model provider, so a dry run has nothing further to narrow.
-func sandboxPolicy(rc *Context, p *progress, name string, index int, s sandboxAgentSettings, angle string, attempts int, model governance.Model) sandbox.Policy {
+// sandboxPolicy is the action that starts one agent. It asks for no egress and
+// no credentials: the agent works through the tool endpoint and the model
+// provider. When the run names a repository, the sandbox starts with it mounted
+// as the workspace and the task brief in the environment, so a dry run has
+// nothing further to narrow.
+func sandboxPolicy(rc *Context, p *progress, name string, index int, s sandboxAgentSettings, angle string, attempts int, model governance.Model, repo Repository, hasRepo bool) (sandbox.Policy, error) {
 	lifetime := s.lifetime()
-	return sandbox.Policy{
+	env := map[string]string{
+		sandboxagent.EnvModel:        model.Model,
+		sandboxagent.EnvModelClass:   model.Class,
+		sandboxagent.EnvModelBaseURL: model.BaseURL,
+		sandboxagent.EnvSystem:       sandboxSystem(p.pin.instructions, p.instructions, s, angle),
+		sandboxagent.EnvMaxSteps:     strconv.Itoa(attempts),
+		sandboxagent.EnvWallClock:    (lifetime - lifetime/10).String(),
+	}
+	pol := sandbox.Policy{
 		Kind:     sandbox.WorkloadAgent,
 		Task:     sandboxTask(rc.RunID(), name, index),
 		ToolSet:  s.Tools,
 		Lifetime: sandbox.Duration(lifetime),
-		Env: map[string]string{
-			sandboxagent.EnvModel:        model.Model,
-			sandboxagent.EnvModelClass:   model.Class,
-			sandboxagent.EnvModelBaseURL: model.BaseURL,
-			sandboxagent.EnvSystem:       sandboxSystem(p.pin.instructions, p.instructions, s, angle),
-			sandboxagent.EnvMaxSteps:     strconv.Itoa(attempts),
-			sandboxagent.EnvWallClock:    (lifetime - lifetime/10).String(),
-		},
+		Env:      env,
 	}
+	if hasRepo {
+		pol.Workspace = repo.workspace()
+		briefJSON, err := brief(rc.RunID().String(), rc.Workflow(), repo, s.Mission)
+		if err != nil {
+			return sandbox.Policy{}, fmt.Errorf("step %q: encode task brief: %w", name, err)
+		}
+		env[sandboxagent.EnvTaskBrief] = string(briefJSON)
+	}
+	return pol, nil
 }
 
 func modelEndpoint(model governance.Model) sandbox.ModelEndpoint {
@@ -335,9 +347,17 @@ func runSandboxAgent(d Deps, rc *Context, p *progress, name string, s sandboxAge
 		return StepResult{}, err
 	}
 	model := p.pin.models[modelAlias(s.Model)].model
+	repo, hasRepo, err := repositoryOf(rc.run.Input)
+	if err != nil {
+		return StepResult{}, fmt.Errorf("step %q: %w", name, err)
+	}
 	plans := make([]sandboxPlan, len(angles))
 	for i, angle := range angles {
-		plan := sandboxPlan{angle: angle, policy: sandboxPolicy(rc, p, name, i, s, angle, attempts.MaxSteps, model)}
+		policy, err := sandboxPolicy(rc, p, name, i, s, angle, attempts.MaxSteps, model, repo, hasRepo)
+		if err != nil {
+			return StepResult{}, err
+		}
+		plan := sandboxPlan{angle: angle, policy: policy}
 		raw, err := json.Marshal(plan.policy, json.Deterministic(true))
 		if err != nil {
 			return StepResult{}, fmt.Errorf("step %q: encode sandbox policy: %w", name, err)
