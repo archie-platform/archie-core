@@ -244,6 +244,28 @@ steps:
 			want: []string{`park or continue, not "ignore"`},
 		},
 		{
+			name: "retry needs one to ten attempts and a duration for its backoff",
+			yaml: `steps:
+  - {type: run.notify, retry: {attempts: 0}}
+  - {type: run.notify, retry: {attempts: 11}}
+  - {type: run.notify, retry: {attempts: 2, backoff: soon}}
+  - {type: run.notify, retry: {attempts: 2, backoff: -5s}}
+`,
+			want: []string{"attempts is 1 to 10, not 0", "attempts is 1 to 10, not 11", `"soon" is not a duration`, `"-5s" is not a duration`},
+		},
+		{
+			name: "a retry with attempts and a backoff is accepted, in a case too",
+			yaml: `inputs: {event: {type: object}}
+steps:
+  - {type: run.notify, retry: {attempts: 3, backoff: 30s}}
+  - switch:
+      on: inputs.event
+      cases:
+        a:
+          - {type: run.notify, retry: {attempts: 2}}
+`,
+		},
+		{
 			name: "outputs are refused until something writes them",
 			yaml: `outputs: {verdict: {type: string}}
 steps:

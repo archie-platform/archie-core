@@ -169,7 +169,12 @@ func (c *checker) controls(at string, s Step, earlier *refScope) {
 		c.add(at+".on_failure", "park or continue, not %q", s.OnFailure)
 	}
 	if s.Retry != nil {
-		c.add(at+".retry", "retrying a step is not supported yet")
+		if s.Retry.Attempts < 1 || s.Retry.Attempts > maxRetryAttempts {
+			c.add(at+".retry.attempts", "attempts is 1 to %d, not %d", maxRetryAttempts, s.Retry.Attempts)
+		}
+		if _, err := retryBackoff(s.Retry); err != nil {
+			c.add(at+".retry.backoff", "%s", err)
+		}
 	}
 	if s.When == "" {
 		return

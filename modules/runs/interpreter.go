@@ -265,11 +265,12 @@ func (d Deps) execute(rc *Context, p *progress, s Step, name string) (res StepRe
 			return StepResult{}, false, err
 		}
 	}
-	if s.Switch != nil {
-		res, err = d.runSwitch(rc, p, s.Switch, name, values)
-	} else {
-		res, err = stepTypes[s.Type].run(d, rc, p, name, renderSettings(s.Settings, values))
-	}
+	res, err = attempt(rc, name, s.Retry, func() (StepResult, error) {
+		if s.Switch != nil {
+			return d.runSwitch(rc, p, s.Switch, name, values)
+		}
+		return stepTypes[s.Type].run(d, rc, p, name, renderSettings(s.Settings, values))
+	})
 	if err != nil {
 		if s.OnFailure != onFailureContinue || !stepFailed(err) {
 			return StepResult{}, false, err

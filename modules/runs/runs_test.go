@@ -29,10 +29,12 @@ type fakeWork struct {
 	// on fail as a lost lease: the worker was killed there.
 	rejectFrom *int
 	steps      []store.Step
-	finished   []string
-	errors     []string
-	details    []string
-	results    []jsontext.Value
+	// wakes are the wake times the run was suspended until.
+	wakes    []time.Time
+	finished []string
+	errors   []string
+	details  []string
+	results  []jsontext.Value
 	// bodies are the stored workflows by name. A workflow not listed is a
 	// single notify step.
 	bodies map[string]string
@@ -74,7 +76,10 @@ func (f *fakeWork) RecordStep(ctx context.Context, _ uuid.UUID, step store.Step)
 	return nil
 }
 
-func (f *fakeWork) Suspend(context.Context, uuid.UUID, uuid.UUID, *time.Time, string) error {
+func (f *fakeWork) Suspend(_ context.Context, _, _ uuid.UUID, wakeAt *time.Time, _ string) error {
+	if wakeAt != nil {
+		f.wakes = append(f.wakes, *wakeAt)
+	}
 	return nil
 }
 
