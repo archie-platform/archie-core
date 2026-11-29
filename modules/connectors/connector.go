@@ -104,6 +104,9 @@ type Invocation struct {
 	Action         string
 	Input          jsontext.Value
 	IdempotencyKey string
+	// Digest is the digest of the action as judged. When set, Invoke refuses an
+	// action and input that hash to another digest.
+	Digest string
 }
 
 type action struct {
@@ -201,6 +204,10 @@ type Connector struct {
 	settings []Setting
 	// caps is everything it declared, in the form that is stored.
 	caps Capabilities
+	// runner is the label of the remote runners that run its judged actions,
+	// empty when they run here. remoteInvoke hands one to them.
+	runner       string
+	remoteInvoke func(ctx context.Context, inv Invocation, digest string) (RemoteResult, error)
 }
 
 // open configures a connector and reads its declaration.
@@ -495,6 +502,12 @@ func (c *Connector) Invoke(ctx context.Context, inv Invocation) (string, error) 
 	}
 	inv.Input = Canonical(inv.Input)
 	digest := Digest(inv.Action, inv.Input)
+	if inv.Digest != "" && inv.Digest != digest {
+		return "", fmt.Errorf("connector %q: action %q: %w", c.name, inv.Action, ErrDigestMismatch)
+	}
+	if c.runner != "" {
+		return c.invokeRemote(ctx, inv, digest)
+	}
 	req := &pb.InvokeRequest{
 		Action: inv.Action, Input: inv.Input, IdempotencyKey: inv.IdempotencyKey, Digest: digest,
 	}

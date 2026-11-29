@@ -149,6 +149,9 @@ type Installed struct {
 	// Enabled says whether the installation runs. One that is not enabled is
 	// kept but never launched.
 	Enabled bool `db:"enabled"`
+	// RunnerLabel sends the installation's judged actions to a remote runner
+	// that carries the label. Empty runs them in this process.
+	RunnerLabel string `db:"runner_label"`
 	// Managed says the package came from the catalogue; DisplayName and
 	// Description are the catalogue's.
 	Managed     bool   `db:"managed"`
@@ -168,7 +171,7 @@ func (i Installed) Owner() Owner { return Owner{Scope: i.Scope, OrgID: i.OrgID, 
 
 const installedColumns = `i.id, i.package_id, i.scope, i.org_id, i.person_id, i.name, p.name AS package_name,
 	p.contract, v.id AS version_id, v.version, i.package_version_id AS pinned_version_id, v.path, v.sha256,
-	i.egress, i.dial, i.env, i.settings, i.credentials, i.args, i.url, i.tools, v.effects, v.capabilities, v.manifest, i.enabled,
+	i.egress, i.dial, i.env, i.settings, i.credentials, i.args, i.url, i.tools, v.effects, v.capabilities, v.manifest, i.enabled, i.runner_label,
 	p.managed, p.display_name, p.description, v.declared, v.accepted, v.settings AS declared_settings`
 
 const installedFrom = ` FROM connectors.installations i JOIN connectors.packages p ON p.id = i.package_id
@@ -602,17 +605,18 @@ func upsertInstallation(ctx context.Context, tx *sqlx.Tx, in Installed) (uuid.UU
 	err := tx.GetContext(ctx, &id, `
 		INSERT INTO connectors.installations
 			(id, package_id, scope, org_id, person_id, name, settings, egress, dial, env, credentials, args, url, tools, enabled,
-			 package_version_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $16, $9, $10, $11, $12, $13, $14, $15)
+			 package_version_id, runner_label)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $16, $9, $10, $11, $12, $13, $14, $15, $17)
 		ON CONFLICT (scope, org_id, person_id, name) DO UPDATE
 		SET package_id = EXCLUDED.package_id, package_version_id = EXCLUDED.package_version_id,
 		    settings = EXCLUDED.settings, egress = EXCLUDED.egress, dial = EXCLUDED.dial,
 		    env = EXCLUDED.env, credentials = EXCLUDED.credentials, args = EXCLUDED.args, url = EXCLUDED.url,
-		    tools = EXCLUDED.tools, enabled = EXCLUDED.enabled, updated_at = now()
+		    tools = EXCLUDED.tools, enabled = EXCLUDED.enabled,
+		    runner_label = EXCLUDED.runner_label, updated_at = now()
 		RETURNING id`,
 		cmp.Or(in.ID, uuid.New()), in.PackageID, in.Scope, in.OrgID, in.PersonID, in.Name, orDefault(in.Settings, "{}"), in.Egress, in.Env,
 		orDefault(in.Credentials, "{}"), in.Args, in.URL, orDefault(in.Tools, "[]"), in.Enabled, in.PinnedVersion,
-		orDefault(in.Dial, "[]"))
+		orDefault(in.Dial, "[]"), in.RunnerLabel)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("save installation %q: %w", in.Name, err)
 	}

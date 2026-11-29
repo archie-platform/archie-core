@@ -390,7 +390,7 @@ func (m *Module) invoke(ctx context.Context, d Decision, input jsontext.Value, k
 	}
 	calls := &callCollector{}
 	ctx = connectors.WithRecorder(ctx, calls)
-	out, err := tool.Invoke(ctx, connectors.Invocation{Action: d.Action.Name, Input: input, IdempotencyKey: key})
+	out, err := tool.Invoke(ctx, connectors.Invocation{Action: d.Action.Name, Input: input, IdempotencyKey: key, Digest: d.Action.Digest})
 	m.keepCalls(ctx, d.ID, calls.take())
 	// A shutdown cancels the call without the action having gone wrong, and a
 	// dry run's failure is not evidence about the action type.

@@ -65,6 +65,9 @@ type ExtensionView struct {
 	Capabilities *Capabilities `json:"capabilities,omitempty"`
 	// Enabled says whether the installation runs.
 	Enabled bool `json:"enabled"`
+	// RunnerLabel is the label of the remote runners that run the installation's
+	// judged actions. Empty runs them in this process.
+	RunnerLabel string `json:"runner_label,omitzero"`
 	// VersionPinned says the installation runs Version whatever its package's
 	// default version is.
 	VersionPinned bool `json:"version_pinned"`
@@ -151,6 +154,7 @@ func (m *Module) viewOf(a store.Installed, editable bool) (ExtensionView, error)
 	}
 	if editable {
 		view.Path, view.URL, view.Args, view.Egress, view.Env = a.Path, a.URL, a.Args, a.Egress, a.Env
+		view.RunnerLabel = a.RunnerLabel
 	}
 	if editable {
 		if err := decodeConfiguration(a, &view); err != nil {

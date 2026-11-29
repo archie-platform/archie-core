@@ -81,6 +81,8 @@ type Module struct {
 	// recheck, when set, re-checks saved configuration against a connector's
 	// new declarations; an error refuses them.
 	recheck Recheck
+	// remote carries the judged actions of installations that run on a runner.
+	remote Remote
 }
 
 // launchedInfo is what health says about an installation that was launched.
@@ -640,6 +642,7 @@ func (m *Module) launchWith(ctx context.Context, a store.Installed, save func(co
 		return m.fail(ctx, id, a.Name, err)
 	}
 	c.installation = inst
+	m.routeToRunner(c, a)
 	if err := m.checkDeclarations(ctx, a.Name, c.Capabilities()); err != nil {
 		m.host.Stop(id)
 		return m.fail(ctx, id, a.Name, err)

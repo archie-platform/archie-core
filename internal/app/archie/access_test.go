@@ -34,8 +34,9 @@ func (r *refuses) Allow(_ context.Context, action, kind string) error {
 // publicOperations are the only operations a caller reaches without a
 // credential: sign-in, setup and the auth status the sign-in page reads.
 var publicOperations = []string{
-	"begin-oidc-sign-in", "begin-passkey-sign-in", "finish-oidc-sign-in", "finish-passkey-sign-in",
-	"get-auth-status", "oidc-backchannel-logout", "recover-account", "set-up-account", "sign-in", "sign-out",
+	"begin-oidc-sign-in", "begin-passkey-sign-in", "complete-runner-job", "finish-oidc-sign-in", "finish-passkey-sign-in",
+	"get-auth-status", "lease-runner-job", "log-runner-job", "oidc-backchannel-logout", "recover-account",
+	"register-runner", "set-up-account", "sign-in", "sign-out",
 }
 
 var pathParam = regexp.MustCompile(`\{[^}]+\}`)

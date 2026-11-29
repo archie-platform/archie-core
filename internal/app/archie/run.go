@@ -42,6 +42,7 @@ import (
 	"github.com/archie-platform/archie-core/modules/memory"
 	"github.com/archie-platform/archie-core/modules/proposals"
 	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
+	"github.com/archie-platform/archie-core/modules/runners"
 	"github.com/archie-platform/archie-core/modules/runs"
 	"github.com/archie-platform/archie-core/modules/system"
 )
@@ -240,6 +241,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	// broadcast to every active message channel when there is no addressee.
 	tell := deliveries.NewModule(db, log.With("module", "deliveries"), orgID, live, conns)
 
+	runnerHub := newRunners(db, log, conns)
 	engine := runs.New(db, log.With("module", "runs"), runs.Options{Owner: owner()})
 	// A run that starts, moves or ends tells every open dashboard to re-read.
 	engine.UseLive(live)
@@ -280,7 +282,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	sys.UseHealth(healthSources(checks, conns, engine, allow, settings, hear))
 	apiModules{
 		settings: settings, conns: conns, system: sys, tell: tell, allow: allow, actionTypes: actionTypes, policies: policies,
-		hear: hear, judge: judge, engine: engine, chat: talk, proposals: proposed, alerts: newAlerts(db, log, auditLog, hear),
+		hear: hear, judge: judge, engine: engine, runners: runnerHub, chat: talk, proposals: proposed, alerts: newAlerts(db, log, auditLog, hear),
 		notes: remember, auditLog: auditLog, db: db, bundleLog: log.With("module", "bundles"), live: live,
 	}.register(api)
 	endpoints := mountToolEndpoints(mux, log, auditLog)
@@ -299,6 +301,14 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 			},
 		},
 	}, nil
+}
+
+// newRunners returns the runners module, which carries the judged actions of
+// installations marked with a runner label to the runners that carry it.
+func newRunners(db *sqlx.DB, log *slog.Logger, conns *connectors.Module) *runners.Module {
+	m := runners.New(db, log.With("module", "runners"), orgID, runners.Options{})
+	conns.UseRemote(m)
+	return m
 }
 
 // instrumented wraps served with the request metrics when there are any.
@@ -542,7 +552,7 @@ func (c changeRequests) Withdraw(ctx context.Context, r approvals.Request) error
 const orgID = "default"
 
 // schemas are the module schemas the runtime role is granted DML on.
-var schemas = []string{"runs", "connectors", "events", "governance", "deliveries", "judgement", "approvals", "memory", "alerts", "proposals", "chat", "audit"}
+var schemas = []string{"runs", "connectors", "events", "governance", "deliveries", "judgement", "approvals", "memory", "alerts", "proposals", "chat", "audit", "runners"}
 
 // owner names this process in run leases.
 func owner() string {
