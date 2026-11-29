@@ -15,8 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	// Registers the "pgx" database/sql driver that sqlx and goose use.
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 	"github.com/pressly/goose/v3"
 )
@@ -24,25 +23,50 @@ import (
 //go:embed migrations
 var migrationFiles embed.FS
 
-// Pool limits. Postgres serves max_connections (100 by default) and reserves a
-// few of them for superusers, so one process must stay well below that: with no
-// cap, database/sql opens a new connection per concurrent query and a burst of
+// applicationName is what every connection this package opens reports to
+// pg_stat_activity, so the pool can be counted there when checking the cap.
+const applicationName = "archie"
+
+// Pool limits, next to the rules that keep a capped pool from deadlocking. A
+// pool deadlocks when every connection is held by a goroutine that waits for
+// a second one, so a pooled connection is never held across a network call:
+//  1. No open transaction, Conn or row cursor across a model call, connector
+//     send, NATS request, extension RPC or other network call.
+//  2. Inside a transaction, use only that transaction.
+//  3. No connection held for a long-lived job: ClaimServe and the migration
+//     lock each hold one for their whole run.
+//  4. A recurring job takes a connection per tick and holds none between
+//     ticks.
+//
+// Postgres serves max_connections (100 by default) and reserves a few of them
+// for superusers, so one process must stay well below that: with no cap,
+// database/sql opens a new connection per concurrent query and a burst of
 // webhooks and runs fails outright once the server refuses more. With a cap,
-// queries wait for a free connection instead. The idle and lifetime limits
-// recycle connections so a restarted or long-idle database is not held open.
+// queries wait for a free connection instead. The steady background loops
+// hold about 23 connections plus one per event listener, so 30 leaves room for
+// HTTP handlers as well as the migration pool and any legacy services on the
+// same server. The idle and lifetime limits recycle connections so a
+// restarted or long-idle database is not held open.
 const (
-	maxOpenConns    = 25
+	maxOpenConns    = 30
 	maxIdleConns    = 10
 	connMaxLifetime = 30 * time.Minute
 	connMaxIdleTime = 5 * time.Minute
 )
 
-// Open connects with the runtime URL, caps the pool, and checks the connection.
+// Open connects with the runtime URL, caps the pool, names the connections, and
+// checks the connection.
 func Open(ctx context.Context, url string) (*sqlx.DB, error) {
-	db, err := sqlx.Open("pgx", url)
+	cfg, err := pgx.ParseConfig(url)
 	if err != nil {
-		return nil, fmt.Errorf("open database: %w", err)
+		return nil, fmt.Errorf("parse database URL: %w", err)
 	}
+	if cfg.RuntimeParams == nil {
+		cfg.RuntimeParams = map[string]string{}
+	}
+	// Overrides any name the URL carries, so a connection never arrives unnamed.
+	cfg.RuntimeParams["application_name"] = applicationName
+	db := sqlx.NewDb(stdlib.OpenDB(*cfg), "pgx")
 	limitPool(db)
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
