@@ -514,31 +514,31 @@ func (m *Module) ApprovalDeadline(ctx context.Context) (time.Duration, error) {
 // Register adds the settings API: organisation settings and the agent model.
 func (m *Module) Register(api huma.API) {
 	tags := []string{"Governance"}
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionRead, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindSettings), huma.Operation{
 		OperationID: "get-settings", Method: http.MethodGet, Path: "/api/settings",
 		Summary: "Get the organisation settings", Tags: tags,
 	}, m.getSettings)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionUpdate, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionUpdate, KindSettings), huma.Operation{
 		OperationID: "put-settings", Method: http.MethodPut, Path: "/api/settings",
 		Summary: "Change the organisation settings", Tags: tags,
 	}, m.putSettings)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionRead, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindSettings), huma.Operation{
 		OperationID: "list-agent-models", Method: http.MethodGet, Path: "/api/settings/agent-models",
 		Summary: "List agent models by alias", Tags: tags,
 	}, m.listAgentModels)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionRead, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindSettings), huma.Operation{
 		OperationID: "get-agent-model", Method: http.MethodGet, Path: "/api/settings/agent-model",
 		Summary: "Get the agent model", Tags: tags,
 	}, m.getAgentModel)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionUpdate, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionUpdate, KindSettings), huma.Operation{
 		OperationID: "put-agent-model", Method: http.MethodPut, Path: "/api/settings/agent-model",
 		Summary: "Set the agent model", Tags: tags,
 	}, m.putAgentModel)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionUpdate, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionUpdate, KindSettings), huma.Operation{
 		OperationID: "delete-agent-model", Method: http.MethodDelete, Path: "/api/settings/agent-model",
 		Summary: "Delete an agent model", Tags: tags, DefaultStatus: http.StatusNoContent,
 	}, m.deleteAgentModel)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionUpdate, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionUpdate, KindSettings), huma.Operation{
 		OperationID: "test-agent-model", Method: http.MethodPost, Path: "/api/settings/agent-model/test",
 		Summary: "Ask a model one question before saving it", Tags: tags,
 	}, m.testAgentModel)

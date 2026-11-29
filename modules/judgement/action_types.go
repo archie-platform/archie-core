@@ -329,15 +329,15 @@ func (c *ActionTypes) Reset(ctx context.Context, id uuid.UUID, by string) (Actio
 // Register adds the action types API.
 func (c *ActionTypes) Register(api huma.API, outcomes Outcomes) {
 	tags := []string{"Controls"}
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindActionType), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindActionType), huma.Operation{
 		OperationID: "list-action-types", Method: http.MethodGet, Path: "/api/action-types",
 		Summary: "List action types with their earned levels", Tags: tags,
 	}, c.list)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindActionType), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindActionType), huma.Operation{
 		OperationID: "get-action-type", Method: http.MethodGet, Path: "/api/action-types/{id}",
 		Summary: "Get an action type with its history and outcomes", Tags: tags,
 	}, c.detail(outcomes))
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindActionType), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindActionType), huma.Operation{
 		OperationID: "reset-action-type", Method: http.MethodPost, Path: "/api/action-types/{id}/reset",
 		Summary: "Reset an action type to its default level", Tags: tags,
 	}, c.reset)

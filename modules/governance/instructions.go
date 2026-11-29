@@ -27,11 +27,11 @@ func (m *Module) Instructions(ctx context.Context) (string, error) {
 
 func (m *Module) registerInstructions(api huma.API) {
 	tags := []string{"Governance"}
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionRead, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindSettings), huma.Operation{
 		OperationID: "get-instructions", Method: http.MethodGet, Path: "/api/settings/instructions",
 		Summary: "Get the organisation's standing instructions", Tags: tags,
 	}, m.getInstructions)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionUpdate, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionUpdate, KindSettings), huma.Operation{
 		OperationID: "put-instructions", Method: http.MethodPut, Path: "/api/settings/instructions",
 		Summary: "Change the organisation's standing instructions", Tags: tags,
 	}, m.putInstructions)

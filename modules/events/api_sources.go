@@ -35,28 +35,28 @@ func (m *Module) registerSourceSettings(api huma.API) {
 	op := func(id, method, path, summary string) huma.Operation {
 		return huma.Operation{OperationID: id, Method: method, Path: path, Summary: summary, Tags: tags}
 	}
-	admin := httpapi.AdminAuthorized[governance.Action, governance.ResourceKind]
-	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindSource), op("set-source-label", http.MethodPut, "/api/sources/{id}/label", "Rename a source"), m.setSourceLabel)
-	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindSource), op("set-source-delivery-header", http.MethodPut, "/api/sources/{id}/delivery-header", "Name the header a sender repeats when it retries a delivery"), m.setDeliveryHeader)
-	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindSource), op("set-source-capture", http.MethodPut, "/api/sources/{id}/capture", "Keep or stop keeping the headers and payloads a source receives"), m.setCapture)
-	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindSource), op("set-source-signing", http.MethodPost, "/api/sources/{id}/signing", "Require an HMAC signature, or ask to take unsigned deliveries"), m.setSigning)
-	httpapi.Register(api, admin(governance.ActionApprove, governance.KindSource), op("approve-source-unsigned", http.MethodPost, "/api/sources/{id}/approve-unsigned", "Accept deliveries that carry no signature"), m.approveUnsigned)
-	httpapi.Register(api, admin(governance.ActionReadSecret, governance.KindSecret), op("rotate-source-secret", http.MethodPost, "/api/sources/{id}/secret", "Replace a signed source's secret and return it once"), m.rotateSecret)
-	httpapi.Register(api, admin(governance.ActionDelete, governance.KindSource), op("delete-source", http.MethodDelete, "/api/sources/{id}", "Delete a source"), m.deleteSource)
+	guarded := httpapi.Authorized[governance.Action, governance.ResourceKind]
+	httpapi.Register(api, guarded(governance.ActionUpdate, governance.KindSource), op("set-source-label", http.MethodPut, "/api/sources/{id}/label", "Rename a source"), m.setSourceLabel)
+	httpapi.Register(api, guarded(governance.ActionUpdate, governance.KindSource), op("set-source-delivery-header", http.MethodPut, "/api/sources/{id}/delivery-header", "Name the header a sender repeats when it retries a delivery"), m.setDeliveryHeader)
+	httpapi.Register(api, guarded(governance.ActionUpdate, governance.KindSource), op("set-source-capture", http.MethodPut, "/api/sources/{id}/capture", "Keep or stop keeping the headers and payloads a source receives"), m.setCapture)
+	httpapi.Register(api, guarded(governance.ActionUpdate, governance.KindSource), op("set-source-signing", http.MethodPost, "/api/sources/{id}/signing", "Require an HMAC signature, or ask to take unsigned deliveries"), m.setSigning)
+	httpapi.Register(api, guarded(governance.ActionApprove, governance.KindSource), op("approve-source-unsigned", http.MethodPost, "/api/sources/{id}/approve-unsigned", "Accept deliveries that carry no signature"), m.approveUnsigned)
+	httpapi.Register(api, guarded(governance.ActionReadSecret, governance.KindSecret), op("rotate-source-secret", http.MethodPost, "/api/sources/{id}/secret", "Replace a signed source's secret and return it once"), m.rotateSecret)
+	httpapi.Register(api, guarded(governance.ActionDelete, governance.KindSource), op("delete-source", http.MethodDelete, "/api/sources/{id}", "Delete a source"), m.deleteSource)
 
-	httpapi.Register(api, admin(governance.ActionApprove, governance.KindTrigger), op("approve-trigger", http.MethodPost, "/api/triggers/{id}/approve", "Arm a trigger that waits for approval"), m.approveTrigger)
-	httpapi.Register(api, admin(governance.ActionRead, governance.KindTrigger), op("get-trigger-draft", http.MethodGet, "/api/triggers/{id}/draft", "Get a trigger's unpublished draft"), m.getTriggerDraft)
-	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), op("put-trigger-draft", http.MethodPut, "/api/triggers/{id}/draft", "Save a trigger's unpublished draft"), m.putTriggerDraft)
-	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), huma.Operation{
+	httpapi.Register(api, guarded(governance.ActionApprove, governance.KindTrigger), op("approve-trigger", http.MethodPost, "/api/triggers/{id}/approve", "Arm a trigger that waits for approval"), m.approveTrigger)
+	httpapi.Register(api, guarded(governance.ActionRead, governance.KindTrigger), op("get-trigger-draft", http.MethodGet, "/api/triggers/{id}/draft", "Get a trigger's unpublished draft"), m.getTriggerDraft)
+	httpapi.Register(api, guarded(governance.ActionUpdate, governance.KindTrigger), op("put-trigger-draft", http.MethodPut, "/api/triggers/{id}/draft", "Save a trigger's unpublished draft"), m.putTriggerDraft)
+	httpapi.Register(api, guarded(governance.ActionUpdate, governance.KindTrigger), huma.Operation{
 		OperationID: "discard-trigger-draft", Method: http.MethodDelete, Path: "/api/triggers/{id}/draft",
 		Summary: "Discard a trigger's unpublished draft", Tags: tags, DefaultStatus: http.StatusNoContent,
 	}, m.discardTriggerDraft)
-	httpapi.Register(api, admin(governance.ActionRead, governance.KindTrigger), op("dry-run-trigger", http.MethodPost, "/api/triggers/{id}/dry-run", "Dry-run a trigger or its draft against stored events"), m.dryRunTrigger)
-	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), op("pause-trigger", http.MethodPost, "/api/triggers/{id}/pause", "Stop a trigger firing"), m.pauseTrigger)
-	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), op("resume-trigger", http.MethodPost, "/api/triggers/{id}/resume", "Return a paused trigger to waiting for approval"), m.resumeTrigger)
-	httpapi.Register(api, admin(governance.ActionUpdate, governance.KindTrigger), op("revert-trigger", http.MethodPost, "/api/triggers/{id}/revert", "Publish a new trigger version reverted from an earlier version"), m.revertTrigger)
-	httpapi.Register(api, admin(governance.ActionDelete, governance.KindTrigger), op("delete-trigger", http.MethodDelete, "/api/triggers/{id}", "Delete a trigger"), m.deleteTrigger)
-	httpapi.Register(api, admin(governance.ActionRead, governance.KindTrigger), op("list-trigger-dispatches", http.MethodGet, "/api/triggers/{id}/dispatches", "List the dispatches of a trigger"), m.triggerDispatches)
+	httpapi.Register(api, guarded(governance.ActionRead, governance.KindTrigger), op("dry-run-trigger", http.MethodPost, "/api/triggers/{id}/dry-run", "Dry-run a trigger or its draft against stored events"), m.dryRunTrigger)
+	httpapi.Register(api, guarded(governance.ActionUpdate, governance.KindTrigger), op("pause-trigger", http.MethodPost, "/api/triggers/{id}/pause", "Stop a trigger firing"), m.pauseTrigger)
+	httpapi.Register(api, guarded(governance.ActionUpdate, governance.KindTrigger), op("resume-trigger", http.MethodPost, "/api/triggers/{id}/resume", "Return a paused trigger to waiting for approval"), m.resumeTrigger)
+	httpapi.Register(api, guarded(governance.ActionUpdate, governance.KindTrigger), op("revert-trigger", http.MethodPost, "/api/triggers/{id}/revert", "Publish a new trigger version reverted from an earlier version"), m.revertTrigger)
+	httpapi.Register(api, guarded(governance.ActionDelete, governance.KindTrigger), op("delete-trigger", http.MethodDelete, "/api/triggers/{id}", "Delete a trigger"), m.deleteTrigger)
+	httpapi.Register(api, guarded(governance.ActionRead, governance.KindTrigger), op("list-trigger-dispatches", http.MethodGet, "/api/triggers/{id}/dispatches", "List the dispatches of a trigger"), m.triggerDispatches)
 }
 
 type sourceInput struct {

@@ -741,16 +741,16 @@ func versionView(v store.Version, p store.Package, running map[uuid.UUID]int) Ve
 
 func (m *Module) registerPackages(api huma.API) {
 	tags := []string{"Packages"}
-	write := httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindConnector)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionCreate, governance.KindConnector), huma.Operation{
+	write := httpapi.Authorized(governance.ActionUpdate, governance.KindConnector)
+	httpapi.Register(api, httpapi.Authorized(governance.ActionCreate, governance.KindConnector), huma.Operation{
 		OperationID: "accept-package", Method: http.MethodPost, Path: "/api/packages",
 		Summary: "Accept a scripted package: its manifest is validated and the reason given when it is refused", Tags: tags,
 	}, m.acceptPackage)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionCreate, governance.KindConnector), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionCreate, governance.KindConnector), huma.Operation{
 		OperationID: "register-package-version", Method: http.MethodPost, Path: "/api/packages/{name}/versions",
 		Summary: "Fetch another catalogue version of an installed package", Tags: tags,
 	}, m.registerVersion)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionApprove, governance.KindConnector), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionApprove, governance.KindConnector), huma.Operation{
 		OperationID: "accept-package-version", Method: http.MethodPost, Path: "/api/packages/{name}/versions/{version}/accept",
 		Summary: "Accept the grants a package version may use", Tags: tags,
 	}, m.acceptVersion)
@@ -762,11 +762,11 @@ func (m *Module) registerPackages(api huma.API) {
 		OperationID: "put-package-update-policy", Method: http.MethodPut, Path: "/api/packages/{name}/update-policy",
 		Summary: "Set whether a package follows the catalogue on its own", Tags: tags,
 	}, m.setUpdatePolicy)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionDelete, governance.KindConnector), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionDelete, governance.KindConnector), huma.Operation{
 		OperationID: "remove-package-version", Method: http.MethodDelete, Path: "/api/packages/{name}/versions/{version}",
 		Summary: "Remove a version no installation runs", Tags: tags,
 	}, m.removeVersion)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionDelete, governance.KindConnector), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionDelete, governance.KindConnector), huma.Operation{
 		OperationID: "remove-package", Method: http.MethodDelete, Path: "/api/packages/{name}",
 		Summary: "Remove a package, its versions and its instance installations", Tags: tags,
 	}, m.removePackage)

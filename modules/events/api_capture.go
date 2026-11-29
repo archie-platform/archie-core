@@ -27,13 +27,13 @@ func (m *Module) registerCapture(api huma.API) {
 		return huma.Operation{OperationID: id, Method: method, Path: path, Summary: summary, Tags: tags}
 	}
 	capture := func(action governance.Action) httpapi.Access {
-		return httpapi.AdminAuthorized(action, governance.KindCapture)
+		return httpapi.Authorized(action, governance.KindCapture)
 	}
 	httpapi.Register(api, capture(governance.ActionRead), op("list-captures", http.MethodGet, "/api/captures", "List recent deliveries a source kept"), m.captures)
 	httpapi.Register(api, capture(governance.ActionRead), op("list-capture-dispatches", http.MethodGet, "/api/captures/{id}/dispatches", "List trigger dispatches for a capture"), m.captureDispatches)
 
 	eventType := func(action governance.Action) httpapi.Access {
-		return httpapi.AdminAuthorized(action, governance.KindEventType)
+		return httpapi.Authorized(action, governance.KindEventType)
 	}
 	httpapi.Register(api, eventType(governance.ActionRead), op("list-event-types", http.MethodGet, "/api/event-types", "List event types and the types unidentified captures suggest"), m.eventTypes)
 	httpapi.Register(api, eventType(governance.ActionCreate), op("create-event-type", http.MethodPost, "/api/event-types", "Name a kind of event on a source"), m.createEventType)
@@ -41,7 +41,7 @@ func (m *Module) registerCapture(api huma.API) {
 	httpapi.Register(api, eventType(governance.ActionDelete), op("delete-event-type", http.MethodDelete, "/api/event-types/{id}", "Delete an event type"), m.deleteEventType)
 
 	mapped := func(action governance.Action) httpapi.Access {
-		return httpapi.AdminAuthorized(action, governance.KindMapping)
+		return httpapi.Authorized(action, governance.KindMapping)
 	}
 	httpapi.Register(api, mapped(governance.ActionRead), op("list-mappings", http.MethodGet, "/api/mappings", "List field mappings with how often each matched"), m.mappings)
 	httpapi.Register(api, mapped(governance.ActionRead), op("get-mapping", http.MethodGet, "/api/mappings/{id}", "Get a field mapping"), m.mapping)

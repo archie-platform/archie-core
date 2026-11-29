@@ -31,10 +31,10 @@ const (
 // carry the runner's own credential, which each handler checks before it does
 // anything.
 func (m *Module) Register(api huma.API) {
-	admin := httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindConnector)
+	guarded := httpapi.Authorized(governance.ActionUpdate, governance.KindConnector)
 	read := httpapi.Authorized(governance.ActionRead, governance.KindConnector)
 	tags := []string{"Runners"}
-	httpapi.Register(api, admin, huma.Operation{
+	httpapi.Register(api, guarded, huma.Operation{
 		OperationID: "create-runner-token", Method: http.MethodPost, Path: "/api/runner-tokens",
 		Summary: "Create a one-time token that registers a runner with the given labels", Tags: tags,
 	}, m.createToken)
@@ -42,7 +42,7 @@ func (m *Module) Register(api huma.API) {
 		OperationID: "list-runners", Method: http.MethodGet, Path: "/api/runners",
 		Summary: "List the registered runners", Tags: tags,
 	}, m.listRunners)
-	httpapi.Register(api, admin, huma.Operation{
+	httpapi.Register(api, guarded, huma.Operation{
 		OperationID: "revoke-runner", Method: http.MethodDelete, Path: "/api/runners/{id}",
 		Summary: "Revoke a runner's credential", Tags: tags, DefaultStatus: http.StatusNoContent,
 	}, m.revokeRunner)

@@ -111,67 +111,67 @@ type workflowAPI struct {
 func (e *Engine) registerWorkflows(api huma.API, orgID string) {
 	a := &workflowAPI{e: e, orgID: orgID}
 	tags := []string{"Workflows"}
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
 		OperationID: "list-workflows", Method: http.MethodGet, Path: "/api/workflows",
 		Summary: "List every workflow at its latest version", Tags: tags,
 	}, a.list)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionCreate, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionCreate, governance.KindWorkflow), huma.Operation{
 		OperationID: "create-workflow", Method: http.MethodPost, Path: "/api/workflows",
 		Summary: "Create a workflow, and publish its first version when a document is given", Tags: tags, DefaultStatus: http.StatusCreated,
 	}, a.create)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
 		OperationID: "rename-workflow", Method: http.MethodPut, Path: "/api/workflows/{id}/name",
 		Summary: "Rename a workflow; its runs, triggers and callers refer to it by id and are unchanged", Tags: tags,
 	}, a.rename)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
 		OperationID: "get-workflow", Method: http.MethodGet, Path: "/api/workflows/{id}",
 		Summary: "Get a workflow", Tags: tags,
 	}, a.get)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
 		OperationID: "put-workflow", Method: http.MethodPut, Path: "/api/workflows/{id}",
 		Summary: "Publish a workflow document as its next version", Tags: tags,
 	}, a.put)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
 		OperationID: "revert-workflow", Method: http.MethodPost, Path: "/api/workflows/{id}/revert",
 		Summary: "Publish a new workflow version reverted from an earlier version", Tags: tags,
 	}, a.revert)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionDelete, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionDelete, governance.KindWorkflow), huma.Operation{
 		OperationID: "delete-workflow", Method: http.MethodDelete, Path: "/api/workflows/{id}",
 		Summary: "Delete a workflow, unless a trigger or another workflow still refers to it", Tags: tags,
 	}, a.remove)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
 		OperationID: "set-workflow-enabled", Method: http.MethodPut, Path: "/api/workflows/{id}/enabled",
 		Summary: "Enable or disable a workflow", Tags: tags,
 	}, a.setEnabled)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRun, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRun, governance.KindWorkflow), huma.Operation{
 		OperationID: "run-workflow", Method: http.MethodPost, Path: "/api/workflows/{id}/runs",
 		Summary: "Run a workflow now with an input", Tags: tags, DefaultStatus: http.StatusAccepted,
 	}, a.run)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
 		OperationID: "list-workflow-drafts", Method: http.MethodGet, Path: "/api/workflow-drafts",
 		Summary: "List every workflow's unpublished draft", Tags: tags,
 	}, a.drafts)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
 		OperationID: "get-workflow-draft", Method: http.MethodGet, Path: "/api/workflows/{id}/draft",
 		Summary: "Get a workflow's unpublished draft", Tags: tags,
 	}, a.draft)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
 		OperationID: "put-workflow-draft", Method: http.MethodPut, Path: "/api/workflows/{id}/draft",
 		Summary: "Save a workflow's draft, which no run uses until it is published", Tags: tags,
 	}, a.putDraft)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindWorkflow), huma.Operation{
 		OperationID: "discard-workflow-draft", Method: http.MethodDelete, Path: "/api/workflows/{id}/draft",
 		Summary: "Discard a workflow's draft", Tags: tags, DefaultStatus: http.StatusNoContent,
 	}, a.discardDraft)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRun, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRun, governance.KindWorkflow), huma.Operation{
 		OperationID: "test-workflow-draft", Method: http.MethodPost, Path: "/api/workflows/{id}/draft/test-run",
 		Summary: "Test-run a workflow's draft: every action is judged and none that changes something runs", Tags: tags, DefaultStatus: http.StatusAccepted,
 	}, a.testDraft)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
 		OperationID: "list-workflow-stats", Method: http.MethodGet, Path: "/api/workflow-stats",
 		Summary: "Count each workflow's runs, with its last run and success rate", Tags: tags,
 	}, a.stats)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
 		OperationID: "list-workflow-step-types", Method: http.MethodGet, Path: "/api/workflow-step-types",
 		Summary: "List the step types a workflow document may name, with their titles and settings schemas", Tags: tags,
 	}, a.stepTypes)
