@@ -46,27 +46,27 @@ func (m *Module) Register(api huma.API) {
 		OperationID: "list-shared-notes", Method: http.MethodGet, Path: "/api/memory/shared",
 		Summary: "List the notes published to the organisation", Tags: tags,
 	}, m.sharedNotes)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionCreate, governance.KindMemory), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionCreate, governance.KindMemory), huma.Operation{
 		OperationID: "publish-shared-note", Method: http.MethodPost, Path: "/api/memory/shared",
 		Summary: "Publish a note to the whole organisation", Tags: tags,
 	}, m.publishNote)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindMemory), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindMemory), huma.Operation{
 		OperationID: "list-note-proposals", Method: http.MethodGet, Path: "/api/memory/proposals",
 		Summary: "List notes waiting to be published", Tags: tags,
 	}, m.pendingNotes)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindMemory), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindMemory), huma.Operation{
 		OperationID: "approve-note-proposal", Method: http.MethodPost, Path: "/api/memory/proposals/{id}/publish",
 		Summary: "Publish a proposed note", Tags: tags,
 	}, m.approveNote)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionDelete, governance.KindMemory), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionDelete, governance.KindMemory), huma.Operation{
 		OperationID: "revoke-shared-note", Method: http.MethodDelete, Path: "/api/memory/shared/{id}",
 		Summary: "Revoke a shared note, published or proposed", Tags: tags,
 	}, m.revokeNote)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindMemory), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindMemory), huma.Operation{
 		OperationID: "list-note-versions", Method: http.MethodGet, Path: "/api/memory/shared/{id}/versions",
 		Summary: "List the published versions of a shared note", Tags: tags,
 	}, m.noteVersions)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindMemory), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindMemory), huma.Operation{
 		OperationID: "roll-back-shared-note", Method: http.MethodPost, Path: "/api/memory/shared/{id}/rollback",
 		Summary: "Publish an earlier version of a shared note again", Tags: tags,
 	}, m.rollbackNote)

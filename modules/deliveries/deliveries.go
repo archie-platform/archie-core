@@ -570,11 +570,11 @@ func backoff(attempts int) time.Duration {
 // Register adds the composer API.
 func (m *Module) Register(api huma.API) {
 	tags := []string{"Composer"}
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindDelivery), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindDelivery), huma.Operation{
 		OperationID: "list-composer-messages", Method: http.MethodGet, Path: "/api/composer/messages",
 		Summary: "List composer messages with their delivery attempts", Tags: tags,
 	}, m.messages)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindDelivery), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindDelivery), huma.Operation{
 		OperationID: "stream-composer", Method: http.MethodGet, Path: "/api/composer/stream",
 		Summary: "Stream the seq of each new composer message", Tags: tags,
 		Responses: map[string]*huma.Response{"200": {

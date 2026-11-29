@@ -121,7 +121,7 @@ func (m *Module) confirmed(ctx context.Context, row store.Request, a *Assertion)
 // Register adds the approvals API.
 func (m *Module) Register(api huma.API) {
 	tags := []string{"Approvals"}
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindApproval), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindApproval), huma.Operation{
 		OperationID: "list-approvals", Method: http.MethodGet, Path: "/api/approvals",
 		Summary: "List approval requests waiting for an answer", Tags: tags,
 	}, m.list)

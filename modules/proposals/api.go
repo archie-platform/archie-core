@@ -27,11 +27,11 @@ func (m *Module) Register(api huma.API) {
 		OperationID: "list-proposals", Method: http.MethodGet, Path: "/api/proposals",
 		Summary: "List proposals", Tags: tags,
 	}, m.list)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionCreate, governance.KindProposal), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionCreate, governance.KindProposal), huma.Operation{
 		OperationID: "propose", Method: http.MethodPost, Path: "/api/proposals",
 		Summary: "Propose a change, judging the actions it will take", Tags: tags,
 	}, m.propose)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionCreate, governance.KindProposal), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionCreate, governance.KindProposal), huma.Operation{
 		OperationID: "propose-for-group", Method: http.MethodPost, Path: "/api/groups/{id}/proposal",
 		Summary: "Propose a trigger and workflow for a group of unmatched events", Tags: tags,
 	}, m.proposeForGroup)
@@ -39,11 +39,11 @@ func (m *Module) Register(api huma.API) {
 		OperationID: "get-proposal", Method: http.MethodGet, Path: "/api/proposals/{id}",
 		Summary: "Get a proposal", Tags: tags,
 	}, m.getProposal)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindProposal), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindProposal), huma.Operation{
 		OperationID: "edit-proposal", Method: http.MethodPut, Path: "/api/proposals/{id}",
 		Summary: "Change a trigger proposal's name, workflow and policy", Tags: tags,
 	}, m.editProposal)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRun, governance.KindWorkflow), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRun, governance.KindWorkflow), huma.Operation{
 		OperationID: "dry-run-proposal", Method: http.MethodPost, Path: "/api/proposals/{id}/dry-run",
 		Summary: "Replay a stored event against a trigger proposal's workflow and policy in a dry run", Tags: tags,
 	}, m.dryRunProposal)

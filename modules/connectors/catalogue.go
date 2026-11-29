@@ -351,8 +351,8 @@ func catalogueError(err error) error {
 
 func (m *Module) registerCatalogue(api huma.API) {
 	tags := []string{"Extension catalogue"}
-	read := httpapi.AdminAuthorized(governance.ActionRead, governance.KindConnector)
-	write := httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindConnector)
+	read := httpapi.Authorized(governance.ActionRead, governance.KindConnector)
+	write := httpapi.Authorized(governance.ActionUpdate, governance.KindConnector)
 	httpapi.Register(api, read, huma.Operation{
 		OperationID: "get-catalogue-source", Method: http.MethodGet, Path: "/api/extensions/catalogue-source",
 		Summary: "Get where the extension catalogue is read from", Tags: tags,
@@ -369,7 +369,7 @@ func (m *Module) registerCatalogue(api huma.API) {
 		OperationID: "list-catalogue", Method: http.MethodGet, Path: "/api/extensions/catalogue",
 		Summary: "List the extensions the signed catalogue offers", Tags: tags,
 	}, m.listCatalogue)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionCreate, governance.KindConnector), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionCreate, governance.KindConnector), huma.Operation{
 		OperationID: "install-extension", Method: http.MethodPost, Path: "/api/extensions/catalogue/{name}/install",
 		Summary: "Fetch a catalogue version, accept its grants, and create and start an installation", Tags: tags,
 	}, m.install)

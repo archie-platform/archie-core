@@ -113,6 +113,10 @@ func (a Access) Declared() (action, kind string, ok bool) {
 // IsPublic reports whether the operation needs no credential.
 func (a Access) IsPublic() bool { return a.kind == accessPublic }
 
+// RequiresInstanceAdmin reports whether the operation also needs an instance
+// administrator, whatever the policy chain would allow.
+func (a Access) RequiresInstanceAdmin() bool { return a.admin }
+
 const accessKey = "archie-access"
 
 // Register adds an operation guarded as access says. It is the only way to

@@ -68,18 +68,18 @@ func (m *Module) Register(api huma.API) {
 			OperationID: "list-" + k.noun + "s", Method: http.MethodGet, Path: k.path,
 			Summary: "List the " + k.plural + " the caller can use", Tags: tags,
 		}, m.list(k.contract))
-		httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionDelete, governance.KindConnector), huma.Operation{
+		httpapi.Register(api, httpapi.Authorized(governance.ActionDelete, governance.KindConnector), huma.Operation{
 			OperationID: "remove-" + k.noun, Method: http.MethodDelete, Path: k.path + "/{name}",
 			Summary: "Remove an accepted package", Tags: tags,
 		}, m.remove(k.contract))
 		if k.contract == store.ContractMCP {
-			httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindMCPServer), huma.Operation{
+			httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindMCPServer), huma.Operation{
 				OperationID: "accept-mcp-server", Method: http.MethodPut, Path: k.path + "/{name}",
 				Summary: "Accept an MCP server and the tools it may offer", Tags: tags,
 			}, m.acceptServer)
 			continue
 		}
-		httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindConnector), huma.Operation{
+		httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindConnector), huma.Operation{
 			OperationID: "accept-" + k.noun, Method: http.MethodPut, Path: k.path + "/{name}",
 			Summary: "Accept a package and start it", Tags: tags,
 		}, m.accept(k.contract))

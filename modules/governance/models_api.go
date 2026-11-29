@@ -390,31 +390,31 @@ func aliasOf(role string) string {
 
 func (m *Module) registerModels(api huma.API) {
 	tags := []string{"Governance"}
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionRead, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindSettings), huma.Operation{
 		OperationID: "list-model-providers", Method: http.MethodGet, Path: "/api/settings/model-providers",
 		Summary: "List model providers", Tags: tags,
 	}, m.listModelProviders)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionUpdate, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionUpdate, KindSettings), huma.Operation{
 		OperationID: "create-model-provider", Method: http.MethodPost, Path: "/api/settings/model-providers",
 		Summary: "Create a model provider", Tags: tags, DefaultStatus: http.StatusCreated,
 	}, m.createModelProvider)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionUpdate, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionUpdate, KindSettings), huma.Operation{
 		OperationID: "put-model-provider", Method: http.MethodPut, Path: "/api/settings/model-providers/{id}",
 		Summary: "Save a model provider, including its name; aliases refer to it by id and are unchanged", Tags: tags,
 	}, m.putModelProvider)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionUpdate, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionUpdate, KindSettings), huma.Operation{
 		OperationID: "delete-model-provider", Method: http.MethodDelete, Path: "/api/settings/model-providers/{id}",
 		Summary: "Delete a model provider no alias uses", Tags: tags, DefaultStatus: http.StatusNoContent,
 	}, m.deleteModelProvider)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionRead, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindSettings), huma.Operation{
 		OperationID: "list-model-classes", Method: http.MethodGet, Path: "/api/settings/model-classes",
 		Summary: "List the provider classes the runtime can build", Tags: tags,
 	}, listModelClasses)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionRead, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindSettings), huma.Operation{
 		OperationID: "get-model-policy", Method: http.MethodGet, Path: "/api/settings/model-policy",
 		Summary: "Get which aliases workflows and chat may use", Tags: tags,
 	}, m.getModelPolicy)
-	httpapi.Register(api, httpapi.AdminAuthorized(ActionUpdate, KindSettings), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(ActionUpdate, KindSettings), huma.Operation{
 		OperationID: "put-model-policy", Method: http.MethodPut, Path: "/api/settings/model-policy",
 		Summary: "Set which aliases workflows and chat may use", Tags: tags,
 	}, m.putModelPolicy)
