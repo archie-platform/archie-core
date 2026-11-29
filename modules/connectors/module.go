@@ -40,7 +40,9 @@ type Module struct {
 	store  registry
 	sealer *seal.Sealer
 	audit  audit.Recorder
-	log    *slog.Logger
+	// references names what outside the module refers to a credential by id.
+	references CredentialReferences
+	log        *slog.Logger
 	// sources and fetcher read the catalogue and its artifacts, and pkgMu
 	// serialises changes to a package's versions.
 	sources       sourceStore
@@ -96,6 +98,15 @@ func (m *Module) Use(recheck Recheck) {
 	defer m.mu.Unlock()
 	m.recheck = recheck
 }
+
+// CredentialReferences reports what outside this module stores a credential's
+// id. Deleting a credential is refused while it names any referrer.
+type CredentialReferences interface {
+	CredentialReferrers(ctx context.Context, id uuid.UUID) ([]string, error)
+}
+
+// UseCredentialReferences configures the check run before a credential is deleted.
+func (m *Module) UseCredentialReferences(r CredentialReferences) { m.references = r }
 
 // UseAudit configures the audit recorder notified on extension and catalogue changes.
 func (m *Module) UseAudit(r audit.Recorder) { m.audit = r }

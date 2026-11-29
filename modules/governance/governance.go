@@ -244,6 +244,22 @@ type Credentials interface {
 	BearerCredentialNames(ctx context.Context) (map[uuid.UUID]string, error)
 }
 
+// CredentialReferrers names the model providers that authenticate with the
+// credential id. Providers store the id, so a renamed credential still matches.
+func (m *Module) CredentialReferrers(ctx context.Context, id uuid.UUID) ([]string, error) {
+	rows, err := m.store.Providers(ctx, m.orgID)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, p := range rows {
+		if p.APIKeyCredentialID.Valid && p.APIKeyCredentialID.UUID == id {
+			names = append(names, p.Name)
+		}
+	}
+	return names, nil
+}
+
 // orgScopeCtx confines credential lookups to the organisation itself with no
 // person attached, so an organisation's model provider can never reach a
 // person-scoped credential or another organisation's credential.

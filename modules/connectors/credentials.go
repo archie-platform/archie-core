@@ -148,8 +148,8 @@ type credentialRemoved struct {
 }
 
 // deleteCredential removes the credential a scope owns. It refuses while an
-// installation that resolves the credential has a slot naming it, because that
-// installation would fail at its next start.
+// installation that resolves the credential has a slot naming it, or while
+// another module refers to it by id, because either would fail at its next use.
 func (m *Module) deleteCredential(ctx context.Context, in *credentialDeleteInput) (*httpapi.Reply[credentialRemoved], error) {
 	auth, err := authorityOf(ctx)
 	if err != nil {
@@ -170,6 +170,15 @@ func (m *Module) deleteCredential(ctx context.Context, in *credentialDeleteInput
 		return nil, huma.NewError(http.StatusConflict,
 			fmt.Sprintf("credential %s is still used by installations: %s", in.Name, strings.Join(users, ", ")))
 	}
+	referrers, err := m.credentialReferrers(ctx, owner, in.Name)
+	if err != nil {
+		m.log.ErrorContext(ctx, "check credential references", "credential", in.Name, "error", err)
+		return nil, huma.NewError(http.StatusInternalServerError, "couldn't check what refers to "+in.Name)
+	}
+	if len(referrers) > 0 {
+		return nil, huma.NewError(http.StatusConflict,
+			fmt.Sprintf("credential %s is still used by model providers: %s", in.Name, strings.Join(referrers, ", ")))
+	}
 	found, err := m.store.DeleteCredential(ctx, owner, in.Name)
 	if err != nil {
 		m.log.ErrorContext(ctx, "delete credential", "credential", in.Name, "error", err)
@@ -180,6 +189,24 @@ func (m *Module) deleteCredential(ctx context.Context, in *credentialDeleteInput
 	}
 	m.emitAudit(ctx, "credential.delete", "credential", in.Name, map[string]any{"scope": owner.Scope})
 	return httpapi.OK(credentialRemoved{Name: in.Name, Scope: owner.Scope}), nil
+}
+
+// credentialReferrers names what other modules say refers to the credential
+// owned by owner. They store its id, so the name is resolved to the id first.
+func (m *Module) credentialReferrers(ctx context.Context, owner store.Owner, name string) ([]string, error) {
+	if m.references == nil {
+		return nil, nil
+	}
+	creds, err := m.store.Credentials(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range creds {
+		if c.Name == name && c.Owner() == owner {
+			return m.references.CredentialReferrers(ctx, c.ID)
+		}
+	}
+	return nil, nil
 }
 
 // credentialUsers names the installations that may resolve the credential

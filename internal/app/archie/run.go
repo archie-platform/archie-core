@@ -221,6 +221,8 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	// A model's key is a credential id resolved through the sealed store in
 	// organisation scope with no person attached.
 	settings.UseCredentials(orgCredentials{conns: conns, orgID: string(governance.DefaultOrgID)})
+	// A credential a model provider uses can't be deleted.
+	conns.UseCredentialReferences(settings)
 	// An account links a channel account on the connectors that can link.
 	settings.UseChannels(conns)
 	// A model's window comes from the published catalogue, cached under the
