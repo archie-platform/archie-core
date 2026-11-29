@@ -13,10 +13,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
 	"github.com/archie-platform/archie-core/modules/audit"
 )
+
+// uniqueViolation is the SQLSTATE for a duplicate key, as a unique index raises.
+const uniqueViolation = "23505"
 
 // Run states.
 const (
@@ -160,6 +164,10 @@ type NewRun struct {
 	// DeadlineAt caps the run (and any approvals it asks) by an absolute
 	// event-relative deadline.
 	DeadlineAt *time.Time
+	// Repository is the repository the run touches, as the same key every run
+	// on it computes; empty for a run that names none. Only one run at a time
+	// holds a repository.
+	Repository string
 }
 
 // Start inserts a queued run. A run with the same organisation and start key
@@ -173,10 +181,10 @@ func (s *Store) Start(ctx context.Context, n NewRun) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
 		err := tx.GetContext(ctx, &id, `
-			INSERT INTO runs.runs (id, org_id, workflow_id, workflow_version, start_key, input, state, dry, overlay, deadline_at)
-			VALUES ($1, $2, $3, $4, $5, $6, 'queued', $7, $8, $9)
+			INSERT INTO runs.runs (id, org_id, workflow_id, workflow_version, start_key, input, state, dry, overlay, deadline_at, repository)
+			VALUES ($1, $2, $3, $4, $5, $6, 'queued', $7, $8, $9, NULLIF($10, ''))
 			ON CONFLICT (org_id, start_key) DO NOTHING
-			RETURNING id`, uuid.New(), n.OrgID, nullID(n.WorkflowID), n.Version, key, n.Input, n.Dry, nullJSON(n.Overlay), deadline)
+			RETURNING id`, uuid.New(), n.OrgID, nullID(n.WorkflowID), n.Version, key, n.Input, n.Dry, nullJSON(n.Overlay), deadline, n.Repository)
 		if errors.Is(err, sql.ErrNoRows) && key.Valid {
 			return tx.GetContext(ctx, &id, `SELECT id FROM runs.runs WHERE org_id = $1 AND start_key = $2`, n.OrgID, n.StartKey)
 		}
@@ -212,11 +220,11 @@ func (s *Store) StartFor(ctx context.Context, token, parent uuid.UUID, n NewRun)
 	ctx = audit.WithAgent(ctx, parent.String())
 	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
 		err := tx.GetContext(ctx, &id, `
-			INSERT INTO runs.runs (id, org_id, workflow_id, workflow_version, start_key, input, state, parent_run_id, parent_signal, call_depth)
-			SELECT $1, $2, $3, $4, $5, $6, 'queued', $7, NULLIF($8, ''), $9
+			INSERT INTO runs.runs (id, org_id, workflow_id, workflow_version, start_key, input, state, parent_run_id, parent_signal, call_depth, repository)
+			SELECT $1, $2, $3, $4, $5, $6, 'queued', $7, NULLIF($8, ''), $9, NULLIF($12, '')
 			WHERE EXISTS (SELECT 1 FROM runs.runs WHERE id = $10 AND lease_token = $11)
 			ON CONFLICT (org_id, start_key) DO NOTHING
-			RETURNING id`, uuid.New(), n.OrgID, n.WorkflowID, n.Version, n.StartKey, n.Input, link, n.ParentSignal, n.CallDepth, parent, token)
+			RETURNING id`, uuid.New(), n.OrgID, n.WorkflowID, n.Version, n.StartKey, n.Input, link, n.ParentSignal, n.CallDepth, parent, token, n.Repository)
 		if errors.Is(err, sql.ErrNoRows) {
 			err = tx.GetContext(ctx, &id, `SELECT id FROM runs.runs WHERE org_id = $1 AND start_key = $2`, n.OrgID, n.StartKey)
 			if errors.Is(err, sql.ErrNoRows) {
@@ -243,8 +251,10 @@ func (s *Store) StartFor(ctx context.Context, token, parent uuid.UUID, n NewRun)
 }
 
 // Claim takes the oldest run that is queued, due to wake, or whose lease has
-// expired. SKIP LOCKED only keeps claimers from waiting on each other;
-// correctness rests on the lease token every later write is fenced by.
+// expired, and whose repository no running run holds. SKIP LOCKED only keeps
+// claimers from waiting on each other; correctness rests on the lease token
+// every later write is fenced by, and on the unique index that stops two runs
+// holding one repository.
 func (s *Store) Claim(ctx context.Context, owner string, token uuid.UUID, ttl time.Duration) (Run, bool, error) {
 	var run Run
 	err := s.db.GetContext(ctx, &run, `
@@ -253,15 +263,24 @@ func (s *Store) Claim(ctx context.Context, owner string, token uuid.UUID, ttl ti
 		    lease_expires_at = now() + make_interval(secs => $3),
 		    attempts = attempts + 1, updated_at = now()
 		WHERE r.id = (
-			SELECT id FROM runs.runs
-			WHERE state = 'queued'
-			   OR (state = 'waiting' AND wake_at <= now())
-			   OR (state = 'running' AND lease_expires_at < now())
-			ORDER BY created_at
+			SELECT c.id FROM runs.runs c
+			WHERE (c.state = 'queued'
+			   OR (c.state = 'waiting' AND c.wake_at <= now())
+			   OR (c.state = 'running' AND c.lease_expires_at < now()))
+			  AND (c.repository IS NULL OR NOT EXISTS (
+			      SELECT 1 FROM runs.runs holder
+			      WHERE holder.repository = c.repository AND holder.state = 'running' AND holder.id <> c.id))
+			ORDER BY c.created_at
 			FOR UPDATE SKIP LOCKED
 			LIMIT 1)
 		RETURNING r.id, r.org_id, r.workflow_id, '' AS workflow, r.workflow_version, r.input, r.attempts, r.dry, r.overlay, r.call_depth, r.deadline_at`, token, owner, ttl.Seconds())
 	if errors.Is(err, sql.ErrNoRows) {
+		return Run{}, false, nil
+	}
+	// Another worker claimed a run on the same repository between this claim's
+	// search and its write. That run holds the repository now, so the next
+	// claim finds a run somewhere else.
+	if repositoryHeld(err) {
 		return Run{}, false, nil
 	}
 	if err != nil {
@@ -781,6 +800,14 @@ func affected(res sql.Result) int64 {
 		return 0
 	}
 	return n
+}
+
+// repositoryHeld reports whether err is the index refusing a second running run
+// on one repository.
+func repositoryHeld(err error) bool {
+	var pgerr *pgconn.PgError
+	return errors.As(err, &pgerr) && pgerr.Code == uniqueViolation &&
+		pgerr.ConstraintName == "runs_one_holder_per_repository"
 }
 
 // nullID stores uuid.Nil as NULL.
