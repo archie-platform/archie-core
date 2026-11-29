@@ -225,14 +225,14 @@ output.
 Requires Go 1.27, Task, golangci-lint and Docker. Adopt `task fmt` and
 `go fix` output as-is.
 
-- The gate is exactly what CI runs: `task --concurrency 1 check && git diff
-  --exit-code`. Never claim a gate result you did not just produce on that exact
-  tree; if the gate could not run, say what you did verify.
+- Run the gate before every commit. It is exactly what CI runs:
+  `task --concurrency 1 check && git diff --exit-code`. Never claim a gate
+  result you did not just produce on that exact tree; if the gate could not
+  run, say what you did verify.
 - `main` is protected: direct pushes are rejected, admins included. Work on a
-  branch rebased on `origin/main`, push it, open a pull request with
-  `Closes #N` in its body, and arm `gh pr merge --auto --squash`. GitHub merges
-  once the required `check` job passes on an up-to-date branch, and the issue
-  closes at merge. Never put `Closes #N` in a commit message.
+  branch rebased on `origin/main`, push it, and open a pull request with
+  `Closes #N` in its body; the issue closes when it merges. Never put
+  `Closes #N` in a commit message.
 - Commit finished work without asking. Stage only your own paths and commit in
   the same command. Conventional Commits scoped by package, short messages. Push
   the branch as soon as you commit; a local-only commit is not acceptable.
