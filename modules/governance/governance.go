@@ -345,6 +345,14 @@ func (m *Module) UseAuthorizer(a Authorizer) { m.authorizer.Store(&a) }
 // UseAudit registers a callback that receives security and policy audit events.
 func (m *Module) UseAudit(fn func(context.Context, AuditRecord)) { m.audit = fn }
 
+// auditSetting records who changed a setting. detail never carries a secret.
+func (m *Module) auditSetting(ctx context.Context, action, resourceKind, resourceID string, detail any) {
+	m.recordAudit(ctx, AuditRecord{
+		Category: "settings", Action: action, ActorID: CallerID(ctx),
+		ResourceKind: resourceKind, ResourceID: resourceID, Outcome: "success", Detail: detail,
+	})
+}
+
 func (m *Module) recordAudit(ctx context.Context, r AuditRecord) {
 	if m != nil && m.audit != nil {
 		m.audit(ctx, r)
@@ -581,6 +589,7 @@ func (m *Module) putSettings(ctx context.Context, in *struct{ Body settingsReque
 		m.log.ErrorContext(ctx, "put settings", "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the settings")
 	}
+	m.auditSetting(ctx, "settings.update", "settings", m.orgID, map[string]any{"frozen": set.Frozen})
 	return httpapi.OK(set.request()), nil
 }
 
@@ -736,6 +745,8 @@ func (m *Module) putAgentModel(ctx context.Context, in *agentModelInput) (*httpa
 		m.log.ErrorContext(ctx, "put agent model", "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the agent model")
 	}
+	m.auditSetting(ctx, "settings.agent_model.update", "agent_model", in.Alias,
+		map[string]any{"provider_id": model.ProviderID, "model": model.Model})
 	return httpapi.OK(model), nil
 }
 
@@ -761,6 +772,7 @@ func (m *Module) deleteAgentModel(ctx context.Context, in *agentModelAlias) (*st
 	if !found {
 		return nil, huma.NewError(http.StatusNotFound, "no such agent model")
 	}
+	m.auditSetting(ctx, "settings.agent_model.delete", "agent_model", in.Alias, nil)
 	return nil, nil
 }
 

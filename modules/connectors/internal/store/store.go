@@ -726,6 +726,20 @@ func (s *Store) PutCredential(ctx context.Context, c Credential) (uuid.UUID, err
 	return id, nil
 }
 
+// DeleteCredential removes the credential of that name at owner and reports
+// whether there was one.
+func (s *Store) DeleteCredential(ctx context.Context, o Owner, name string) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `
+		DELETE FROM connectors.credentials
+		WHERE scope = $1 AND org_id = $2 AND person_id = $3 AND name = $4`,
+		o.Scope, o.OrgID, o.PersonID, name)
+	if err != nil {
+		return false, fmt.Errorf("delete credential %q: %w", name, err)
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 // Strings is a string list stored as a JSON array. Value has a value receiver
 // so database/sql finds it on a struct field; Scan needs a pointer.
 type Strings []string //nolint:recvcheck // database/sql's Valuer and Scanner idiom

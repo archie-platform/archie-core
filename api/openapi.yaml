@@ -1083,6 +1083,21 @@ components:
         - kind
         - required
       type: object
+    ConnectorsCredentialRemoved:
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        scope:
+          enum:
+            - instance
+            - org
+            - person
+          type: string
+      required:
+        - name
+        - scope
+      type: object
     ConnectorsCredentialRequest:
       additionalProperties: false
       properties:
@@ -8266,6 +8281,41 @@ paths:
       tags:
         - Credentials
   /api/credentials/{name}:
+    delete:
+      operationId: delete-credential
+      parameters:
+        - in: path
+          name: name
+          required: true
+          schema:
+            type: string
+        - description: "Who owns the credential. Default: instance"
+          explode: false
+          in: query
+          name: scope
+          schema:
+            description: "Who owns the credential. Default: instance"
+            enum:
+              - instance
+              - org
+              - person
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorsCredentialRemoved"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Delete a credential unless an installation still uses it
+      tags:
+        - Credentials
     get:
       operationId: get-credential
       parameters:

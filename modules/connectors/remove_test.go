@@ -78,6 +78,10 @@ func (f *fakeRegistry) PutCredential(_ context.Context, c store.Credential) (uui
 	return uuid.New(), nil
 }
 
+func (f *fakeRegistry) DeleteCredential(context.Context, store.Owner, string) (bool, error) {
+	return true, nil
+}
+
 func (f *fakeRegistry) SetCapabilities(context.Context, uuid.UUID, jsontext.Value) error {
 	return nil
 }

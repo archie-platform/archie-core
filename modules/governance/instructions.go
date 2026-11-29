@@ -55,5 +55,6 @@ func (m *Module) putInstructions(ctx context.Context, in *struct{ Body instructi
 		m.log.ErrorContext(ctx, "put instructions", "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the instructions")
 	}
+	m.auditSetting(ctx, "settings.instructions.update", "instructions", m.orgID, map[string]any{"bytes": len(text)})
 	return httpapi.OK(instructionsBody{Text: text}), nil
 }

@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -127,11 +128,76 @@ func (m *Module) putCredential(ctx context.Context, in *credentialInput) (*httpa
 		m.log.ErrorContext(ctx, "put credential", "credential", name, "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the credential")
 	}
+	m.emitAudit(ctx, "credential.put", "credential", id.String(), map[string]any{"name": name, "kind": req.Kind, "scope": owner.Scope})
 	restarted, err := m.relaunchUsers(context.WithoutCancel(ctx), owner, name)
 	if err != nil {
 		return nil, huma.NewError(http.StatusUnprocessableEntity, err.Error())
 	}
 	return httpapi.OK(credentialSaved{ID: id, Name: name, Kind: req.Kind, Scope: owner.Scope, Restarted: restarted}), nil
+}
+
+type credentialDeleteInput struct {
+	Name  string `path:"name"`
+	Scope string `query:"scope" enum:"instance,org,person" doc:"Who owns the credential. Default: instance"`
+}
+
+// credentialRemoved names a deleted credential.
+type credentialRemoved struct {
+	Name  string `json:"name"`
+	Scope string `json:"scope" enum:"instance,org,person"`
+}
+
+// deleteCredential removes the credential a scope owns. It refuses while an
+// installation that resolves the credential has a slot naming it, because that
+// installation would fail at its next start.
+func (m *Module) deleteCredential(ctx context.Context, in *credentialDeleteInput) (*httpapi.Reply[credentialRemoved], error) {
+	auth, err := authorityOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	owner, err := auth.ownerAt(cmp.Or(in.Scope, store.ScopeInstance))
+	if err != nil {
+		return nil, err
+	}
+	m.pkgMu.Lock()
+	defer m.pkgMu.Unlock()
+	users, err := m.credentialUsers(ctx, owner, in.Name)
+	if err != nil {
+		m.log.ErrorContext(ctx, "check credential use", "credential", in.Name, "error", err)
+		return nil, huma.NewError(http.StatusInternalServerError, "couldn't check the installations that use "+in.Name)
+	}
+	if len(users) > 0 {
+		return nil, huma.NewError(http.StatusConflict,
+			fmt.Sprintf("credential %s is still used by installations: %s", in.Name, strings.Join(users, ", ")))
+	}
+	found, err := m.store.DeleteCredential(ctx, owner, in.Name)
+	if err != nil {
+		m.log.ErrorContext(ctx, "delete credential", "credential", in.Name, "error", err)
+		return nil, huma.NewError(http.StatusInternalServerError, "couldn't delete the credential")
+	}
+	if !found {
+		return nil, huma.NewError(http.StatusNotFound, "no such credential")
+	}
+	m.emitAudit(ctx, "credential.delete", "credential", in.Name, map[string]any{"scope": owner.Scope})
+	return httpapi.OK(credentialRemoved{Name: in.Name, Scope: owner.Scope}), nil
+}
+
+// credentialUsers names the installations that may resolve the credential
+// owned by owner and have a slot naming it.
+func (m *Module) credentialUsers(ctx context.Context, owner store.Owner, credential string) ([]string, error) {
+	accepted, err := m.store.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var users []string
+	for _, a := range ordered(accepted) {
+		slots, err := decodeSlots(a.Credentials)
+		if err != nil || !uses(a.Owner(), owner) || !slices.Contains(slices.Collect(maps.Values(slots)), credential) {
+			continue
+		}
+		users = append(users, a.Name)
+	}
+	return users, nil
 }
 
 func (m *Module) listCredentials(ctx context.Context, _ *struct{}) (*httpapi.Reply[[]credentialView], error) {
