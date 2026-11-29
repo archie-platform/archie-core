@@ -10,10 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/archie-platform/archie-core/internal/platform/modelexchange"
-
 	"github.com/samcharles93/ai-sdk/decide"
 
+	"github.com/archie-platform/archie-core/internal/platform/modelexchange"
 	"github.com/archie-platform/archie-core/internal/platform/prompts"
 	"github.com/archie-platform/archie-core/modules/governance"
 )
