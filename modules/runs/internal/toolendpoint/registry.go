@@ -60,7 +60,9 @@ func (r *Registry) Bind(ctx context.Context, cfg Config) (*Binding, error) {
 	if err != nil {
 		return nil, err
 	}
-	bindCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	// The binding's context is a child of the step's, so it is already ended by
+	// the time the step's cancellation returns, not when Revoke gets its turn.
+	bindCtx, cancel := context.WithCancel(ctx)
 	b := &Binding{
 		id:        uuid.NewString(),
 		token:     token,
@@ -68,6 +70,7 @@ func (r *Registry) Bind(ctx context.Context, cfg Config) (*Binding, error) {
 		registry:  r,
 		cfg:       cfg,
 		tools:     compiled,
+		bindCtx:   bindCtx,
 		cancel:    cancel,
 		done:      make(chan struct{}),
 		now:       r.now,
@@ -77,8 +80,6 @@ func (r *Registry) Bind(ctx context.Context, cfg Config) (*Binding, error) {
 	}
 	b.initServer()
 	b.stopAfter = context.AfterFunc(ctx, b.Revoke)
-	// Avoid unused-var lint while keeping bindCtx tied to Revoke/active state.
-	b.bindCtx = bindCtx
 
 	r.mu.Lock()
 	r.bindings[hash] = b

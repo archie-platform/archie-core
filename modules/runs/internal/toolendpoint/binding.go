@@ -25,9 +25,9 @@ type Binding struct {
 	server     *sdk.Server
 	mcpHandler *sdk.StreamableHTTPHandler
 
-	// bindCtx tracks whether this binding is still open so in-flight tool
-	// calls stop as soon as the step ends or is revoked.
-	bindCtx   context.Context //nolint:containedctx // cancelled on Revoke to stop in-flight MCP calls
+	// bindCtx is the step's context, so the binding stops accepting calls the
+	// moment the step is cancelled, before Revoke runs.
+	bindCtx   context.Context //nolint:containedctx // ended with the step, before Revoke runs
 	cancel    context.CancelFunc
 	stopAfter func() bool
 	done      chan struct{}

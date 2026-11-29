@@ -53,6 +53,8 @@ func TestRepositoryOfReadsTheRunInput(t *testing.T) {
 
 // TestCheckRepositoryMatchesTheDeclaredMode guards that a run's repository
 // matches the workflow's declared mode: required needs one, none refuses one.
+// It also guards the key the run holds while it executes, which is what makes
+// two runs that work one repository take turns rather than each spelling.
 func TestCheckRepositoryMatchesTheDeclaredMode(t *testing.T) {
 	doc := func(mode string) Document {
 		d, err := ParseDocument("repository: " + mode + "\nsteps:\n  - type: run.notify\n    settings: {title: t}\n")
@@ -68,22 +70,28 @@ func TestCheckRepositoryMatchesTheDeclaredMode(t *testing.T) {
 		mode    string
 		input   jsontext.Value
 		wantErr string
+		wantKey string
 	}{
-		{"required without a repository starts, the task path attaches one", "required", without, ""},
-		{"required with a repository starts", "required", withRepo, ""},
-		{"none with a repository is refused", "none", withRepo, "declares no repository"},
-		{"none without a repository starts", "none", without, ""},
-		{"optional takes either", "optional", without, ""},
-		{"optional with a repository starts", "optional", withRepo, ""},
+		{"required without a repository starts, the task path attaches one", "required", without, "", ""},
+		{"required with a repository starts", "required", withRepo, "", "acme/app"},
+		{"an owner and repo in another case names the same repository", "required", jsontext.Value(`{"repository": {"owner": "Acme", "repo": "App"}}`), "", "acme/app"},
+		{"a source names the repository it clones", "required", jsontext.Value(`{"repository": {"source": "https://forge.test/acme/app.git"}}`), "", "https://forge.test/acme/app.git"},
+		{"none with a repository is refused", "none", withRepo, "declares no repository", ""},
+		{"none without a repository starts", "none", without, "", ""},
+		{"optional takes either", "optional", without, "", ""},
+		{"optional with a repository starts", "optional", withRepo, "", "acme/app"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := checkRepository(doc(tt.mode), tt.input)
+			key, err := checkRepository(doc(tt.mode), tt.input)
 			if tt.wantErr == "" && err != nil {
 				t.Fatalf("checkRepository: %v", err)
 			}
 			if tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)) {
 				t.Fatalf("err = %v, want it to contain %q", err, tt.wantErr)
+			}
+			if key != tt.wantKey {
+				t.Errorf("key = %q, want %q", key, tt.wantKey)
 			}
 		})
 	}
