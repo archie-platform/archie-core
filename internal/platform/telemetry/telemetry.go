@@ -5,6 +5,7 @@ package telemetry
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -124,11 +125,19 @@ type Metrics struct {
 	requestsOther atomic.Int64
 	durationNanos atomic.Int64
 	durationCount atomic.Int64
+	dbStats       func() sql.DBStats
 }
 
 // NewMetrics returns a Metrics collector anchored at the current time.
 func NewMetrics() *Metrics {
 	return &Metrics{started: time.Now()}
+}
+
+// UseDatabase attaches db's connection pool stats to the /metrics output.
+func (m *Metrics) UseDatabase(db *sql.DB) {
+	if db != nil {
+		m.dbStats = db.Stats
+	}
 }
 
 // Middleware records HTTP request counts, durations, and in-flight requests,
@@ -263,5 +272,40 @@ func (m *Metrics) MetricsHandler() http.Handler {
 			ms.Sys,
 			ms.NumGC,
 		)
+		if m.dbStats != nil {
+			_, _ = fmt.Fprint(w, poolMetrics(m.dbStats()))
+		}
 	})
+}
+
+// poolMetrics formats database/sql pool stats as Prometheus text: how many
+// connections are open, in use and idle, the configured cap, and how long
+// queries have waited on the pool.
+func poolMetrics(s sql.DBStats) string {
+	return fmt.Sprintf(
+		"# HELP archie_db_open_connections Connections the pool currently holds open.\n"+
+			"# TYPE archie_db_open_connections gauge\n"+
+			"archie_db_open_connections %d\n"+
+			"# HELP archie_db_in_use_connections Connections currently serving a query.\n"+
+			"# TYPE archie_db_in_use_connections gauge\n"+
+			"archie_db_in_use_connections %d\n"+
+			"# HELP archie_db_idle_connections Open connections waiting for a query.\n"+
+			"# TYPE archie_db_idle_connections gauge\n"+
+			"archie_db_idle_connections %d\n"+
+			"# HELP archie_db_max_open_connections Cap on connections the pool may open.\n"+
+			"# TYPE archie_db_max_open_connections gauge\n"+
+			"archie_db_max_open_connections %d\n"+
+			"# HELP archie_db_wait_count_total Queries that waited for a free connection.\n"+
+			"# TYPE archie_db_wait_count_total counter\n"+
+			"archie_db_wait_count_total %d\n"+
+			"# HELP archie_db_wait_duration_seconds_total Time queries waited for a connection.\n"+
+			"# TYPE archie_db_wait_duration_seconds_total counter\n"+
+			"archie_db_wait_duration_seconds_total %.6f\n",
+		s.OpenConnections,
+		s.InUse,
+		s.Idle,
+		s.MaxOpenConnections,
+		s.WaitCount,
+		s.WaitDuration.Seconds(),
+	)
 }

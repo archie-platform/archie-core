@@ -61,6 +61,11 @@ CREATE TABLE events.events (
     occurred_at         timestamptz,
     received_at         timestamptz NOT NULL DEFAULT now(),
     dispatched_at       timestamptz,
+    -- A failed dispatch is retried at dispatch_after, so one event that keeps
+    -- failing doesn't hold up the events behind it.
+    dispatch_attempts   integer NOT NULL DEFAULT 0,
+    dispatch_after      timestamptz,
+    dispatch_error      text NOT NULL DEFAULT '',
     matched             boolean NOT NULL DEFAULT false,
     own                 boolean NOT NULL DEFAULT false,
     origin_run_id       uuid,

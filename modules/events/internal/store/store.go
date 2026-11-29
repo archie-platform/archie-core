@@ -95,6 +95,10 @@ type Event struct {
 	ReceivedAt   time.Time    `db:"received_at"`
 	Matched      bool         `db:"matched"`
 	DispatchedAt sql.NullTime `db:"dispatched_at"`
+	// DispatchAttempts counts failed dispatches, and DispatchError is why the
+	// last one failed. Both stay set while the event waits for its retry.
+	DispatchAttempts int    `db:"dispatch_attempts"`
+	DispatchError    string `db:"dispatch_error"`
 	// Own marks the echo of a delivery Archie sent, and OriginRunID is the run
 	// that sent it. An own event has no group.
 	Own         bool           `db:"own"`
@@ -276,11 +280,12 @@ func (s *Store) Insert(ctx context.Context, e Event) (bool, error) {
 	return n == 1, nil
 }
 
-// Dispatch claims the oldest undispatched event and hands it to fn inside one
-// transaction. fn's matched result and the dispatched mark commit together,
-// so an event is dispatched once even with several workers. It reports
-// whether there was an event to dispatch.
-func (s *Store) Dispatch(ctx context.Context, fn func(tx *sqlx.Tx, e Event) (matched bool, err error)) (bool, error) {
+// Dispatch claims the oldest undispatched event that is due and hands it to fn
+// inside one transaction. fn's matched result and the dispatched mark commit
+// together, so an event is dispatched once even with several workers. It
+// reports whether there was an event to dispatch. An event whose dispatch fails
+// is retried after a backoff, so it can't hold up the events behind it.
+func (s *Store) Dispatch(ctx context.Context, fn func(ctx context.Context, tx *sqlx.Tx, e Event) (matched bool, err error)) (bool, error) {
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return false, fmt.Errorf("begin dispatch: %w", err)
@@ -291,7 +296,7 @@ func (s *Store) Dispatch(ctx context.Context, fn func(tx *sqlx.Tx, e Event) (mat
 		SELECT id, org_id, source_id, declared_event_type, source_event_id, link_key, linked_to, fields, body,
 		       occurred_at, received_at, matched, dispatched_at, own, origin_run_id, group_key, group_filter,
 		       event_type_id
-		FROM events.events WHERE dispatched_at IS NULL
+		FROM events.events WHERE dispatched_at IS NULL AND (dispatch_after IS NULL OR dispatch_after <= now())
 		ORDER BY received_at FOR UPDATE SKIP LOCKED LIMIT 1`)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
@@ -299,18 +304,48 @@ func (s *Store) Dispatch(ctx context.Context, fn func(tx *sqlx.Tx, e Event) (mat
 	if err != nil {
 		return false, fmt.Errorf("claim event: %w", err)
 	}
-	matched, err := fn(tx, e)
-	if err != nil {
-		return true, err
-	}
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE events.events SET dispatched_at = now(), matched = $2 WHERE id = $1`, e.ID, matched); err != nil {
-		return true, fmt.Errorf("mark dispatched: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return true, fmt.Errorf("commit dispatch: %w", err)
+	if err := dispatchIn(ctx, tx, e, fn); err != nil {
+		_ = tx.Rollback()
+		if errors.Is(ctx.Err(), context.Canceled) {
+			// Shutting down is not the event's fault: retry it at once on restart.
+			return true, err
+		}
+		return true, errors.Join(err, s.dispatchFailed(ctx, e.ID, err))
 	}
 	return true, nil
+}
+
+func dispatchIn(ctx context.Context, tx *sqlx.Tx, e Event, fn func(ctx context.Context, tx *sqlx.Tx, e Event) (bool, error)) error {
+	matched, err := fn(ctx, tx, e)
+	if err != nil {
+		return fmt.Errorf("dispatch event %s: %w", e.ID, err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE events.events SET dispatched_at = now(), matched = $2, dispatch_error = '' WHERE id = $1`, e.ID, matched); err != nil {
+		return fmt.Errorf("mark event %s dispatched: %w", e.ID, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit dispatch of event %s: %w", e.ID, err)
+	}
+	return nil
+}
+
+// dispatchFailed records why an event's dispatch failed and defers its next
+// attempt by a backoff that doubles from a second up to ten minutes. The event
+// stays undispatched, so no accepted work is dropped. It runs on a context that
+// outlives the dispatch deadline, since a deadline is a common cause.
+func (s *Store) dispatchFailed(ctx context.Context, id uuid.UUID, cause error) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if _, err := s.db.ExecContext(ctx, `
+		UPDATE events.events
+		SET dispatch_attempts = dispatch_attempts + 1,
+		    dispatch_after = now() + least(make_interval(secs => power(2, least(dispatch_attempts, 10))), interval '10 minutes'),
+		    dispatch_error = $2
+		WHERE id = $1 AND dispatched_at IS NULL`, id, cause.Error()); err != nil {
+		return fmt.Errorf("record failed dispatch of event %s: %w", id, err)
+	}
+	return nil
 }
 
 // Link points e at the earliest event its source delivered before it with the
@@ -453,7 +488,8 @@ func (s *Store) Recent(ctx context.Context, orgID, person string, f EventFilter)
 	var out []Event
 	if err := s.db.SelectContext(ctx, &out, `
 		SELECT id, org_id, source_id, declared_event_type, source_event_id, link_key, linked_to, fields,
-		       occurred_at, received_at, matched, dispatched_at, own, origin_run_id, group_key, group_filter
+		       occurred_at, received_at, matched, dispatched_at, dispatch_attempts, dispatch_error,
+		       own, origin_run_id, group_key, group_filter
 		FROM events.events
 		WHERE org_id = $1 AND `+visibleSource+`
 		  AND ($3::uuid IS NULL OR source_id = $3)
@@ -492,8 +528,8 @@ func (s *Store) Event(ctx context.Context, orgID, person string, id uuid.UUID) (
 	var e Event
 	err := s.db.GetContext(ctx, &e, `
 		SELECT id, org_id, source_id, declared_event_type, source_event_id, link_key, linked_to, fields, body,
-		       occurred_at, received_at, matched, dispatched_at, own, origin_run_id, group_key, group_filter,
-		       verification, headers, remote_addr, event_type_id
+		       occurred_at, received_at, matched, dispatched_at, dispatch_attempts, dispatch_error,
+		       own, origin_run_id, group_key, group_filter, verification, headers, remote_addr, event_type_id
 		FROM events.events WHERE org_id = $1 AND `+visibleSource+` AND id = $3`, orgID, person, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Event{}, ErrNotFound

@@ -104,6 +104,14 @@ const (
 // listenRetry is how long a listener waits after its stream breaks.
 const listenRetry = 5 * time.Second
 
+// dispatchTimeout bounds one event's dispatch, so a dependency that stops
+// answering fails that event instead of holding the dispatch transaction and
+// stopping dispatch for every event behind it.
+const dispatchTimeout = 30 * time.Second
+
+// replyTimeout bounds one reply to a channel, sent after the dispatch commits.
+const replyTimeout = 10 * time.Second
+
 // Alerts follows the alerts a source's events open and resolve.
 type Alerts interface {
 	Observe(ctx context.Context, tx *sqlx.Tx, e alerts.Event) (*alerts.Alert, func(), error)
@@ -119,7 +127,7 @@ type Module struct {
 	alerts Alerts
 	// afterCommit holds what the event being dispatched asks to run once its
 	// transaction commits.
-	afterCommit  []func()
+	afterCommit  []func(context.Context)
 	orgID        string
 	store        *store.Store
 	artefacts    *artefacts.Store
@@ -462,13 +470,15 @@ func (m *Module) Work(ctx context.Context) {
 			m.startListeners(ctx, &listeners, listening)
 			nextCheck = time.Now().Add(listenRetry)
 		}
-		found, err := m.store.Dispatch(ctx, m.dispatch)
+		dctx, cancel := context.WithTimeout(ctx, dispatchTimeout)
+		found, err := m.store.Dispatch(dctx, m.dispatch)
+		cancel()
 		if err != nil {
 			m.log.ErrorContext(ctx, "dispatch event", "error", err)
 			m.afterCommit = nil
 		}
 		for _, done := range m.afterCommit {
-			done()
+			done(ctx)
 		}
 		m.afterCommit = nil
 		if found && err == nil {
@@ -661,14 +671,14 @@ func (m *Module) link(ctx context.Context, e store.Event) error {
 	account, err := m.links.CompleteLink(ctx, who.Issuer, who.Subject, l.Name, l.Code)
 	switch {
 	case errors.Is(err, governance.ErrLinkCode):
-		m.reply(ctx, e, src, l.ChatID, "That link code didn't work. Start again from your account page in the dashboard.")
+		m.reply(e, src, l.ChatID, "That link code didn't work. Start again from your account page in the dashboard.")
 	case errors.Is(err, governance.ErrLinkTaken):
-		m.reply(ctx, e, src, l.ChatID, "That "+src.Connector+" account is already linked to another account.")
+		m.reply(e, src, l.ChatID, "That "+src.Connector+" account is already linked to another account.")
 	case err != nil:
 		return fmt.Errorf("link %s account: %w", src.Connector, err)
 	default:
 		m.log.InfoContext(ctx, "channel account linked", "event", e.ID, "connector", src.Connector, "account", account.ID)
-		m.reply(ctx, e, src, l.ChatID, "Linked to "+account.DisplayName+".")
+		m.reply(e, src, l.ChatID, "Linked to "+account.DisplayName+".")
 	}
 	return nil
 }
@@ -701,25 +711,29 @@ func (m *Module) replyUnlinked(ctx context.Context, e store.Event, src store.Sou
 		m.log.WarnContext(ctx, "read the linking URL", "event", e.ID, "error", err)
 		return
 	}
-	m.reply(ctx, e, src, chatID, "That "+src.Connector+" account isn't linked to an account, so your answer wasn't counted. Link it at "+url+" and answer again.")
+	m.reply(e, src, chatID, "That "+src.Connector+" account isn't linked to an account, so your answer wasn't counted. Link it at "+url+" and answer again.")
 }
 
-// reply sends text to the chat an event came from. A reply that fails is
-// logged and dropped: the event itself is already handled.
-func (m *Module) reply(ctx context.Context, e store.Event, src store.Source, chatID, text string) {
+// reply sends text to the chat an event came from once the dispatch commits,
+// so a slow channel never holds the dispatch transaction open. A reply that
+// fails is logged and dropped: the event itself is already handled.
+func (m *Module) reply(e store.Event, src store.Source, chatID, text string) {
 	if chatID == "" {
 		return
 	}
-	if err := m.deliveries.Send(ctx, src.Connector, chatID, text, "reply:"+e.ID.String()); err != nil {
-		m.log.WarnContext(ctx, "reply to a channel event", "event", e.ID, "error", err)
-	}
+	m.afterCommit = append(m.afterCommit, func(ctx context.Context) {
+		ctx, cancel := context.WithTimeout(ctx, replyTimeout)
+		defer cancel()
+		if err := m.deliveries.Send(ctx, src.Connector, chatID, text, "reply:"+e.ID.String()); err != nil {
+			m.log.WarnContext(ctx, "reply to a channel event", "event", e.ID, "error", err)
+		}
+	})
 }
 
 // dispatch links a resolve to the event it resolves and starts no work for
 // it. Any other event starts one run per matching trigger, keyed so a retried
 // dispatch never starts a second run.
-func (m *Module) dispatch(tx *sqlx.Tx, e store.Event) (bool, error) {
-	ctx := context.Background()
+func (m *Module) dispatch(ctx context.Context, tx *sqlx.Tx, e store.Event) (bool, error) {
 	if handled, err := m.dispatchBuiltin(ctx, tx, e); handled || err != nil {
 		return false, err
 	}
@@ -786,7 +800,7 @@ func (m *Module) observeAlert(ctx context.Context, tx *sqlx.Tx, e store.Event) (
 	if err != nil {
 		return nil, fmt.Errorf("follow alert for event %s: %w", e.ID, err)
 	}
-	m.afterCommit = append(m.afterCommit, done)
+	m.afterCommit = append(m.afterCommit, func(context.Context) { done() })
 	if alert != nil && alert.State == alerts.StateResolved && alert.RunID != nil {
 		err := m.runs.Cancel(governance.WithPrincipal(ctx, governance.WorkloadPrincipal(governance.DefaultOrgID)), e.OrgID, *alert.RunID)
 		if err != nil && !errors.Is(err, runs.ErrEnded) {

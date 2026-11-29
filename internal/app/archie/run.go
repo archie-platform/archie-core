@@ -103,6 +103,7 @@ func Run(ctx context.Context, configPath string) error {
 	}
 	var draining atomic.Bool
 	metrics := telemetry.NewMetrics()
+	metrics.UseDatabase(db.DB)
 	b, err := wire(log, cfg, db, &draining, metrics) //nolint:contextcheck // the API's guard derives its context from each request
 	if err != nil {
 		_ = db.Close()

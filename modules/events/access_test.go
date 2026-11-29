@@ -107,7 +107,7 @@ func TestDispatchSettlesOwnChangeRequestDecisionEvents(t *testing.T) {
 		LinkKey:           sql.NullString{String: "CHG0012345", Valid: true},
 		Own:               true,
 	}
-	if _, err := m.dispatch(nil, evApproved); err != nil {
+	if _, err := m.dispatch(t.Context(), nil, evApproved); err != nil {
 		t.Fatalf("dispatch approved change event: %v", err)
 	}
 	evRejected := evApproved
@@ -115,7 +115,7 @@ func TestDispatchSettlesOwnChangeRequestDecisionEvents(t *testing.T) {
 	evRejected.DeclaredEventType = changeRejectedType
 	evRejected.LinkKey = sql.NullString{}
 	evRejected.Fields = []byte(`{"number":"CHG0012345"}`)
-	if _, err := m.dispatch(nil, evRejected); err != nil {
+	if _, err := m.dispatch(t.Context(), nil, evRejected); err != nil {
 		t.Fatalf("dispatch rejected change event: %v", err)
 	}
 	if len(answers.settled) != 2 {

@@ -982,6 +982,10 @@ type eventView struct {
 	ReceivedAt        time.Time      `json:"received_at"`
 	Matched           bool           `json:"matched"`
 	DispatchedAt      *time.Time     `json:"dispatched_at,omitempty"`
+	// DispatchAttempts counts failed dispatches, and DispatchError is why the
+	// last one failed. An undispatched event with an error is waiting to retry.
+	DispatchAttempts int    `json:"dispatch_attempts,omitempty"`
+	DispatchError    string `json:"dispatch_error,omitempty"`
 	// Verification is how the delivery was verified: signed, token or unsigned.
 	// It is empty for an event a connector streamed.
 	Verification string `json:"verification,omitempty"`
@@ -991,7 +995,7 @@ func viewOf(e store.Event, labels map[uuid.UUID]string) eventView {
 	v := eventView{
 		Verification: e.Verification,
 		ID:           e.ID, Source: labels[e.SourceID.UUID], DeclaredEventType: e.DeclaredEventType, Fields: e.Fields, LinkedTo: e.LinkedTo,
-		ReceivedAt: e.ReceivedAt, Matched: e.Matched,
+		ReceivedAt: e.ReceivedAt, Matched: e.Matched, DispatchAttempts: e.DispatchAttempts, DispatchError: e.DispatchError,
 	}
 	if e.SourceID.Valid {
 		v.SourceID = &e.SourceID.UUID
