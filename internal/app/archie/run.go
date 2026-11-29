@@ -271,7 +271,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 		return nil, err
 	}
 	settings.UseSealer(sealer)
-	hear := events.NewModule(db, log.With("module", "events"), orgID, sealer, conns, engine, allow, settings, tell)
+	hear := events.NewModule(db, log.With("module", "events"), orgID, sealer, eventConnectors{conns}, engine, allow, settings, tell)
 	requests.mountWebhooks(mux, hear)
 	engine.UseReferrers(hear)
 	judge, err := newJudgement(db, log, conns, actionTypes, policies, settings, hear)
@@ -462,6 +462,22 @@ func (c orgCredentials) BearerCredentialName(ctx context.Context, id uuid.UUID) 
 
 func (c orgCredentials) BearerCredentialNames(ctx context.Context) (map[uuid.UUID]string, error) {
 	return c.conns.BearerCredentialNames(connectors.WithScope(ctx, connectors.Scope{OrgID: c.orgID}))
+}
+
+// eventConnectors adapts the connectors module to the events module's narrower
+// Connector interface: events only parses deliveries and streams listeners.
+type eventConnectors struct{ conns *connectors.Module }
+
+func (e eventConnectors) Get(ctx context.Context, name string) (events.Connector, bool) {
+	c, ok := e.conns.Get(ctx, name)
+	if !ok {
+		return nil, false
+	}
+	return c, true
+}
+
+func (e eventConnectors) Capabilities(ctx context.Context, connector string) (connectors.Capabilities, bool, error) {
+	return e.conns.Capabilities(ctx, connector)
 }
 
 // answers wakes whatever asked for an approval: a chat turn, or else the run

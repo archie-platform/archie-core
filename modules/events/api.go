@@ -132,6 +132,7 @@ func (m *Module) createSource(ctx context.Context, in *createSourceInput) (*http
 	if err := sourceWriteError(m.store.InsertSource(ctx, src)); err != nil {
 		return nil, err
 	}
+	m.wakeListeners()
 	return httpapi.OK(sourceCreated{ID: src.ID, Token: issued.token, Secret: issued.secret, URL: webhookURL(src.ID)}), nil
 }
 
@@ -160,6 +161,7 @@ func (m *Module) updateSource(ctx context.Context, in *updateSourceInput) (*http
 	if err := sourceWriteError(m.store.UpdateSource(ctx, src)); err != nil {
 		return nil, err
 	}
+	m.wakeListeners()
 	return httpapi.OK(sourceCreated{ID: src.ID, Token: issued.token, Secret: issued.secret, URL: webhookURL(src.ID)}), nil
 }
 
