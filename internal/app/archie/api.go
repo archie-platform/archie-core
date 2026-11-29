@@ -22,6 +22,7 @@ import (
 	"github.com/archie-platform/archie-core/modules/judgement"
 	"github.com/archie-platform/archie-core/modules/memory"
 	"github.com/archie-platform/archie-core/modules/proposals"
+	"github.com/archie-platform/archie-core/modules/runners"
 	"github.com/archie-platform/archie-core/modules/runs"
 	"github.com/archie-platform/archie-core/modules/system"
 )
@@ -38,6 +39,7 @@ type apiModules struct {
 	hear        *events.Module
 	judge       *judgement.Module
 	engine      *runs.Engine
+	runners     *runners.Module
 	chat        *chat.Module
 	proposals   *proposals.Module
 	alerts      *alerts.Module
@@ -63,6 +65,7 @@ func (m apiModules) register(api huma.API) {
 	m.hear.Register(api)
 	m.judge.Register(api)
 	m.engine.Register(api, orgID, m.hear, m.judge, m.allow)
+	m.runners.Register(api)
 	m.proposals.Register(api)
 	m.alerts.Register(api)
 	m.chat.Register(api)
@@ -96,7 +99,7 @@ func emptyAPI(auth httpapi.Authenticator, authz httpapi.Authorizer) (*http.Serve
 		settings: settings, conns: &connectors.Module{}, system: &system.Module{},
 		tell: &deliveries.Module{}, allow: &approvals.Module{}, actionTypes: &judgement.ActionTypes{},
 		policies: &judgement.Policies{}, hear: &events.Module{}, judge: &judgement.Module{},
-		engine: &runs.Engine{}, chat: &chat.Module{}, proposals: &proposals.Module{}, alerts: &alerts.Module{},
+		engine: &runs.Engine{}, runners: &runners.Module{}, chat: &chat.Module{}, proposals: &proposals.Module{}, alerts: &alerts.Module{},
 		notes: &memory.Module{}, auditLog: &audit.Module{}, bundleLog: slog.New(slog.DiscardHandler), live: hub.New(),
 	}.register(api)
 	return mux, api

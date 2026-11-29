@@ -17,6 +17,7 @@ CREATE TABLE runs.runs (
     cancel_requested boolean NOT NULL DEFAULT false,
     attempts         integer NOT NULL DEFAULT 0,
     result           jsonb,
+    outputs          jsonb,
     error            text,
     created_at       timestamptz NOT NULL DEFAULT now(),
     updated_at       timestamptz NOT NULL DEFAULT now(),

@@ -42,6 +42,7 @@ import (
 	"github.com/archie-platform/archie-core/modules/memory"
 	"github.com/archie-platform/archie-core/modules/proposals"
 	"github.com/archie-platform/archie-core/modules/proposals/artefacts"
+	"github.com/archie-platform/archie-core/modules/runners"
 	"github.com/archie-platform/archie-core/modules/runs"
 	"github.com/archie-platform/archie-core/modules/system"
 )
@@ -197,6 +198,20 @@ type binary struct {
 	ops      *operations
 }
 
+// linkSettings connects governance and connectors in both directions.
+func linkSettings(settings *governance.Module, conns *connectors.Module, stateDir string) {
+	// A model's key is a credential id resolved through the sealed store in
+	// organisation scope with no person attached.
+	settings.UseCredentials(orgCredentials{conns: conns, orgID: string(governance.DefaultOrgID)})
+	// A credential a model provider uses can't be deleted.
+	conns.UseCredentialReferences(settings)
+	// An account links a channel account on the connectors that can link.
+	settings.UseChannels(conns)
+	// A model's window comes from the published catalogue, cached under the
+	// state directory so a restart reads it from disk.
+	settings.UseModelCatalogue(filepath.Join(stateDir, "model-catalogue.json"))
+}
+
 // wire builds every module and registers its routes. Nothing operational
 // starts here: the routes are wired on a mux the gate holds back, and Start
 // brings them up once owner setup has committed.
@@ -218,14 +233,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	if err := configureConnectors(conns, cfg); err != nil {
 		return nil, err
 	}
-	// A model's key is a credential id resolved through the sealed store in
-	// organisation scope with no person attached.
-	settings.UseCredentials(orgCredentials{conns: conns, orgID: string(governance.DefaultOrgID)})
-	// An account links a channel account on the connectors that can link.
-	settings.UseChannels(conns)
-	// A model's window comes from the published catalogue, cached under the
-	// state directory so a restart reads it from disk.
-	settings.UseModelCatalogue(filepath.Join(cfg.StateDir, "model-catalogue.json"))
+	linkSettings(settings, conns, cfg.StateDir)
 
 	sys := system.New(system.Bootstrap{
 		Listen: cfg.Listen, Database: DatabaseHost(cfg.Database.URL), Schemas: len(schemas),
@@ -238,6 +246,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	// broadcast to every active message channel when there is no addressee.
 	tell := deliveries.NewModule(db, log.With("module", "deliveries"), orgID, live, conns)
 
+	runnerHub := newRunners(db, log, conns)
 	engine := runs.New(db, log.With("module", "runs"), runs.Options{Owner: owner()})
 	// A run that starts, moves or ends tells every open dashboard to re-read.
 	engine.UseLive(live)
@@ -278,7 +287,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	sys.UseHealth(healthSources(checks, conns, engine, allow, settings, hear))
 	apiModules{
 		settings: settings, conns: conns, system: sys, tell: tell, allow: allow, actionTypes: actionTypes, policies: policies,
-		hear: hear, judge: judge, engine: engine, chat: talk, proposals: proposed, alerts: newAlerts(db, log, auditLog, hear),
+		hear: hear, judge: judge, engine: engine, runners: runnerHub, chat: talk, proposals: proposed, alerts: newAlerts(db, log, auditLog, hear),
 		notes: remember, auditLog: auditLog, db: db, bundleLog: log.With("module", "bundles"), live: live,
 	}.register(api)
 	endpoints := mountToolEndpoints(mux, log, auditLog)
@@ -297,6 +306,14 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 			},
 		},
 	}, nil
+}
+
+// newRunners returns the runners module, which carries the judged actions of
+// installations marked with a runner label to the runners that carry it.
+func newRunners(db *sqlx.DB, log *slog.Logger, conns *connectors.Module) *runners.Module {
+	m := runners.New(db, log.With("module", "runners"), orgID, runners.Options{})
+	conns.UseRemote(m)
+	return m
 }
 
 // instrumented wraps served with the request metrics when there are any.
@@ -540,7 +557,7 @@ func (c changeRequests) Withdraw(ctx context.Context, r approvals.Request) error
 const orgID = "default"
 
 // schemas are the module schemas the runtime role is granted DML on.
-var schemas = []string{"runs", "connectors", "events", "governance", "deliveries", "judgement", "approvals", "memory", "alerts", "proposals", "chat", "audit"}
+var schemas = []string{"runs", "connectors", "events", "governance", "deliveries", "judgement", "approvals", "memory", "alerts", "proposals", "chat", "audit", "runners"}
 
 // owner names this process in run leases.
 func owner() string {

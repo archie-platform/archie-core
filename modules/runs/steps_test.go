@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/samcharles93/ai-sdk/chat"
@@ -30,13 +31,17 @@ type actionJudge struct {
 	fail   error
 	// failAction limits fail to the action with this name; empty fails them all.
 	failAction string
-	assessed   []judgement.Request
-	decisions  []judgement.Decision
-	executed   int
+	// failFor limits fail to this many assessments; zero fails them all.
+	failFor   int
+	failed    int
+	assessed  []judgement.Request
+	decisions []judgement.Decision
+	executed  int
 }
 
 func (j *actionJudge) Assess(_ context.Context, req judgement.Request) (judgement.Decision, error) {
-	if j.fail != nil && (j.failAction == "" || j.failAction == req.Action) {
+	if j.fail != nil && (j.failAction == "" || j.failAction == req.Action) && (j.failFor == 0 || j.failed < j.failFor) {
+		j.failed++
 		return judgement.Decision{}, j.fail
 	}
 	j.assessed = append(j.assessed, req)
@@ -167,6 +172,15 @@ func TestDocumentStepsRun(t *testing.T) {
 		fail       error
 		failAction string
 		failFirst  int
+		// tooDeep starts the run too deep to call another workflow, which fails
+		// the step before it journals anything; the depth is back to normal when
+		// the run restarts, so re-executing the step succeeds.
+		tooDeep bool
+		// failFor makes the judge fail that many assessments, then recover.
+		failFor int
+		// wantWakes is how often the run waits out a retry backoff. Each wait
+		// ends with a restart from the saved steps once the wake time has passed.
+		wantWakes int
 		// retry retries the parked run from the named step once the failure
 		// has cleared; the counts below cover both attempts.
 		retry        string
@@ -334,7 +348,7 @@ steps:
   - {id: child, type: workflow.call, settings: {workflow: remediate, wait: true}}
   - {type: run.notify, settings: {title: "{{ steps.child.result.verdict }}"}}
 `,
-			childEnding: `{"state":"succeeded","detail":"","error":"","result":{"verdict":"fixed"}}`,
+			childEnding: `{"state":"succeeded","detail":"","error":"","outputs":{"verdict":"fixed"}}`,
 			wantStarted: 1, wantNotice: "fixed",
 		},
 		{
@@ -344,7 +358,7 @@ steps:
   - {type: run.notify, settings: {title: "{{ steps.child.result.verdict }}"}}
 `,
 			crash:       true,
-			childEnding: `{"state":"succeeded","detail":"","error":"","result":{"verdict":"fixed"}}`,
+			childEnding: `{"state":"succeeded","detail":"","error":"","outputs":{"verdict":"fixed"}}`,
 			wantStarted: 1, wantNotice: "fixed",
 		},
 		{
@@ -353,7 +367,7 @@ steps:
   - {id: child, type: workflow.call, settings: {workflow: remediate, wait: true}}
   - {type: run.notify, settings: {title: too late}}
 `,
-			childEnding: `{"state":"parked","detail":"needs an operator","error":"","result":null}`,
+			childEnding: `{"state":"parked","detail":"needs an operator","error":"","outputs":null}`,
 			wantStarted: 1, wantState: store.StateParked, wantDetail: "ended parked: needs an operator",
 		},
 		{
@@ -493,6 +507,61 @@ steps:
 `,
 			fail: errors.New("judgement is down"), wantState: store.StateParked, wantDetail: "step route: case web-1: judgement is down",
 		},
+		{
+			name: "a failed step retries after its backoff and every attempt is journaled",
+			doc: `steps:
+  - {id: clean, type: connector.action, retry: {attempts: 3, backoff: 1h}, settings: {connector: host, name: clean}}
+  - {type: run.notify, settings: {title: "{{ steps.clean.summary }}"}}
+`,
+			levels: map[string]judgement.Level{"clean": judgement.ActQuietly},
+			fail:   errors.New("judgement is down"), failFor: 2, wantWakes: 2,
+			wantAssessed: 1, wantExecuted: 1, wantNotice: "done",
+		},
+		{
+			name: "a step that fails every attempt parks the run",
+			doc: `steps:
+  - {type: connector.action, retry: {attempts: 2, backoff: 1h}, settings: {connector: host, name: clean}}
+  - {type: run.notify}
+`,
+			fail: errors.New("judgement is down"), wantWakes: 1,
+			wantState: store.StateParked, wantDetail: "judgement is down",
+		},
+		{
+			name: "a step that fails every attempt continues when on_failure says so",
+			doc: `steps:
+  - {type: connector.action, on_failure: continue, retry: {attempts: 2}, settings: {connector: host, name: clean}}
+  - {type: run.notify, settings: {title: carried on}}
+`,
+			fail: errors.New("judgement is down"), wantNotice: "carried on",
+		},
+		{
+			name: "a retry without a backoff runs again at once",
+			doc: `steps:
+  - {type: connector.action, retry: {attempts: 2}, settings: {connector: host, name: clean}}
+`,
+			levels: map[string]judgement.Level{"clean": judgement.ActQuietly},
+			fail:   errors.New("judgement is down"), failFor: 1, wantAssessed: 1, wantExecuted: 1,
+		},
+		{
+			name: "a retry replays a failure that journaled nothing as that attempt's failure",
+			doc: `steps:
+  - {type: workflow.call, retry: {attempts: 2, backoff: 1h}, settings: {workflow: remediate}}
+`,
+			tooDeep: true, wantWakes: 1, wantStarted: 1,
+		},
+		{
+			name: "a step in a case retries after its backoff",
+			doc: `inputs: {event: {type: object}}
+steps:
+  - switch:
+      on: inputs.event.fields.host
+      cases:
+        web-1:
+          - {type: connector.action, retry: {attempts: 2, backoff: 1h}, settings: {connector: host, name: clean}}
+`,
+			levels: map[string]judgement.Level{"clean": judgement.ActQuietly},
+			fail:   errors.New("judgement is down"), failFor: 1, wantWakes: 1, wantAssessed: 1, wantExecuted: 1,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -500,7 +569,7 @@ steps:
 			if err != nil {
 				t.Fatalf("ParseDocument: %v", err)
 			}
-			judge := &actionJudge{levels: tt.levels, fail: tt.fail, failAction: tt.failAction}
+			judge := &actionJudge{levels: tt.levels, fail: tt.fail, failAction: tt.failAction, failFor: tt.failFor}
 			ask := &askCounter{failFirst: tt.failFirst}
 			told := &notices{}
 			sent := &chats{}
@@ -512,6 +581,9 @@ steps:
 				work.bodies = map[string]string{"remediate": "steps:\n  - type: run.notify\n"}
 			}
 			run := store.Run{ID: uuid.New(), Dry: tt.dry}
+			if tt.tooDeep {
+				run.CallDepth = maxCallDepth
+			}
 			rc := newContext(t.Context(), work, run, uuid.New(), nil)
 			restart := func() {
 				rc = newContext(t.Context(), work, run, uuid.New(), slices.Clone(work.steps))
@@ -528,6 +600,18 @@ steps:
 				work.rejectFrom = nil
 				restart()
 				_, err = wf(rc, input)
+			}
+			for range tt.wantWakes {
+				if !errors.Is(err, errSuspended) {
+					t.Fatalf("run error = %v, want it waiting out a backoff", err)
+				}
+				endBackoff(t, work)
+				run.CallDepth = 0
+				restart()
+				_, err = wf(rc, input)
+			}
+			if tt.wantWakes > 0 && len(work.wakes) != tt.wantWakes {
+				t.Fatalf("run waited %d times, want %d", len(work.wakes), tt.wantWakes)
 			}
 			if tt.childEnding != "" {
 				if !errors.Is(err, errSuspended) {
@@ -597,6 +681,27 @@ steps:
 				t.Fatalf("notices = %+v, want one titled %q", told.sent, tt.wantNotice)
 			}
 		})
+	}
+}
+
+// endBackoff moves the wake time of every saved retry back into the past, as
+// the clock would have by the time the run is claimed again.
+func endBackoff(t *testing.T, work *callWork) {
+	t.Helper()
+	for i, s := range work.steps {
+		if !strings.HasPrefix(s.Name, "retry:") {
+			continue
+		}
+		var mark retryMark
+		if err := json.Unmarshal(s.Output, &mark); err != nil {
+			t.Fatal(err)
+		}
+		mark.WakeAt = time.Now().Add(-time.Minute)
+		raw, err := json.Marshal(mark)
+		if err != nil {
+			t.Fatal(err)
+		}
+		work.steps[i].Output = raw
 	}
 }
 

@@ -55,9 +55,8 @@ var (
 	inputTypes = []string{"string", "number", "bool", "object", "array", "any"}
 )
 
-// problems rejects an unknown repository mode, a malformed input name and an
-// unknown input type. Outputs have nothing that writes them yet, so declaring
-// one is refused rather than ignored.
+// problems rejects an unknown repository mode, a malformed input or output
+// name and an unknown input or output type.
 func (w Interface) problems() []Problem {
 	var out []Problem
 	switch w.Repository {
@@ -74,8 +73,14 @@ func (w Interface) problems() []Problem {
 			out = append(out, Problem{Path: "inputs." + name + ".type", Message: fmt.Sprintf("%q must be one of %s", spec.Type, strings.Join(inputTypes, ", "))})
 		}
 	}
-	if len(w.Outputs) > 0 {
-		out = append(out, Problem{Path: "outputs", Message: "workflow outputs are not supported yet"})
+	for _, name := range sortedKeys(w.Outputs) {
+		spec := w.Outputs[name]
+		if !inputName.MatchString(name) {
+			out = append(out, Problem{Path: "outputs." + name, Message: "an output name is a letter or underscore followed by letters, digits or underscores"})
+		}
+		if !slices.Contains(inputTypes, spec.Type) {
+			out = append(out, Problem{Path: "outputs." + name + ".type", Message: fmt.Sprintf("%q must be one of %s", spec.Type, strings.Join(inputTypes, ", "))})
+		}
 	}
 	return out
 }
@@ -113,6 +118,26 @@ func (w Interface) checkInputs(values map[string]any) error {
 		}
 		if got := valueType(v); ok && v != nil && !typeAccepts(spec.Type, got) {
 			return fmt.Errorf("input %q is %s, want %s", name, got, spec.Type)
+		}
+	}
+	return nil
+}
+
+// checkOutputs rejects the outputs a run wrote when a required output is
+// missing or null, or a value's type is not the declared one. Null counts as
+// not written.
+func (w Interface) checkOutputs(values map[string]any) error {
+	for _, name := range sortedKeys(w.Outputs) {
+		spec := w.Outputs[name]
+		v := values[name]
+		if v == nil {
+			if spec.Required {
+				return fmt.Errorf("output %q is required and the run never wrote it", name)
+			}
+			continue
+		}
+		if got := valueType(v); !typeAccepts(spec.Type, got) {
+			return fmt.Errorf("output %q is %s, want %s", name, got, spec.Type)
 		}
 	}
 	return nil

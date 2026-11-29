@@ -112,6 +112,10 @@ type InstallationRequest struct {
 	URL     string     `json:"url,omitzero"`
 	Tools   []ToolDecl `json:"tools,omitzero"`
 	Enabled bool       `json:"enabled"`
+	// RunnerLabel sends the installation's judged actions to a remote runner
+	// that carries this label, which holds the target credentials. Only a
+	// scripted package can run on a runner.
+	RunnerLabel string `json:"runner_label,omitzero" doc:"The label of the remote runners that run this installation's judged actions. Empty runs them in the archie process"`
 	// Version pins the installation to one accepted version of its package;
 	// empty runs the package's default version.
 	Version string `json:"version,omitzero" doc:"An accepted version of the package to run. Default: the package's default version"`
@@ -252,6 +256,10 @@ func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.I
 	}
 	a.Settings, a.Credentials, a.Tools, a.Dial = settings, slots, tools, dial
 	a.Egress, a.Env, a.Args, a.URL, a.Enabled = req.Egress, req.Env, req.Args, req.URL, req.Enabled
+	if err := checkRunnerLabel(a, req.RunnerLabel); err != nil {
+		return nil, huma.NewError(http.StatusUnprocessableEntity, err.Error())
+	}
+	a.RunnerLabel = req.RunnerLabel
 	persist := func(ctx context.Context, in store.Installed, caps jsontext.Value) (store.Installed, error) {
 		return m.store.SaveInstallation(ctx, in, caps)
 	}

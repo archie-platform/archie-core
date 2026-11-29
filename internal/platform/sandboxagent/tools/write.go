@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/archie-platform/archie-core/internal/sandboxagent/fsutil"
+	"github.com/archie-platform/archie-core/internal/platform/sandboxagent/fsutil"
 )
 
 // WriteParams are the parameters for the write tool.

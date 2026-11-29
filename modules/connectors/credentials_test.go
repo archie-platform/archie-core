@@ -3,11 +3,14 @@ package connectors
 import (
 	"context"
 	json "encoding/json/v2"
+	"errors"
 	"log/slog"
+	"net/http"
 	"strings"
 	"testing"
 
 	"filippo.io/age"
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
 	"github.com/archie-platform/archie-core/internal/platform/seal"
@@ -202,6 +205,50 @@ func TestBearerTokenByIDRespectsScope(t *testing.T) {
 			gotName, inMap := names[tt.credID]
 			if inMap != tt.wantOK || (inMap && gotName != tt.wantName) {
 				t.Errorf("BearerCredentialNames()[%s] = (%q, %v), want (%q, %v)", tt.credID, gotName, inMap, tt.wantName, tt.wantOK)
+			}
+		})
+	}
+}
+
+// referrersByID is a CredentialReferences that reports providers per id.
+type referrersByID map[uuid.UUID][]string
+
+func (r referrersByID) CredentialReferrers(_ context.Context, id uuid.UUID) ([]string, error) {
+	return r[id], nil
+}
+
+// TestDeleteCredentialRefusedWhileReferenced guards the id-based reference
+// from other modules: a credential a model provider stores by id must not be
+// deleted, and another credential must stay deletable.
+func TestDeleteCredentialRefusedWhileReferenced(t *testing.T) {
+	usedID, freeID := uuid.New(), uuid.New()
+	module := &Module{
+		log: slog.New(slog.DiscardHandler),
+		store: &fakeRegistry{creds: []store.Credential{
+			{ID: usedID, Scope: store.ScopeOrg, OrgID: string(governance.DefaultOrgID), Name: "used", Kind: "bearer"},
+			{ID: freeID, Scope: store.ScopeOrg, OrgID: string(governance.DefaultOrgID), Name: "free", Kind: "bearer"},
+		}},
+		references: referrersByID{usedID: {"openai"}},
+	}
+	ctx := governance.WithPrincipal(t.Context(), governance.Principal{IdentityID: "admin", Kind: governance.KindUser, Org: governance.DefaultOrgID, Memberships: []governance.Membership{{OrgID: governance.DefaultOrgID, Role: governance.RoleOwner}}})
+	for _, tt := range []struct {
+		name       string
+		credential string
+		wantStatus int
+	}{
+		{name: "referenced", credential: "used", wantStatus: http.StatusConflict},
+		{name: "unreferenced", credential: "free"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := module.deleteCredential(ctx, &credentialDeleteInput{Name: tt.credential, Scope: store.ScopeOrg})
+			var se huma.StatusError
+			switch {
+			case tt.wantStatus == 0 && err != nil:
+				t.Fatalf("delete: %v", err)
+			case tt.wantStatus != 0 && !errors.As(err, &se):
+				t.Fatalf("delete error = %v, want status %d", err, tt.wantStatus)
+			case tt.wantStatus != 0 && se.GetStatus() != tt.wantStatus:
+				t.Fatalf("status = %d, want %d", se.GetStatus(), tt.wantStatus)
 			}
 		})
 	}

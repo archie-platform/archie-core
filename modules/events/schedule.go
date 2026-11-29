@@ -23,7 +23,9 @@ import (
 
 const (
 	scheduleType              = "schedule.tick"
-	scheduleCheck             = 10 * time.Second
+	scheduleFallback          = 30 * time.Second
+	scheduleDueBatch          = 50
+	schedulePruneEvery        = time.Hour
 	defaultScheduleStaleAfter = time.Hour
 	defaultScheduleRetention  = 30 * 24 * time.Hour
 	defaultScheduleKeepRuns   = 100
@@ -39,8 +41,10 @@ type ScheduleEndCondition struct {
 }
 
 // EvaluateEndCondition reports whether a schedule's end_condition is satisfied
-// given its newest-first run history and current time.
-func EvaluateEndCondition(raw jsontext.Value, recentRuns []store.ScheduleRun, now time.Time) bool {
+// given the schedule's durable executed run count, its newest-first recent run
+// history and the current time. Only clean_runs_consecutive reads the history,
+// which is pruned, so max_runs depends on executedRuns alone.
+func EvaluateEndCondition(raw jsontext.Value, executedRuns int, recentRuns []store.ScheduleRun, now time.Time) bool {
 	if len(raw) == 0 || string(raw) == "null" || string(raw) == "{}" {
 		return false
 	}
@@ -54,23 +58,13 @@ func EvaluateEndCondition(raw jsontext.Value, recentRuns []store.ScheduleRun, no
 	if ec.Until != nil && !now.Before(*ec.Until) {
 		return true
 	}
-	if ec.MaxRuns > 0 && countExecutedRuns(recentRuns) >= ec.MaxRuns {
+	if ec.MaxRuns > 0 && executedRuns >= ec.MaxRuns {
 		return true
 	}
 	if ec.CleanRunsConsecutive > 0 && consecutiveCleanRuns(recentRuns) >= ec.CleanRunsConsecutive {
 		return true
 	}
 	return false
-}
-
-func countExecutedRuns(recentRuns []store.ScheduleRun) int {
-	n := 0
-	for _, r := range recentRuns {
-		if r.Result != store.ScheduleRunSkipped {
-			n++
-		}
-	}
-	return n
 }
 
 func consecutiveCleanRuns(recentRuns []store.ScheduleRun) int {
@@ -88,70 +82,146 @@ func consecutiveCleanRuns(recentRuns []store.ScheduleRun) int {
 	return streak
 }
 
-// tick retires schedules whose end condition is met, claims and executes due
-// schedules, and prunes old schedule run history.
-func (m *Module) tick(ctx context.Context, now time.Time) error {
+// tick retires schedules whose end condition is met, fires every schedule that
+// is due, prunes run history once an hour, and returns when the next pass is
+// needed. The result is never earlier than one dispatch poll, so a schedule
+// that keeps failing cannot spin the loop.
+func (m *Module) tick(ctx context.Context, now time.Time) time.Time {
+	wake := now.Add(scheduleFallback)
 	if m.artefacts == nil || m.store == nil {
-		return nil
+		return wake
 	}
+	until, err := m.retireEndedSchedules(ctx, now)
+	if err != nil {
+		m.log.ErrorContext(ctx, "retire schedules", "error", err)
+	} else if !until.IsZero() && until.Before(wake) {
+		wake = until
+	}
+	m.fireDueSchedules(ctx, now)
+	next, err := m.store.NextScheduleRunAt(ctx, m.orgID)
+	if err != nil {
+		m.log.ErrorContext(ctx, "read next schedule run", "error", err)
+	} else if next.Valid && next.Time.Before(wake) {
+		wake = next.Time
+	}
+	if now.After(m.nextPrune) {
+		if _, err := m.store.PruneScheduleRuns(ctx, m.orgID, now.Add(-defaultScheduleRetention), defaultScheduleKeepRuns); err != nil {
+			m.log.WarnContext(ctx, "prune schedule runs", "error", err)
+		}
+		m.nextPrune = now.Add(schedulePruneEvery)
+	}
+	if floor := now.Add(m.poll); wake.Before(floor) {
+		return floor
+	}
+	return wake
+}
+
+// retireEndedSchedules retires active schedules whose until has passed or whose
+// done flag is set, whether or not they are due. It returns the earliest until
+// still in the future, or the zero time.
+func (m *Module) retireEndedSchedules(ctx context.Context, now time.Time) (time.Time, error) {
 	active := true
 	arts, err := m.artefacts.List(ctx, artefacts.ListFilter{
 		OrgID: m.orgID, Kind: artefacts.KindSchedule, Active: &active,
 	})
 	if err != nil {
-		return err
+		return time.Time{}, err
 	}
-	rows, err := m.store.AllSchedules(ctx, m.orgID)
-	if err != nil {
-		return err
-	}
-	byID := make(map[uuid.UUID]store.Schedule, len(rows))
-	for _, r := range rows {
-		byID[r.ID] = r
-	}
+	var earliest time.Time
 	for _, a := range arts {
 		if a.CurrentVersion == 0 {
 			continue
 		}
-		sc, ok := byID[a.ID]
-		if !ok {
+		if EvaluateEndCondition(a.EndCondition, 0, nil, now) {
+			if err := m.retireCompletedSchedule(ctx, a.ID, a.Name); err != nil {
+				m.log.ErrorContext(ctx, "retire schedule", "schedule", a.ID, "name", a.Name, "error", err)
+			}
 			continue
 		}
-		if err := m.tickOneSchedule(ctx, a, sc, now); err != nil {
-			m.log.ErrorContext(ctx, "process schedule", "schedule", a.ID, "name", a.Name, "error", err)
+		ec, ok := parseEndCondition(a.EndCondition)
+		if ok && ec.Until != nil && (earliest.IsZero() || ec.Until.Before(earliest)) {
+			earliest = *ec.Until
 		}
 	}
-	if _, err := m.store.PruneScheduleRuns(ctx, m.orgID, now.Add(-defaultScheduleRetention), defaultScheduleKeepRuns); err != nil {
-		m.log.WarnContext(ctx, "prune schedule runs", "error", err)
-	}
-	return nil
+	return earliest, nil
 }
 
-func (m *Module) tickOneSchedule(ctx context.Context, a artefacts.Artefact, sc store.Schedule, now time.Time) error {
-	recent, err := m.store.ScheduleRuns(ctx, m.orgID, sc.ID, defaultScheduleKeepRuns)
-	if err != nil {
-		return err
+func parseEndCondition(raw jsontext.Value) (ScheduleEndCondition, bool) {
+	var ec ScheduleEndCondition
+	if len(raw) == 0 || json.Unmarshal(raw, &ec) != nil {
+		return ScheduleEndCondition{}, false
 	}
-	if EvaluateEndCondition(a.EndCondition, recent, now) {
-		return m.retireCompletedSchedule(ctx, a.ID, a.Name)
+	return ec, true
+}
+
+// fireDueSchedules claims and executes due schedules until none make progress.
+// A schedule missed during downtime fires one slot per claim, so catch-up runs
+// without sleeping between slots.
+func (m *Module) fireDueSchedules(ctx context.Context, now time.Time) {
+	for ctx.Err() == nil {
+		rows, err := m.store.DueSchedules(ctx, m.orgID, now, scheduleDueBatch)
+		if err != nil {
+			m.log.ErrorContext(ctx, "list due schedules", "error", err)
+			return
+		}
+		progressed := false
+		for _, sc := range rows {
+			ok, err := m.fireDueSchedule(ctx, sc, now)
+			if err != nil {
+				m.log.ErrorContext(ctx, "process schedule", "schedule", sc.ID, "error", err)
+			}
+			progressed = progressed || ok
+		}
+		if !progressed {
+			return
+		}
 	}
-	if !sc.NextRunAt.Valid || sc.NextRunAt.Time.After(now) {
-		return nil
+}
+
+// fireDueSchedule reports whether it moved the schedule off its due time. A row
+// whose artefact is not live is disarmed instead of fired.
+func (m *Module) fireDueSchedule(ctx context.Context, sc store.Schedule, now time.Time) (bool, error) {
+	a, err := m.artefacts.Get(ctx, m.orgID, sc.ID)
+	if err != nil && !errors.Is(err, artefacts.ErrNotFound) {
+		return false, err
+	}
+	if err != nil || a.RetiredAt != nil || !a.Active || a.CurrentVersion == 0 {
+		if err := m.store.ClearScheduleNextRun(ctx, m.orgID, sc.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
+			return false, err
+		}
+		return true, nil
+	}
+	return m.tickOneSchedule(ctx, a, sc, now)
+}
+
+func (m *Module) tickOneSchedule(ctx context.Context, a artefacts.Artefact, sc store.Schedule, now time.Time) (bool, error) {
+	var recent []store.ScheduleRun
+	if ec, ok := parseEndCondition(a.EndCondition); ok && ec.CleanRunsConsecutive > 0 {
+		var err error
+		if recent, err = m.store.ScheduleRuns(ctx, m.orgID, sc.ID, defaultScheduleKeepRuns); err != nil {
+			return false, err
+		}
+	}
+	if EvaluateEndCondition(a.EndCondition, sc.ExecutedRuns, recent, now) {
+		return true, m.retireCompletedSchedule(ctx, a.ID, a.Name)
 	}
 	spec := cronSpecOf(sc)
 	nextAt, hasNext, err := spec.Next(sc.NextRunAt.Time)
 	if err != nil {
-		return err
+		return false, err
 	}
 	var nextNull sql.NullTime
 	if hasNext {
 		nextNull = sql.NullTime{Time: nextAt, Valid: true}
 	}
 	sr, claimed, err := m.store.ClaimScheduleSlot(ctx, m.orgID, sc.ID, sc.NextRunAt.Time, nextNull, now, defaultScheduleStaleAfter)
-	if err != nil || !claimed || sr.Result != store.ScheduleRunRunning {
-		return err
+	if err != nil || !claimed {
+		return false, err
 	}
-	return m.executeClaimedSchedule(ctx, a, sc, sr)
+	if sr.Result != store.ScheduleRunRunning {
+		return true, nil
+	}
+	return true, m.executeClaimedSchedule(ctx, a, sc, sr)
 }
 
 func (m *Module) retireCompletedSchedule(ctx context.Context, id uuid.UUID, name string) error {

@@ -119,9 +119,38 @@ func (m *Module) SaveSchedule(ctx context.Context, s ScheduleSpec) error {
 		return err
 	}
 	if m.store != nil {
-		return m.store.UpsertSchedule(ctx, row)
+		return m.writeSchedule(ctx, row)
 	}
 	return nil
+}
+
+// writeSchedule saves a schedule row and wakes the schedule check, so a change
+// to the next due time takes effect without waiting for the fallback.
+func (m *Module) writeSchedule(ctx context.Context, row store.Schedule) error {
+	if err := m.store.UpsertSchedule(ctx, row); err != nil {
+		return err
+	}
+	m.wakeSchedules()
+	return nil
+}
+
+// disarmSchedule clears a schedule's next run and wakes the schedule check.
+func (m *Module) disarmSchedule(ctx context.Context, id uuid.UUID) error {
+	if err := m.store.ClearScheduleNextRun(ctx, m.orgID, id); err != nil {
+		return err
+	}
+	m.wakeSchedules()
+	return nil
+}
+
+// wakeSchedules tells the Work loop to recompute the next due time. It runs
+// only after the store call returned, so the loop never reads uncommitted
+// state, and it never blocks: a pending signal already covers this one.
+func (m *Module) wakeSchedules() {
+	select {
+	case m.scheduleWake <- struct{}{}:
+	default:
+	}
 }
 
 func (m *Module) prepareSchedule(ctx context.Context, s ScheduleSpec, now time.Time) (store.Schedule, jsontext.Value, []*expr.Program, error) {

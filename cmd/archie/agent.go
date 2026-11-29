@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/archie-platform/archie-core/internal/sandboxagent"
+	"github.com/archie-platform/archie-core/internal/platform/sandboxagent"
 )
 
 // runSandboxAgent runs the agent a sandboxed step started this process for.

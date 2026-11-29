@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"strings"
 	"sync/atomic"
@@ -19,6 +20,7 @@ import (
 	cpb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/pkghost"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/script"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 )
 
@@ -314,7 +316,22 @@ func (m *Module) startScripted(ctx context.Context, a store.Installed, spec Spec
 // host functions the manifest's grants allow and checks the script defines
 // every handler the manifest needs.
 func (m *Module) newScriptedClient(ctx context.Context, a store.Installed, man *pkghost.Manifest, source []byte, spec Spec, state pkghost.StateStore) (*scriptedClient, error) {
-	rt, err := m.scripts.Load(ctx, a.PackageName, string(source))
+	return buildScriptedClient(ctx, scriptDeps{scripts: m.scripts, log: m.log, record: hostRecorder{m: m, id: a.ID.String()}}, a, man, source, spec, state)
+}
+
+// scriptDeps is what a scripted client needs from the host that runs it: the
+// engine that compiles scripts, a logger and, when set, where host function
+// calls are recorded.
+type scriptDeps struct {
+	scripts *script.Engine
+	log     *slog.Logger
+	record  pkghost.Recorder
+}
+
+// buildScriptedClient is newScriptedClient for any host: the server runs it
+// for an installation, and a runner for the actions sent to it.
+func buildScriptedClient(ctx context.Context, deps scriptDeps, a store.Installed, man *pkghost.Manifest, source []byte, spec Spec, state pkghost.StateStore) (*scriptedClient, error) {
+	rt, err := deps.scripts.Load(ctx, a.PackageName, string(source))
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +339,7 @@ func (m *Module) newScriptedClient(ctx context.Context, a store.Installed, man *
 	client.interval.Store(int64(tickEvery))
 	hf := pkghost.NewHostFunctions(man, pkghost.Backends{
 		Fetch: pkghost.HTTPFetcher{}, SSH: pkghost.SSHClient{}, Secrets: client, State: state, Schedule: client,
-		Record: hostRecorder{m: m, id: a.ID.String()}, Log: m.log,
+		Record: deps.record, Log: deps.log,
 	}, pkghost.DefaultHostLimits)
 	client.hf = hf
 	if err := configureHostFunctions(hf, man, a, spec); err != nil {

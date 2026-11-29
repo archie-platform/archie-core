@@ -50,11 +50,13 @@ func (s callSettings) valid() error {
 			return fmt.Errorf("input %q reference %q must name an input as inputs.<name>", name, ref)
 		}
 	}
-	switch {
-	case len(s.Outputs) > 0 && !s.Wait:
+	if len(s.Outputs) > 0 && !s.Wait {
 		return errors.New("outputs on a call that does not wait can never be read: nothing has finished when the caller moves on")
-	case len(s.Outputs) > 0:
-		return errors.New("outputs are not supported yet: a workflow can't declare outputs")
+	}
+	for _, callee := range sortedKeys(s.Outputs) {
+		if ref := s.Outputs[callee]; !isOutputReference(ref) {
+			return fmt.Errorf("output %q must name a declared output as outputs.<name>, not %q", callee, ref)
+		}
 	}
 	return nil
 }
@@ -72,6 +74,17 @@ func (s callSettings) describe() string {
 // literal.
 func isInputReference(value string) bool {
 	name, ok := strings.CutPrefix(value, callReference)
+	return ok && refName.MatchString(name)
+}
+
+// outputReference prefixes a call's output value that names an output of the
+// calling workflow.
+const outputReference = "outputs."
+
+// isOutputReference reports whether a string names an output of the calling
+// workflow.
+func isOutputReference(value string) bool {
+	name, ok := strings.CutPrefix(value, outputReference)
 	return ok && refName.MatchString(name)
 }
 
@@ -125,7 +138,14 @@ func runCall(_ Deps, rc *Context, p *progress, name string, s callSettings) (Ste
 	if err != nil {
 		return StepResult{}, err
 	}
-	return calleeResult(s.Workflow, child, payload)
+	res, err := calleeResult(s.Workflow, child, payload)
+	if err != nil {
+		return StepResult{}, err
+	}
+	if err := p.publishCalleeOutputs(s.Outputs, res.Result); err != nil {
+		return StepResult{}, err
+	}
+	return res, nil
 }
 
 // callSignal is the key a call's child signals when it ends.
@@ -133,13 +153,14 @@ func callSignal(name string) string { return "call:" + name }
 
 // calleeEnding is what a child run tells its caller.
 type calleeEnding struct {
-	State  string         `json:"state"`
-	Detail string         `json:"detail"`
-	Error  string         `json:"error"`
-	Result jsontext.Value `json:"result"`
+	State   string         `json:"state"`
+	Detail  string         `json:"detail"`
+	Error   string         `json:"error"`
+	Outputs jsontext.Value `json:"outputs"`
 }
 
-// calleeResult turns a child's ending into the call step's result. A child
+// calleeResult turns a child's ending into the call step's result, which is
+// the outputs the child wrote. A child
 // that did not succeed fails the step, with its own detail as the reason: a
 // parked child will not move without an operator, so the caller does not wait
 // for one.
@@ -152,8 +173,8 @@ func calleeResult(workflow string, child uuid.UUID, payload jsontext.Value) (Ste
 		return StepResult{}, fmt.Errorf("callee %q (run %s) ended %s: %s", workflow, child, end.State, firstText(end.Error, end.Detail))
 	}
 	var fields map[string]any
-	// A result that is not an object has no fields for a later step to read.
-	_ = json.Unmarshal(end.Result, &fields)
+	// A child that declares no outputs has none for a later step to read.
+	_ = json.Unmarshal(end.Outputs, &fields)
 	return StepResult{Summary: fmt.Sprintf("%q (run %s) finished", workflow, child), Result: fields}, nil
 }
 

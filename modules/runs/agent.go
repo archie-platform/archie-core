@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"slices"
 
 	"github.com/samcharles93/ai-sdk/agentloop"
 	"github.com/samcharles93/ai-sdk/chat"
@@ -28,6 +29,9 @@ type AgentRequest struct {
 	// It is read from the journal, so a resumed run that replays the call
 	// still has it.
 	Capture string
+	// Captures are further tools whose last successful call is kept the same
+	// way, as AgentResult.Captured.
+	Captures []string
 }
 
 // AgentResult is how an agent loop ended.
@@ -42,6 +46,9 @@ type AgentResult struct {
 	// Returned is the input of the agent's last successful call to the tool
 	// that AgentRequest.Capture names.
 	Returned jsontext.Value `json:"returned,omitzero"`
+	// Captured is the input of the last successful call to each tool that
+	// AgentRequest.Captures names and the agent called.
+	Captured map[string]jsontext.Value `json:"-"`
 }
 
 // Agent runs a tool-using agent loop whose every model call and tool call is
@@ -85,18 +92,24 @@ func (rc *Context) Agent(req AgentRequest) (AgentResult, error) {
 	if err := rc.ctx.Err(); err != nil {
 		return out, err
 	}
-	if req.Capture != "" && out.Completed {
-		if out.Returned, err = returned(rc.ctx, journal, req.Capture); err != nil {
+	if tools := append([]string{req.Capture}, req.Captures...); out.Completed && (req.Capture != "" || len(req.Captures) > 0) {
+		kept, err := returned(rc.ctx, journal, tools)
+		if err != nil {
 			return out, err
 		}
+		out.Returned = kept[req.Capture]
+		delete(kept, req.Capture)
+		out.Captured = kept
 	}
 	return out, nil
 }
 
 // returned only scans entries consumed by the loop. On replay, the next
-// position may already contain the workflow step that follows the loop.
-func returned(ctx context.Context, j *Journal[agentloop.Entry], tool string) (jsontext.Value, error) {
-	var out jsontext.Value
+// position may already contain the workflow step that follows the loop. It
+// returns the input of the last successful call to each named tool that was
+// called.
+func returned(ctx context.Context, j *Journal[agentloop.Entry], tools []string) (map[string]jsontext.Value, error) {
+	out := map[string]jsontext.Value{}
 	end := int64(j.rc.next - j.base)
 	for pos := range end {
 		e, err := j.Lookup(ctx, pos)
@@ -105,8 +118,8 @@ func returned(ctx context.Context, j *Journal[agentloop.Entry], tool string) (js
 			return nil, err
 		case e == nil:
 			return out, nil
-		case e.Kind == agentloop.EntryTool && e.ToolName == tool && e.Error == "" && !e.Unknown:
-			out = jsontext.Value(e.Input)
+		case e.Kind == agentloop.EntryTool && slices.Contains(tools, e.ToolName) && e.Error == "" && !e.Unknown:
+			out[e.ToolName] = jsontext.Value(e.Input)
 		}
 	}
 	return out, nil

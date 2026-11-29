@@ -43,6 +43,9 @@ CREATE TABLE connectors.installations (
     url         text NOT NULL DEFAULT '',
     tools       jsonb NOT NULL DEFAULT '[]',
     enabled     boolean NOT NULL DEFAULT true,
+    -- A label sends the installation's judged actions to a remote runner that
+    -- carries it. Empty runs them in the archie process.
+    runner_label text NOT NULL DEFAULT '',
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now(),
     UNIQUE (scope, org_id, person_id, name),

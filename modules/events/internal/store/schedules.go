@@ -27,9 +27,10 @@ type Schedule struct {
 	Inputs       jsontext.Value `db:"inputs"`
 	NextRunAt    sql.NullTime   `db:"next_run_at"`
 	LastRunAt    sql.NullTime   `db:"last_run_at"`
+	ExecutedRuns int            `db:"executed_runs"`
 }
 
-const scheduleColumns = `id, org_id, kind, cron, every_s, at_time, time_zone, workflow_id, inputs, next_run_at, last_run_at`
+const scheduleColumns = `id, org_id, kind, cron, every_s, at_time, time_zone, workflow_id, inputs, next_run_at, last_run_at, executed_runs`
 
 // ScheduleRun is one claimed firing of a schedule in events.schedule_runs.
 type ScheduleRun struct {
@@ -146,6 +147,31 @@ func (s *Store) AllSchedules(ctx context.Context, orgID string) ([]Schedule, err
 	return out, nil
 }
 
+// DueSchedules returns up to limit schedule rows of orgID whose next_run_at is
+// at or before now, oldest first. It does not check the artefact's state, so the
+// caller must.
+func (s *Store) DueSchedules(ctx context.Context, orgID string, now time.Time, limit int) ([]Schedule, error) {
+	var out []Schedule
+	if err := s.db.SelectContext(ctx, &out, `
+		SELECT `+scheduleColumns+` FROM events.schedules
+		WHERE org_id = $1 AND next_run_at <= $2
+		ORDER BY next_run_at LIMIT $3`, orgID, now.UTC(), limit); err != nil {
+		return nil, fmt.Errorf("list due schedules: %w", err)
+	}
+	return out, nil
+}
+
+// NextScheduleRunAt returns the earliest next_run_at of orgID, or an invalid
+// time when no schedule is armed.
+func (s *Store) NextScheduleRunAt(ctx context.Context, orgID string) (sql.NullTime, error) {
+	var next sql.NullTime
+	if err := s.db.GetContext(ctx, &next, `
+		SELECT min(next_run_at) FROM events.schedules WHERE org_id = $1 AND next_run_at IS NOT NULL`, orgID); err != nil {
+		return sql.NullTime{}, fmt.Errorf("read next schedule run: %w", err)
+	}
+	return next, nil
+}
+
 // ClearScheduleNextRun stops a retired or paused schedule from queuing again.
 func (s *Store) ClearScheduleNextRun(ctx context.Context, orgID string, id uuid.UUID) error {
 	res, err := s.db.ExecContext(ctx, `
@@ -162,7 +188,8 @@ func (s *Store) ClearScheduleNextRun(ctx context.Context, orgID string, id uuid.
 
 // ClaimScheduleSlot claims scheduledFor for scheduleID inside a row-locked
 // transaction, expiring stale running slots, recording a skipped slot if an
-// active run is still running, and advancing next_run_at to nextRunAt.
+// active run is still running, and advancing next_run_at to nextRunAt. A claim
+// that is not skipped also increments executed_runs in the same transaction.
 func (s *Store) ClaimScheduleSlot(ctx context.Context, orgID string, scheduleID uuid.UUID, scheduledFor time.Time, nextRunAt sql.NullTime, now time.Time, staleAfter time.Duration) (ScheduleRun, bool, error) {
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {
@@ -196,6 +223,10 @@ func (s *Store) ClaimScheduleSlot(ctx context.Context, orgID string, scheduleID 
 		sr.FinishedAt = sql.NullTime{Time: now.UTC(), Valid: true}
 		sr.Error = "previous scheduled run is still running"
 	}
+	executed := 0
+	if result != ScheduleRunSkipped {
+		executed = 1
+	}
 	res, err := tx.NamedExecContext(ctx, `
 		INSERT INTO events.schedule_runs (id, org_id, schedule_id, scheduled_for, started_at, finished_at, result, error)
 		VALUES (:id, :org_id, :schedule_id, :scheduled_for, :started_at, :finished_at, :result, :error)
@@ -208,8 +239,10 @@ func (s *Store) ClaimScheduleSlot(ctx context.Context, orgID string, scheduleID 
 		return ScheduleRun{}, false, err
 	}
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE events.schedules SET next_run_at = $3, last_run_at = $4, updated_at = now()
-		WHERE org_id = $1 AND id = $2`, orgID, scheduleID, nextRunAt, now.UTC()); err != nil {
+		UPDATE events.schedules
+		SET next_run_at = $3, last_run_at = $4, updated_at = now(),
+		    executed_runs = executed_runs + $5
+		WHERE org_id = $1 AND id = $2`, orgID, scheduleID, nextRunAt, now.UTC(), executed); err != nil {
 		return ScheduleRun{}, false, fmt.Errorf("advance schedule next run: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

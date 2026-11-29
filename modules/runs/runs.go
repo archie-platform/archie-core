@@ -565,7 +565,7 @@ func (e *Engine) execute(ctx context.Context, run store.Run, token uuid.UUID) {
 	case err != nil:
 		ended.State, ended.Error = store.StateFailed, err.Error()
 	case ending != nil:
-		ended.State, ended.Detail = ending.State, ending.Detail
+		ended.State, ended.Detail, ended.Outputs = ending.State, ending.Detail, ending.Outputs
 	}
 	if ferr := e.work.Finish(ctx, run.ID, token, ended); ferr != nil {
 		log.WarnContext(ctx, "finish run", "error", ferr)

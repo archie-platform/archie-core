@@ -18,7 +18,7 @@ import (
 	"github.com/samcharles93/ai-sdk/agentloop"
 
 	"github.com/archie-platform/archie-core/internal/platform/prompts"
-	"github.com/archie-platform/archie-core/internal/sandboxagent"
+	"github.com/archie-platform/archie-core/internal/platform/sandboxagent"
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/connectors/sandbox"
 	"github.com/archie-platform/archie-core/modules/governance"

@@ -188,10 +188,31 @@ func (e *Engine) resolveCalls(ctx context.Context, orgID string, doc Document) (
 		}
 		calls[name] = w.ID
 	}
+	if len(problems) == 0 {
+		problems = calleeProblems(doc, e.calleeInterfaces(ctx, orgID, calls))
+	}
 	if len(problems) > 0 {
 		return nil, &InvalidError{Problems: problems}
 	}
 	return calls, nil
+}
+
+// calleeInterfaces reads the declared interface of the latest version of each
+// workflow a document calls. A callee with no published version or an
+// unreadable body is left out: nothing can run it, and what it declares is
+// unknown.
+func (e *Engine) calleeInterfaces(ctx context.Context, orgID string, calls store.Calls) map[string]Interface {
+	out := make(map[string]Interface, len(calls))
+	for name, id := range calls {
+		w, err := e.defs.Workflow(ctx, orgID, id, 0)
+		if err != nil {
+			continue
+		}
+		if doc, err := ParseDocument(w.Body); err == nil {
+			out[name] = doc.Interface
+		}
+	}
+	return out
 }
 
 func (e *Engine) publish(ctx context.Context, orgID string, id uuid.UUID, body string, calls store.Calls, by string, expected *int) (int, error) {

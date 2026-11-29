@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/archie-platform/archie-core/internal/sandboxagent/fsutil"
+	"github.com/archie-platform/archie-core/internal/platform/sandboxagent/fsutil"
 )
 
 // EditParams are the parameters for the edit tool.

@@ -103,6 +103,12 @@ type Store struct {
 	// changed is told after every write that moves a run, so a mounted view
 	// re-reads instead of polling.
 	changed func()
+	// woke is told after the commit of every write that makes a run claimable
+	// now, so an idle worker claims it without waiting for a timer.
+	woke func()
+	// rescheduled is told after a run parks with a wake_at, so the due timer
+	// recomputes its deadline.
+	rescheduled func()
 }
 
 // New returns a store on db.
@@ -112,6 +118,22 @@ func New(db *sqlx.DB) *Store {
 
 // UseChange sets the function told after every write that moves a run.
 func (s *Store) UseChange(changed func()) { s.changed = changed }
+
+// UseWake sets the functions told after a commit that makes a run claimable
+// (woke) and after a run parks until a time (rescheduled).
+func (s *Store) UseWake(woke, rescheduled func()) { s.woke, s.rescheduled = woke, rescheduled }
+
+func (s *Store) wake() {
+	if s.woke != nil {
+		s.woke()
+	}
+}
+
+func (s *Store) wakeIf(queued bool) {
+	if queued {
+		s.wake()
+	}
+}
 
 func (s *Store) change() {
 	if s.changed != nil {
@@ -169,6 +191,7 @@ func (s *Store) Start(ctx context.Context, n NewRun) (uuid.UUID, error) {
 		return uuid.Nil, fmt.Errorf("start run: %w", err)
 	}
 	s.change()
+	s.wake()
 	return id, nil
 }
 
@@ -215,6 +238,7 @@ func (s *Store) StartFor(ctx context.Context, token, parent uuid.UUID, n NewRun)
 		return uuid.Nil, fmt.Errorf("start run: %w", err)
 	}
 	s.change()
+	s.wake()
 	return id, nil
 }
 
@@ -245,6 +269,28 @@ func (s *Store) Claim(ctx context.Context, owner string, token uuid.UUID, ttl ti
 	}
 	s.change()
 	return run, true, nil
+}
+
+// NextDue returns how long until the earliest wake_at of a waiting run or
+// lease expiry of a running one, measured by the database clock so a host
+// clock that runs ahead cannot fire early. ok is false when neither exists. A
+// negative duration means a run is already due.
+func (s *Store) NextDue(ctx context.Context) (d time.Duration, ok bool, err error) {
+	var secs sql.NullFloat64
+	err = s.db.GetContext(ctx, &secs, `
+		SELECT EXTRACT(EPOCH FROM (min(due) - now()))::float8
+		FROM (
+			SELECT min(wake_at) AS due FROM runs.runs WHERE state = 'waiting'
+			UNION ALL
+			SELECT min(lease_expires_at) FROM runs.runs WHERE state = 'running'
+		) AS t`)
+	if err != nil {
+		return 0, false, fmt.Errorf("next due run: %w", err)
+	}
+	if !secs.Valid {
+		return 0, false, nil
+	}
+	return time.Duration(secs.Float64 * float64(time.Second)), true, nil
 }
 
 // RenewLease extends the lease while the token still holds it.
@@ -289,21 +335,29 @@ func (s *Store) RecordStep(ctx context.Context, token uuid.UUID, step Step) erro
 // Suspend releases the lease and parks the run until wakeAt or a signal for
 // waitingFor. A signal that arrived before the park queues the run at once.
 func (s *Store) Suspend(ctx context.Context, id, token uuid.UUID, wakeAt *time.Time, waitingFor string) error {
-	res, err := s.db.ExecContext(ctx, `
+	var state string
+	err := s.db.GetContext(ctx, &state, `
 		UPDATE runs.runs r
 		SET state = CASE WHEN $4 <> '' AND EXISTS (
 		                SELECT 1 FROM runs.signals s WHERE s.run_id = r.id AND s.key = $4)
 		            THEN 'queued' ELSE 'waiting' END,
 		    wake_at = $3, waiting_for = NULLIF($4, ''),
 		    lease_token = NULL, lease_owner = NULL, lease_expires_at = NULL, updated_at = now()
-		WHERE id = $1 AND lease_token = $2`, id, token, wakeAt, waitingFor)
+		WHERE id = $1 AND lease_token = $2
+		RETURNING state`, id, token, wakeAt, waitingFor)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrLeaseLost
+	}
 	if err != nil {
 		return fmt.Errorf("suspend run: %w", err)
 	}
-	if affected(res) == 0 {
-		return ErrLeaseLost
-	}
 	s.change()
+	switch {
+	case state == StateQueued:
+		s.wake()
+	case wakeAt != nil && s.rescheduled != nil:
+		s.rescheduled()
+	}
 	return nil
 }
 
@@ -314,6 +368,9 @@ type Ended struct {
 	Result jsontext.Value
 	Error  string
 	Detail string
+	// Outputs are the outputs the workflow declares and the run wrote, as a
+	// JSON object.
+	Outputs jsontext.Value
 }
 
 // Finish records how a run ended while the token holds the lease, and tells
@@ -327,23 +384,25 @@ func (s *Store) Finish(ctx context.Context, id, token uuid.UUID, e Ended) error 
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.ExecContext(ctx, `
 		UPDATE runs.runs
-		SET state = $3, result = $4, error = NULLIF($5, ''), detail = NULLIF($6, ''),
+		SET state = $3, result = $4, error = NULLIF($5, ''), detail = NULLIF($6, ''), outputs = $7,
 		    finished_at = now(), updated_at = now(),
 		    lease_token = NULL, lease_owner = NULL, lease_expires_at = NULL
-		WHERE id = $1 AND lease_token = $2`, id, token, e.State, nullJSON(e.Result), e.Error, e.Detail)
+		WHERE id = $1 AND lease_token = $2`, id, token, e.State, nullJSON(e.Result), e.Error, e.Detail, nullJSON(e.Outputs))
 	if err != nil {
 		return fmt.Errorf("finish run: %w", err)
 	}
 	if affected(res) == 0 {
 		return ErrLeaseLost
 	}
-	if err := signalParent(ctx, tx, id); err != nil {
+	queued, err := signalParent(ctx, tx, id)
+	if err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("finish run: %w", err)
 	}
 	s.change()
+	s.wakeIf(queued)
 	return nil
 }
 
@@ -357,12 +416,13 @@ type execer interface {
 // waiting. The first ending wins, so a later retry of a parked child does not
 // change what the parent was told. A parent that has already ended is not told
 // at all: nothing reads the signal, and a cancelled parent must stay cancelled.
-func signalParent(ctx context.Context, q execer, id uuid.UUID) error {
-	if _, err := q.ExecContext(ctx, `
+// It reports whether it queued the parent.
+func signalParent(ctx context.Context, q execer, id uuid.UUID) (bool, error) {
+	res, err := q.ExecContext(ctx, `
 		WITH ended AS (
 			SELECT parent_run_id, parent_signal,
 			       jsonb_build_object('state', state, 'detail', coalesce(detail, ''),
-			                          'error', coalesce(error, ''), 'result', coalesce(result, 'null'::jsonb)) AS payload
+			                          'error', coalesce(error, ''), 'outputs', coalesce(outputs, 'null'::jsonb)) AS payload
 			FROM runs.runs
 			WHERE id = $1 AND parent_signal IS NOT NULL
 			  AND state IN ('succeeded', 'failed', 'cancelled', 'parked', 'declined')),
@@ -374,10 +434,11 @@ func signalParent(ctx context.Context, q execer, id uuid.UUID) error {
 			ON CONFLICT (run_id, key) DO NOTHING)
 		UPDATE runs.runs r SET state = 'queued', wake_at = NULL, updated_at = now()
 		FROM ended e
-		WHERE r.id = e.parent_run_id AND r.state = 'waiting' AND r.waiting_for = e.parent_signal`, id); err != nil {
-		return fmt.Errorf("signal parent run: %w", err)
+		WHERE r.id = e.parent_run_id AND r.state = 'waiting' AND r.waiting_for = e.parent_signal`, id)
+	if err != nil {
+		return false, fmt.Errorf("signal parent run: %w", err)
 	}
-	return nil
+	return affected(res) > 0, nil
 }
 
 // restartable are the states a run may be restarted from: it has ended, or it
@@ -441,7 +502,7 @@ func (s *Store) Retry(ctx context.Context, orgID string, id uuid.UUID, from stri
 	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE runs.runs
-		SET state = 'queued', result = NULL, error = NULL, detail = NULL, finished_at = NULL,
+		SET state = 'queued', result = NULL, outputs = NULL, error = NULL, detail = NULL, finished_at = NULL,
 		    wake_at = NULL, waiting_for = NULL, updated_at = now()
 		WHERE id = $1`, id); err != nil {
 		return fmt.Errorf("queue run: %w", err)
@@ -455,6 +516,7 @@ func (s *Store) Retry(ctx context.Context, orgID string, id uuid.UUID, from stri
 	}
 	b.Committed()
 	s.change()
+	s.wake()
 	return nil
 }
 
@@ -479,6 +541,7 @@ func (s *Store) Signal(ctx context.Context, id uuid.UUID, key string, payload js
 		return fmt.Errorf("signal run: %w", err)
 	}
 	s.change()
+	s.wake()
 	return nil
 }
 
@@ -530,7 +593,8 @@ func (s *Store) Cancel(ctx context.Context, orgID string, id uuid.UUID, by strin
 	if err := recordCancel(ctx, tx, stopped, by); err != nil {
 		return err
 	}
-	if err := signalParent(ctx, tx, id); err != nil {
+	queued, err := signalParent(ctx, tx, id)
+	if err != nil {
 		return err
 	}
 	var after string
@@ -550,6 +614,7 @@ func (s *Store) Cancel(ctx context.Context, orgID string, id uuid.UUID, by strin
 	}
 	b.Committed()
 	s.change()
+	s.wakeIf(queued)
 	return nil
 }
 
@@ -644,6 +709,9 @@ type Detail struct {
 	Summary
 	Input  jsontext.Value `db:"input"`
 	Result jsontext.Value `db:"result"`
+	// Outputs are the outputs a succeeded run wrote, as JSON null when it
+	// wrote none.
+	Outputs jsontext.Value `db:"outputs"`
 	// Overlay is the document a dry run executes; a live run has none.
 	Overlay []byte `db:"overlay"`
 }
@@ -672,7 +740,7 @@ func (s *Store) Detail(ctx context.Context, orgID string, id uuid.UUID) (Detail,
 	var d Detail
 	err := s.db.GetContext(ctx, &d, `
 		SELECT r.id, r.workflow_id, '' AS workflow, r.workflow_version, r.state, r.attempts, r.error, r.detail, r.created_at, r.finished_at, r.dry, r.input,
-		    coalesce(r.result, 'null') AS result, r.overlay
+		    coalesce(r.result, 'null') AS result, coalesce(r.outputs, 'null') AS outputs, r.overlay
 		FROM runs.runs r WHERE r.org_id = $1 AND r.id = $2`, orgID, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Detail{}, false, nil
