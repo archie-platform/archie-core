@@ -98,22 +98,13 @@ const (
 	// schema and document (the dispatch's config.TaskConfig as JSON).
 	KindConfigCaptured = "config_captured"
 
-	// Curator family activity. Curator runs ride
-	// the same bus so background agents mutating memory stay observable:
-	// what ran, when, what changed, and why.
-	KindCuratorRun    = "curator_run"    // data: curator, actions, at
-	KindCuratorAction = "curator_action" // data: curator, type, detail, reason
-	KindCuratorError  = "curator_error"  // data: curator, phase, err
-
 	// Scheduled job activity. data: job, pool, duration_ms (run); job, pool,
 	// phase, err (error).
 	KindJobRun   = "job_run"
 	KindJobError = "job_error"
 
 	// KindTurnCompleted marks one completed primary chat turn.
-	// Input-driven curators wake on it. Curator output
-	// never produces this kind, so derived work cannot feed its own
-	// trigger. data: session, channel.
+	// data: session, channel.
 	KindTurnCompleted = "turn_completed"
 
 	// Binding and mapping edits. data: id, action (create, update, approve,

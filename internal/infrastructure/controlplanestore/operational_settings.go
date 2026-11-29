@@ -18,7 +18,6 @@ const (
 	RepositoryPoliciesKind       = "repository-policies"
 	SchedulingPolicyKind         = "scheduling-policy"
 	ToolSettingsKind             = "tool-settings"
-	PluginSettingsKind           = "plugin-settings"
 	ContainerRuntimePoliciesKind = "container-runtime-policies"
 	ExtensionSettingsKind        = controlplanerpc.ExtensionSettingsKind
 	UpdateSettingsKind           = controlplanerpc.UpdateSettingsKind
@@ -32,10 +31,6 @@ type schedulingPolicy struct {
 	// Label is the dispatch trigger label. Nil keeps the file's label.
 	Label    *string         `json:"label,omitempty"`
 	Dispatch config.Dispatch `json:"dispatch"`
-}
-
-type pluginSettings struct {
-	SkillsDir string `json:"skills_dir"`
 }
 
 func operationalDefinitions() []Definition {
@@ -53,13 +48,6 @@ func operationalDefinitions() []Definition {
 		// Live: changed MCP servers are reconnected, rolling back to the old engine
 		// if the new one fails to start.
 		{Kind: ToolSettingsKind, Title: "Tool and MCP settings", ApplyMode: "live", Document: toolSettings{}, Seed: seedTools, Validate: validateTools},
-		// Restart-required: the one field, skills_dir, is read at boot, and the
-		// watch refuses a change rather than layering it into the running config
-		// while the boot-built consumers hold the old value
-		// (refuseSkillsDirChange).
-		{Kind: PluginSettingsKind, Title: "Plugin settings", ApplyMode: "restart-required", Document: pluginSettings{}, Seed: func(cfg config.Config) any {
-			return pluginSettings{cfg.SkillsDir}
-		}, Validate: validatePluginSettings},
 		// Live: each process that supervises extensions re-reads this on its sync
 		// tick, then starts, restarts or stops what changed.
 		{Kind: ExtensionSettingsKind, Title: "Extension settings", ApplyMode: "live", Document: controlplanerpc.ExtensionSettings{}, Seed: seedExtensionSettings, Validate: validateExtensions},
@@ -96,11 +84,6 @@ func validateExtensions(input []byte) error {
 		_, err := doc.Catalogue()
 		return err
 	})
-}
-
-// validatePluginSettings accepts every value.
-func validatePluginSettings(input []byte) error {
-	return validateAs(input, func(pluginSettings) error { return nil })
 }
 
 func validateRepositories(input []byte) error {

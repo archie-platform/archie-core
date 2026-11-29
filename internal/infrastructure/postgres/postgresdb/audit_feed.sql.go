@@ -223,7 +223,6 @@ FROM (
         CASE
             WHEN kind = ANY(ARRAY[
                 'binding_changed', 'binding_started', 'mapping_changed',
-                'curator_run', 'curator_action', 'curator_error',
                 'job_run', 'job_error',
                 'workflow_call_started', 'workflow_call_finished',
                 'turn_completed', 'work_request_submitted'
@@ -240,7 +239,7 @@ FROM (
                 'task_dead', 'pr_rejected',
                 'operator_rejected', 'agent_rejected', 'task_rejected',
                 'task_abandoned', 'task_withdrawn', 'step_retried',
-                'curator_error', 'job_error', 'binding_dispatch_failure'
+                'job_error', 'binding_dispatch_failure'
             ]::text[]) THEN 'error'
             WHEN kind = ANY(ARRAY[
                 'parked', 'task_retried', 'task_cancelled', 'task_stopped',
@@ -253,7 +252,7 @@ FROM (
                 'task_dead', 'pr_rejected',
                 'operator_rejected', 'agent_rejected', 'task_rejected',
                 'task_abandoned', 'task_withdrawn', 'step_retried',
-                'curator_error', 'job_error', 'binding_dispatch_failure'
+                'job_error', 'binding_dispatch_failure'
             ]::text[]) THEN 'failure'
             ELSE 'success'
         END AS outcome,
@@ -266,7 +265,6 @@ FROM (
         COALESCE(cardinality($1::text[]), 0) = 0
         OR (CASE WHEN kind = ANY(ARRAY[
                 'binding_changed', 'binding_started', 'mapping_changed',
-                'curator_run', 'curator_action', 'curator_error',
                 'job_run', 'job_error',
                 'workflow_call_started', 'workflow_call_finished',
                 'turn_completed', 'work_request_submitted'
@@ -290,7 +288,7 @@ FROM (
                 'task_dead', 'pr_rejected',
                 'operator_rejected', 'agent_rejected', 'task_rejected',
                 'task_abandoned', 'task_withdrawn', 'step_retried',
-                'curator_error', 'job_error', 'binding_dispatch_failure'
+                'job_error', 'binding_dispatch_failure'
             ]::text[]) THEN 'error'
             WHEN kind = ANY(ARRAY[
                 'parked', 'task_retried', 'task_cancelled', 'task_stopped',
@@ -306,7 +304,7 @@ FROM (
                 'task_dead', 'pr_rejected',
                 'operator_rejected', 'agent_rejected', 'task_rejected',
                 'task_abandoned', 'task_withdrawn', 'step_retried',
-                'curator_error', 'job_error', 'binding_dispatch_failure'
+                'job_error', 'binding_dispatch_failure'
             ]::text[]) THEN 'failure'
             ELSE 'success'
         END) = ANY($8::text[])
@@ -684,7 +682,6 @@ SELECT org_id, category, source_rank, source_id, at, actor, actor_kind, principa
             CASE
                 WHEN e.kind = ANY(ARRAY[
                     'binding_changed', 'binding_started', 'mapping_changed',
-                    'curator_run', 'curator_action', 'curator_error',
                     'job_run', 'job_error',
                     'workflow_call_started', 'workflow_call_finished',
                     'turn_completed', 'work_request_submitted'
@@ -710,7 +707,7 @@ SELECT org_id, category, source_rank, source_id, at, actor, actor_kind, principa
                     'task_dead', 'pr_rejected',
                     'operator_rejected', 'agent_rejected', 'task_rejected',
                     'task_abandoned', 'task_withdrawn', 'step_retried',
-                    'curator_error', 'job_error', 'binding_dispatch_failure'
+                    'job_error', 'binding_dispatch_failure'
                 ]::text[]) THEN 'error'
                 WHEN e.kind = ANY(ARRAY[
                     'parked', 'task_retried', 'task_cancelled', 'task_stopped',
@@ -723,7 +720,7 @@ SELECT org_id, category, source_rank, source_id, at, actor, actor_kind, principa
                     'task_dead', 'pr_rejected',
                     'operator_rejected', 'agent_rejected', 'task_rejected',
                     'task_abandoned', 'task_withdrawn', 'step_retried',
-                    'curator_error', 'job_error', 'binding_dispatch_failure'
+                    'job_error', 'binding_dispatch_failure'
                 ]::text[]) THEN 'failure'
                 ELSE 'success'
             END AS outcome,

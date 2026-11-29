@@ -202,8 +202,7 @@ func (f scheduleFirer) Run(ctx context.Context, job scheduling.Job) error {
 
 // shutdownSchedulingEngine returns a cleanup that stops the ticker engine.
 // The stop path derives its own timeout budget from Background rather than
-// the boot context, which is already cancelled by the time shutdown runs --
-// the same reasoning as shutdownCuratorRuntime.
+// the boot context, which is already cancelled by the time shutdown runs.
 func shutdownSchedulingEngine(e *scheduling.Engine, log *slog.Logger) func() {
 	return func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

@@ -43,7 +43,7 @@ const defaultQueryLimit = 100
 
 // contentScanner is the family's content scanner, applied in Create and
 // Update. Those two are the one choke point every producer crosses, so the
-// curator's model-extracted content is covered as well as the chat tool's
+// model-extracted content is covered as well as the chat tool's
 var contentScanner domainmemory.Scanner = &domainmemory.DefaultScanner{}
 
 // scopeStores is one scope's on-disk pair: the heads, and the states that

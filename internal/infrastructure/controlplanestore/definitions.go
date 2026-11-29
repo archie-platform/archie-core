@@ -8,7 +8,7 @@ import (
 // Schemas are not declared here: each Definition names its document type, and
 // Definition.Descriptor derives the JSON Schema from it (internal/infrastructure/controlplanestore/schema.go).
 func builtinDefinitions(steps workflow.StepRegistry, types map[string]workflow.StepType) []Definition {
-	definitions := []Definition{taskPolicyDefinition(), workflowDefinition(), workflowDefinitionsDefinition(steps, types), workflowDraftsDefinition(), workflowEnablementDefinition(), intakeRoutesDefinition(), curatorDefinition(), soulDefinition(), agentProfileDefinition(), playbooksDefinition(), skillsDefinition(), credentialBindingsDefinition(), identityGrantsDefinition(), orgModelPolicyDefinition(), forgeConnectionsDefinition()}
+	definitions := []Definition{taskPolicyDefinition(), workflowDefinition(), workflowDefinitionsDefinition(steps, types), workflowDraftsDefinition(), workflowEnablementDefinition(), intakeRoutesDefinition(), soulDefinition(), agentProfileDefinition(), playbooksDefinition(), credentialBindingsDefinition(), identityGrantsDefinition(), orgModelPolicyDefinition(), forgeConnectionsDefinition()}
 	definitions = append(definitions, modelDefinitions()...)
 	definitions = append(definitions, operationalDefinitions()...)
 	return definitions

@@ -139,7 +139,6 @@ func (d Descriptor) validateSettings() error {
 type Contributions struct {
 	Workflows  []string `yaml:"workflows"`
 	Prompts    []string `yaml:"prompts"`
-	Skills     []string `yaml:"skills"`
 	MCPServers []string `yaml:"mcpServers"`
 	Defaults   []string `yaml:"defaults"`
 	Playbooks  []string `yaml:"playbooks"`
@@ -287,7 +286,7 @@ func (d Descriptor) validateExtensions() (map[string]bool, error) {
 }
 
 func (d Descriptor) hasContribution() bool {
-	return len(d.Contributes.Workflows)+len(d.Contributes.Prompts)+len(d.Contributes.Skills)+
+	return len(d.Contributes.Workflows)+len(d.Contributes.Prompts)+
 		len(d.Contributes.MCPServers)+len(d.Contributes.Defaults)+len(d.Contributes.Playbooks)+
 		len(d.Contributes.Profiles)+len(d.Contributes.Extensions) > 0
 }

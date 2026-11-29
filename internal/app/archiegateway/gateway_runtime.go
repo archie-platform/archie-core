@@ -153,7 +153,7 @@ func watchStatus[T any](
 
 // watchSoul keeps the soul stream established for the life of the process, so
 // a dashboard edit reaches the next turn without a restart. The stream rides
-// the same outage bookkeeping as curators (watchStatus).
+// the same outage bookkeeping as the other watches (watchStatus).
 func (b *server) watchSoul(ctx context.Context, version int64) error {
 	updates, err := b.controlPlane.WatchSoul(ctx, version)
 	if err != nil {

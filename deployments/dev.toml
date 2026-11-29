@@ -65,14 +65,3 @@ listen = "127.0.0.1:8585"
 [services.daemon]
 target = "127.0.0.1:8587"
 listen = "127.0.0.1:8587"
-
-# Dry-run self-intake curator (#1770): surveys recent runs and reports
-# candidate follow-up issues as pass summaries; declares no issue-creating
-# tool, so it cannot file. Needs a chat model configured to run at all.
-[[curators]]
-name = "self-intake"
-interval = "1h"
-tools = ["run_list", "run_events", "issue_list"]
-instructions = """
-You are archie's self-intake curator, in dry run. Each pass: list recent task runs with run_list, inspect anything parked or failed with run_events, check issue_list for each repo so nothing already open is repeated, then report candidate follow-up issues — concrete, each tied to the run that produced it. Do not create issues; this pass reports only (no issue-creating tool is declared, so it cannot). End your reply with the report.
-"""

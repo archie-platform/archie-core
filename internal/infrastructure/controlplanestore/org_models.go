@@ -179,12 +179,11 @@ func (s *Server) readResource(ctx context.Context, orgID, kind string, into any)
 // copy alone. Another org's write would be stored and never applied.
 //
 // Instance-wide by design (execution infrastructure, installed extensions,
-// limits): ToolSettings, PluginSettings, ContainerRuntimePolicies,
+// limits): ToolSettings, ContainerRuntimePolicies,
 // AgentProfile, WorkflowExecutionSettings, ExtensionSettings, UpdateSettings,
 // AuditRetention, ScheduleSettings (the zone every cron schedule reads in).
 var instanceOnlyKinds = map[string]bool{
-	ToolSettingsKind:   true,
-	PluginSettingsKind: true, ContainerRuntimePoliciesKind: true, AgentProfileKind: true,
+	ToolSettingsKind: true, ContainerRuntimePoliciesKind: true, AgentProfileKind: true,
 	ExtensionSettingsKind: true, UpdateSettingsKind: true, WorkflowExecutionSettingsKind: true,
 	AuditRetentionKind: true, ScheduleSettingsKind: true,
 }

@@ -29,7 +29,7 @@ type IssueSummary struct {
 	Labels []string `json:"labels,omitempty"`
 }
 
-// IssueTools returns issue_list and issue_create for curators. Filing work
+// IssueTools returns issue_list and issue_create. Filing work
 // feeds the daemon's issue intake, so both are checked as acting on tasks.
 // Nil source or authorizer registers none.
 func IssueTools(source IssueSource, authz access.Authorizer) []tools.ToolEntry {

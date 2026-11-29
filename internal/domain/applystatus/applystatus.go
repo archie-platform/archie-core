@@ -32,10 +32,10 @@ func Processes() []string { return []string{Daemon, Gateway, Messaging} }
 // Applicability names the consumers of each resource, including boot-only settings.
 func Applicability() map[string][]string {
 	kinds := map[string][]string{}
-	for _, kind := range []string{"task-policy", "provider-settings", "model-aliases", "repository-policies", "scheduling-policy", "tool-settings", "plugin-settings", "channel-settings", "container-runtime-policies", "credential-bindings", "identity-grants", "agent-profiles", "workflow-execution-settings", "extension-settings", "workflow-definitions", "workflow-enablement", "intake-routes", "eda-playbooks", "forge-connections"} {
+	for _, kind := range []string{"task-policy", "provider-settings", "model-aliases", "repository-policies", "scheduling-policy", "tool-settings", "channel-settings", "container-runtime-policies", "credential-bindings", "identity-grants", "agent-profiles", "workflow-execution-settings", "extension-settings", "workflow-definitions", "workflow-enablement", "intake-routes", "eda-playbooks", "forge-connections"} {
 		kinds[kind] = []string{Daemon}
 	}
-	for _, kind := range []string{"provider-settings", "model-aliases", "tool-settings", "extension-settings", "soul", "skills", "curators"} {
+	for _, kind := range []string{"provider-settings", "model-aliases", "tool-settings", "extension-settings", "soul"} {
 		kinds[kind] = append(kinds[kind], Gateway)
 	}
 	for _, kind := range []string{"channel-settings", "extension-settings"} {

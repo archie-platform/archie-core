@@ -243,22 +243,14 @@ func (b *boot) startLiveSettings(ctx context.Context) error {
 // policy, max-uptime and concurrency cap per acquire, and the daemon's
 // dispatcher is resized after the publish (applyRuntimeResourceUpdate below);
 // a change to the task runtime itself is refused until restart
-// (refuseRuntimeChange).
-// PluginSettingsKind is on the list because its only consumer is the directory
-// reconciliation, which reads the running config each tick; a removed plugin
-// or engine still cannot unload, so that kind reports the removal rather than
-// requiring a restart. ChannelSettingsKind is on the list for this process's
+// (refuseRuntimeChange). ChannelSettingsKind is on the list for this process's
 // own re-layer; the Messaging Service, which owns the channel transports,
 // reconciles them separately and restarts only the channel whose settings
 // changed, and the Gateway's chat surfaces stay boot-built, so the kind is
 // labelled restart-required. AgentProfilesKind is on it because a task's
 // profile is resolved per task from the published config (daemon.pinTaskProfile,
 // like the container pool's per-acquire read), so a stored change reaches the
-// next task without a restart. PluginSettingsKind stays on the list to keep
-// its one field, skills_dir, out of the republished config while the running
-// directory consumers hold the boot value: the watch refuses such a change
-// rather than layering it (refuseSkillsDirChange), so the kind is labelled
-// restart-required. Each kind is watched in its own goroutine, exactly the
+// next task without a restart. Each kind is watched in its own goroutine, exactly the
 // shape the workflow-execution-settings watch established. ForgeConnectionsKind
 // is on it because the forge client and the worktree token are re-resolved
 // from the republished config by reopenForge, which replaces every holder of
@@ -271,7 +263,6 @@ var runtimeResourceKinds = []string{
 	controlplanestore.RepositoryPoliciesKind,
 	controlplanestore.SchedulingPolicyKind,
 	controlplanestore.ToolSettingsKind,
-	controlplanestore.PluginSettingsKind,
 	controlplanestore.ChannelSettingsKind,
 	controlplanestore.ContainerRuntimePoliciesKind,
 	controlplanestore.CredentialBindingsKind,
@@ -361,13 +352,6 @@ func (b *boot) startRuntimeResourceWatches(ctx context.Context, versions map[str
 // lastApplyErr: it is what keeps the outage callback from overwriting a
 // refusal the record already shows with a transport gap.
 func (b *boot) applyRuntimeResourceUpdate(ctx context.Context, kind string, update controlplanestore.AppliedResource) error {
-	if kind == controlplanestore.PluginSettingsKind {
-		if err := b.refuseSkillsDirChange(ctx); err != nil {
-			b.applyStatus.Report(ctx, kind, update.Version, err)
-			b.log.ErrorContext(ctx, "plugin settings refused; the running settings stay", "version", update.Version, "err", err)
-			return err
-		}
-	}
 	if kind == controlplanestore.ContainerRuntimePoliciesKind {
 		if err := b.refuseRuntimeChange(ctx); err != nil {
 			b.applyStatus.Report(ctx, kind, update.Version, err)
@@ -463,27 +447,4 @@ func runtimeName(runtime string) string {
 		return config.RuntimeDocker
 	}
 	return runtime
-}
-
-// refuseSkillsDirChange refuses a stored plugin-settings document whose
-// skills_dir differs from the value in force. skills_dir is the one directory
-// with no live consumer, so a change to it stays a restart-scoped edit rather
-// than a value the daemon reports as applied.
-func (b *boot) refuseSkillsDirChange(ctx context.Context) error {
-	var stored struct {
-		SkillsDir string `json:"skills_dir"`
-	}
-	_, found, err := b.controlPlane.Query(ctx, controlplanestore.PluginSettingsKind, func(value []byte) error {
-		return json.Unmarshal(value, &stored)
-	})
-	if err != nil {
-		return fmt.Errorf("read plugin settings: %w", err)
-	}
-	if !found {
-		return nil
-	}
-	if running := b.cfgHolder.Get().SkillsDir; stored.SkillsDir != running {
-		return fmt.Errorf("skills_dir applies on restart: stored %q, running %q", stored.SkillsDir, running)
-	}
-	return nil
 }

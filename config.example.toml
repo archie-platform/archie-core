@@ -106,20 +106,3 @@ target = "127.0.0.1:9090"
 # image = "registry.example.com/archie/archie-agent@sha256:<digest>"
 # pull_policy = "missing"
 # registry_auth = { engine = "env", key = "ARCHIE_REGISTRY_AUTH" }  # when the registry needs a login
-
-# Long-running agent loops that maintain memory, skills and — in dry run —
-# file follow-up issues from recent runs. Definitions are data: the server
-# validates them and the gateway applies them live.
-# [[curators]]
-# name = "self-intake"
-# interval = "1h"
-# tools = ["run_list", "run_events", "issue_list"]
-# instructions = """
-# You are archie's self-intake curator, in dry run. Each pass: list recent
-# task runs with run_list, inspect anything parked or failed with run_events,
-# check issue_list for each repo so nothing already open is repeated, then
-# report candidate follow-up issues, each tied to the run that produced it.
-# Do not create issues.
-# """
-# To let it file: add "issue_create" to tools and tell it to file each
-# candidate (citing the run) instead of only reporting it.

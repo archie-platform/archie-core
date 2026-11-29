@@ -10,7 +10,6 @@ import (
 const (
 	FamilyWorkflows = "workflows"
 	FamilyPrompts   = "prompts"
-	FamilySkills    = "skills"
 	FamilyMCPServer = "mcpServers"
 	FamilyDefaults  = "defaults"
 	FamilyPlaybooks = "playbooks"
@@ -19,7 +18,7 @@ const (
 
 // families is the family order projection follows, for a deterministic
 // install and withdrawal.
-var families = []string{FamilyWorkflows, FamilyPrompts, FamilySkills, FamilyMCPServer, FamilyDefaults, FamilyPlaybooks, FamilyProfiles}
+var families = []string{FamilyWorkflows, FamilyPrompts, FamilyMCPServer, FamilyDefaults, FamilyPlaybooks, FamilyProfiles}
 
 // familyNames returns the names one descriptor family contributes.
 func (c Contributions) familyNames(family string) []string {
@@ -28,8 +27,6 @@ func (c Contributions) familyNames(family string) []string {
 		return c.Workflows
 	case FamilyPrompts:
 		return c.Prompts
-	case FamilySkills:
-		return c.Skills
 	case FamilyMCPServer:
 		return c.MCPServers
 	case FamilyDefaults:
