@@ -1014,6 +1014,12 @@ func runApproved(rc *Context, judge Judge, d judgement.Decision, approval judgem
 	})
 }
 
+// isSandboxStart reports whether d starts a sandbox. Its step asks for it and
+// starts it with the tool endpoint, so the end of the run never runs it.
+func isSandboxStart(d judgement.Decision) bool {
+	return d.Action.Connector == connectors.SandboxToolName && d.Action.Name == connectors.SandboxStartAction
+}
+
 // heldByJudgement is the actions an agent proposed that need a person before
 // they run, once each: an agent that asks for the same action twice is asked
 // about it once.
@@ -1021,7 +1027,7 @@ func heldByJudgement(decisions []judgement.Decision) []judgement.Decision {
 	seen := make(map[string]bool, len(decisions))
 	out := make([]judgement.Decision, 0, len(decisions))
 	for _, d := range decisions {
-		if d.Level < judgement.ProposeAndWait || d.Level == judgement.Never || seen[d.Action.Digest] {
+		if d.Level < judgement.ProposeAndWait || d.Level == judgement.Never || isSandboxStart(d) || seen[d.Action.Digest] {
 			continue
 		}
 		seen[d.Action.Digest] = true
