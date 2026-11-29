@@ -368,6 +368,9 @@ type Ended struct {
 	Result jsontext.Value
 	Error  string
 	Detail string
+	// Outputs are the outputs the workflow declares and the run wrote, as a
+	// JSON object.
+	Outputs jsontext.Value
 }
 
 // Finish records how a run ended while the token holds the lease, and tells
@@ -381,10 +384,10 @@ func (s *Store) Finish(ctx context.Context, id, token uuid.UUID, e Ended) error 
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.ExecContext(ctx, `
 		UPDATE runs.runs
-		SET state = $3, result = $4, error = NULLIF($5, ''), detail = NULLIF($6, ''),
+		SET state = $3, result = $4, error = NULLIF($5, ''), detail = NULLIF($6, ''), outputs = $7,
 		    finished_at = now(), updated_at = now(),
 		    lease_token = NULL, lease_owner = NULL, lease_expires_at = NULL
-		WHERE id = $1 AND lease_token = $2`, id, token, e.State, nullJSON(e.Result), e.Error, e.Detail)
+		WHERE id = $1 AND lease_token = $2`, id, token, e.State, nullJSON(e.Result), e.Error, e.Detail, nullJSON(e.Outputs))
 	if err != nil {
 		return fmt.Errorf("finish run: %w", err)
 	}
@@ -419,7 +422,7 @@ func signalParent(ctx context.Context, q execer, id uuid.UUID) (bool, error) {
 		WITH ended AS (
 			SELECT parent_run_id, parent_signal,
 			       jsonb_build_object('state', state, 'detail', coalesce(detail, ''),
-			                          'error', coalesce(error, ''), 'result', coalesce(result, 'null'::jsonb)) AS payload
+			                          'error', coalesce(error, ''), 'outputs', coalesce(outputs, 'null'::jsonb)) AS payload
 			FROM runs.runs
 			WHERE id = $1 AND parent_signal IS NOT NULL
 			  AND state IN ('succeeded', 'failed', 'cancelled', 'parked', 'declined')),
@@ -499,7 +502,7 @@ func (s *Store) Retry(ctx context.Context, orgID string, id uuid.UUID, from stri
 	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE runs.runs
-		SET state = 'queued', result = NULL, error = NULL, detail = NULL, finished_at = NULL,
+		SET state = 'queued', result = NULL, outputs = NULL, error = NULL, detail = NULL, finished_at = NULL,
 		    wake_at = NULL, waiting_for = NULL, updated_at = now()
 		WHERE id = $1`, id); err != nil {
 		return fmt.Errorf("queue run: %w", err)
@@ -706,6 +709,9 @@ type Detail struct {
 	Summary
 	Input  jsontext.Value `db:"input"`
 	Result jsontext.Value `db:"result"`
+	// Outputs are the outputs a succeeded run wrote, as JSON null when it
+	// wrote none.
+	Outputs jsontext.Value `db:"outputs"`
 	// Overlay is the document a dry run executes; a live run has none.
 	Overlay []byte `db:"overlay"`
 }
@@ -734,7 +740,7 @@ func (s *Store) Detail(ctx context.Context, orgID string, id uuid.UUID) (Detail,
 	var d Detail
 	err := s.db.GetContext(ctx, &d, `
 		SELECT r.id, r.workflow_id, '' AS workflow, r.workflow_version, r.state, r.attempts, r.error, r.detail, r.created_at, r.finished_at, r.dry, r.input,
-		    coalesce(r.result, 'null') AS result, r.overlay
+		    coalesce(r.result, 'null') AS result, coalesce(r.outputs, 'null') AS outputs, r.overlay
 		FROM runs.runs r WHERE r.org_id = $1 AND r.id = $2`, orgID, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Detail{}, false, nil

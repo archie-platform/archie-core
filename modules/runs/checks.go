@@ -11,6 +11,8 @@ import (
 // checker collects the problems found in a document.
 type checker struct {
 	problems []Problem
+	// outputs are the workflow's declared outputs.
+	outputs map[string]OutputSpec
 }
 
 func (c *checker) add(path, format string, args ...any) {
@@ -18,7 +20,7 @@ func (c *checker) add(path, format string, args ...any) {
 }
 
 func (d Document) validate() []Problem {
-	c := &checker{problems: d.problems()}
+	c := &checker{problems: d.problems(), outputs: d.Outputs}
 	if len(d.Steps) == 0 {
 		c.add("steps", "a workflow needs steps")
 	}
@@ -205,6 +207,7 @@ func (c *checker) typed(at string, s Step, mode RepositoryMode, earlier *refScop
 	for _, err := range checkReferences(s.Settings, earlier) {
 		c.add(at+".settings", "%s", err)
 	}
+	c.callOutputs(at, s)
 	err := t.check(s.Settings)
 	var joined interface{ Unwrap() []error }
 	switch {

@@ -108,7 +108,8 @@ steps:
 		},
 		{
 			name: "a call, handoff, approval and message check their settings when the workflow is saved",
-			yaml: `steps:
+			yaml: `outputs: {x: {type: string}}
+steps:
   - {type: workflow.call, settings: {workflow: w, inputs: {a: {b: 1}}}}
   - {type: workflow.call, settings: {workflow: w, outputs: {x: outputs.x}}}
   - {type: workflow.call, settings: {workflow: w, inputs: {a: inputs.9}}}
@@ -266,12 +267,27 @@ steps:
 `,
 		},
 		{
-			name: "outputs are refused until something writes them",
-			yaml: `outputs: {verdict: {type: string}}
+			name: "declared outputs are accepted",
+			yaml: `outputs: {verdict: {type: string, required: true}, detail: {type: any}}
 steps:
   - type: run.notify
 `,
-			want: []string{"workflow outputs are not supported yet"},
+		},
+		{
+			name: "an output needs a plain name and a known type",
+			yaml: `outputs: {bad-name: {type: string}, verdict: {type: text}}
+steps:
+  - type: run.notify
+`,
+			want: []string{"an output name is a letter or underscore", `"text" must be one of`},
+		},
+		{
+			name: "a call copies only outputs that both workflows declare",
+			yaml: `outputs: {verdict: {type: string}}
+steps:
+  - {id: child, type: workflow.call, settings: {workflow: w, wait: true, outputs: {x: outputs.verdict, y: outputs.nope, z: verdict}}}
+`,
+			want: []string{`the workflow declares no output "nope"`, "must name a declared output as outputs.<name>"},
 		},
 		{
 			name: "any number of approval steps and agents",

@@ -43,7 +43,7 @@ steps:
 | `steps` | list | The steps, run in order. At least one. |
 | `repository` | `required` \| `optional` \| `none` | `required` (the default) clones the task's repository into a worktree. `optional` clones one when the run names a repository and uses a scratch workspace otherwise. `none` never clones; the workflow may use only steps that run without a repository. |
 | `inputs` | mapping | Named, typed values whatever starts the run must supply: `{type, required}`, where type is `string`, `number`, `bool`, `object`, `array` or `any`. Steps read them as `{{ inputs.<name> }}`. |
-| `outputs` | mapping | Named, typed results the run writes once each (same shape as inputs). A required output the run never writes parks it. A calling workflow reads them. |
+| `outputs` | mapping | Named, typed results the run writes once each (same shape as inputs). An `agent.run` step writes one by calling the tool `output__<name>` with `{"value": ...}`; a null value writes nothing. A required output the run never writes, or one of the wrong type, parks the run. The run's API view carries them as `outputs`, and a calling workflow reads them. |
 | `profile` | text | The container profile (`[containers.profiles]`) the run's agents use. Resolution happens at dispatch. |
 | `identity` | text | The identity every run acts as, whatever started it. Empty runs as the starter. |
 

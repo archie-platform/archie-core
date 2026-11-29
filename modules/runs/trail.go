@@ -62,6 +62,9 @@ type RunView struct {
 	CreatedAt  time.Time      `json:"created_at"`
 	FinishedAt *time.Time     `json:"finished_at,omitzero"`
 	Result     jsontext.Value `json:"result,omitzero"`
+	// Outputs are the outputs the workflow declares, as the run wrote them.
+	// A run that has not succeeded has none.
+	Outputs jsontext.Value `json:"outputs,omitzero"`
 	// Dry marks a test run of a draft, which changes nothing.
 	Dry bool `json:"dry,omitzero"`
 }
@@ -210,7 +213,7 @@ func (a *runAPI) retry(ctx context.Context, in *retryRunInput) (*httpapi.Reply[R
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the run")
 	}
 	a.engine.fillRunWorkflowName(ctx, a.orgID, &d.Summary)
-	return httpapi.OK(view(d.Summary, d.Result)), nil
+	return httpapi.OK(detailView(d)), nil
 }
 
 type cancelRunInput struct {
@@ -235,7 +238,7 @@ func (a *runAPI) cancel(ctx context.Context, in *cancelRunInput) (*httpapi.Reply
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the run")
 	}
 	a.engine.fillRunWorkflowName(ctx, a.orgID, &d.Summary)
-	return httpapi.OK(view(d.Summary, d.Result)), nil
+	return httpapi.OK(detailView(d)), nil
 }
 
 type recentRunsInput struct {
@@ -311,7 +314,7 @@ func (a *runAPI) trail(ctx context.Context, in *runInput) (*httpapi.Reply[Trail]
 	if err != nil {
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the run's steps")
 	}
-	t := Trail{Run: view(d.Summary, d.Result), Entries: make([]TrailEntry, 0, len(steps)), Stages: []Stage{}}
+	t := Trail{Run: detailView(d), Entries: make([]TrailEntry, 0, len(steps)), Stages: []Stage{}}
 	if body, ok := a.definition(ctx, d); ok {
 		t.Definition = body
 		if doc, err := ParseDocument(body); err == nil {
@@ -483,6 +486,15 @@ func view(s store.Summary, result jsontext.Value) RunView {
 	return v
 }
 
+// detailView is view with the run's result and the outputs it wrote.
+func detailView(d store.Detail) RunView {
+	v := view(d.Summary, d.Result)
+	if string(d.Outputs) != "null" {
+		v.Outputs = d.Outputs
+	}
+	return v
+}
+
 // entry turns a recorded step into a trail entry. An agent's journal steps
 // are unpacked into the model and tool calls they record.
 func entry(s store.Recorded) TrailEntry {
@@ -551,7 +563,7 @@ func (e *Engine) Run(ctx context.Context, orgID string, id uuid.UUID) (RunView, 
 		return RunView{}, ok, err
 	}
 	e.fillRunWorkflowName(ctx, orgID, &d.Summary)
-	return view(d.Summary, d.Result), true, nil
+	return detailView(d), true, nil
 }
 
 func (e *Engine) fillRunWorkflowName(ctx context.Context, orgID string, s *store.Summary) {

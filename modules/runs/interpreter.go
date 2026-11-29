@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -158,8 +159,12 @@ type progress struct {
 	instructions string
 	results      map[string]StepResult
 	agent        *AgentResult
-	memory       bool
-	remembered   bool
+	// iface is the workflow's declaration, and outputs the declared outputs
+	// the steps have written so far.
+	iface      Interface
+	outputs    map[string]any
+	memory     bool
+	remembered bool
 	// sandboxAgents counts the sandboxed agents the run has started or
 	// planned, against the organisation's per-run limit.
 	sandboxAgents int
@@ -187,6 +192,7 @@ func (d Deps) Compile(doc Document) Workflow {
 		p := &progress{
 			input: input, inputs: decodeInputs(input), instructions: doc.Instructions, steps: doc.Steps,
 			results: map[string]StepResult{}, outcomes: []approvalOutcome{}, settled: map[string]bool{},
+			iface: doc.Interface, outputs: map[string]any{},
 		}
 		if len(aliases) > 0 {
 			if err := d.pin(rc, p, aliases, withMemory); err != nil {
@@ -209,6 +215,9 @@ func (d Deps) Compile(doc Document) Workflow {
 		}
 		if rc.ending == nil {
 			rc.End(store.StateSucceeded, p.last)
+		}
+		if err := p.finishOutputs(rc); err != nil {
+			return nil, err
 		}
 		return p.result()
 	}
@@ -480,7 +489,11 @@ func runAgent(d Deps, rc *Context, p *progress, name string, s agentSettings) (S
 		if resultSchema != nil {
 			set[resultTool] = newResultTool(resultRaw, resultSchema)
 		}
+		maps.Copy(set, p.outputTools())
 		return set
+	}
+	if err := p.checkOutputTools(decls); err != nil {
+		return StepResult{}, fmt.Errorf("step %q: %w", name, err)
 	}
 	model := p.pin.models[modelAlias(s.Model)]
 	base := AgentRequest{
@@ -489,6 +502,7 @@ func runAgent(d Deps, rc *Context, p *progress, name string, s agentSettings) (S
 	}
 	first := base
 	first.Name, first.Prompt, first.Budget = name, string(p.input), budget
+	first.Captures = p.outputToolNames()
 	if resultSchema != nil {
 		first.Capture = resultTool
 	}
@@ -496,7 +510,7 @@ func runAgent(d Deps, rc *Context, p *progress, name string, s agentSettings) (S
 	if err != nil {
 		return StepResult{}, err
 	}
-	returnedResult := res.Returned
+	returnedResult, captured := res.Returned, res.Captured
 	followUp := base
 	followUp.Tools = tools()
 	if res, err = followThrough(rc, d.Judge, decls, p.input, res, followUp); err != nil {
@@ -515,7 +529,20 @@ func runAgent(d Deps, rc *Context, p *progress, name string, s agentSettings) (S
 			}
 		}
 	}
-	return agentResult(name, res, returnedResult, resultSchema)
+	return p.settleAgent(name, res, returnedResult, captured, resultSchema)
+}
+
+// settleAgent turns a finished agent into the step's result and records the
+// outputs it wrote. A step that fails writes none.
+func (p *progress) settleAgent(name string, res AgentResult, returned jsontext.Value, captured map[string]jsontext.Value, schema *jsonschema.Resolved) (StepResult, error) {
+	out, err := agentResult(name, res, returned, schema)
+	if err != nil {
+		return StepResult{}, err
+	}
+	if err := p.writeCaptured(captured); err != nil {
+		return StepResult{}, fmt.Errorf("step %q: %w", name, err)
+	}
+	return out, nil
 }
 
 func agentResult(name string, res AgentResult, returned jsontext.Value, schema *jsonschema.Resolved) (StepResult, error) {

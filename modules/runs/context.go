@@ -169,6 +169,9 @@ type Ending struct {
 	// Detail is the finish step's detail, or the reason a step parked the
 	// run.
 	Detail string
+	// Outputs are the outputs the run wrote, as a JSON object, when it
+	// succeeded and its workflow declares any.
+	Outputs jsontext.Value
 }
 
 // RunID is the run's id.

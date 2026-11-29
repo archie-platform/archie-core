@@ -348,7 +348,7 @@ steps:
   - {id: child, type: workflow.call, settings: {workflow: remediate, wait: true}}
   - {type: run.notify, settings: {title: "{{ steps.child.result.verdict }}"}}
 `,
-			childEnding: `{"state":"succeeded","detail":"","error":"","result":{"verdict":"fixed"}}`,
+			childEnding: `{"state":"succeeded","detail":"","error":"","outputs":{"verdict":"fixed"}}`,
 			wantStarted: 1, wantNotice: "fixed",
 		},
 		{
@@ -358,7 +358,7 @@ steps:
   - {type: run.notify, settings: {title: "{{ steps.child.result.verdict }}"}}
 `,
 			crash:       true,
-			childEnding: `{"state":"succeeded","detail":"","error":"","result":{"verdict":"fixed"}}`,
+			childEnding: `{"state":"succeeded","detail":"","error":"","outputs":{"verdict":"fixed"}}`,
 			wantStarted: 1, wantNotice: "fixed",
 		},
 		{
@@ -367,7 +367,7 @@ steps:
   - {id: child, type: workflow.call, settings: {workflow: remediate, wait: true}}
   - {type: run.notify, settings: {title: too late}}
 `,
-			childEnding: `{"state":"parked","detail":"needs an operator","error":"","result":null}`,
+			childEnding: `{"state":"parked","detail":"needs an operator","error":"","outputs":null}`,
 			wantStarted: 1, wantState: store.StateParked, wantDetail: "ended parked: needs an operator",
 		},
 		{

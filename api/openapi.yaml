@@ -5609,6 +5609,7 @@ components:
             - "null"
         id:
           type: string
+        outputs: {}
         result: {}
         state:
           type: string
