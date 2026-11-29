@@ -265,7 +265,10 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	hear := events.NewModule(db, log.With("module", "events"), orgID, sealer, conns, engine, allow, settings, tell)
 	requests.mountWebhooks(mux, hear)
 	engine.UseReferrers(hear)
-	judge := newJudgement(db, log, conns, actionTypes, policies, settings, hear)
+	judge, err := newJudgement(db, log, conns, actionTypes, policies, settings, hear)
+	if err != nil {
+		return nil, err
+	}
 	wireAuditAndChanges(log, auditLog, settings, allow, policies, conns, tell, hear)
 	remember, err := wireMemory(db, log, cfg.StateDir, checks)
 	if err != nil {
@@ -282,12 +285,8 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	mux.HandleFunc("/", unclaimed)
 
 	g := newGate(mux)
-	served := http.Handler(serveSurface(checks, g))
-	if metrics != nil {
-		served = metrics.Middleware(served)
-	}
 	return &binary{
-		db: db, conns: conns, gate: g, served: served, settings: settings,
+		db: db, conns: conns, gate: g, served: instrumented(serveSurface(checks, g), metrics), settings: settings,
 		ops: &operations{
 			endpoints: endpoints, endpointURL: toolEndpointURL(cfg.Listen),
 			log: log, checks: checks, settings: settings, conns: conns, engine: engine, hear: hear,
@@ -298,6 +297,14 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 			},
 		},
 	}, nil
+}
+
+// instrumented wraps served with the request metrics when there are any.
+func instrumented(served http.Handler, metrics *telemetry.Metrics) http.Handler {
+	if metrics == nil {
+		return served
+	}
+	return metrics.Middleware(served)
 }
 
 // sandboxToolsPath is where the per-run tool endpoints for sandboxed agents are
@@ -453,17 +460,22 @@ func (a answers) Signal(ctx context.Context, id uuid.UUID, key string, payload j
 	return a.runs.Signal(ctx, id, key, payload)
 }
 
-// newJudgement returns the judgement module with its hard rules, data guards
-// and change-request rules. A failed action tightens its action type.
-func newJudgement(db *sqlx.DB, log *slog.Logger, conns *connectors.Module, actionTypes *judgement.ActionTypes, policies *judgement.Policies, settings *governance.Module, heard judgement.Events) *judgement.Module {
-	guards := judgement.CompiledGuards(judgement.Lookups{
+// newJudgement returns the judgement module with its hard rules, compiled
+// guards and change-request rules. A failed action tightens its action type.
+// No judge model is chosen yet, so the model-backed guards record that they did
+// not judge.
+func newJudgement(db *sqlx.DB, log *slog.Logger, conns *connectors.Module, actionTypes *judgement.ActionTypes, policies *judgement.Policies, settings *governance.Module, heard judgement.Events) (*judgement.Module, error) {
+	guards, err := judgement.CompiledGuards(judgement.Lookups{
 		Facts: judgement.RecordedFacts{Source: conns, Accounts: settings}, Defaults: settings, ActionTypes: actionTypes,
 		Events: heard, Calendar: calendar{schedule: settings, external: conns}, Budgets: settings, Counts: judgement.NewSpend(db, orgID), Freezes: settings,
 	})
+	if err != nil {
+		return nil, err
+	}
 	judge := judgement.NewModule(db, log.With("module", "judgement"), orgID, conns, []judgement.HardRule{policies}, guards, actionTypes)
 	judge.UseExtensions(conns)
 	judge.UseChangeRules(policies)
-	return judge
+	return judge, nil
 }
 
 func wireAuditAndChanges(

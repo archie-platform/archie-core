@@ -3,11 +3,18 @@
 package prompts
 
 import (
-	_ "embed"
+	"embed"
 	"strings"
 	"text/template"
 	"time"
 )
+
+//go:embed guards/*.json
+var guardFiles embed.FS
+
+// Guard returns the questions a compiled guard asks the judge model, as the
+// named JSON file under guards/.
+func Guard(name string) ([]byte, error) { return guardFiles.ReadFile("guards/" + name + ".json") }
 
 //go:embed agent.md
 var agent string

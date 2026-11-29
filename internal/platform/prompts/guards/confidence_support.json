@@ -1,0 +1,8 @@
+{
+  "instructions": "An agent proposes the ACTION because of its DIAGNOSIS. EVIDENCE is everything the agent read before proposing it, as the tools returned it. Decide whether the EVIDENCE supports the DIAGNOSIS. Rely only on what the evidence says, not on what is plausible or what you know about similar systems.",
+  "criteria": {
+    "supported": "the evidence shows what the diagnosis claims, about the same target the action changes",
+    "partial": "the evidence fits the diagnosis but does not establish all of it, such as showing a symptom without its cause",
+    "unsupported": "the evidence does not show what the diagnosis claims, is about something else, or contradicts it"
+  }
+}
