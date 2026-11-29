@@ -133,10 +133,6 @@ type TaskContext struct {
 	Messenger Messenger
 	Bus       *events.Bus // nil-safe via Emit
 	Log       *slog.Logger
-	// SkillBody is the Markdown body of the loaded SKILL.md for this
-	// workflow's matching skill, injected into agent context. Empty
-	// when no skill is found (backward compatible).
-	SkillBody string
 	// Dir/Branch are set by the prepare step.
 	Dir    string
 	Branch string

@@ -9,7 +9,7 @@ import (
 )
 
 // A usage record is written on the model-call path, so a State Store outage
-// must not lose it: chat, title, sampling and curator usage cannot be rebuilt
+// must not lose it: chat, title and sampling usage cannot be rebuilt
 // from events the way task usage can. The Client therefore carries a local
 // outbox: a write that fails is queued and retried until the store accepts it.
 

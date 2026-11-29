@@ -27,7 +27,7 @@ type IntegrationSource interface {
 // soul is the instructions text, task-policy and org-model-policy carry limits
 // and settings whose secrets are references, never values.
 var readableKinds = []string{
-	"workflow-execution-settings", "workflow-enablement", "intake-routes", "agent-profiles", "skills",
+	"workflow-execution-settings", "workflow-enablement", "intake-routes", "agent-profiles",
 	"eda-playbooks", "credential-bindings", "identity-grants",
 	"soul", "task-policy", "org-model-policy",
 }

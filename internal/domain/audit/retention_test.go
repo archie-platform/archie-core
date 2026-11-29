@@ -20,9 +20,6 @@ func TestPrunableEventKindAllowsOnlyObservability(t *testing.T) {
 		{events.KindLog, true},
 		{events.KindTurnCompleted, true},
 		{events.KindConfigCaptured, true},
-		{events.KindCuratorRun, true},
-		{events.KindCuratorAction, true},
-		{events.KindCuratorError, true},
 		{events.KindJobRun, true},
 		{events.KindJobError, true},
 

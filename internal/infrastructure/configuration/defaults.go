@@ -79,18 +79,6 @@ func (l *Loader) applyDefaults(cfg *config.Config) {
 	applyAccessDefaults(cfg)
 	applyNATSDefaults(cfg)
 	applyMemoryDefaults(cfg)
-	applyCuratorDefaults(cfg)
-}
-
-// applyCuratorDefaults resolves an omitted enabled key to on, so the seeded
-// resource and the dashboard show the state the runtime applies.
-func applyCuratorDefaults(cfg *config.Config) {
-	for i := range cfg.Curators {
-		if cfg.Curators[i].Enabled == nil {
-			on := true
-			cfg.Curators[i].Enabled = &on
-		}
-	}
 }
 
 // applyServiceDefaults fills each registered service's absent addresses from
@@ -206,7 +194,6 @@ func DefaultConfigPath() string {
 // applyGeneralDefaults derives the paths and limits that have no owning
 // section.
 func (l *Loader) applyGeneralDefaults(cfg *config.Config) {
-	cfg.SkillsDir = expandHomePath(cfg.SkillsDir)
 	cfg.WorkDir = expandHomePath(cfg.WorkDir)
 	cfg.StateDir = expandHomePath(cfg.StateDir)
 	cfg.Chat.Workspace = expandHomePath(cfg.Chat.Workspace)

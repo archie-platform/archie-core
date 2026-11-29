@@ -65,16 +65,6 @@ type Server struct {
 	// explicitly support reload are wired here; nil means reload is unavailable.
 	ReloadChannel func(context.Context, string) error
 
-	// Skills is the webui-owned skill catalogue view; nil degrades
-	// /api/skills to an empty page.
-	Skills SkillCatalog
-
-	// Curators is the daemon's live curator registry.
-	// Backs GET /api/curators: registered names, per-curator health, and
-	// recent activity. Optional: nil reports
-	// an empty curator list rather than failing the dashboard.
-	Curators CuratorStatus
-
 	// Chat exposes the Gateway's wire-safe conversational contract. Optional:
 	// the dashboard simply omits chat when it is nil.
 	Chat *ChatService
@@ -270,8 +260,6 @@ func (s *Server) registerCoreRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/setup", s.handleSetup)
 	newWorkflowsAPI(s).register(mux)
 	mux.HandleFunc("POST /api/control-plane/resources/repository-policies/check", s.handleRepositoryCheck)
-	mux.HandleFunc("GET /api/skills", instanceOnly(s.handleSkills))
-	mux.HandleFunc("GET /api/curators", instanceOnly(s.handleCurators))
 	mux.HandleFunc("GET /api/captures", s.handleCaptures)
 	newSchedulesAPI(s).register(mux)
 	newAuditAPI(s).register(mux)

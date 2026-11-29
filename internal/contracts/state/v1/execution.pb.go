@@ -667,7 +667,7 @@ func (x *ListStepsResponse) GetSteps() []*StepExecution {
 // org; any other belongs to the calling principal's org.
 type UsageRecord struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// source is task, chat or curator.
+	// source is task or chat.
 	Source       string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
 	TaskId       int64                  `protobuf:"varint,3,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
 	Attempt      int64                  `protobuf:"varint,4,opt,name=attempt,proto3" json:"attempt,omitempty"`
@@ -681,7 +681,7 @@ type UsageRecord struct {
 	CachedTokens int64                  `protobuf:"varint,12,opt,name=cached_tokens,json=cachedTokens,proto3" json:"cached_tokens,omitempty"`
 	At           *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=at,proto3" json:"at,omitempty"`
 	// identity is who the work was requested as: the task's creating identity
-	// for task calls, the calling principal for chat and curator calls. It
+	// for task calls, the calling principal for chat calls. It
 	// travels in the record so a queued retry keeps its attribution.
 	Identity      string `protobuf:"bytes,14,opt,name=identity,proto3" json:"identity,omitempty"`
 	unknownFields protoimpl.UnknownFields

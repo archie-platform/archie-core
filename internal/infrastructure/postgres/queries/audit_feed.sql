@@ -300,7 +300,6 @@ SELECT * FROM (
             CASE
                 WHEN e.kind = ANY(ARRAY[
                     'binding_changed', 'binding_started', 'mapping_changed',
-                    'curator_run', 'curator_action', 'curator_error',
                     'job_run', 'job_error',
                     'workflow_call_started', 'workflow_call_finished',
                     'turn_completed', 'work_request_submitted'
@@ -326,7 +325,7 @@ SELECT * FROM (
                     'task_dead', 'pr_rejected',
                     'operator_rejected', 'agent_rejected', 'task_rejected',
                     'task_abandoned', 'task_withdrawn', 'step_retried',
-                    'curator_error', 'job_error', 'binding_dispatch_failure'
+                    'job_error', 'binding_dispatch_failure'
                 ]::text[]) THEN 'error'
                 WHEN e.kind = ANY(ARRAY[
                     'parked', 'task_retried', 'task_cancelled', 'task_stopped',
@@ -339,7 +338,7 @@ SELECT * FROM (
                     'task_dead', 'pr_rejected',
                     'operator_rejected', 'agent_rejected', 'task_rejected',
                     'task_abandoned', 'task_withdrawn', 'step_retried',
-                    'curator_error', 'job_error', 'binding_dispatch_failure'
+                    'job_error', 'binding_dispatch_failure'
                 ]::text[]) THEN 'failure'
                 ELSE 'success'
             END AS outcome,
@@ -623,7 +622,6 @@ FROM (
         CASE
             WHEN kind = ANY(ARRAY[
                 'binding_changed', 'binding_started', 'mapping_changed',
-                'curator_run', 'curator_action', 'curator_error',
                 'job_run', 'job_error',
                 'workflow_call_started', 'workflow_call_finished',
                 'turn_completed', 'work_request_submitted'
@@ -640,7 +638,7 @@ FROM (
                 'task_dead', 'pr_rejected',
                 'operator_rejected', 'agent_rejected', 'task_rejected',
                 'task_abandoned', 'task_withdrawn', 'step_retried',
-                'curator_error', 'job_error', 'binding_dispatch_failure'
+                'job_error', 'binding_dispatch_failure'
             ]::text[]) THEN 'error'
             WHEN kind = ANY(ARRAY[
                 'parked', 'task_retried', 'task_cancelled', 'task_stopped',
@@ -653,7 +651,7 @@ FROM (
                 'task_dead', 'pr_rejected',
                 'operator_rejected', 'agent_rejected', 'task_rejected',
                 'task_abandoned', 'task_withdrawn', 'step_retried',
-                'curator_error', 'job_error', 'binding_dispatch_failure'
+                'job_error', 'binding_dispatch_failure'
             ]::text[]) THEN 'failure'
             ELSE 'success'
         END AS outcome,
@@ -666,7 +664,6 @@ FROM (
         COALESCE(cardinality(sqlc.arg(categories)::text[]), 0) = 0
         OR (CASE WHEN kind = ANY(ARRAY[
                 'binding_changed', 'binding_started', 'mapping_changed',
-                'curator_run', 'curator_action', 'curator_error',
                 'job_run', 'job_error',
                 'workflow_call_started', 'workflow_call_finished',
                 'turn_completed', 'work_request_submitted'
@@ -690,7 +687,7 @@ FROM (
                 'task_dead', 'pr_rejected',
                 'operator_rejected', 'agent_rejected', 'task_rejected',
                 'task_abandoned', 'task_withdrawn', 'step_retried',
-                'curator_error', 'job_error', 'binding_dispatch_failure'
+                'job_error', 'binding_dispatch_failure'
             ]::text[]) THEN 'error'
             WHEN kind = ANY(ARRAY[
                 'parked', 'task_retried', 'task_cancelled', 'task_stopped',
@@ -706,7 +703,7 @@ FROM (
                 'task_dead', 'pr_rejected',
                 'operator_rejected', 'agent_rejected', 'task_rejected',
                 'task_abandoned', 'task_withdrawn', 'step_retried',
-                'curator_error', 'job_error', 'binding_dispatch_failure'
+                'job_error', 'binding_dispatch_failure'
             ]::text[]) THEN 'failure'
             ELSE 'success'
         END) = ANY(sqlc.arg(outcomes)::text[])

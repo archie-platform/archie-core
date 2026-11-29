@@ -5,16 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/archie-platform/archie-core/internal/config"
 	"github.com/archie-platform/archie-core/internal/domain/agentrun"
 	"github.com/archie-platform/archie-core/internal/events"
-	"github.com/archie-platform/archie-core/internal/prompts"
-	"github.com/archie-platform/archie-core/internal/skill"
 	"github.com/archie-platform/archie-core/internal/taskstate"
 )
 
@@ -59,12 +55,6 @@ type AgentStage struct {
 // Stage adapts the AgentStage to the engine.
 func (a AgentStage) Stage() Stage {
 	return Stage{Name: a.Name, Run: func(ctx context.Context, tc *TaskContext) error {
-		// Lazy-load the skill body from the worktree (dir is set by the
-		// prepare stage, which runs before any agent stage). If the body
-		// was already loaded by the daemon, this is a no-op.
-		if tc.SkillBody == "" && tc.Dir != "" {
-			tc.SkillBody = loadSkillBody(tc)
-		}
 		if tc.Agent == nil {
 			return fmt.Errorf("no LLM runtime configured (missing [providers] in config?)")
 		}
@@ -145,7 +135,7 @@ func (a AgentStage) buildRequest(tc *TaskContext, modelRef string) (agentrun.Req
 		Workflow:      tc.Task.Workflow,
 		Model:         modelRef,
 		ContextWindow: modelContextBudget(tc.Cfg, modelRef),
-		Mission:       missionWithInputs(tc.Task, missionWithSkill(tc, a.Mission(tc))),
+		Mission:       missionWithInputs(tc.Task, a.Mission(tc)),
 		ExtraRules:    tc.withInstructions(a.buildExtraRules(tc)),
 		ReadOnly:      a.ReadOnly,
 		Budget:        budget,
@@ -375,37 +365,6 @@ func GateFromRepo(repo config.Repo, budgets config.Budgets) agentrun.Gate {
 		cmds = append(cmds, agentrun.Command{Name: argv[0], Argv: argv})
 	}
 	return agentrun.Gate{Commands: cmds, MaxConsecutiveFailures: budgets.GateMaxFailures}
-}
-
-// missionWithSkill prepends the skill body (loaded from SKILL.md) to the
-// stage's mission. When no skill is loaded, the mission is returned unchanged.
-func missionWithSkill(tc *TaskContext, mission string) string {
-	if tc.SkillBody == "" {
-		return mission
-	}
-	return prompts.SkillGuidelines(tc.SkillBody, mission)
-}
-
-// loadSkillBody loads the SKILL.md body for the current workflow, matched by
-// metadata.archie.workflow.
-func loadSkillBody(tc *TaskContext) string {
-	catalog, _ := skill.Catalog(tc.Dir)
-	entry := skill.SkillForWorkflow(catalog, tc.Task.Workflow)
-	if entry == nil {
-		return ""
-	}
-	// Read and parse SKILL.md once to get both body and frontmatter.
-	skillPath := filepath.Join(tc.Dir, ".agents", "skills", entry.Dir, "SKILL.md")
-	data, err := os.ReadFile(skillPath)
-	if err != nil {
-		return ""
-	}
-	fm, body, err := skill.Parse(data)
-	if err != nil || fm == nil {
-		return ""
-	}
-	body = strings.TrimSpace(body)
-	return body
 }
 
 // stageHistories are the conversations budget-stopped agent steps leave for

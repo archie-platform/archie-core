@@ -167,8 +167,7 @@ func wireOrgSurface(srv *webui.Server, store storecontract.TaskStore) {
 }
 
 // wireCatalog attaches the Gateway-owned surfaces the dashboard reads over the
-// chat client: the skill catalogue and the curator registry. A client that
-// cannot answer them leaves those pages empty rather than fabricating a set.
+// chat client: the secret check. A client that cannot answer it leaves it unwired.
 // Channel reload is deliberately left unwired: channels run in the Messaging
 // Service, not the Gateway, so no Gateway client can serve one.
 func wireCatalog(d deps, srv *webui.Server) {
@@ -176,8 +175,6 @@ func wireCatalog(d deps, srv *webui.Server) {
 	if !ok {
 		return
 	}
-	srv.Skills = skillCatalog{client: catalog}
-	srv.Curators = curatorStatus{client: catalog}
 	srv.CheckSecret = catalog.CheckSecret
 }
 

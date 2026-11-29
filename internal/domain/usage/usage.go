@@ -11,9 +11,8 @@ import (
 type Source string
 
 const (
-	SourceTask    Source = "task"
-	SourceChat    Source = "chat"
-	SourceCurator Source = "curator"
+	SourceTask Source = "task"
+	SourceChat Source = "chat"
 )
 
 // Record is one model call. A task's record belongs to the task's org,
@@ -29,7 +28,7 @@ type Record struct {
 	Provider string
 	Model    string
 	// Identity is who the work was requested as: the identity that created
-	// the task, or the calling principal for chat and curator calls. Empty
+	// the task, or the calling principal for chat calls. Empty
 	// when the caller knew none.
 	Identity     string
 	InputTokens  int64

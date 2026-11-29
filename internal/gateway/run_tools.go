@@ -41,8 +41,7 @@ type RunEvent struct {
 	Detail string    `json:"detail,omitempty"`
 }
 
-// RunTools returns the read-only run-inspection tools for long-running
-// curators: what ran recently, and each run's event trail. Reads are checked
+// RunTools returns the read-only run-inspection tools: what ran recently, and each run's event trail. Reads are checked
 // as reading tasks, the same check the dashboard's task list gets. Nil
 // source or authorizer registers none.
 func RunTools(source RunSource, authz access.Authorizer) []tools.ToolEntry {

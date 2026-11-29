@@ -31,9 +31,8 @@ type server struct {
 }
 
 // RegisterServer serves the Gateway chat contract. catalogue supplies the
-// process-owned runtime surfaces (skill catalogue, curator registry, channel
-// reload) the dashboard reads over the same contract; a zero Catalogue answers
-// empty lists and an Unavailable reload.
+// process-owned runtime surfaces (secret check, logs, channel reload) the
+// dashboard reads over the same contract; a zero Catalogue answers Unavailable.
 func RegisterServer(registrar grpc.ServiceRegistrar, chat messaging.ChatContract, sessions messaging.SessionStore, catalog Catalog) {
 	pb.RegisterChatServiceServer(registrar, &server{chat: chat, sessions: sessions, catalog: catalog, fetch: publicnet.Client(10*time.Second, 15*time.Second)})
 }

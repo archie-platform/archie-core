@@ -110,7 +110,7 @@ message ListStepsResponse { repeated StepExecution steps = 1; }
 message UsageRecord {
   reserved 1;
   reserved "org_id";
-  // source is task, chat or curator.
+  // source is task or chat.
   string source = 2;
   int64 task_id = 3;
   int64 attempt = 4;
@@ -124,7 +124,7 @@ message UsageRecord {
   int64 cached_tokens = 12;
   google.protobuf.Timestamp at = 13;
   // identity is who the work was requested as: the task's creating identity
-  // for task calls, the calling principal for chat and curator calls. It
+  // for task calls, the calling principal for chat calls. It
   // travels in the record so a queued retry keeps its attribution.
   string identity = 14;
 }

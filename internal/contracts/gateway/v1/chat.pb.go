@@ -2614,391 +2614,6 @@ func (x *SaveMessageRequest) GetMessage() *Message {
 	return nil
 }
 
-// ListSkills reports the live skill catalogue the Gateway runs, as the
-// dashboard's Skills page shows it. source labels where each skill was
-// discovered (project, shared, user-global or stored).
-type ListSkillsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListSkillsRequest) Reset() {
-	*x = ListSkillsRequest{}
-	mi := &file_gateway_v1_chat_proto_msgTypes[38]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListSkillsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListSkillsRequest) ProtoMessage() {}
-
-func (x *ListSkillsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gateway_v1_chat_proto_msgTypes[38]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListSkillsRequest.ProtoReflect.Descriptor instead.
-func (*ListSkillsRequest) Descriptor() ([]byte, []int) {
-	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{38}
-}
-
-type ListSkillsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Skills        []*Skill               `protobuf:"bytes,1,rep,name=skills,proto3" json:"skills,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListSkillsResponse) Reset() {
-	*x = ListSkillsResponse{}
-	mi := &file_gateway_v1_chat_proto_msgTypes[39]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListSkillsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListSkillsResponse) ProtoMessage() {}
-
-func (x *ListSkillsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gateway_v1_chat_proto_msgTypes[39]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListSkillsResponse.ProtoReflect.Descriptor instead.
-func (*ListSkillsResponse) Descriptor() ([]byte, []int) {
-	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{39}
-}
-
-func (x *ListSkillsResponse) GetSkills() []*Skill {
-	if x != nil {
-		return x.Skills
-	}
-	return nil
-}
-
-type Skill struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	Workflow      string                 `protobuf:"bytes,3,opt,name=workflow,proto3" json:"workflow,omitempty"`
-	Source        string                 `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Skill) Reset() {
-	*x = Skill{}
-	mi := &file_gateway_v1_chat_proto_msgTypes[40]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Skill) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Skill) ProtoMessage() {}
-
-func (x *Skill) ProtoReflect() protoreflect.Message {
-	mi := &file_gateway_v1_chat_proto_msgTypes[40]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Skill.ProtoReflect.Descriptor instead.
-func (*Skill) Descriptor() ([]byte, []int) {
-	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{40}
-}
-
-func (x *Skill) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *Skill) GetDescription() string {
-	if x != nil {
-		return x.Description
-	}
-	return ""
-}
-
-func (x *Skill) GetWorkflow() string {
-	if x != nil {
-		return x.Workflow
-	}
-	return ""
-}
-
-func (x *Skill) GetSource() string {
-	if x != nil {
-		return x.Source
-	}
-	return ""
-}
-
-// CuratorHealth reports every registered curator's point-in-time health and
-// recent activity. last_run_at is absent for a curator that has never run.
-type CuratorHealthRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CuratorHealthRequest) Reset() {
-	*x = CuratorHealthRequest{}
-	mi := &file_gateway_v1_chat_proto_msgTypes[41]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CuratorHealthRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CuratorHealthRequest) ProtoMessage() {}
-
-func (x *CuratorHealthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gateway_v1_chat_proto_msgTypes[41]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CuratorHealthRequest.ProtoReflect.Descriptor instead.
-func (*CuratorHealthRequest) Descriptor() ([]byte, []int) {
-	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{41}
-}
-
-type CuratorHealthResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Curators      []*Curator             `protobuf:"bytes,1,rep,name=curators,proto3" json:"curators,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CuratorHealthResponse) Reset() {
-	*x = CuratorHealthResponse{}
-	mi := &file_gateway_v1_chat_proto_msgTypes[42]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CuratorHealthResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CuratorHealthResponse) ProtoMessage() {}
-
-func (x *CuratorHealthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gateway_v1_chat_proto_msgTypes[42]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CuratorHealthResponse.ProtoReflect.Descriptor instead.
-func (*CuratorHealthResponse) Descriptor() ([]byte, []int) {
-	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{42}
-}
-
-func (x *CuratorHealthResponse) GetCurators() []*Curator {
-	if x != nil {
-		return x.Curators
-	}
-	return nil
-}
-
-type Curator struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	HealthStatus   string                 `protobuf:"bytes,2,opt,name=health_status,json=healthStatus,proto3" json:"health_status,omitempty"`
-	HealthMessage  string                 `protobuf:"bytes,3,opt,name=health_message,json=healthMessage,proto3" json:"health_message,omitempty"`
-	LastRunAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_run_at,json=lastRunAt,proto3,oneof" json:"last_run_at,omitempty"`
-	LastRunActions int64                  `protobuf:"varint,5,opt,name=last_run_actions,json=lastRunActions,proto3" json:"last_run_actions,omitempty"`
-	RecentActions  []*CuratorAction       `protobuf:"bytes,6,rep,name=recent_actions,json=recentActions,proto3" json:"recent_actions,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *Curator) Reset() {
-	*x = Curator{}
-	mi := &file_gateway_v1_chat_proto_msgTypes[43]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Curator) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Curator) ProtoMessage() {}
-
-func (x *Curator) ProtoReflect() protoreflect.Message {
-	mi := &file_gateway_v1_chat_proto_msgTypes[43]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Curator.ProtoReflect.Descriptor instead.
-func (*Curator) Descriptor() ([]byte, []int) {
-	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{43}
-}
-
-func (x *Curator) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *Curator) GetHealthStatus() string {
-	if x != nil {
-		return x.HealthStatus
-	}
-	return ""
-}
-
-func (x *Curator) GetHealthMessage() string {
-	if x != nil {
-		return x.HealthMessage
-	}
-	return ""
-}
-
-func (x *Curator) GetLastRunAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.LastRunAt
-	}
-	return nil
-}
-
-func (x *Curator) GetLastRunActions() int64 {
-	if x != nil {
-		return x.LastRunActions
-	}
-	return 0
-}
-
-func (x *Curator) GetRecentActions() []*CuratorAction {
-	if x != nil {
-		return x.RecentActions
-	}
-	return nil
-}
-
-type CuratorAction struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	At            *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
-	Type          string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
-	Detail        string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
-	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CuratorAction) Reset() {
-	*x = CuratorAction{}
-	mi := &file_gateway_v1_chat_proto_msgTypes[44]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CuratorAction) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CuratorAction) ProtoMessage() {}
-
-func (x *CuratorAction) ProtoReflect() protoreflect.Message {
-	mi := &file_gateway_v1_chat_proto_msgTypes[44]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CuratorAction.ProtoReflect.Descriptor instead.
-func (*CuratorAction) Descriptor() ([]byte, []int) {
-	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{44}
-}
-
-func (x *CuratorAction) GetAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.At
-	}
-	return nil
-}
-
-func (x *CuratorAction) GetType() string {
-	if x != nil {
-		return x.Type
-	}
-	return ""
-}
-
-func (x *CuratorAction) GetDetail() string {
-	if x != nil {
-		return x.Detail
-	}
-	return ""
-}
-
-func (x *CuratorAction) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
 // ReloadChannel asks the process hosting a channel to re-read its
 // configuration. It is Unavailable from a Gateway that hosts no channels.
 type ReloadChannelRequest struct {
@@ -3010,7 +2625,7 @@ type ReloadChannelRequest struct {
 
 func (x *ReloadChannelRequest) Reset() {
 	*x = ReloadChannelRequest{}
-	mi := &file_gateway_v1_chat_proto_msgTypes[45]
+	mi := &file_gateway_v1_chat_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3022,7 +2637,7 @@ func (x *ReloadChannelRequest) String() string {
 func (*ReloadChannelRequest) ProtoMessage() {}
 
 func (x *ReloadChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gateway_v1_chat_proto_msgTypes[45]
+	mi := &file_gateway_v1_chat_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3035,7 +2650,7 @@ func (x *ReloadChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReloadChannelRequest.ProtoReflect.Descriptor instead.
 func (*ReloadChannelRequest) Descriptor() ([]byte, []int) {
-	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{45}
+	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ReloadChannelRequest) GetChannelId() string {
@@ -3053,7 +2668,7 @@ type ReloadChannelResponse struct {
 
 func (x *ReloadChannelResponse) Reset() {
 	*x = ReloadChannelResponse{}
-	mi := &file_gateway_v1_chat_proto_msgTypes[46]
+	mi := &file_gateway_v1_chat_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3065,7 +2680,7 @@ func (x *ReloadChannelResponse) String() string {
 func (*ReloadChannelResponse) ProtoMessage() {}
 
 func (x *ReloadChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gateway_v1_chat_proto_msgTypes[46]
+	mi := &file_gateway_v1_chat_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3078,7 +2693,7 @@ func (x *ReloadChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReloadChannelResponse.ProtoReflect.Descriptor instead.
 func (*ReloadChannelResponse) Descriptor() ([]byte, []int) {
-	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{46}
+	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{39}
 }
 
 type RecentLogsRequest struct {
@@ -3091,7 +2706,7 @@ type RecentLogsRequest struct {
 
 func (x *RecentLogsRequest) Reset() {
 	*x = RecentLogsRequest{}
-	mi := &file_gateway_v1_chat_proto_msgTypes[47]
+	mi := &file_gateway_v1_chat_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3103,7 +2718,7 @@ func (x *RecentLogsRequest) String() string {
 func (*RecentLogsRequest) ProtoMessage() {}
 
 func (x *RecentLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_gateway_v1_chat_proto_msgTypes[47]
+	mi := &file_gateway_v1_chat_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3116,7 +2731,7 @@ func (x *RecentLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecentLogsRequest.ProtoReflect.Descriptor instead.
 func (*RecentLogsRequest) Descriptor() ([]byte, []int) {
-	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{47}
+	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RecentLogsRequest) GetQuery() *v1.LogQuery {
@@ -3142,7 +2757,7 @@ type RecentLogsResponse struct {
 
 func (x *RecentLogsResponse) Reset() {
 	*x = RecentLogsResponse{}
-	mi := &file_gateway_v1_chat_proto_msgTypes[48]
+	mi := &file_gateway_v1_chat_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3154,7 +2769,7 @@ func (x *RecentLogsResponse) String() string {
 func (*RecentLogsResponse) ProtoMessage() {}
 
 func (x *RecentLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_gateway_v1_chat_proto_msgTypes[48]
+	mi := &file_gateway_v1_chat_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3167,7 +2782,7 @@ func (x *RecentLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecentLogsResponse.ProtoReflect.Descriptor instead.
 func (*RecentLogsResponse) Descriptor() ([]byte, []int) {
-	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{48}
+	return file_gateway_v1_chat_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *RecentLogsResponse) GetSnapshot() *v1.LogSnapshot {
@@ -3411,31 +3026,7 @@ const file_gateway_v1_chat_proto_rawDesc = "" +
 	"\x12SaveMessageRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12-\n" +
-	"\amessage\x18\x02 \x01(\v2\x13.gateway.v1.MessageR\amessage\"\x13\n" +
-	"\x11ListSkillsRequest\"?\n" +
-	"\x12ListSkillsResponse\x12)\n" +
-	"\x06skills\x18\x01 \x03(\v2\x11.gateway.v1.SkillR\x06skills\"q\n" +
-	"\x05Skill\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
-	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1a\n" +
-	"\bworkflow\x18\x03 \x01(\tR\bworkflow\x12\x16\n" +
-	"\x06source\x18\x04 \x01(\tR\x06source\"\x16\n" +
-	"\x14CuratorHealthRequest\"H\n" +
-	"\x15CuratorHealthResponse\x12/\n" +
-	"\bcurators\x18\x01 \x03(\v2\x13.gateway.v1.CuratorR\bcurators\"\xa6\x02\n" +
-	"\aCurator\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
-	"\rhealth_status\x18\x02 \x01(\tR\fhealthStatus\x12%\n" +
-	"\x0ehealth_message\x18\x03 \x01(\tR\rhealthMessage\x12?\n" +
-	"\vlast_run_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\tlastRunAt\x88\x01\x01\x12(\n" +
-	"\x10last_run_actions\x18\x05 \x01(\x03R\x0elastRunActions\x12@\n" +
-	"\x0erecent_actions\x18\x06 \x03(\v2\x19.gateway.v1.CuratorActionR\rrecentActionsB\x0e\n" +
-	"\f_last_run_at\"\x7f\n" +
-	"\rCuratorAction\x12*\n" +
-	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x12\n" +
-	"\x04type\x18\x02 \x01(\tR\x04type\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail\x12\x16\n" +
-	"\x06reason\x18\x04 \x01(\tR\x06reason\"5\n" +
+	"\amessage\x18\x02 \x01(\v2\x13.gateway.v1.MessageR\amessage\"5\n" +
 	"\x14ReloadChannelRequest\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\tR\tchannelId\"\x17\n" +
@@ -3444,7 +3035,8 @@ const file_gateway_v1_chat_proto_rawDesc = "" +
 	"\x05query\x18\x01 \x01(\v2\x14.logging.v1.LogQueryR\x05query\x12\x18\n" +
 	"\aservice\x18\x02 \x01(\tR\aservice\"I\n" +
 	"\x12RecentLogsResponse\x123\n" +
-	"\bsnapshot\x18\x01 \x01(\v2\x17.logging.v1.LogSnapshotR\bsnapshot2\xb8\v\n" +
+	"\bsnapshot\x18\x01 \x01(\v2\x17.logging.v1.LogSnapshotR\bsnapshot2\x95\n" +
+	"\n" +
 	"\vChatService\x12K\n" +
 	"\n" +
 	"RecentLogs\x12\x1d.gateway.v1.RecentLogsRequest\x1a\x1e.gateway.v1.RecentLogsResponse\x12E\n" +
@@ -3461,10 +3053,7 @@ const file_gateway_v1_chat_proto_rawDesc = "" +
 	"\x0fApplyTaskAction\x12\".gateway.v1.ApplyTaskActionRequest\x1a#.gateway.v1.ApplyTaskActionResponse\x12r\n" +
 	"\x17ApplyOperatorTaskAction\x12*.gateway.v1.ApplyOperatorTaskActionRequest\x1a+.gateway.v1.ApplyOperatorTaskActionResponse\x12i\n" +
 	"\x14GetSessionsByChannel\x12'.gateway.v1.GetSessionsByChannelRequest\x1a(.gateway.v1.GetSessionsByChannelResponse\x12N\n" +
-	"\vSaveMessage\x12\x1e.gateway.v1.SaveMessageRequest\x1a\x1f.gateway.v1.SaveMessageResponse\x12K\n" +
-	"\n" +
-	"ListSkills\x12\x1d.gateway.v1.ListSkillsRequest\x1a\x1e.gateway.v1.ListSkillsResponse\x12T\n" +
-	"\rCuratorHealth\x12 .gateway.v1.CuratorHealthRequest\x1a!.gateway.v1.CuratorHealthResponse\x12T\n" +
+	"\vSaveMessage\x12\x1e.gateway.v1.SaveMessageRequest\x1a\x1f.gateway.v1.SaveMessageResponse\x12T\n" +
 	"\rReloadChannel\x12 .gateway.v1.ReloadChannelRequest\x1a!.gateway.v1.ReloadChannelResponse\x12N\n" +
 	"\vCheckSecret\x12\x1e.gateway.v1.CheckSecretRequest\x1a\x1f.gateway.v1.CheckSecretResponseB\xb4\x01\n" +
 	"\x0ecom.gateway.v1B\tChatProtoP\x01ZNgithub.com/archie-platform/archie-core/internal/contracts/gateway/v1;gatewayv1\xa2\x02\x03GXX\xaa\x02\n" +
@@ -3483,7 +3072,7 @@ func file_gateway_v1_chat_proto_rawDescGZIP() []byte {
 	return file_gateway_v1_chat_proto_rawDescData
 }
 
-var file_gateway_v1_chat_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_gateway_v1_chat_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_gateway_v1_chat_proto_goTypes = []any{
 	(*CheckSecretRequest)(nil),              // 0: gateway.v1.CheckSecretRequest
 	(*CheckSecretResponse)(nil),             // 1: gateway.v1.CheckSecretResponse
@@ -3523,32 +3112,25 @@ var file_gateway_v1_chat_proto_goTypes = []any{
 	(*GetSessionsByChannelResponse)(nil),    // 35: gateway.v1.GetSessionsByChannelResponse
 	(*SaveMessageResponse)(nil),             // 36: gateway.v1.SaveMessageResponse
 	(*SaveMessageRequest)(nil),              // 37: gateway.v1.SaveMessageRequest
-	(*ListSkillsRequest)(nil),               // 38: gateway.v1.ListSkillsRequest
-	(*ListSkillsResponse)(nil),              // 39: gateway.v1.ListSkillsResponse
-	(*Skill)(nil),                           // 40: gateway.v1.Skill
-	(*CuratorHealthRequest)(nil),            // 41: gateway.v1.CuratorHealthRequest
-	(*CuratorHealthResponse)(nil),           // 42: gateway.v1.CuratorHealthResponse
-	(*Curator)(nil),                         // 43: gateway.v1.Curator
-	(*CuratorAction)(nil),                   // 44: gateway.v1.CuratorAction
-	(*ReloadChannelRequest)(nil),            // 45: gateway.v1.ReloadChannelRequest
-	(*ReloadChannelResponse)(nil),           // 46: gateway.v1.ReloadChannelResponse
-	(*RecentLogsRequest)(nil),               // 47: gateway.v1.RecentLogsRequest
-	(*RecentLogsResponse)(nil),              // 48: gateway.v1.RecentLogsResponse
-	nil,                                     // 49: gateway.v1.SnapshotResponse.ModelsByProviderEntry
-	(*timestamppb.Timestamp)(nil),           // 50: google.protobuf.Timestamp
-	(*v1.LogQuery)(nil),                     // 51: logging.v1.LogQuery
-	(*v1.LogSnapshot)(nil),                  // 52: logging.v1.LogSnapshot
+	(*ReloadChannelRequest)(nil),            // 38: gateway.v1.ReloadChannelRequest
+	(*ReloadChannelResponse)(nil),           // 39: gateway.v1.ReloadChannelResponse
+	(*RecentLogsRequest)(nil),               // 40: gateway.v1.RecentLogsRequest
+	(*RecentLogsResponse)(nil),              // 41: gateway.v1.RecentLogsResponse
+	nil,                                     // 42: gateway.v1.SnapshotResponse.ModelsByProviderEntry
+	(*timestamppb.Timestamp)(nil),           // 43: google.protobuf.Timestamp
+	(*v1.LogQuery)(nil),                     // 44: logging.v1.LogQuery
+	(*v1.LogSnapshot)(nil),                  // 45: logging.v1.LogSnapshot
 }
 var file_gateway_v1_chat_proto_depIdxs = []int32{
-	50, // 0: gateway.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	50, // 1: gateway.v1.Session.last_active_at:type_name -> google.protobuf.Timestamp
-	50, // 2: gateway.v1.Message.at:type_name -> google.protobuf.Timestamp
+	43, // 0: gateway.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	43, // 1: gateway.v1.Session.last_active_at:type_name -> google.protobuf.Timestamp
+	43, // 2: gateway.v1.Message.at:type_name -> google.protobuf.Timestamp
 	5,  // 3: gateway.v1.Message.media:type_name -> gateway.v1.Media
 	4,  // 4: gateway.v1.Turn.tool_calls:type_name -> gateway.v1.ToolCall
-	50, // 5: gateway.v1.Turn.created_at:type_name -> google.protobuf.Timestamp
-	50, // 6: gateway.v1.Turn.updated_at:type_name -> google.protobuf.Timestamp
+	43, // 5: gateway.v1.Turn.created_at:type_name -> google.protobuf.Timestamp
+	43, // 6: gateway.v1.Turn.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 7: gateway.v1.SnapshotResponse.sessions:type_name -> gateway.v1.Session
-	49, // 8: gateway.v1.SnapshotResponse.models_by_provider:type_name -> gateway.v1.SnapshotResponse.ModelsByProviderEntry
+	42, // 8: gateway.v1.SnapshotResponse.models_by_provider:type_name -> gateway.v1.SnapshotResponse.ModelsByProviderEntry
 	2,  // 9: gateway.v1.GetSessionResponse.session:type_name -> gateway.v1.Session
 	3,  // 10: gateway.v1.RecentMessagesResponse.messages:type_name -> gateway.v1.Message
 	6,  // 11: gateway.v1.RecentTurnsResponse.turns:type_name -> gateway.v1.Turn
@@ -3562,55 +3144,46 @@ var file_gateway_v1_chat_proto_depIdxs = []int32{
 	19, // 19: gateway.v1.StreamResponse.ask:type_name -> gateway.v1.Ask
 	2,  // 20: gateway.v1.GetSessionsByChannelResponse.sessions:type_name -> gateway.v1.Session
 	3,  // 21: gateway.v1.SaveMessageRequest.message:type_name -> gateway.v1.Message
-	40, // 22: gateway.v1.ListSkillsResponse.skills:type_name -> gateway.v1.Skill
-	43, // 23: gateway.v1.CuratorHealthResponse.curators:type_name -> gateway.v1.Curator
-	50, // 24: gateway.v1.Curator.last_run_at:type_name -> google.protobuf.Timestamp
-	44, // 25: gateway.v1.Curator.recent_actions:type_name -> gateway.v1.CuratorAction
-	50, // 26: gateway.v1.CuratorAction.at:type_name -> google.protobuf.Timestamp
-	51, // 27: gateway.v1.RecentLogsRequest.query:type_name -> logging.v1.LogQuery
-	52, // 28: gateway.v1.RecentLogsResponse.snapshot:type_name -> logging.v1.LogSnapshot
-	7,  // 29: gateway.v1.SnapshotResponse.ModelsByProviderEntry.value:type_name -> gateway.v1.StringList
-	47, // 30: gateway.v1.ChatService.RecentLogs:input_type -> gateway.v1.RecentLogsRequest
-	8,  // 31: gateway.v1.ChatService.Snapshot:input_type -> gateway.v1.SnapshotRequest
-	10, // 32: gateway.v1.ChatService.GetSession:input_type -> gateway.v1.GetSessionRequest
-	12, // 33: gateway.v1.ChatService.RecentMessages:input_type -> gateway.v1.RecentMessagesRequest
-	14, // 34: gateway.v1.ChatService.RecentTurns:input_type -> gateway.v1.RecentTurnsRequest
-	16, // 35: gateway.v1.ChatService.Route:input_type -> gateway.v1.RouteRequest
-	18, // 36: gateway.v1.ChatService.Stream:input_type -> gateway.v1.StreamRequest
-	23, // 37: gateway.v1.ChatService.Answer:input_type -> gateway.v1.AnswerRequest
-	26, // 38: gateway.v1.ChatService.Cancel:input_type -> gateway.v1.CancelRequest
-	28, // 39: gateway.v1.ChatService.StopTasks:input_type -> gateway.v1.StopTasksRequest
-	30, // 40: gateway.v1.ChatService.ApplyTaskAction:input_type -> gateway.v1.ApplyTaskActionRequest
-	32, // 41: gateway.v1.ChatService.ApplyOperatorTaskAction:input_type -> gateway.v1.ApplyOperatorTaskActionRequest
-	34, // 42: gateway.v1.ChatService.GetSessionsByChannel:input_type -> gateway.v1.GetSessionsByChannelRequest
-	37, // 43: gateway.v1.ChatService.SaveMessage:input_type -> gateway.v1.SaveMessageRequest
-	38, // 44: gateway.v1.ChatService.ListSkills:input_type -> gateway.v1.ListSkillsRequest
-	41, // 45: gateway.v1.ChatService.CuratorHealth:input_type -> gateway.v1.CuratorHealthRequest
-	45, // 46: gateway.v1.ChatService.ReloadChannel:input_type -> gateway.v1.ReloadChannelRequest
-	0,  // 47: gateway.v1.ChatService.CheckSecret:input_type -> gateway.v1.CheckSecretRequest
-	48, // 48: gateway.v1.ChatService.RecentLogs:output_type -> gateway.v1.RecentLogsResponse
-	9,  // 49: gateway.v1.ChatService.Snapshot:output_type -> gateway.v1.SnapshotResponse
-	11, // 50: gateway.v1.ChatService.GetSession:output_type -> gateway.v1.GetSessionResponse
-	13, // 51: gateway.v1.ChatService.RecentMessages:output_type -> gateway.v1.RecentMessagesResponse
-	15, // 52: gateway.v1.ChatService.RecentTurns:output_type -> gateway.v1.RecentTurnsResponse
-	17, // 53: gateway.v1.ChatService.Route:output_type -> gateway.v1.RouteResponse
-	25, // 54: gateway.v1.ChatService.Stream:output_type -> gateway.v1.StreamResponse
-	24, // 55: gateway.v1.ChatService.Answer:output_type -> gateway.v1.AnswerResponse
-	27, // 56: gateway.v1.ChatService.Cancel:output_type -> gateway.v1.CancelResponse
-	29, // 57: gateway.v1.ChatService.StopTasks:output_type -> gateway.v1.StopTasksResponse
-	31, // 58: gateway.v1.ChatService.ApplyTaskAction:output_type -> gateway.v1.ApplyTaskActionResponse
-	33, // 59: gateway.v1.ChatService.ApplyOperatorTaskAction:output_type -> gateway.v1.ApplyOperatorTaskActionResponse
-	35, // 60: gateway.v1.ChatService.GetSessionsByChannel:output_type -> gateway.v1.GetSessionsByChannelResponse
-	36, // 61: gateway.v1.ChatService.SaveMessage:output_type -> gateway.v1.SaveMessageResponse
-	39, // 62: gateway.v1.ChatService.ListSkills:output_type -> gateway.v1.ListSkillsResponse
-	42, // 63: gateway.v1.ChatService.CuratorHealth:output_type -> gateway.v1.CuratorHealthResponse
-	46, // 64: gateway.v1.ChatService.ReloadChannel:output_type -> gateway.v1.ReloadChannelResponse
-	1,  // 65: gateway.v1.ChatService.CheckSecret:output_type -> gateway.v1.CheckSecretResponse
-	48, // [48:66] is the sub-list for method output_type
-	30, // [30:48] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	44, // 22: gateway.v1.RecentLogsRequest.query:type_name -> logging.v1.LogQuery
+	45, // 23: gateway.v1.RecentLogsResponse.snapshot:type_name -> logging.v1.LogSnapshot
+	7,  // 24: gateway.v1.SnapshotResponse.ModelsByProviderEntry.value:type_name -> gateway.v1.StringList
+	40, // 25: gateway.v1.ChatService.RecentLogs:input_type -> gateway.v1.RecentLogsRequest
+	8,  // 26: gateway.v1.ChatService.Snapshot:input_type -> gateway.v1.SnapshotRequest
+	10, // 27: gateway.v1.ChatService.GetSession:input_type -> gateway.v1.GetSessionRequest
+	12, // 28: gateway.v1.ChatService.RecentMessages:input_type -> gateway.v1.RecentMessagesRequest
+	14, // 29: gateway.v1.ChatService.RecentTurns:input_type -> gateway.v1.RecentTurnsRequest
+	16, // 30: gateway.v1.ChatService.Route:input_type -> gateway.v1.RouteRequest
+	18, // 31: gateway.v1.ChatService.Stream:input_type -> gateway.v1.StreamRequest
+	23, // 32: gateway.v1.ChatService.Answer:input_type -> gateway.v1.AnswerRequest
+	26, // 33: gateway.v1.ChatService.Cancel:input_type -> gateway.v1.CancelRequest
+	28, // 34: gateway.v1.ChatService.StopTasks:input_type -> gateway.v1.StopTasksRequest
+	30, // 35: gateway.v1.ChatService.ApplyTaskAction:input_type -> gateway.v1.ApplyTaskActionRequest
+	32, // 36: gateway.v1.ChatService.ApplyOperatorTaskAction:input_type -> gateway.v1.ApplyOperatorTaskActionRequest
+	34, // 37: gateway.v1.ChatService.GetSessionsByChannel:input_type -> gateway.v1.GetSessionsByChannelRequest
+	37, // 38: gateway.v1.ChatService.SaveMessage:input_type -> gateway.v1.SaveMessageRequest
+	38, // 39: gateway.v1.ChatService.ReloadChannel:input_type -> gateway.v1.ReloadChannelRequest
+	0,  // 40: gateway.v1.ChatService.CheckSecret:input_type -> gateway.v1.CheckSecretRequest
+	41, // 41: gateway.v1.ChatService.RecentLogs:output_type -> gateway.v1.RecentLogsResponse
+	9,  // 42: gateway.v1.ChatService.Snapshot:output_type -> gateway.v1.SnapshotResponse
+	11, // 43: gateway.v1.ChatService.GetSession:output_type -> gateway.v1.GetSessionResponse
+	13, // 44: gateway.v1.ChatService.RecentMessages:output_type -> gateway.v1.RecentMessagesResponse
+	15, // 45: gateway.v1.ChatService.RecentTurns:output_type -> gateway.v1.RecentTurnsResponse
+	17, // 46: gateway.v1.ChatService.Route:output_type -> gateway.v1.RouteResponse
+	25, // 47: gateway.v1.ChatService.Stream:output_type -> gateway.v1.StreamResponse
+	24, // 48: gateway.v1.ChatService.Answer:output_type -> gateway.v1.AnswerResponse
+	27, // 49: gateway.v1.ChatService.Cancel:output_type -> gateway.v1.CancelResponse
+	29, // 50: gateway.v1.ChatService.StopTasks:output_type -> gateway.v1.StopTasksResponse
+	31, // 51: gateway.v1.ChatService.ApplyTaskAction:output_type -> gateway.v1.ApplyTaskActionResponse
+	33, // 52: gateway.v1.ChatService.ApplyOperatorTaskAction:output_type -> gateway.v1.ApplyOperatorTaskActionResponse
+	35, // 53: gateway.v1.ChatService.GetSessionsByChannel:output_type -> gateway.v1.GetSessionsByChannelResponse
+	36, // 54: gateway.v1.ChatService.SaveMessage:output_type -> gateway.v1.SaveMessageResponse
+	39, // 55: gateway.v1.ChatService.ReloadChannel:output_type -> gateway.v1.ReloadChannelResponse
+	1,  // 56: gateway.v1.ChatService.CheckSecret:output_type -> gateway.v1.CheckSecretResponse
+	41, // [41:57] is the sub-list for method output_type
+	25, // [25:41] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_gateway_v1_chat_proto_init() }
@@ -3619,14 +3192,13 @@ func file_gateway_v1_chat_proto_init() {
 		return
 	}
 	file_gateway_v1_chat_proto_msgTypes[5].OneofWrappers = []any{}
-	file_gateway_v1_chat_proto_msgTypes[43].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gateway_v1_chat_proto_rawDesc), len(file_gateway_v1_chat_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   50,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

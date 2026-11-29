@@ -187,12 +187,6 @@ func runtimeToolConfigFrom(ctx context.Context, reader controlplanerpc.ResourceR
 	}); err != nil {
 		return config.Config{}, nil, err
 	}
-	if err := layerResource(ctx, reader, versions, PluginSettingsKind, func(settings pluginSettings) error {
-		out.SkillsDir = settings.SkillsDir
-		return nil
-	}); err != nil {
-		return config.Config{}, nil, err
-	}
 	if err := layerResource(ctx, reader, versions, ContainerRuntimePoliciesKind, func(policies containerRuntimePolicies) error {
 		// Keep the file-owned Profiles and RegistryAuth across the replacement.
 		profiles := out.Containers.Profiles

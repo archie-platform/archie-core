@@ -1,4 +1,4 @@
-// Package issuerpc lets the Gateway's curators list and file issues through
+// Package issuerpc lets the Gateway list and file issues through
 // the daemon, which alone holds forge credentials.
 package issuerpc
 

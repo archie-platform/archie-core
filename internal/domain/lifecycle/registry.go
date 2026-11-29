@@ -1,5 +1,5 @@
 // Package lifecycle is the registration and start/health/stop machinery
-// shared by engine families such as curators and memory engines.
+// shared by engine families such as memory engines.
 package lifecycle
 
 import (

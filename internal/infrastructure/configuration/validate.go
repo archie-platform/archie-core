@@ -68,9 +68,6 @@ func validateBootstrap(cfg *config.Config) error {
 	if err := validateMemory(cfg); err != nil {
 		return err
 	}
-	if err := validateCurators(cfg); err != nil {
-		return err
-	}
 	if err := validateCapture(cfg); err != nil {
 		return err
 	}
@@ -99,19 +96,6 @@ func validateDatabaseOwned(cfg *config.Config) error {
 func validateAccess(cfg *config.Config) error {
 	if cfg.Access.DenialRetention < 0 {
 		return fmt.Errorf("%w: access.denial_retention must not be negative", ErrInvalidInput)
-	}
-	return nil
-}
-
-// validateCurators rejects a curator definition with no interval. The
-// interval is a live-path value: a definition missing it is refused with a
-// clear error rather than defaulted at registration or pass time, so a
-// config-defined curator can never silently inherit a code constant.
-func validateCurators(cfg *config.Config) error {
-	for i, def := range cfg.Curators {
-		if def.Interval <= 0 {
-			return fmt.Errorf("%w: curators[%d].interval must be positive", ErrInvalidInput, i)
-		}
 	}
 	return nil
 }
