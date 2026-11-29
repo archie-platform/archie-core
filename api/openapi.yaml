@@ -3639,6 +3639,22 @@ components:
       required:
         - class
       type: object
+    GovernanceModelCost:
+      additionalProperties: false
+      properties:
+        cache_read:
+          format: double
+          type: number
+        cache_write:
+          format: double
+          type: number
+        input:
+          format: double
+          type: number
+        output:
+          format: double
+          type: number
+      type: object
     GovernanceModelPolicy:
       additionalProperties: false
       properties:
@@ -3918,6 +3934,45 @@ components:
           type: integer
       required:
         - version
+      type: object
+    GovernanceProviderModel:
+      additionalProperties: false
+      properties:
+        context_window:
+          format: int64
+          type: integer
+        cost:
+          $ref: "#/components/schemas/GovernanceModelCost"
+        id:
+          type: string
+        max_output_tokens:
+          format: int64
+          type: integer
+        name:
+          type: string
+        source:
+          description: "catalogue: the published model catalogue; provider: the provider's own listing"
+          enum:
+            - catalogue
+            - provider
+          type: string
+      required:
+        - id
+        - source
+      type: object
+    GovernanceProviderModels:
+      additionalProperties: false
+      properties:
+        error:
+          type: string
+        models:
+          items:
+            $ref: "#/components/schemas/GovernanceProviderModel"
+          type:
+            - array
+            - "null"
+      required:
+        - models
       type: object
     GovernanceRegistration:
       additionalProperties: false
@@ -12277,6 +12332,32 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Save a model provider, including its name; aliases refer to it by id and are unchanged
+      tags:
+        - Governance
+  /api/settings/model-providers/{id}/models:
+    get:
+      operationId: list-model-provider-models
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceProviderModels"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List the models found for a model provider
       tags:
         - Governance
   /api/sources:

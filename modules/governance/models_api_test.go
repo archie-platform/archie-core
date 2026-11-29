@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -188,4 +190,47 @@ func statusCode(t *testing.T, err error) int {
 		t.Fatalf("error %v carries no status", err)
 	}
 	return se.GetStatus()
+}
+
+// TestFetchProviderModelsKeepsTheTokenOut guards the credential boundary: the
+// token is sent to the provider as a bearer header only, and no error the
+// listing returns carries it, even when the provider echoes it back.
+func TestFetchProviderModelsKeepsTheTokenOut(t *testing.T) {
+	const token = "fake-token-for-test" //nolint:gosec // fixture the listing must never echo
+	cases := []struct {
+		name    string
+		handler http.HandlerFunc
+		wantIDs []string
+		wantErr bool
+	}{
+		{"lists ids", func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Authorization") != "Bearer "+token {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = w.Write([]byte(`{"data":[{"id":"a"},{"id":" "},{"id":"b"}]}`))
+		}, []string{"a", "b"}, false},
+		{"echoed token in a failure", func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "bad key "+r.Header.Get("Authorization"), http.StatusForbidden)
+		}, nil, true},
+		{"malformed body", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte("not json"))
+		}, nil, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(tc.handler)
+			defer srv.Close()
+			ids, err := fetchProviderModels(t.Context(), srv.Client(), srv.URL+"/", token)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("error = %v, want error %v", err, tc.wantErr)
+			}
+			if err != nil && strings.Contains(err.Error(), token) {
+				t.Fatalf("error carries the token: %v", err)
+			}
+			if !slices.Equal(ids, tc.wantIDs) {
+				t.Fatalf("ids = %v, want %v", ids, tc.wantIDs)
+			}
+		})
+	}
 }

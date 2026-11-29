@@ -19,41 +19,53 @@ func (m *Module) UseModelCatalogue(cachePath string) {
 	m.cataloguePath = cachePath
 }
 
-// modelFacts returns a model's context window and output limit in tokens, as
-// the catalogue publishes them. Both are zero when it publishes neither, which
-// is a normal answer for a self-hosted model rather than a failure.
-func (m *Module) modelFacts(ctx context.Context, model Model) (int, int) {
+// loadCatalogue returns the published model catalogue, or nil when none is
+// configured or it can't be read. The read happens once, so a failure isn't
+// retried until the process restarts.
+func (m *Module) loadCatalogue(ctx context.Context) *runtime.Runtime {
 	if m.cataloguePath == "" {
-		return 0, 0
+		return nil
 	}
 	m.catalogueOnce.Do(func() {
 		rt := runtime.NewRuntime(runtime.Config{CatalogCachePath: m.cataloguePath})
 		read, cancel := context.WithTimeout(context.WithoutCancel(ctx), catalogueTimeout)
 		defer cancel()
 		if err := rt.LoadCatalog(read); err != nil {
-			// Sizes are an optimisation: a model with none is sized by the
-			// caller's default, so this never fails the work that asked, and
-			// the read is not retried until the process restarts.
+			// Sizes and the model picker are conveniences: a model with none
+			// is sized by the caller's default, so this never fails the work
+			// that asked.
 			m.log.WarnContext(ctx, "read the model catalogue", "error", err)
 			return
 		}
 		m.catalogue = rt
 	})
-	if m.catalogue == nil {
-		return 0, 0
+	return m.catalogue
+}
+
+// catalogueModels returns the catalogue's models for a provider. The
+// provider's class is its catalogue id; a deployment that names a provider of
+// its own falls back to its name, which the catalogue normalises the same way.
+func (m *Module) catalogueModels(ctx context.Context, class, name string) []runtime.ModelInfo {
+	rt := m.loadCatalogue(ctx)
+	if rt == nil {
+		return nil
 	}
-	// The provider's class is its catalogue id; a deployment that names a
-	// provider of its own falls back to its name, which the catalogue
-	// normalises the same way.
-	provider := catalog.NormaliseProviderID(model.Class)
+	provider := catalog.NormaliseProviderID(class)
 	if provider == "" {
-		provider = catalog.NormaliseProviderID(model.Provider)
+		provider = catalog.NormaliseProviderID(name)
 	}
-	models, err := m.catalogue.Models(provider)
+	models, err := rt.Models(provider)
 	if err != nil {
-		return 0, 0
+		return nil
 	}
-	for _, info := range models {
+	return models
+}
+
+// modelFacts returns a model's context window and output limit in tokens, as
+// the catalogue publishes them. Both are zero when it publishes neither, which
+// is a normal answer for a self-hosted model rather than a failure.
+func (m *Module) modelFacts(ctx context.Context, model Model) (int, int) {
+	for _, info := range m.catalogueModels(ctx, model.Class, model.Provider) {
 		if info.ID == model.Model {
 			return info.ContextWindow, info.MaxOutputTokens
 		}
