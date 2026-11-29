@@ -93,6 +93,10 @@ func (a *askCounter) Escalate(context.Context, uuid.UUID, int, governance.PathSt
 
 func (a *askCounter) Expire(context.Context, uuid.UUID) error { return nil }
 
+func (a *askCounter) Answered(context.Context, uuid.UUID) (approvals.Answer, bool, error) {
+	return approvals.Answer{}, false, nil
+}
+
 func (a *askCounter) Accept(context.Context, uuid.UUID) error { return nil }
 
 func (a *askCounter) Discard(context.Context, uuid.UUID, string) error { return nil }

@@ -19,6 +19,7 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/prompts"
 	"github.com/archie-platform/archie-core/internal/platform/sandboxagent"
+	"github.com/archie-platform/archie-core/modules/approvals"
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/connectors/sandbox"
 	"github.com/archie-platform/archie-core/modules/governance"
@@ -255,7 +256,15 @@ type sandboxPlan struct {
 	angle    string
 	policy   sandbox.Policy
 	decision judgement.Decision
+	// approval is the answer that lets a held start run. The start then runs
+	// as part of the step, because only the step can give it its tool endpoint.
+	approval *judgement.Approval
+	// refused is why a held start was not approved and will not run.
+	refused string
 }
+
+// runs reports whether the start may be executed now.
+func (pl sandboxPlan) runs() bool { return pl.decision.Level.Runs() || pl.approval != nil }
 
 var nonTaskChars = regexp.MustCompile(`[^a-z0-9-]+`)
 
@@ -370,6 +379,9 @@ func runSandboxAgent(d Deps, rc *Context, p *progress, name string, s sandboxAge
 		}
 		plans[i] = plan
 	}
+	if err := d.approveStarts(rc, plans); err != nil {
+		return StepResult{}, err
+	}
 	outcomes, err := rc.Step("sandbox-output:"+name, func(ctx context.Context, _ string) ([]sandboxOutcome, error) {
 		return d.runSandboxes(ctx, rc, p, name, s, model, plans)
 	})
@@ -382,6 +394,63 @@ func runSandboxAgent(d Deps, rc *Context, p *progress, name string, s sandboxAge
 		return StepResult{}, err
 	}
 	return sandboxResult(rc, p, name, outcomes)
+}
+
+// approveStarts settles each held start in turn, before any sandbox of the step
+// starts, so a run that waits holds nothing.
+func (d Deps) approveStarts(rc *Context, plans []sandboxPlan) error {
+	for i := range plans {
+		plan, err := d.approveStart(rc, plans[i])
+		if err != nil {
+			return err
+		}
+		plans[i] = plan
+	}
+	return nil
+}
+
+// approveStart waits for the answer to a start that judgement holds. The wait
+// is the same durable wait an approval has. A dry run asks nobody, and its
+// start stays held.
+func (d Deps) approveStart(rc *Context, plan sandboxPlan) (sandboxPlan, error) {
+	dec := plan.decision
+	if dec.Level.Runs() || rc.Dry() {
+		return plan, nil
+	}
+	if dec.Level == judgement.Never {
+		plan.refused = "the sandbox start was refused: " + dec.Reason
+		return plan, nil
+	}
+	request, answer, err := askThroughPath(rc, d.Approver, d.Settings, dec.Key, []judgement.Decision{dec})
+	if err != nil {
+		return plan, err
+	}
+	if request.State != approvals.StateApproved {
+		plan.refused = "the held sandbox start was " + request.State + " and did not run"
+		return plan, nil
+	}
+	fresh, err := rc.Step("judge-again:"+dec.Key, func(ctx context.Context, key string) (judgement.Decision, error) {
+		return d.Judge.Assess(ctx, rc.request(key, dec.Action.Connector, dec.Action.Name, dec.Action.Input))
+	})
+	if err != nil {
+		return plan, err
+	}
+	switch next, why := afterApproval(dec, fresh); next {
+	case reaskPerson, refuseAction:
+		plan.refused = "the held sandbox start was approved and not run: " + why
+		return plan, nil
+	case runFresh:
+		plan.decision = fresh
+		return plan, nil
+	}
+	if _, err := rc.Step("count:"+dec.Key, func(ctx context.Context, _ string) (bool, error) {
+		return true, d.Approver.Accept(ctx, request.ID)
+	}); err != nil {
+		return plan, err
+	}
+	approval := answer.Approval(dec)
+	plan.approval = &approval
+	return plan, nil
 }
 
 // skipJournal moves the run past the calls recorded for step name and returns
@@ -407,7 +476,7 @@ func (d Deps) runSandboxes(ctx context.Context, rc *Context, p *progress, name s
 		return nil, err
 	}
 	if prior > 0 && slices.ContainsFunc(plans, func(pl sandboxPlan) bool {
-		return pl.decision.Level.Runs() && !pl.decision.Action.Effect.ReadOnly
+		return pl.runs() && !pl.decision.Action.Effect.ReadOnly
 	}) {
 		return nil, fmt.Errorf("%w: an earlier attempt called tools that may change something and did not record how it ended", ErrOutcomeUnknown)
 	}
@@ -440,7 +509,10 @@ func (d Deps) runSandboxes(ctx context.Context, rc *Context, p *progress, name s
 func (d Deps) runSandbox(ctx context.Context, rc *Context, p *progress, name string, s sandboxAgentSettings, model governance.Model, group *EndpointGroup, index int, plan sandboxPlan) (out sandboxOutcome) {
 	out = sandboxOutcome{Index: index, Angle: plan.angle, Task: plan.policy.Task, ReadOnly: plan.decision.Action.Effect.ReadOnly}
 	switch {
-	case !plan.decision.Level.Runs():
+	case plan.refused != "":
+		out.State, out.Reason = "failed", plan.refused
+		return out
+	case !plan.runs():
 		out.State, out.Reason = "held", plan.decision.Level.String()
 		return out
 	case !rc.mayExecute(plan.decision):
@@ -466,7 +538,12 @@ func (d Deps) runSandbox(ctx context.Context, rc *Context, p *progress, name str
 		ToolEndpoint:   &sandbox.ServiceEndpoint{Name: "archie-tools", URL: d.EndpointURL, Token: binding.Token()},
 		ModelProviders: []sandbox.ModelEndpoint{modelEndpoint(model)},
 	})
-	raw, err := d.Judge.Execute(startCtx, plan.decision, plan.decision.Action.Input, plan.decision.Key)
+	var raw string
+	if plan.approval != nil {
+		raw, err = d.Judge.ExecuteApproved(startCtx, plan.decision, *plan.approval, plan.decision.Action.Input, plan.decision.Key)
+	} else {
+		raw, err = d.Judge.Execute(startCtx, plan.decision, plan.decision.Action.Input, plan.decision.Key)
+	}
 	if err != nil {
 		return fail(fmt.Errorf("start the sandbox: %w", err))
 	}

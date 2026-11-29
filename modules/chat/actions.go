@@ -150,18 +150,9 @@ func (m *Module) runApproved(ctx context.Context, d Deps, a store.Action) error 
 		}
 		return m.settled(ctx, d, a, actionApproved, actionFailed, "The approval no longer holds: "+why+". Ask Archie again.")
 	}
-	started, err := m.store.Move(ctx, a.ID, actionApproved, actionRunning, "")
-	if err != nil || !started {
+	out, started, err := m.start(ctx, d, a, held, fresh, answer)
+	if !started {
 		return err
-	}
-	var out string
-	if fresh.Level.Runs() {
-		out, err = d.Judge.Execute(ctx, fresh, fresh.Action.Input, a.Key)
-	} else {
-		if err := d.Approver.Accept(ctx, a.RequestID); err != nil {
-			return err
-		}
-		out, err = d.Judge.ExecuteApproved(ctx, held, answer.Approval(held), held.Action.Input, a.Key)
 	}
 	switch {
 	case errors.Is(err, connectors.ErrOutcomeUnknown):
@@ -170,6 +161,30 @@ func (m *Module) runApproved(ctx context.Context, d Deps, a store.Action) error 
 		return m.settled(ctx, d, a, actionRunning, actionFailed, err.Error())
 	}
 	return m.settled(ctx, d, a, actionRunning, actionSucceeded, out)
+}
+
+// start marks an approved action running and runs it. It reports false when
+// nothing started, with the error that stopped it. Accept runs before the
+// action is marked running: a failure there leaves it approved, so the next
+// sweep retries, and running always means the connector call may have begun.
+// Accept counts an approval once, so repeating it after a crash is safe.
+func (m *Module) start(ctx context.Context, d Deps, a store.Action, held, fresh judgement.Decision, answer approvals.Answer) (string, bool, error) {
+	runs := fresh.Level.Runs()
+	if !runs {
+		if err := d.Approver.Accept(ctx, a.RequestID); err != nil {
+			return "", false, err
+		}
+	}
+	moved, err := m.store.Move(ctx, a.ID, actionApproved, actionRunning, "")
+	if err != nil || !moved {
+		return "", false, err
+	}
+	if runs {
+		out, err := d.Judge.Execute(ctx, fresh, fresh.Action.Input, a.Key)
+		return out, true, err
+	}
+	out, err := d.Judge.ExecuteApproved(ctx, held, answer.Approval(held), held.Action.Input, a.Key)
+	return out, true, err
 }
 
 // recheck judges an approved action again and says why its approval no longer

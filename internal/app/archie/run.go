@@ -496,12 +496,13 @@ func (a answers) Signal(ctx context.Context, id uuid.UUID, key string, payload j
 
 // newJudgement returns the judgement module with its hard rules, compiled
 // guards and change-request rules. A failed action tightens its action type.
-// No judge model is chosen yet, so the model-backed guards record that they did
-// not judge.
+// The model-backed guards ask the organisation's decision model, and record that
+// they did not judge while none is chosen.
 func newJudgement(db *sqlx.DB, log *slog.Logger, conns *connectors.Module, actionTypes *judgement.ActionTypes, policies *judgement.Policies, settings *governance.Module, heard judgement.Events) (*judgement.Module, error) {
 	guards, err := judgement.CompiledGuards(judgement.Lookups{
 		Facts: judgement.RecordedFacts{Source: conns, Accounts: settings}, Defaults: settings, ActionTypes: actionTypes,
 		Events: heard, Calendar: calendar{schedule: settings, external: conns}, Budgets: settings, Counts: judgement.NewSpend(db, orgID), Freezes: settings,
+		Judge: judgement.NewClassifier(settings),
 	})
 	if err != nil {
 		return nil, err
@@ -668,6 +669,7 @@ func newProposals(db *sqlx.DB, log *slog.Logger, orgID string, hear *events.Modu
 	wireProposalsAndAudit(auditLog, engine, talk, proposed, remember, hear, policies, actionTypes)
 	proposed.UseOwnerLookup(targetOwnerLookup{conns: conns, settings: settings})
 	proposed.UseConfirmer(settings)
+	proposed.UseFirstRun(firstRunModels{settings: settings}, firstRunInventory{conns: conns})
 	return proposed
 }
 
