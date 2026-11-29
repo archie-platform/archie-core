@@ -2,6 +2,7 @@ package events
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -308,15 +309,24 @@ func (m *Module) persistScheduleAPI(ctx context.Context, existing *scheduleRecor
 	meta := makeWriteMeta(req.Name, req.Owner, req.Purpose, req.EndCondition, req.ReviewAt, req.Disabled, req.Pending, req.ExpectedVersion)
 	return m.persistArtefactKind(ctx, cur, row.ID, artefacts.KindSchedule, meta, body,
 		func() error { return m.syncScheduleEdges(ctx, row, compiled, nil) },
-		func() error { return m.store.UpsertSchedule(ctx, row) },
+		func() error {
+			if meta.Pending {
+				row.NextRunAt = sql.NullTime{}
+			}
+			return m.writeSchedule(ctx, row)
+		},
 	)
 }
 
 func (m *Module) updateScheduleMeta(ctx context.Context, cur artefacts.Artefact, req scheduleWriteBody) error {
-	return m.updateArtefactKindMeta(ctx, cur, artefactWriteMeta{
+	if err := m.updateArtefactKindMeta(ctx, cur, artefactWriteMeta{
 		Name: req.Name, Owner: req.Owner, Purpose: req.Purpose,
 		EndCondition: req.EndCondition, ReviewAt: req.ReviewAt,
-	})
+	}); err != nil {
+		return err
+	}
+	m.wakeSchedules()
+	return nil
 }
 
 func (m *Module) deleteSchedule(ctx context.Context, in *scheduleIDInput) (*struct{}, error) {
@@ -327,7 +337,7 @@ func (m *Module) deleteSchedule(ctx context.Context, in *scheduleIDInput) (*stru
 	if err := m.artefacts.Retire(ctx, m.orgID, rec.artefact.ID); err != nil {
 		return nil, scheduleArtefactHTTPError(err, rec.artefact.Name)
 	}
-	if err := m.store.ClearScheduleNextRun(ctx, m.orgID, rec.artefact.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
+	if err := m.disarmSchedule(ctx, rec.artefact.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
 		return nil, huma.Error500InternalServerError("couldn't retire the schedule", err)
 	}
 	return &struct{}{}, nil
@@ -362,7 +372,7 @@ func (m *Module) approveSchedule(ctx context.Context, in *scheduleIDInput) (*htt
 	}); err != nil {
 		return nil, scheduleArtefactHTTPError(err, rec.artefact.Name)
 	}
-	if err := m.store.UpsertSchedule(ctx, row); err != nil {
+	if err := m.writeSchedule(ctx, row); err != nil {
 		return nil, huma.Error500InternalServerError("couldn't save the schedule", err)
 	}
 	return m.scheduleReply(ctx, rec.artefact.ID)
@@ -392,12 +402,12 @@ func (m *Module) setScheduleActive(ctx context.Context, rawID string, active boo
 		return nil, scheduleArtefactHTTPError(err, rec.artefact.Name)
 	}
 	if !active {
-		_ = m.store.ClearScheduleNextRun(ctx, m.orgID, rec.artefact.ID)
+		_ = m.disarmSchedule(ctx, rec.artefact.ID)
 	} else {
 		spec := cronSpecOf(rec.row)
 		if nextAt, hasNext, serr := spec.Next(time.Now().UTC()); serr == nil && hasNext {
 			rec.row.NextRunAt.Time, rec.row.NextRunAt.Valid = nextAt, true
-			_ = m.store.UpsertSchedule(ctx, rec.row)
+			_ = m.writeSchedule(ctx, rec.row)
 		}
 	}
 	return m.scheduleReply(ctx, rec.artefact.ID)
@@ -423,7 +433,7 @@ func (m *Module) revertSchedule(ctx context.Context, in *revertScheduleInput) (*
 	if err := m.syncScheduleEdges(ctx, row, nil, nil); err != nil {
 		return nil, huma.Error500InternalServerError("couldn't update schedule edges", err)
 	}
-	if err := m.store.UpsertSchedule(ctx, row); err != nil {
+	if err := m.writeSchedule(ctx, row); err != nil {
 		return nil, huma.Error500InternalServerError("couldn't update reverted schedule", err)
 	}
 	return m.scheduleReply(ctx, rec.artefact.ID)

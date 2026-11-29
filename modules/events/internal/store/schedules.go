@@ -147,6 +147,31 @@ func (s *Store) AllSchedules(ctx context.Context, orgID string) ([]Schedule, err
 	return out, nil
 }
 
+// DueSchedules returns up to limit schedule rows of orgID whose next_run_at is
+// at or before now, oldest first. It does not check the artefact's state, so the
+// caller must.
+func (s *Store) DueSchedules(ctx context.Context, orgID string, now time.Time, limit int) ([]Schedule, error) {
+	var out []Schedule
+	if err := s.db.SelectContext(ctx, &out, `
+		SELECT `+scheduleColumns+` FROM events.schedules
+		WHERE org_id = $1 AND next_run_at <= $2
+		ORDER BY next_run_at LIMIT $3`, orgID, now.UTC(), limit); err != nil {
+		return nil, fmt.Errorf("list due schedules: %w", err)
+	}
+	return out, nil
+}
+
+// NextScheduleRunAt returns the earliest next_run_at of orgID, or an invalid
+// time when no schedule is armed.
+func (s *Store) NextScheduleRunAt(ctx context.Context, orgID string) (sql.NullTime, error) {
+	var next sql.NullTime
+	if err := s.db.GetContext(ctx, &next, `
+		SELECT min(next_run_at) FROM events.schedules WHERE org_id = $1 AND next_run_at IS NOT NULL`, orgID); err != nil {
+		return sql.NullTime{}, fmt.Errorf("read next schedule run: %w", err)
+	}
+	return next, nil
+}
+
 // ClearScheduleNextRun stops a retired or paused schedule from queuing again.
 func (s *Store) ClearScheduleNextRun(ctx context.Context, orgID string, id uuid.UUID) error {
 	res, err := s.db.ExecContext(ctx, `

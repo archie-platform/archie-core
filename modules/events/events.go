@@ -146,6 +146,10 @@ type Module struct {
 	deliveries   Deliveries
 	log          *slog.Logger
 	poll         time.Duration
+	// scheduleWake carries a signal that a schedule write may have moved the
+	// next due time. nextPrune is only touched by the Work goroutine.
+	scheduleWake chan struct{}
+	nextPrune    time.Time
 }
 
 // mappingStore is the persistence surface the Events API uses for mappings and
@@ -163,7 +167,7 @@ type mappingStore interface {
 // NewModule returns the events module for orgID.
 func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, sealer Sealer, c Connectors, r Runs, a Answers, l Links, d Deliveries) *Module {
 	st := store.New(db)
-	m := &Module{orgID: orgID, store: st, mappingStore: st, reader: st, inserter: st, types: st, sealer: sealer, connectors: c, runs: r, answers: a, links: l, deliveries: d, log: log, poll: time.Second}
+	m := &Module{orgID: orgID, store: st, mappingStore: st, reader: st, inserter: st, types: st, sealer: sealer, connectors: c, runs: r, answers: a, links: l, deliveries: d, log: log, poll: time.Second, scheduleWake: make(chan struct{}, 1)}
 	m.parse = m.parseWith
 	return m
 }
@@ -458,13 +462,15 @@ func (m *Module) Work(ctx context.Context) {
 	var listeners sync.WaitGroup
 	defer listeners.Wait()
 	listening := map[uuid.UUID]bool{}
-	nextCheck, nextTick := time.Time{}, time.Time{}
+	nextCheck, nextSchedule := time.Time{}, time.Time{}
 	for ctx.Err() == nil {
-		if now := time.Now(); now.After(nextTick) {
-			if err := m.tick(ctx, now); err != nil && ctx.Err() == nil {
-				m.log.ErrorContext(ctx, "fire schedules", "error", err)
-			}
-			nextTick = now.Add(scheduleCheck)
+		select {
+		case <-m.scheduleWake:
+			nextSchedule = time.Time{}
+		default:
+		}
+		if now := time.Now(); !now.Before(nextSchedule) {
+			nextSchedule = m.tick(ctx, now)
 		}
 		if time.Now().After(nextCheck) {
 			m.startListeners(ctx, &listeners, listening)
@@ -487,6 +493,8 @@ func (m *Module) Work(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 		case <-time.After(m.poll):
+		case <-m.scheduleWake:
+			nextSchedule = time.Time{}
 		}
 	}
 }
