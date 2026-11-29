@@ -109,6 +109,16 @@ const (
 	changeRejectedType = "change.rejected"
 )
 
+// withdrawType is the event a source emits when the subject of an earlier event
+// no longer qualifies: an issue that was closed, lost its label or lost its
+// assignee. It stops the runs that subject started.
+const withdrawType = "issue.withdrawn"
+
+// intakePerPass caps how many runs one dispatch pass starts, so a burst of
+// events queues its work over several passes instead of starting every matching
+// run at once. The events left over stay undispatched for the next pass.
+const intakePerPass = 20
+
 // listenRetry is how long a listener waits after its stream breaks.
 const listenRetry = 5 * time.Second
 
@@ -166,6 +176,8 @@ type Module struct {
 	// check runs now instead of waiting out its interval.
 	listenerWake chan struct{}
 	nextPrune    time.Time
+	// runsThisPass counts the runs the current dispatch pass has started.
+	runsThisPass int
 }
 
 // mappingStore is the persistence surface the Events API uses for mappings and
@@ -516,6 +528,17 @@ func (m *Module) Work(ctx context.Context) {
 			m.checkListeners(ctx, &listeners, listening)
 			nextCheck = time.Now().Add(listenRetry)
 		}
+		if m.runsThisPass >= intakePerPass {
+			// The pass has started its cap of runs, so it waits one poll before
+			// starting more, whatever wakes it. The events left over stay
+			// undispatched for the next pass.
+			m.runsThisPass = 0
+			select {
+			case <-ctx.Done():
+			case <-time.After(m.poll):
+			}
+			continue
+		}
 		if m.dispatchOnce(ctx) {
 			continue
 		}
@@ -528,6 +551,8 @@ func (m *Module) Work(ctx context.Context) {
 		case <-m.listenerWake:
 			nextCheck = time.Time{}
 		}
+		// A wait with nothing to dispatch ends the pass.
+		m.runsThisPass = 0
 	}
 }
 
@@ -939,12 +964,48 @@ func (m *Module) observeAlert(ctx context.Context, tx *sqlx.Tx, e store.Event) (
 	return alert, nil
 }
 
+// withdraw stops the runs the event's subject started once its source says the
+// subject no longer qualifies. The runs are found by the subject key the events
+// already carry, so what the issue was is not worked out again here.
+func (m *Module) withdraw(ctx context.Context, tx *sqlx.Tx, e store.Event) error {
+	if !e.SourceID.Valid || e.SubjectKey == "" {
+		// Nothing says what this event is about, so nothing is withdrawn.
+		m.log.InfoContext(ctx, "withdrawal ignored: the source's key fields identify no subject", "event", e.ID, "source", e.SourceID.UUID)
+		return nil
+	}
+	stopped, err := store.RunsForSubject(ctx, tx, e.OrgID, e.SourceID.UUID, e.SubjectKey, e.ID)
+	if err != nil {
+		return err
+	}
+	if len(stopped) == 0 {
+		return nil
+	}
+	// Stopping a run takes its own transaction, so it runs after the dispatch
+	// commits rather than holding a second pooled connection inside this one.
+	m.afterCommit = append(m.afterCommit, func(ctx context.Context) {
+		for _, runID := range stopped {
+			err := m.runs.Cancel(governance.WithPrincipal(ctx, governance.WorkloadPrincipal(governance.DefaultOrgID)), e.OrgID, runID)
+			switch {
+			case errors.Is(err, runs.ErrEnded):
+				// The run had already finished on its own.
+			case err != nil:
+				m.log.WarnContext(ctx, "stop the run of a withdrawn subject", "event", e.ID, "run", runID, "error", err)
+			default:
+				m.log.InfoContext(ctx, "withdrew the run of a subject that no longer qualifies", "event", e.ID, "run", runID)
+			}
+		}
+	})
+	return nil
+}
+
 func (m *Module) dispatchBuiltin(ctx context.Context, tx *sqlx.Tx, e store.Event) (bool, error) {
 	switch e.DeclaredEventType {
 	case changeApprovedType:
 		return true, m.settleChange(ctx, e, true)
 	case changeRejectedType:
 		return true, m.settleChange(ctx, e, false)
+	case withdrawType:
+		return true, m.withdraw(ctx, tx, e)
 	}
 	if e.Own {
 		// Archie's own message coming back starts nothing and proposes nothing.
@@ -1197,6 +1258,7 @@ func (m *Module) recordStarted(ctx context.Context, tx *sqlx.Tx, e store.Event, 
 	if err := store.RecordDispatch(ctx, tx, e.ID, t.ID, runID); err != nil {
 		return err
 	}
+	m.runsThisPass++
 	m.log.InfoContext(ctx, "trigger started run", "event", e.ID, "trigger", t.ID, "run", runID)
 	return nil
 }

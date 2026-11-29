@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"maps"
 	"slices"
 	"strings"
 
@@ -21,26 +22,46 @@ import (
 // "labels" covers every label.
 var defaultKeyFields = []string{"alertname", "name", "labels", "severity", "service", "host", "instance"}
 
-// groupKey is the identity events of one kind share: source, declared event type
-// and the values at keyFields. It also returns those values as the filter of
-// the trigger the group proposes.
-func groupKey(sourceID uuid.UUID, declaredEventType string, fields jsontext.Value, keyFields []string) (string, map[string]string) {
+// keyValues returns the values at the source's key fields; none means the
+// default list.
+func keyValues(fields jsontext.Value, keyFields []string) map[string]string {
 	if len(keyFields) == 0 {
 		keyFields = defaultKeyFields
 	}
-	filter := match.Pick(fields, keyFields)
-	paths := make([]string, 0, len(filter))
-	for p := range filter {
-		paths = append(paths, p)
-	}
-	slices.Sort(paths)
+	return match.Pick(fields, keyFields)
+}
+
+// keyHash digests the parts of one identity, so identities made of the same
+// parts hash the same and a stored key stays short.
+func keyHash(parts ...string) string {
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:])
+}
+
+// valueText renders picked values in path order.
+func valueText(values map[string]string) string {
 	var b strings.Builder
-	b.WriteString(sourceID.String() + "\x00" + declaredEventType)
-	for _, p := range paths {
-		b.WriteString("\x00" + p + "=" + filter[p])
+	for _, p := range slices.Sorted(maps.Keys(values)) {
+		b.WriteString("\x00" + p + "=" + values[p])
 	}
-	sum := sha256.Sum256([]byte(b.String()))
-	return hex.EncodeToString(sum[:]), filter
+	return b.String()
+}
+
+// groupKey is the identity events of one kind share: source, declared event
+// type and the values at the key fields.
+func groupKey(sourceID uuid.UUID, declaredEventType string, values map[string]string) string {
+	return keyHash(sourceID.String(), declaredEventType, valueText(values))
+}
+
+// subjectKey is what an event is about, whatever its declared event type, so an
+// event that withdraws the subject finds the work the subject started. A
+// source's key fields name the subject; when they pick nothing there is no
+// subject key, so no withdrawal acts on a guess.
+func subjectKey(sourceID uuid.UUID, values map[string]string) string {
+	if len(values) == 0 {
+		return ""
+	}
+	return keyHash(sourceID.String(), valueText(values))
 }
 
 // keyPaths returns the source's key fields; none means the default list.
@@ -55,7 +76,7 @@ func keyPaths(src store.Source) []string {
 
 // newRow returns the row stored for an event a source delivered. An echo of a
 // delivery Archie sent (own) is recorded with the run that sent it and gets no
-// group key, so it can never form or join a group. Any other event's key is
+// group key, so it can never form or join a group. Any other event's keys are
 // fixed here, once, from the source's key fields.
 func newRow(orgID string, src store.Source, e connectors.Event, body []byte, own bool, runID uuid.UUID) store.Event {
 	row := store.Event{
@@ -68,10 +89,11 @@ func newRow(orgID string, src store.Source, e connectors.Event, body []byte, own
 		row.OriginRunID = uuid.NullUUID{UUID: runID, Valid: runID != uuid.Nil}
 		return row
 	}
-	key, filter := groupKey(src.ID, e.Type, e.Fields, keyPaths(src))
+	values := keyValues(e.Fields, keyPaths(src))
 	// A map of strings always encodes.
-	raw, _ := json.Marshal(filter)
-	row.GroupKey = sql.NullString{String: key, Valid: true}
+	raw, _ := json.Marshal(values)
+	row.GroupKey = sql.NullString{String: groupKey(src.ID, e.Type, values), Valid: true}
 	row.GroupFilter = raw
+	row.SubjectKey = subjectKey(src.ID, values)
 	return row
 }
