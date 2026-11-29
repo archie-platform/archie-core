@@ -198,6 +198,20 @@ type binary struct {
 	ops      *operations
 }
 
+// linkSettings connects governance and connectors in both directions.
+func linkSettings(settings *governance.Module, conns *connectors.Module, stateDir string) {
+	// A model's key is a credential id resolved through the sealed store in
+	// organisation scope with no person attached.
+	settings.UseCredentials(orgCredentials{conns: conns, orgID: string(governance.DefaultOrgID)})
+	// A credential a model provider uses can't be deleted.
+	conns.UseCredentialReferences(settings)
+	// An account links a channel account on the connectors that can link.
+	settings.UseChannels(conns)
+	// A model's window comes from the published catalogue, cached under the
+	// state directory so a restart reads it from disk.
+	settings.UseModelCatalogue(filepath.Join(stateDir, "model-catalogue.json"))
+}
+
 // wire builds every module and registers its routes. Nothing operational
 // starts here: the routes are wired on a mux the gate holds back, and Start
 // brings them up once owner setup has committed.
@@ -219,16 +233,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	if err := configureConnectors(conns, cfg); err != nil {
 		return nil, err
 	}
-	// A model's key is a credential id resolved through the sealed store in
-	// organisation scope with no person attached.
-	settings.UseCredentials(orgCredentials{conns: conns, orgID: string(governance.DefaultOrgID)})
-	// A credential a model provider uses can't be deleted.
-	conns.UseCredentialReferences(settings)
-	// An account links a channel account on the connectors that can link.
-	settings.UseChannels(conns)
-	// A model's window comes from the published catalogue, cached under the
-	// state directory so a restart reads it from disk.
-	settings.UseModelCatalogue(filepath.Join(cfg.StateDir, "model-catalogue.json"))
+	linkSettings(settings, conns, cfg.StateDir)
 
 	sys := system.New(system.Bootstrap{
 		Listen: cfg.Listen, Database: DatabaseHost(cfg.Database.URL), Schemas: len(schemas),

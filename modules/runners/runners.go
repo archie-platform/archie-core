@@ -25,6 +25,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -57,7 +58,8 @@ type Options struct {
 	// on its last attempt fails with an unknown outcome, because the runner may
 	// have run it.
 	MaxAttempts int
-	// Poll is how often waiting calls look at the database.
+	// Poll is how often waiting calls look at the database when nothing in this
+	// process woke them: a lease that expired, or a job another instance wrote.
 	Poll time.Duration
 }
 
@@ -72,7 +74,7 @@ func (o Options) withDefaults() Options {
 		o.MaxAttempts = 3
 	}
 	if o.Poll <= 0 {
-		o.Poll = 500 * time.Millisecond
+		o.Poll = 30 * time.Second
 	}
 	return o
 }
@@ -106,6 +108,32 @@ type Module struct {
 	orgID   string
 	opts    Options
 	now     func() time.Time
+	changed broadcast
+}
+
+// broadcast wakes every waiter once. A waiter takes the channel before it reads
+// the database, so a change committed after that read still wakes it.
+type broadcast struct {
+	mu sync.Mutex
+	ch chan struct{}
+}
+
+func (b *broadcast) wait() <-chan struct{} {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.ch == nil {
+		b.ch = make(chan struct{})
+	}
+	return b.ch
+}
+
+func (b *broadcast) fire() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.ch != nil {
+		close(b.ch)
+		b.ch = nil
+	}
 }
 
 var _ connectors.Remote = (*Module)(nil)
@@ -244,6 +272,7 @@ type Lease struct {
 func (m *Module) LeaseJob(ctx context.Context, r store.Runner, wait time.Duration) (*Lease, error) {
 	deadline := m.now().Add(wait)
 	for {
+		woke := m.changed.wait()
 		token := uuid.New()
 		j, ok, err := m.jobs.Claim(ctx, r, token, m.opts.LeaseTTL, m.opts.MaxAttempts)
 		if err != nil {
@@ -259,6 +288,7 @@ func (m *Module) LeaseJob(ctx context.Context, r store.Runner, wait time.Duratio
 		select {
 		case <-ctx.Done():
 			return nil, nil //nolint:nilnil // the runner hung up
+		case <-woke:
 		case <-time.After(min(m.opts.Poll, left)):
 		}
 	}
@@ -330,6 +360,7 @@ func (m *Module) Submit(ctx context.Context, r store.Runner, id, token uuid.UUID
 	if !ok {
 		return ErrNotLeased
 	}
+	m.changed.fire()
 	return nil
 }
 
@@ -344,6 +375,7 @@ func (m *Module) Run(ctx context.Context, call connectors.RemoteCall) (connector
 	if err != nil {
 		return connectors.RemoteResult{}, fmt.Errorf("encode package: %w", err)
 	}
+	woke := m.changed.wait()
 	j, err := m.jobs.Enqueue(ctx, store.Job{
 		ID: uuid.New(), OrgID: m.orgID, InstallationID: call.Installation, Label: call.Label, Action: call.Action,
 		Input: call.Input, IdempotencyKey: call.IdempotencyKey, Digest: call.Digest, Package: jsontext.Value(pkg),
@@ -354,6 +386,13 @@ func (m *Module) Run(ctx context.Context, call connectors.RemoteCall) (connector
 	if j.Digest != call.Digest {
 		return connectors.RemoteResult{}, ErrAltered
 	}
+	m.changed.fire()
+	return m.await(ctx, j, woke)
+}
+
+// await waits for job j to finish, giving it up once no runner takes it in time
+// or its runner stops answering.
+func (m *Module) await(ctx context.Context, j store.Job, woke <-chan struct{}) (connectors.RemoteResult, error) {
 	for {
 		if j.State == store.StateFinished {
 			return connectors.RemoteResult{Output: j.Output, Failure: connectors.Failure(j.Failure), Error: j.Error}, nil
@@ -366,8 +405,11 @@ func (m *Module) Run(ctx context.Context, call connectors.RemoteCall) (connector
 		select {
 		case <-ctx.Done():
 			return connectors.RemoteResult{}, ctx.Err()
+		case <-woke:
 		case <-time.After(m.opts.Poll):
 		}
+		woke = m.changed.wait()
+		var err error
 		if j, err = m.jobs.Job(ctx, m.orgID, j.ID); err != nil {
 			return connectors.RemoteResult{}, err
 		}
