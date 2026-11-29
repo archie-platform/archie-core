@@ -76,7 +76,7 @@ func (o *operations) Start(ctx context.Context) error {
 	// from the request.
 	o.engine.Use(runs.Deps{
 		Settings: o.settings, Toolbox: o.conns, Judge: o.judge, Approver: o.allow,
-		Proposals: o.proposed, Notifier: o.tell, Messenger: o.tell, Memory: o.remember, Capabilities: o.conns,
+		Decider: runs.NewModelDecider(o.settings), Proposals: o.proposed, Notifier: o.tell, Messenger: o.tell, Memory: o.remember, Capabilities: o.conns,
 		Access:    checked,
 		Sandboxes: o.conns, Endpoints: o.endpoints, EndpointURL: o.endpointURL,
 	})

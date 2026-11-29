@@ -6,9 +6,6 @@ import (
 	json "encoding/json/v2"
 	"fmt"
 	"slices"
-	"strings"
-
-	pb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
 )
 
 // The deliveries core itself sends on a channel connector. They are part of
@@ -116,35 +113,6 @@ func find(list []Capability, name string) (Capability, bool) {
 		return Capability{}, false
 	}
 	return list[i], true
-}
-
-// capabilitiesOf lists what a connector described, each kind in name order.
-func capabilitiesOf(desc *pb.DescribeResponse) Capabilities {
-	caps := Capabilities{
-		Events:        make([]Capability, 0, len(desc.GetEvents())),
-		Actions:       make([]Capability, 0, len(desc.GetActions())),
-		Deliveries:    make([]Capability, 0, len(desc.GetDeliveries())),
-		Lookups:       make([]Capability, 0, len(desc.GetLookups())),
-		Listens:       desc.GetListens(),
-		TargetFacts:   desc.GetTargetFacts(),
-		LinksAccounts: desc.GetLinksAccounts(),
-	}
-	for _, e := range desc.GetEvents() {
-		caps.Events = append(caps.Events, Capability{Name: e.GetName(), Description: e.GetDescription(), Schema: schemaOrEmpty(e.GetSchema())})
-	}
-	for _, a := range desc.GetActions() {
-		caps.Actions = append(caps.Actions, Capability{Name: a.GetName(), Description: a.GetDescription(), Schema: schemaOrEmpty(a.GetInputSchema())})
-	}
-	for _, d := range desc.GetDeliveries() {
-		caps.Deliveries = append(caps.Deliveries, Capability{Name: d.GetName(), Description: d.GetDescription(), Schema: schemaOrEmpty(d.GetInputSchema())})
-	}
-	for _, l := range desc.GetLookups() {
-		caps.Lookups = append(caps.Lookups, Capability{Name: l.GetName(), Description: l.GetDescription(), Schema: schemaOrEmpty(l.GetInputSchema())})
-	}
-	for _, list := range [][]Capability{caps.Events, caps.Actions, caps.Deliveries, caps.Lookups} {
-		slices.SortFunc(list, func(a, b Capability) int { return strings.Compare(a.Name, b.Name) })
-	}
-	return caps
 }
 
 // Capabilities returns what the named connector declared when it last loaded,

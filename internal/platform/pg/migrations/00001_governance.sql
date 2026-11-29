@@ -24,7 +24,7 @@ CREATE TABLE governance.model_providers (
 -- provider.
 CREATE TABLE governance.model_roles (
     org_id      text NOT NULL,
-    role        text NOT NULL CHECK ((role = 'agent') OR ((role <> 'agent:default') AND (role ~ '^agent:[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$'))),
+    role        text NOT NULL CHECK ((role = 'agent') OR (role = 'decision') OR ((role <> 'agent:default') AND (role ~ '^agent:[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$'))),
     provider_id uuid NOT NULL,
     model       text NOT NULL,
     updated_at  timestamptz NOT NULL DEFAULT now(),

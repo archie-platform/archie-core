@@ -37,6 +37,20 @@ var modelProbe string
 //go:embed curator_pass.md
 var curatorPass string
 
+//go:embed first_run_drafting.md
+var firstRunDrafting string
+
+// FirstRunDrafting is the system prompt of the call that picks which starter
+// controls and workflows suit what an organisation has connected.
+func FirstRunDrafting() string { return firstRunDrafting }
+
+//go:embed decider.md
+var decider string
+
+// Decider is the system prompt of a decide step. It tells the decision model to
+// choose one of the workflow's routes and answer as JSON.
+func Decider() string { return decider }
+
 // FollowThrough is added to an agent's prompt when it described an action it
 // didn't call.
 func FollowThrough() string { return followThrough }

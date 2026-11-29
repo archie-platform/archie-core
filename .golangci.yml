@@ -112,10 +112,7 @@ linters:
           allow:
             - github.com/archie-platform/archie-core/internal/platform
             - github.com/archie-platform/archie-core/internal/app/archie
-            # Extension contracts stay in internal/contracts until their proto
-            # packages move under the module that serves them.
-            - github.com/archie-platform/archie-core/internal/contracts/connector
-            - github.com/archie-platform/archie-core/internal/contracts/guard
+            # The secret engine contract stays until secret engines are packages.
             - github.com/archie-platform/archie-core/internal/contracts/secretengine
           deny:
             - {pkg: "github.com/archie-platform/archie-core/internal", desc: "legacy code; only internal/platform is shared with modules"}

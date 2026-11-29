@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	cpb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
-	gpb "github.com/archie-platform/archie-core/internal/contracts/guard/v1"
 	sepb "github.com/archie-platform/archie-core/internal/contracts/secretengine/v1"
 )
 
@@ -199,45 +197,21 @@ func checkSelect(s Setting, value string) (string, error) {
 // settingTypeName maps a declared type, wire-compatible across the extension
 // contracts, to its API name.
 func settingTypeName(t int32) string {
-	switch cpb.SettingType(t) {
-	case cpb.SettingType_SETTING_TYPE_NUMBER:
+	switch sepb.SettingType(t) {
+	case sepb.SettingType_SETTING_TYPE_NUMBER:
 		return SettingNumber
-	case cpb.SettingType_SETTING_TYPE_BOOLEAN:
+	case sepb.SettingType_SETTING_TYPE_BOOLEAN:
 		return SettingBoolean
-	case cpb.SettingType_SETTING_TYPE_DURATION:
+	case sepb.SettingType_SETTING_TYPE_DURATION:
 		return SettingDuration
-	case cpb.SettingType_SETTING_TYPE_LIST:
+	case sepb.SettingType_SETTING_TYPE_LIST:
 		return SettingList
-	case cpb.SettingType_SETTING_TYPE_SELECT:
+	case sepb.SettingType_SETTING_TYPE_SELECT:
 		return SettingSelect
-	case cpb.SettingType_SETTING_TYPE_TEXT:
+	case sepb.SettingType_SETTING_TYPE_TEXT:
 		return SettingText
 	}
 	return SettingString
-}
-
-func connectorSettings(in []*cpb.Setting) []Setting {
-	out := make([]Setting, 0, len(in))
-	for _, s := range in {
-		out = append(out, Setting{
-			Key: s.GetKey(), Label: s.GetLabel(), Description: s.GetDescription(),
-			Secret: s.GetSecret(), Required: s.GetRequired(), Type: settingTypeName(int32(s.GetType())),
-			Options: s.GetOptions(),
-		})
-	}
-	return out
-}
-
-func guardSettings(in []*gpb.Setting) []Setting {
-	out := make([]Setting, 0, len(in))
-	for _, s := range in {
-		out = append(out, Setting{
-			Key: s.GetKey(), Label: s.GetLabel(), Description: s.GetDescription(),
-			Secret: s.GetSecret(), Required: s.GetRequired(), Type: settingTypeName(int32(s.GetType())),
-			Options: s.GetOptions(),
-		})
-	}
-	return out
 }
 
 func engineSettings(in []*sepb.Setting) []Setting {

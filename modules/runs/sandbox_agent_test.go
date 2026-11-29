@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -220,6 +221,105 @@ steps:
 			}
 			if calls := journalEntries(work); calls != 3*tt.wantStarts {
 				t.Fatalf("recorded %d tool calls as steps, want %d", calls, 3*tt.wantStarts)
+			}
+		})
+	}
+}
+
+// heldStartJudge holds every sandbox start for approval. An approved start must
+// carry the tool endpoint, whichever path runs it.
+type heldStartJudge struct {
+	*sandboxJudge
+}
+
+func (j *heldStartJudge) Assess(ctx context.Context, req judgement.Request) (judgement.Decision, error) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	d, err := j.actionJudge.Assess(ctx, req)
+	d.Action.Effect.ReadOnly = true
+	return d, err
+}
+
+func (j *heldStartJudge) ExecuteApproved(ctx context.Context, d judgement.Decision, _ judgement.Approval, input jsontext.Value, key string) (string, error) {
+	if eps, ok := sandbox.RuntimeEndpointsFromContext(ctx); !ok || eps.ToolEndpoint == nil {
+		j.t.Error("an approved sandbox start ran without a tool endpoint")
+		return "", errors.New("no tool endpoint")
+	}
+	return j.Execute(ctx, d, input, key)
+}
+
+// answeredWork answers every approval wait with the same payload.
+type answeredWork struct {
+	fakeWork
+	payload string
+}
+
+func (w *answeredWork) Signalled(context.Context, uuid.UUID, string) (jsontext.Value, bool, error) {
+	return jsontext.Value(w.payload), true, nil
+}
+
+// TestSandboxAgentHeldStart guards the sandbox start that judgement holds for
+// approval: the step waits for the answer and, once approved, starts the agent
+// with its tool endpoint. A denied start fails the step with the reason, and no
+// path starts a sandbox without its endpoint, such as the end-of-run approval.
+func TestSandboxAgentHeldStart(t *testing.T) {
+	tests := []struct {
+		name       string
+		answer     string
+		wantStarts int
+		wantErr    string
+	}{
+		{name: "an approved start runs the agent with its tool endpoint", answer: `{"approved":true,"by":"Sam"}`, wantStarts: 1},
+		{name: "a denied start fails the step and names the held start", answer: `{"approved":false,"by":"Sam"}`, wantErr: "held sandbox start was denied"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sandboxes := &fakeSandboxes{exited: map[string]chan struct{}{}}
+			judge := &heldStartJudge{&sandboxJudge{
+				levels:    map[string]judgement.Level{connectors.SandboxStartAction: judgement.ProposeAndWait},
+				sandboxes: sandboxes, t: t,
+			}}
+			endpoints := NewToolEndpoints(slog.New(slog.DiscardHandler), nil)
+			t.Cleanup(endpoints.Close)
+			srv := httptest.NewServer(endpoints)
+			t.Cleanup(srv.Close)
+			box := endpointToolbox{
+				decls: sampleEndpointDecls(),
+				tools: map[string]connectors.Tool{"prometheus": endpointTool{lookupFn: func(context.Context, string, jsontext.Value) (string, bool, error) {
+					return "94%", true, nil
+				}}},
+			}
+			doc, err := ParseDocument(`repository: none
+steps:
+  - id: look
+    type: agent.sandbox
+    settings:
+      mission: Investigate the alert.
+      tools: [prometheus_query]
+  - type: run.notify
+    settings: {title: "{{ steps.look.summary }}"}
+`)
+			if err != nil {
+				t.Fatalf("ParseDocument: %v", err)
+			}
+			wf := Deps{
+				Settings: limitedSettings{limit: 2}, Toolbox: box, Judge: judge, Approver: &askCounter{}, Notifier: &notices{},
+				Sandboxes: sandboxes, Endpoints: endpoints, EndpointURL: srv.URL,
+			}.Compile(doc)
+			work := &answeredWork{payload: tt.answer}
+			rc := newContext(t.Context(), work, store.Run{ID: uuid.New(), OrgID: "org"}, uuid.New(), nil)
+			_, err = wf(rc, jsontext.Value(`{"event":"high cpu"}`))
+			if len(sandboxes.started) != tt.wantStarts {
+				t.Fatalf("started %d sandboxes, want %d (run error %v)", len(sandboxes.started), tt.wantStarts, err)
+			}
+			if tt.wantErr == "" {
+				if err != nil || rc.ending == nil || rc.ending.State != store.StateSucceeded {
+					t.Fatalf("run = %v, ending %+v, want it to succeed", err, rc.ending)
+				}
+				return
+			}
+			if rc.ending == nil || !strings.Contains(rc.ending.Detail, tt.wantErr) {
+				t.Fatalf("ending = %+v, error %v, want detail containing %q", rc.ending, err, tt.wantErr)
 			}
 		})
 	}

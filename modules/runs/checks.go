@@ -6,6 +6,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
 // checker collects the problems found in a document.
@@ -97,6 +99,8 @@ func (c *checker) step(at string, s Step, mode RepositoryMode, earlier *refScope
 	switch {
 	case s.Switch != nil:
 		c.switchStep(at, s, mode, earlier)
+	case s.Decide != nil:
+		c.decideStep(at, s, mode, earlier)
 	case s.Parallel != nil:
 		c.add(at+".parallel", "parallel steps are not supported yet")
 	default:
@@ -112,7 +116,7 @@ func (c *checker) step(at string, s Step, mode RepositoryMode, earlier *refScope
 // case runs, so every case's ids are visible after the switch, and an id may be
 // declared in one case only.
 func (c *checker) switchStep(at string, s Step, mode RepositoryMode, earlier *refScope) {
-	if s.Type != "" || s.Settings.Kind != 0 || s.Parallel != nil {
+	if s.Type != "" || s.Settings.Kind != 0 || s.Parallel != nil || s.Decide != nil {
 		c.add(at+".switch", "a switch step has cases, not a type, settings or parallel branches")
 	}
 	if len(s.Switch.Cases) == 0 {
@@ -131,27 +135,101 @@ func (c *checker) switchStep(at string, s Step, mode RepositoryMode, earlier *re
 		if len(steps) == 0 {
 			c.add(caseAt, "case %q has no steps", name)
 		}
-		seen := earlier.clone()
-		for i, caseStep := range steps {
-			c.step(fmt.Sprintf("%s[%d]", caseAt, i), caseStep, mode, seen)
-		}
-		c.covers(caseAt, steps)
-		for id, fields := range seen.steps {
-			if earlier.has(id) {
-				continue
-			}
-			if _, twice := declared[id]; twice {
-				c.add(caseAt, "step id %q is declared in another case too", id)
-			}
-			declared[id] = fields
-		}
+		c.branchSteps(caseAt, steps, mode, earlier, declared)
 	}
 	maps.Copy(earlier.steps, declared)
+}
+
+// branchSteps validates the steps of one branch as their own sequence and adds
+// the ids they declare to declared. An id may be declared in one branch only.
+func (c *checker) branchSteps(at string, steps []Step, mode RepositoryMode, earlier *refScope, declared map[string]map[string]bool) {
+	seen := earlier.clone()
+	for i, step := range steps {
+		c.step(fmt.Sprintf("%s[%d]", at, i), step, mode, seen)
+	}
+	c.covers(at, steps)
+	for id, fields := range seen.steps {
+		if earlier.has(id) {
+			continue
+		}
+		if _, twice := declared[id]; twice {
+			c.add(at, "step id %q is declared in another branch too", id)
+		}
+		declared[id] = fields
+	}
+}
+
+// decideStep validates the question and evidence, and each route like a switch
+// case. The model can only choose a route the document declares, so a route the
+// engine can't run yet is refused here rather than offered to the model.
+func (c *checker) decideStep(at string, s Step, mode RepositoryMode, earlier *refScope) {
+	if s.Type != "" || s.Settings.Kind != 0 || s.Parallel != nil || s.Switch != nil {
+		c.add(at+".decide", "a decide step has routes, not a type, settings, switch cases or parallel branches")
+	}
+	d := s.Decide
+	if strings.TrimSpace(d.Question) == "" {
+		c.add(at+".decide.question", "a decide step needs a question")
+	}
+	c.text(at+".decide.question", d.Question, earlier)
+	c.text(at+".decide.evidence", d.Evidence, earlier)
+	if len(d.Routes) < 2 {
+		c.add(at+".decide.routes", "a decide step needs at least two routes to choose between")
+	}
+	declared := map[string]map[string]bool{}
+	for _, name := range slices.Sorted(maps.Keys(d.Routes)) {
+		route := d.Routes[name]
+		routeAt := at + ".decide.routes." + name
+		if name == "" || strings.Contains(name, "/") {
+			c.add(routeAt, "route %q is empty or contains /", name)
+		}
+		if strings.TrimSpace(route.Description) == "" {
+			c.add(routeAt+".description", "a route needs a description that tells the model when to choose it")
+		}
+		c.unsupportedRoute(routeAt, route)
+		switch {
+		case route.Forward && len(route.Steps) > 0:
+			c.add(routeAt, "route %q is either forward or has steps, not both", name)
+		case !route.Forward && len(route.Steps) == 0:
+			c.add(routeAt, "route %q needs forward: true or steps", name)
+		}
+		c.branchSteps(routeAt+".steps", route.Steps, mode, earlier, declared)
+	}
+	maps.Copy(earlier.steps, declared)
+}
+
+// unsupportedRoute refuses the routes the engine can't run yet.
+func (c *checker) unsupportedRoute(at string, r Route) {
+	for _, refused := range []struct {
+		node yaml.Node
+		name string
+		why  string
+	}{
+		{r.Back, "back", "returning to an earlier step is not supported yet: a run only moves forward. Use a workflow.call step in steps to start a workflow"},
+		{r.Parallel, "parallel", "parallel branches are not supported yet"},
+		{r.FanOut, "fan_out", "fanning out to several agents is not supported yet. Use an agent.sandbox step in steps"},
+		{r.Plan, "plan", "routing to planning is not supported yet"},
+	} {
+		if refused.node.Kind != 0 {
+			c.add(at+"."+refused.name, "%s", refused.why)
+		}
+	}
+}
+
+// text checks the references in a string that is not a step's settings.
+func (c *checker) text(at, value string, earlier *refScope) {
+	for _, match := range referencePattern.FindAllStringSubmatch(value, -1) {
+		if err := checkReference(match[1], earlier); err != nil {
+			c.add(at, "%s", err)
+		}
+	}
 }
 
 // resultFields are the result fields a step's type declares, or nil when it
 // declares none.
 func resultFields(s Step) map[string]bool {
+	if s.Decide != nil {
+		return map[string]bool{"route": true, "confidence": true}
+	}
 	switch s.Type {
 	case typeAgent:
 		var settings agentSettings

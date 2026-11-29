@@ -59,6 +59,35 @@ func (m *Module) Register(api huma.API) {
 		OperationID: "reject-proposal", Method: http.MethodPost, Path: "/api/proposals/{id}/reject",
 		Summary: "Reject a proposal and record why", Tags: tags,
 	}, m.reject)
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindProposal), huma.Operation{
+		OperationID: "get-first-run", Method: http.MethodGet, Path: "/api/first-run",
+		Summary: "Show the starter controls and workflows drafted on first run, and the model calls behind them", Tags: tags,
+	}, m.getFirstRun)
+	httpapi.Register(api, httpapi.Authorized(governance.ActionCreate, governance.KindProposal), huma.Operation{
+		OperationID: "draft-first-run", Method: http.MethodPost, Path: "/api/first-run/draft",
+		Summary: "Draft the starter controls and workflows again", Tags: tags,
+	}, m.draftFirstRun)
+}
+
+func (m *Module) getFirstRun(ctx context.Context, _ *struct{}) (*httpapi.Reply[FirstRunView], error) {
+	v, err := m.FirstRun(ctx)
+	if err != nil {
+		return nil, m.problem(ctx, "read first-run drafting", err)
+	}
+	return httpapi.OK(v), nil
+}
+
+// draftFirstRun drafts every starter item that has no live proposal. Approving
+// or rejecting a draft is the proposal API's.
+func (m *Module) draftFirstRun(ctx context.Context, _ *struct{}) (*httpapi.Reply[FirstRunView], error) {
+	claimed, err := m.DraftStarterSet(ctx, true)
+	if err != nil {
+		return nil, m.problem(ctx, "draft the starter set", err)
+	}
+	if !claimed {
+		return nil, huma.Error409Conflict("the starter set is being drafted")
+	}
+	return m.getFirstRun(ctx, nil)
 }
 
 // View is the API representation of a proposal.

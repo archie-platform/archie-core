@@ -282,10 +282,8 @@ func collectStepActionClasses(steps []Step, classes map[string]struct{}) {
 		for _, branch := range step.Parallel {
 			collectStepActionClasses(branch, classes)
 		}
-		if step.Switch != nil {
-			for _, branch := range step.Switch.Cases {
-				collectStepActionClasses(branch, classes)
-			}
+		for _, b := range step.branches() {
+			collectStepActionClasses(b.steps, classes)
 		}
 	}
 }

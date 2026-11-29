@@ -98,6 +98,26 @@ func (m *Module) GuardInstallations(ctx context.Context) ([]ExtensionView, error
 	return m.viewsFor(ctx, func(a store.Installed) bool { return a.Contract == store.ContractGuard })
 }
 
+// InstalledNames returns the name of every enabled installation, for work that
+// runs without a caller (such as first-run drafting) and only needs to know
+// what is connected.
+func (m *Module) InstalledNames(ctx context.Context) ([]string, error) {
+	if m.store == nil {
+		return nil, nil
+	}
+	installed, err := m.refresh(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list installations: %w", err)
+	}
+	names := make([]string, 0, len(installed))
+	for _, a := range installed {
+		if a.Enabled {
+			names = append(names, a.Name)
+		}
+	}
+	return names, nil
+}
+
 // listViews returns the installations the caller can see that keep accepts.
 func (m *Module) listViews(ctx context.Context, keep func(store.Installed) bool) (*httpapi.Reply[[]ExtensionView], error) {
 	views, err := m.viewsFor(ctx, keep)

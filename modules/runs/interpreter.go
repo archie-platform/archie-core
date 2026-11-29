@@ -69,6 +69,10 @@ type Approver interface {
 	Ask(ctx context.Context, runID uuid.UUID, key string, ds []judgement.Decision, path []governance.PathStep) (approvals.Request, error)
 	Escalate(ctx context.Context, id uuid.UUID, step int, to governance.PathStep) error
 	Expire(ctx context.Context, id uuid.UUID) error
+	// Answered returns the answer a person recorded for the request. The run
+	// reads it when its wait times out, because the signal that carries the
+	// answer to the wait can fail after the answer is stored.
+	Answered(ctx context.Context, id uuid.UUID) (answer approvals.Answer, found bool, err error)
 	Accept(ctx context.Context, id uuid.UUID) error
 	Discard(ctx context.Context, id uuid.UUID, because string) error
 }
@@ -102,6 +106,8 @@ type Deps struct {
 	Settings Settings
 	Toolbox  Toolbox
 	Judge    Judge
+	// Decider answers decide steps. With none, a run that reaches one parks.
+	Decider  Decider
 	Approver Approver
 	// Proposals provides the actions of an approved proposal to the workflow
 	// that runs them.
@@ -289,6 +295,9 @@ func (d Deps) execute(rc *Context, p *progress, s Step, name string) (res StepRe
 		if s.Switch != nil {
 			return d.runSwitch(rc, p, s.Switch, name, values)
 		}
+		if s.Decide != nil {
+			return d.runDecide(rc, p, s.Decide, name, values)
+		}
 		return stepTypes[s.Type].run(d, rc, p, name, renderSettings(s.Settings, values))
 	})
 	if err != nil {
@@ -315,6 +324,14 @@ func (d Deps) runSwitch(rc *Context, p *progress, sw *SwitchStep, name string, v
 	if !ok {
 		chosen, steps = switchDefault, sw.Cases[switchDefault]
 	}
+	if err := d.runBranch(rc, p, steps, name, chosen); err != nil {
+		return StepResult{}, fmt.Errorf("case %s: %w", chosen, err)
+	}
+	return StepResult{Summary: p.last}, nil
+}
+
+// runBranch runs the steps of the chosen case or route in order.
+func (d Deps) runBranch(rc *Context, p *progress, steps []Step, name, chosen string) error {
 	for i, s := range steps {
 		if rc.ending != nil {
 			break
@@ -327,10 +344,10 @@ func (d Deps) runSwitch(rc *Context, p *progress, sw *SwitchStep, name string, v
 			childName = fmt.Sprintf("%s/%s/%s", name, chosen, s.name(i))
 		}
 		if _, _, err := d.execute(rc, p, s, childName); err != nil {
-			return StepResult{}, fmt.Errorf("case %s: %w", chosen, err)
+			return err
 		}
 	}
-	return StepResult{Summary: p.last}, nil
+	return nil
 }
 
 // stepFailed reports whether err is the step's own failure, which on_failure
@@ -388,7 +405,7 @@ func settlesAtEnd(doc Document) bool {
 	for _, located := range flatten(doc.Steps) {
 		s := located.step
 		switch {
-		case s.Type == typeApproval && s.When == "" && s.OnFailure != onFailureContinue && !strings.Contains(located.at, ".switch."):
+		case s.Type == typeApproval && s.When == "" && s.OnFailure != onFailureContinue && !strings.Contains(located.at, ".switch.") && !strings.Contains(located.at, ".decide."):
 			settled = true
 		case s.Type == typeApproval:
 			// A conditional approval may not run, and one that continues past
@@ -911,6 +928,9 @@ func waitPath(rc *Context, ask Approver, key string, request approvals.Request, 
 		}
 		payload, err := rc.Wait(waitKey(key), step.Deadline())
 		if errors.Is(err, ErrWaitTimedOut) {
+			if answer, found, err := storedAnswer(rc, ask, key+":"+strconv.Itoa(i), request.ID); err != nil || found {
+				return answer, false, err
+			}
 			continue
 		}
 		if err != nil {
@@ -927,7 +947,26 @@ func waitPath(rc *Context, ask Approver, key string, request approvals.Request, 
 	}); err != nil {
 		return approvals.Answer{}, true, err
 	}
+	// Expiring leaves an answered request as it is, so an answer that arrived
+	// during the last deadline wins over the expiry.
+	if answer, found, err := storedAnswer(rc, ask, key+":final", request.ID); err != nil || found {
+		return answer, false, err
+	}
 	return approvals.Answer{}, true, nil
+}
+
+// storedAnswer reads the answer recorded for a request as a journaled step, so
+// a resumed run sees the same result.
+func storedAnswer(rc *Context, ask Approver, label string, id uuid.UUID) (approvals.Answer, bool, error) {
+	type result struct {
+		Answer approvals.Answer `json:"answer"`
+		Found  bool             `json:"found"`
+	}
+	r, err := rc.Step("answered:"+label, func(ctx context.Context, _ string) (result, error) {
+		answer, found, err := ask.Answered(ctx, id)
+		return result{Answer: answer, Found: found}, err
+	})
+	return r.Answer, r.Found, err
 }
 
 // What an approval allows once the action is judged again.
@@ -988,6 +1027,12 @@ func runApproved(rc *Context, judge Judge, d judgement.Decision, approval judgem
 	})
 }
 
+// isSandboxStart reports whether d starts a sandbox. Its step asks for it and
+// starts it with the tool endpoint, so the end of the run never runs it.
+func isSandboxStart(d judgement.Decision) bool {
+	return d.Action.Connector == connectors.SandboxToolName && d.Action.Name == connectors.SandboxStartAction
+}
+
 // heldByJudgement is the actions an agent proposed that need a person before
 // they run, once each: an agent that asks for the same action twice is asked
 // about it once.
@@ -995,7 +1040,7 @@ func heldByJudgement(decisions []judgement.Decision) []judgement.Decision {
 	seen := make(map[string]bool, len(decisions))
 	out := make([]judgement.Decision, 0, len(decisions))
 	for _, d := range decisions {
-		if d.Level < judgement.ProposeAndWait || d.Level == judgement.Never || seen[d.Action.Digest] {
+		if d.Level < judgement.ProposeAndWait || d.Level == judgement.Never || isSandboxStart(d) || seen[d.Action.Digest] {
 			continue
 		}
 		seen[d.Action.Digest] = true

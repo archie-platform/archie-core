@@ -93,14 +93,5 @@ func (e extensionGuard) Judge(ctx context.Context, a Action) (Verdict, error) {
 	for _, f := range ans.Findings {
 		v.Findings = append(v.Findings, Finding{Text: f.Text, Evidence: f.Evidence, Strength: f.Strength})
 	}
-	for _, j := range ans.Judges {
-		v.Judges = append(v.Judges, JudgeRecord{
-			Model: j.Model, ResultID: j.ResultID, Answer: j.Answer, Confidence: j.Confidence, Reason: j.Reason,
-			Basis: j.Basis, BasisDigest: j.BasisDigest, Answers: j.Answers,
-			Trusted: j.Trusted, AdvisoryReason: j.AdvisoryReason, EvalDate: j.EvalDate,
-			Request: j.Request, Response: j.Response,
-			EndpointPath: j.EndpointPath, HTTPStatus: j.HTTPStatus, LatencyMS: j.LatencyMS,
-		})
-	}
 	return v, nil
 }
