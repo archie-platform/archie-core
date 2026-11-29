@@ -5,6 +5,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/archie-platform/archie-core/modules/connectors/sandbox"
 )
@@ -77,18 +78,29 @@ func repositoryOf(input jsontext.Value) (Repository, bool, error) {
 }
 
 // checkRepository refuses a start whose repository contradicts the
-// workflow's declared mode: a workflow that declares none never gets one.
-// Required and optional may start without a repository input, because the
-// repository can also arrive through the task path rather than the input.
-func checkRepository(doc Document, input jsontext.Value) error {
-	_, has, err := repositoryOf(input)
+// workflow's declared mode, and returns the repository the run holds while it
+// executes: empty when it names none. Required and optional may start without
+// a repository input, because the repository can also arrive through the task
+// path rather than the input.
+func checkRepository(doc Document, input jsontext.Value) (string, error) {
+	repo, has, err := repositoryOf(input)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if doc.mode() == RepositoryNone && has {
-		return errors.New("the workflow declares no repository, but the run names one")
+		return "", errors.New("the workflow declares no repository, but the run names one")
 	}
-	return nil
+	if !has {
+		return "", nil
+	}
+	return holdKey(repo), nil
+}
+
+// holdKey is the key two runs that work the same repository share, so that one
+// of them waits for the other. A repository has one key however its input
+// spells it.
+func holdKey(repo Repository) string {
+	return strings.ToLower(repo.source())
 }
 
 // workspace is the sandbox workspace a run's repository mounts as. The
