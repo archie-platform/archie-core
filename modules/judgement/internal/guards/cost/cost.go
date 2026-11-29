@@ -30,8 +30,8 @@ const Name = "cost"
 type Guard struct {
 	Budgets Budgets
 	Counts  ActionCounts
-	// Now is the clock; nil means time.Now.
-	Now func() time.Time
+	// Clock is the time the guard reads. Nil is the wall clock.
+	Clock guard.Clock
 }
 
 func (Guard) Name() string { return Name }
@@ -48,12 +48,9 @@ func (c Guard) Judge(ctx context.Context, a guard.Action) (guard.Verdict, error)
 	if err != nil {
 		return guard.Verdict{}, fmt.Errorf("read budgets: %w", err)
 	}
-	now := time.Now
-	if c.Now != nil {
-		now = c.Now
-	}
+	now := c.Clock.Now()
 	run := guard.RunOf(ctx)
-	inRun, inDay, err := c.Counts.Actions(ctx, run.RunID, run.Key, now())
+	inRun, inDay, err := c.Counts.Actions(ctx, run.RunID, run.Key, now)
 	if err != nil {
 		return guard.Verdict{}, fmt.Errorf("count actions: %w", err)
 	}

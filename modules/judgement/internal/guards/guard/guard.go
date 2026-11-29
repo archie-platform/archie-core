@@ -127,6 +127,10 @@ type Verdict struct {
 	Judges []JudgeRecord `json:"judges,omitzero"`
 	// Advisory verdicts are recorded and set no ceiling.
 	Advisory bool `json:"advisory,omitzero"`
+	// Eval is the shipped evaluation result the guard's judge is measured
+	// against, so the verdict and the evidence for trusting it travel
+	// together. Nil for a guard that asks no model.
+	Eval *EvalRecord `json:"eval,omitzero"`
 	// Failed says why the guard couldn't answer; its ceiling is then
 	// propose and wait.
 	Failed string `json:"failed,omitzero"`
