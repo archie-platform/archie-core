@@ -315,6 +315,7 @@ func (m *Module) deleteSource(ctx context.Context, in *sourceInput) (*struct{}, 
 	case err != nil:
 		return nil, huma.Error500InternalServerError("couldn't delete the source", err)
 	}
+	m.wakeListeners()
 	return nil, nil
 }
 

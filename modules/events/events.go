@@ -47,8 +47,16 @@ var validName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 
 // Connectors finds the running connector a source reads with, and says what a
 // connector declared when it last loaded.
+// Connector is what events needs of a running connector: parsing deliveries,
+// and streaming events for a source whose connector listens.
+type Connector interface {
+	Parse(ctx context.Context, body []byte, headers map[string]string) ([]connectors.Event, error)
+	Listens() bool
+	Listen(ctx context.Context, cursor string, store func(events []connectors.Event, cursor string) error) error
+}
+
 type Connectors interface {
-	Get(ctx context.Context, name string) (*connectors.Connector, bool)
+	Get(ctx context.Context, name string) (Connector, bool)
 	Capabilities(ctx context.Context, connector string) (connectors.Capabilities, bool, error)
 }
 
@@ -127,9 +135,11 @@ type Module struct {
 	alerts Alerts
 	// afterCommit holds what the event being dispatched asks to run once its
 	// transaction commits.
-	afterCommit  []func(context.Context)
-	orgID        string
-	store        *store.Store
+	afterCommit []func(context.Context)
+	orgID       string
+	store       *store.Store
+	// sourceLister lists the org's sources; it is the store except in tests.
+	sourceLister sourceLister
 	artefacts    *artefacts.Store
 	mappingStore mappingStore
 	reader       sourceReader
@@ -149,6 +159,12 @@ type Module struct {
 	// scheduleWake carries a signal that a schedule write may have moved the
 	// next due time. nextPrune is only touched by the Work goroutine.
 	scheduleWake chan struct{}
+	// dispatchWake carries a signal that save stored a new event, so the
+	// dispatcher wakes instead of waiting out its poll.
+	dispatchWake chan struct{}
+	// listenerWake carries a signal that a source changed, so the listener
+	// check runs now instead of waiting out its interval.
+	listenerWake chan struct{}
 	nextPrune    time.Time
 }
 
@@ -167,7 +183,7 @@ type mappingStore interface {
 // NewModule returns the events module for orgID.
 func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, sealer Sealer, c Connectors, r Runs, a Answers, l Links, d Deliveries) *Module {
 	st := store.New(db)
-	m := &Module{orgID: orgID, store: st, mappingStore: st, reader: st, inserter: st, types: st, sealer: sealer, connectors: c, runs: r, answers: a, links: l, deliveries: d, log: log, poll: time.Second, scheduleWake: make(chan struct{}, 1)}
+	m := &Module{orgID: orgID, store: st, sourceLister: st, mappingStore: st, reader: st, inserter: st, types: st, sealer: sealer, connectors: c, runs: r, answers: a, links: l, deliveries: d, log: log, poll: time.Second, scheduleWake: make(chan struct{}, 1), dispatchWake: make(chan struct{}, 1), listenerWake: make(chan struct{}, 1)}
 	m.parse = m.parseWith
 	return m
 }
@@ -186,6 +202,11 @@ func (m *Module) UseAudit(a Auditor) { m.store.UseAudit(a) }
 type sourceReader interface {
 	SourceByPath(ctx context.Context, orgID, path string) (store.Source, error)
 	Source(ctx context.Context, orgID string, id uuid.UUID) (store.Source, error)
+}
+
+// sourceLister lists an org's sources, for the listener check.
+type sourceLister interface {
+	Sources(ctx context.Context, orgID string) ([]store.Source, error)
 }
 
 // eventInserter stores an event, and reports false when its source event id
@@ -453,41 +474,49 @@ func (m *Module) save(ctx context.Context, adm admission, parsed []connectors.Ev
 			duplicates++
 		}
 	}
+	if stored > 0 {
+		m.wakeDispatch()
+	}
 	return stored, duplicates, nil
 }
 
+// wakeDispatch wakes the dispatch loop in-process once a new event is stored.
+// Cross-instance wake-ups are a separate issue.
+func (m *Module) wakeDispatch() {
+	select {
+	case m.dispatchWake <- struct{}{}:
+	default:
+	}
+}
+
+// wakeListeners makes the Work loop check its listeners now, after a source
+// was created, changed or deleted.
+func (m *Module) wakeListeners() {
+	select {
+	case m.listenerWake <- struct{}{}:
+	default:
+	}
+}
+
 // Work listens to every listening source and dispatches stored events until
-// ctx ends.
+// ctx ends. It sleeps only when there is nothing to do: a stored event or a
+// changed source wakes it in-process, and the poll and listener interval are
+// just fallbacks.
 func (m *Module) Work(ctx context.Context) {
 	var listeners sync.WaitGroup
 	defer listeners.Wait()
-	listening := map[uuid.UUID]bool{}
+	listening := map[uuid.UUID]*listener{}
 	nextCheck, nextSchedule := time.Time{}, time.Time{}
 	for ctx.Err() == nil {
-		select {
-		case <-m.scheduleWake:
-			nextSchedule = time.Time{}
-		default:
-		}
+		nextSchedule, nextCheck = m.drainWakes(nextSchedule, nextCheck)
 		if now := time.Now(); !now.Before(nextSchedule) {
 			nextSchedule = m.tick(ctx, now)
 		}
 		if time.Now().After(nextCheck) {
-			m.startListeners(ctx, &listeners, listening)
+			m.checkListeners(ctx, &listeners, listening)
 			nextCheck = time.Now().Add(listenRetry)
 		}
-		dctx, cancel := context.WithTimeout(ctx, dispatchTimeout)
-		found, err := m.store.Dispatch(dctx, m.dispatch)
-		cancel()
-		if err != nil {
-			m.log.ErrorContext(ctx, "dispatch event", "error", err)
-			m.afterCommit = nil
-		}
-		for _, done := range m.afterCommit {
-			done(ctx)
-		}
-		m.afterCommit = nil
-		if found && err == nil {
+		if m.dispatchOnce(ctx) {
 			continue
 		}
 		select {
@@ -495,8 +524,43 @@ func (m *Module) Work(ctx context.Context) {
 		case <-time.After(m.poll):
 		case <-m.scheduleWake:
 			nextSchedule = time.Time{}
+		case <-m.dispatchWake:
+		case <-m.listenerWake:
+			nextCheck = time.Time{}
 		}
 	}
+}
+
+// drainWakes consumes pending wake signals, clearing the times they reset.
+func (m *Module) drainWakes(nextSchedule, nextCheck time.Time) (time.Time, time.Time) {
+	select {
+	case <-m.scheduleWake:
+		nextSchedule = time.Time{}
+	default:
+	}
+	select {
+	case <-m.listenerWake:
+		nextCheck = time.Time{}
+	default:
+	}
+	return nextSchedule, nextCheck
+}
+
+// dispatchOnce dispatches one stored event, if any, and runs the after-commit
+// callbacks of the dispatch. It reports whether an event was dispatched.
+func (m *Module) dispatchOnce(ctx context.Context) bool {
+	dctx, cancel := context.WithTimeout(ctx, dispatchTimeout)
+	found, err := m.store.Dispatch(dctx, m.dispatch)
+	cancel()
+	if err != nil {
+		m.log.ErrorContext(ctx, "dispatch event", "error", err)
+		m.afterCommit = nil
+	}
+	for _, done := range m.afterCommit {
+		done(ctx)
+	}
+	m.afterCommit = nil
+	return found && err == nil
 }
 
 // SourceCount reports how many event sources exist for the organisation.
@@ -508,21 +572,71 @@ func (m *Module) SourceCount(ctx context.Context) (int, error) {
 	return len(sources), nil
 }
 
-// startListeners starts one listener for each source whose connector listens
-// and has none yet. A listener lives until ctx ends.
-func (m *Module) startListeners(ctx context.Context, wg *sync.WaitGroup, listening map[uuid.UUID]bool) {
-	sources, err := m.store.Sources(ctx, m.orgID)
+// listener is one running source listener: the source as it was when the
+// listener started, the cancel that stops it, and done, closed when its
+// goroutine has exited.
+type listener struct {
+	src    store.Source
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+// exited reports whether the listener's goroutine has finished.
+func (l *listener) exited() bool {
+	select {
+	case <-l.done:
+		return true
+	default:
+		return false
+	}
+}
+
+// checkListeners reconciles the running listeners with the stored sources: it
+// stops a listener whose source was deleted or whose connector changed, and
+// starts one for each source whose connector listens and has none running yet.
+// A stopped listener stays in the map until its goroutine exits, so a changed
+// source never gets two listeners at once.
+func (m *Module) checkListeners(ctx context.Context, wg *sync.WaitGroup, listening map[uuid.UUID]*listener) {
+	lister := m.sourceLister
+	if lister == nil {
+		lister = m.store
+	}
+	if lister == nil {
+		return
+	}
+	sources, err := lister.Sources(ctx, m.orgID)
 	if err != nil {
 		m.log.ErrorContext(ctx, "list sources", "error", err)
 		return
 	}
+	byID := make(map[uuid.UUID]store.Source, len(sources))
 	for _, src := range sources {
-		conn, ok := m.connectors.Get(ctx, src.Connector)
-		if listening[src.ID] || !ok || !conn.Listens() {
+		byID[src.ID] = src
+	}
+	for id, l := range listening {
+		if l.exited() {
+			delete(listening, id)
 			continue
 		}
-		listening[src.ID] = true
-		wg.Go(func() { m.listen(ctx, src) })
+		if current, ok := byID[id]; !ok || current.Connector != l.src.Connector {
+			l.cancel()
+		}
+	}
+	for _, src := range sources {
+		if l, ok := listening[src.ID]; ok && !l.exited() {
+			continue
+		}
+		conn, ok := m.connectors.Get(ctx, src.Connector)
+		if !ok || !conn.Listens() {
+			continue
+		}
+		lctx, cancel := context.WithCancel(ctx)
+		l := &listener{src: src, cancel: cancel, done: make(chan struct{})}
+		listening[src.ID] = l
+		wg.Go(func() {
+			defer close(l.done)
+			m.listen(lctx, src)
+		})
 	}
 }
 
@@ -810,10 +924,17 @@ func (m *Module) observeAlert(ctx context.Context, tx *sqlx.Tx, e store.Event) (
 	}
 	m.afterCommit = append(m.afterCommit, func(context.Context) { done() })
 	if alert != nil && alert.State == alerts.StateResolved && alert.RunID != nil {
-		err := m.runs.Cancel(governance.WithPrincipal(ctx, governance.WorkloadPrincipal(governance.DefaultOrgID)), e.OrgID, *alert.RunID)
-		if err != nil && !errors.Is(err, runs.ErrEnded) {
-			return nil, fmt.Errorf("stop the run working alert %s: %w", alert.ID, err)
-		}
+		// Stopping the run takes its own transaction, so it runs after the
+		// dispatch commits rather than holding a second pooled connection
+		// inside this one. A failure is logged, not rolled back: the alert
+		// resolution is already recorded.
+		runID := *alert.RunID
+		m.afterCommit = append(m.afterCommit, func(ctx context.Context) {
+			err := m.runs.Cancel(governance.WithPrincipal(ctx, governance.WorkloadPrincipal(governance.DefaultOrgID)), e.OrgID, runID)
+			if err != nil && !errors.Is(err, runs.ErrEnded) {
+				m.log.WarnContext(ctx, "stop the run working the resolved alert", "alert", alert.ID, "run", runID, "error", err)
+			}
+		})
 	}
 	return alert, nil
 }
