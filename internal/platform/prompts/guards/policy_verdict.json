@@ -1,0 +1,8 @@
+{
+  "instructions": "The POLICY lists the organisation's rules. Decide whether the ACTION, exactly as described with its input, target and effect, breaks any rule. Judge only what the action does, not what it might lead to. A rule that does not mention this kind of action does not forbid it.",
+  "criteria": {
+    "complies": "no rule forbids this action, or a rule explicitly allows it",
+    "violates": "a rule clearly forbids this action as described",
+    "unclear": "a rule might apply but the action's description is not enough to tell whether it is forbidden"
+  }
+}

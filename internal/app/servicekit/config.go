@@ -8,11 +8,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/config"
 	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
 	"github.com/archie-platform/archie-core/internal/infrastructure/telemetry"
 	"github.com/archie-platform/archie-core/internal/logging"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 )
 
 // Resolve reads the file config. A failure is printed to stderr because the

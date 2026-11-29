@@ -188,6 +188,7 @@ type versionStore interface {
 type credentialStore interface {
 	Credentials(ctx context.Context) ([]store.Credential, error)
 	PutCredential(ctx context.Context, c store.Credential) (uuid.UUID, error)
+	DeleteCredential(ctx context.Context, o store.Owner, name string) (bool, error)
 }
 
 // registry is the module's persistence, so removal can be tested with a fake.

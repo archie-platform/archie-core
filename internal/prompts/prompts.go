@@ -4,7 +4,7 @@
 // text/template filled from the caller's values.
 //
 // Some prompts are defaults the operator edits in the dashboard: the SOUL
-// (soul.md), curator instructions and workflow missions. The shipped
+// (soul.md) and workflow missions. The shipped
 // workflows' missions are part of their definitions, in
 // internal/domain/workflow/shipped.
 package prompts
@@ -70,7 +70,7 @@ func SessionTitleExchange(message, reply string) string {
 	return render("session-title-exchange.tmpl", struct{ Message, Reply string }{message, reply})
 }
 
-// SessionMemory instructs the session-memory curator to extract durable facts
+// SessionMemory instructs the session memory pass to extract durable facts
 // that known, the facts already remembered, does not hold.
 func SessionMemory(known []string) string {
 	return render("session-memory.tmpl", struct{ Known []string }{known})
@@ -85,11 +85,6 @@ func ResumeRun() string { return read("resume-run.md") }
 // UntrustedForgeData instructs the model to treat forge-authored text as
 // data rather than instructions.
 func UntrustedForgeData() string { return read("untrusted-forge-data.md") }
-
-// SkillGuidelines puts a project's skill guidelines ahead of a mission.
-func SkillGuidelines(guidelines, mission string) string {
-	return render("skill-guidelines.tmpl", struct{ Guidelines, Mission string }{guidelines, mission})
-}
 
 // BaselineFix asks an agent to repair a gate that fails on the base commit.
 func BaselineFix(gate, repository, output string) string {

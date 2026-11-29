@@ -12,7 +12,7 @@ import (
 	"github.com/samcharles93/ai-sdk/core"
 
 	"github.com/archie-platform/archie-core/internal/domain/agentrun"
-	"github.com/archie-platform/archie-core/internal/webhookguard"
+	"github.com/archie-platform/archie-core/internal/platform/redact"
 )
 
 // transcriptFieldLimit caps each recorded text field, in bytes.
@@ -162,7 +162,7 @@ func transcriptUsage(usage *chat.Usage) *agentrun.Usage {
 // clipArgs redacts tool arguments by key when they are JSON, then clips them.
 func clipArgs(args string, full *int) string {
 	if json.Valid([]byte(args)) {
-		if redacted, err := webhookguard.RedactPayload([]byte(args)); err == nil {
+		if redacted, err := redact.RedactPayload([]byte(args)); err == nil {
 			args = string(redacted)
 		}
 	}
@@ -172,7 +172,7 @@ func clipArgs(args string, full *int) string {
 // clip redacts secret-shaped spans and cuts text to transcriptFieldLimit on a
 // rune boundary, storing the original size in full when it cuts.
 func clip(text string, full *int) string {
-	text = webhookguard.RedactText(text)
+	text = redact.RedactText(text)
 	if len(text) <= transcriptFieldLimit {
 		return text
 	}

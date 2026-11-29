@@ -19,7 +19,6 @@ import (
 	"github.com/archie-platform/archie-core/internal/app/servicekit"
 	"github.com/archie-platform/archie-core/internal/config"
 	"github.com/archie-platform/archie-core/internal/domain/applystatus"
-	"github.com/archie-platform/archie-core/internal/domain/curator"
 	"github.com/archie-platform/archie-core/internal/domain/health"
 	domainmemory "github.com/archie-platform/archie-core/internal/domain/memory"
 	"github.com/archie-platform/archie-core/internal/domain/messaging"
@@ -40,7 +39,6 @@ import (
 	"github.com/archie-platform/archie-core/internal/releaseupdate"
 	"github.com/archie-platform/archie-core/internal/sdnotify"
 	"github.com/archie-platform/archie-core/internal/secret"
-	"github.com/archie-platform/archie-core/internal/skill"
 	"github.com/archie-platform/archie-core/internal/tools"
 	toolprovider "github.com/archie-platform/archie-core/internal/tools/provider"
 )
@@ -87,8 +85,6 @@ type server struct {
 	chatModels       *chatModelManager
 	soul             *soulSource
 	memEngines       *domainmemory.Registry
-	curatorRegistry  *curator.Registry
-	curatorRuntime   *curator.Runtime
 	providerOutcomes *providerOutcomeRecorder
 	usage            *usageSink
 	statusHealth     gateway.HealthSource
@@ -97,10 +93,6 @@ type server struct {
 	chatTasks           gateway.TaskCreator
 	chatController      *gateway.StoreTaskController
 	defaultChatIdentity string
-
-	// skillMu guards skillList, the catalogue refreshSkills last registered.
-	skillMu   sync.Mutex
-	skillList []skill.CatalogEntry
 
 	cleanups []func()
 }

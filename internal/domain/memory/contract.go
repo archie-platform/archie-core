@@ -34,8 +34,8 @@ type Manifest struct {
 }
 
 // Validate checks the declared shape. It is called by the registry at
-// registration; present for symmetry with the curator family and as the
-// seam for future required fields, even though no field is required yet.
+// registration; it is the seam for future required fields, even though no
+// field is required yet.
 func (m Manifest) Validate() error { return nil }
 
 // Lifecycle is the start/health/stop contract every engine implements. The
@@ -61,8 +61,8 @@ const (
 	// ScopeUser is one user, across every Agent serving them.
 	ScopeUser ScopeKind = "user"
 	// ScopeAgentUser is one Agent's relationship with one user: the only
-	// home for relationship facts, and the scope the session curator
-	// writes.
+	// home for relationship facts, and the scope session
+	// memory writes.
 	ScopeAgentUser ScopeKind = "agent-user"
 )
 
@@ -251,16 +251,16 @@ type NewRecord struct {
 	Kind    string
 	Content string
 	// Author is the acting identity that wrote the record: an agent id, or
-	// a producer's own name ("operator", "session-memory curator"). Free
+	// a producer's own name ("operator", "session memory"). Free
 	// text: the engine retains it, it does not interpret it.
 	Author string
 	// OriginUser is the user whose interaction produced the record, when
-	// one is known. Distinct from Scope.User: a curator writing
-	// agent-user scope has both, but a record about a user may be written
+	// one is known. Distinct from Scope.User: a record written
+	// to agent-user scope has both, but a record about a user may be written
 	// into agent scope by an operator.
 	OriginUser IdentityID
 	// Source is the producer's own label for where the record came from
-	// (a tool name, a curator pass, a session id). Free text.
+	// (a tool name, a session id). Free text.
 	Source string
 }
 

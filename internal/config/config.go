@@ -349,9 +349,6 @@ type Config struct {
 	// TLS is the certificate every gRPC hop uses. Restart-required.
 	TLS     TLS    `toml:"tls" yaml:"tls"`
 	WorkDir string `toml:"work_dir" yaml:"work_dir"`
-	// SkillsDir is an optional directory of */SKILL.md skills. Its workflows
-	// override built-ins.
-	SkillsDir string `toml:"skills_dir" yaml:"skills_dir"`
 	// MaxRetries caps how many times a parked task is retried before
 	// being permanently parked (status "dead"). Defaults to 3.
 	MaxRetries int `toml:"max_retries" yaml:"max_retries"`
@@ -425,9 +422,6 @@ type Config struct {
 	Identities  []IdentityConfig       `toml:"identities" yaml:"identities"`
 	Repos       []Repo                 `toml:"repos" yaml:"repos"`
 	ModelLimits map[string]ModelLimits `toml:"-" yaml:"-" json:"-"`
-
-	// Curators are curator definitions seeded from [[curators]].
-	Curators []CuratorDefinition `toml:"curators" yaml:"curators" json:"curators,omitempty"`
 }
 
 // MigrationURL is the URL migrations and schema-changing recovery run under.
@@ -869,7 +863,7 @@ type AgentProfile struct {
 	// Image is the container image; empty means [containers].image.
 	Image string `toml:"image" yaml:"image"`
 	// Tools allowlists the tools archie adds to the agent (MCP servers,
-	// repository scripts and skill plugins) by name. Empty allows them all.
+	// repository scripts) by name. Empty allows them all.
 	// The agent loop's own file tools are always present, read-only when a
 	// step asks for that.
 	Tools []string `toml:"tools" yaml:"tools"`

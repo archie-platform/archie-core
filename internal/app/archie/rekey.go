@@ -11,7 +11,7 @@ import (
 	"filippo.io/age"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 	"github.com/archie-platform/archie-core/internal/platform/pg"
 	"github.com/archie-platform/archie-core/internal/platform/seal"
 	"github.com/archie-platform/archie-core/modules/audit"

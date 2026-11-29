@@ -51,7 +51,7 @@ type chatSetup struct {
 	ChatTaskActor       gateway.ChatTaskActor
 	DefaultChatIdentity string
 	// Bus carries primary-input events: a completed
-	// chat turn is published here so input-driven curators can wake. Nil
+	// chat turn is published here. Nil
 	// disables turn events (tests, minimal setups).
 	Bus *events.Bus
 	Log *slog.Logger
@@ -199,8 +199,7 @@ func chatRepoEnv(cfg config.Config, identity string) []gateway.RepoEnv {
 
 // sendChatTurn runs one chat-model call and records its outcome for /status'
 // chat-model line. Every chat turn passes through here, so one wrapper covers
-// the whole chat path; curator work is the other model caller in this process
-// and records at its own adapter (curatorLLMRunner). Anything that reaches the
+// the whole chat path. Anything that reaches the
 // runtime without recording leaves /status reporting a stale last-known
 // outcome, which is a /status that lies about the provider.
 func sendChatTurn(ctx context.Context, llm *runtime.Runtime, chatModel string, options core.GenerateOptions, turn gateway.TurnStream, outcomes *providerOutcomeRecorder, usageRecords *usageSink, icons map[string]string) (string, error) {

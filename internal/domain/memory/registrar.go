@@ -19,8 +19,8 @@ type Registrar struct {
 	Log *slog.Logger
 }
 
-// EventSink publishes engine activity. Mirrors curator.EventSink: emission
-// side only, non-blocking and bounded.
+// EventSink publishes engine activity. Emission side only, non-blocking and
+// bounded.
 type EventSink interface {
 	Emit(kind, detail string, data map[string]any)
 }

@@ -24,9 +24,6 @@ func observabilityEventKinds() []string {
 		events.KindLog,
 		events.KindTurnCompleted,
 		events.KindConfigCaptured,
-		events.KindCuratorRun,
-		events.KindCuratorAction,
-		events.KindCuratorError,
 		events.KindJobRun,
 		events.KindJobError,
 	}

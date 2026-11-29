@@ -17,7 +17,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/domain/audit"
 	"github.com/archie-platform/archie-core/internal/domain/org"
 	"github.com/archie-platform/archie-core/internal/infrastructure/postgres/postgresdb"
-	"github.com/archie-platform/archie-core/internal/webhookguard"
+	"github.com/archie-platform/archie-core/internal/platform/redact"
 )
 
 var _ audit.Store = (*Store)(nil)
@@ -187,7 +187,7 @@ func auditEntry(row postgresdb.ListAuditRow) audit.Entry {
 		Action:        row.Action,
 		Severity:      audit.Severity(row.Severity),
 		Outcome:       audit.Outcome(row.Outcome),
-		Detail:        webhookguard.RedactString(row.Detail),
+		Detail:        redact.RedactString(row.Detail),
 		WorkspaceID:   row.WorkspaceID,
 		TaskID:        row.TaskID,
 		Data:          redactedData(row.DataText),
@@ -227,7 +227,7 @@ func redactFieldValue(name string, value json.RawMessage) json.RawMessage {
 	if err != nil {
 		return nil
 	}
-	redacted, err := webhookguard.RedactPayload(wrapped)
+	redacted, err := redact.RedactPayload(wrapped)
 	if err != nil {
 		return nil
 	}
@@ -244,7 +244,7 @@ func redactedData(text string) json.RawMessage {
 	if text == "" || text == "{}" {
 		return nil
 	}
-	redacted, err := webhookguard.RedactPayload([]byte(text))
+	redacted, err := redact.RedactPayload([]byte(text))
 	if err != nil {
 		return nil
 	}

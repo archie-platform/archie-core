@@ -20,6 +20,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/domain/source"
 	"github.com/archie-platform/archie-core/internal/domain/storecontract"
 	"github.com/archie-platform/archie-core/internal/events"
+	"github.com/archie-platform/archie-core/internal/platform/redact"
 	"github.com/archie-platform/archie-core/internal/webhookguard"
 )
 
@@ -122,14 +123,14 @@ func (rc *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	headers, _ := json.Marshal(r.Header)
-	redactedHeaders, err := webhookguard.RedactPayload(headers)
+	redactedHeaders, err := redact.RedactPayload(headers)
 	if err != nil {
 		redactedHeaders = headers
 	}
 	// A body that isn't JSON has no key-value structure for the heuristic to
 	// match against, so there is nothing to redact -- store it as received
 	// rather than dropping or mangling it. Best-effort.
-	redactedBody, err := webhookguard.RedactPayload(body)
+	redactedBody, err := redact.RedactPayload(body)
 	if err != nil {
 		redactedBody = body
 	}

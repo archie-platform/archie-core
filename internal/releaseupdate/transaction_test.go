@@ -21,9 +21,9 @@ import (
 	digest "github.com/opencontainers/go-digest"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 
-	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/domain/distribution"
 	"github.com/archie-platform/archie-core/internal/infrastructure/signedoci"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 	"github.com/archie-platform/archie-core/internal/platform/deletions"
 )
 

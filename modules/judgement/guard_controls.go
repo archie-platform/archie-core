@@ -62,9 +62,15 @@ func (m *Module) Guards(ctx context.Context) ([]GuardControl, error) {
 		if err != nil {
 			return nil, err
 		}
+		var version, digest string
+		if id, ok := g.(identified); ok {
+			version, digest = id.Version(), id.Digest()
+		}
 		out = append(out, GuardControl{
 			Name:     g.Name(),
 			BuiltIn:  true,
+			Version:  version,
+			Digest:   digest,
 			Advisory: g.Advisory(),
 			Enabled:  true,
 			State:    "running",

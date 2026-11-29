@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/archie-platform/archie-core/internal/webhookguard"
+	"github.com/archie-platform/archie-core/internal/platform/redact"
 )
 
 // maxNoteLength bounds a note: a remembered fact is a sentence or two, not a
@@ -45,16 +45,16 @@ func minimised(text string) (string, error) {
 	case credentialAssignment.MatchString(text):
 		return "", fmt.Errorf("%w: a note never holds a credential", ErrInvalidNote)
 	}
-	out := redact(text)
+	out := redactNote(text)
 	if strings.Trim(out, " \t.:;,!?\"'") == redacted {
 		return "", fmt.Errorf("%w: a note never holds a credential", ErrInvalidNote)
 	}
 	return out, nil
 }
 
-// redact replaces every secret-shaped span in text with a marker, keeping the
+// redactNote replaces every secret-shaped span in text with a marker, keeping the
 // prose around it. The JWT and private-key shapes are the webhook guard's,
 // because they are the same problem.
-func redact(text string) string {
-	return tokenShape.ReplaceAllString(webhookguard.RedactText(text), redacted)
+func redactNote(text string) string {
+	return tokenShape.ReplaceAllString(redact.RedactText(text), redacted)
 }

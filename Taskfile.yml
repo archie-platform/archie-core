@@ -239,8 +239,8 @@ tasks:
       RUNTIME_VERSION: '{{.RUNTIME_VERSION | default .VERSION}}'
       SERVICE_LDFLAGS: >-
         -X github.com/archie-platform/archie-core/internal/installtype.buildType=binary
-        -X github.com/archie-platform/archie-core/internal/buildinfo.Version={{.GATEWAY_VERSION}}
-        -X github.com/archie-platform/archie-core/internal/buildinfo.Runtime={{.RUNTIME_VERSION}}
+        -X github.com/archie-platform/archie-core/internal/platform/buildinfo.Version={{.GATEWAY_VERSION}}
+        -X github.com/archie-platform/archie-core/internal/platform/buildinfo.Runtime={{.RUNTIME_VERSION}}
     sources:
       - Taskfile.yml
       - "**/*.go"
@@ -280,8 +280,8 @@ tasks:
     vars:
       DIST_LDFLAGS: >-
         -X github.com/archie-platform/archie-core/internal/installtype.buildType=binary
-        -X github.com/archie-platform/archie-core/internal/buildinfo.Version={{.VERSION}}
-        -X github.com/archie-platform/archie-core/internal/buildinfo.Runtime={{.VERSION}}
+        -X github.com/archie-platform/archie-core/internal/platform/buildinfo.Version={{.VERSION}}
+        -X github.com/archie-platform/archie-core/internal/platform/buildinfo.Runtime={{.VERSION}}
         -X github.com/archie-platform/archie-core/internal/app/agentworker.version={{.VERSION}}
     cmds:
       # release.json names what a release ships, so the zip and this build

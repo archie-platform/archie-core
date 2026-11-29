@@ -24,7 +24,6 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/agentexec"
 	"github.com/archie-platform/archie-core/internal/app/servicekit"
-	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/config"
 	"github.com/archie-platform/archie-core/internal/container"
 	"github.com/archie-platform/archie-core/internal/daemon"
@@ -41,6 +40,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/infrastructure/readiness"
 	"github.com/archie-platform/archie-core/internal/logging"
 	"github.com/archie-platform/archie-core/internal/messagerpc"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 	"github.com/archie-platform/archie-core/internal/secret"
 	"github.com/archie-platform/archie-core/internal/storage"
 	"github.com/archie-platform/archie-core/internal/worktree"

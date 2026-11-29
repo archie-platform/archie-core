@@ -422,6 +422,77 @@ steps:
 			levels:       map[string]judgement.Level{"clean": judgement.ActQuietly},
 			wantAssessed: 1, wantExecuted: 1, wantNotice: "cleaned: done",
 		},
+		{
+			name: "a switch runs the case its value names, and later steps read that case's steps",
+			doc: `inputs: {event: {type: object}}
+steps:
+  - id: route
+    switch:
+      on: inputs.event.fields.host
+      cases:
+        web-1:
+          - {id: cleaned, type: connector.action, settings: {connector: host, name: clean}}
+        db-1:
+          - {id: restarted, type: connector.action, settings: {connector: host, name: restart}}
+        default:
+          - {type: connector.action, settings: {connector: host, name: restart}}
+  - {type: run.notify, settings: {title: "cleaned: {{ steps.cleaned.summary }}"}}
+`,
+			levels:       map[string]judgement.Level{"clean": judgement.ActQuietly, "restart": judgement.ActQuietly},
+			wantAssessed: 1, wantExecuted: 1, wantNotice: "cleaned: done",
+		},
+		{
+			name: "a switch with no matching case runs its default case",
+			doc: `inputs: {event: {type: object}}
+steps:
+  - switch:
+      on: inputs.event.fields.missing
+      cases:
+        web-1:
+          - {type: connector.action, settings: {connector: host, name: restart}}
+        default:
+          - {type: run.notify, settings: {title: fallback}}
+`,
+			wantNotice: "fallback",
+		},
+		{
+			name: "a switch with no matching case and no default runs nothing",
+			doc: `inputs: {event: {type: object}}
+steps:
+  - switch:
+      on: inputs.event.fields.missing
+      cases:
+        web-1:
+          - {type: connector.action, settings: {connector: host, name: restart}}
+`,
+		},
+		{
+			name: "a finish step in a case ends the run and skips the rest of the case",
+			doc: `inputs: {event: {type: object}}
+steps:
+  - switch:
+      on: inputs.event.fields.host
+      cases:
+        web-1:
+          - {type: workflow.finish, settings: {status: declined, detail: not needed}}
+          - {type: run.notify, settings: {title: too late}}
+  - {type: run.notify, settings: {title: too late}}
+`,
+			wantState: store.StateDeclined, wantDetail: "not needed",
+		},
+		{
+			name: "a failing step in a case parks the run under the switch",
+			doc: `inputs: {event: {type: object}}
+steps:
+  - id: route
+    switch:
+      on: inputs.event.fields.host
+      cases:
+        web-1:
+          - {type: connector.action, settings: {connector: host, name: clean}}
+`,
+			fail: errors.New("judgement is down"), wantState: store.StateParked, wantDetail: "step route: case web-1: judgement is down",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

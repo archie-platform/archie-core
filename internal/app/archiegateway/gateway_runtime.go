@@ -7,7 +7,6 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/agentexec/modelloop"
 	"github.com/archie-platform/archie-core/internal/app/servicekit"
-	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/config"
 	"github.com/archie-platform/archie-core/internal/domain/agent"
 	"github.com/archie-platform/archie-core/internal/domain/messaging"
@@ -15,6 +14,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/gateway"
 	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanerpc"
 	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanestore"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 	"github.com/archie-platform/archie-core/internal/taskstate"
 	"github.com/archie-platform/archie-core/internal/tools"
 )
@@ -153,7 +153,7 @@ func watchStatus[T any](
 
 // watchSoul keeps the soul stream established for the life of the process, so
 // a dashboard edit reaches the next turn without a restart. The stream rides
-// the same outage bookkeeping as curators (watchStatus).
+// the same outage bookkeeping as the other watches (watchStatus).
 func (b *server) watchSoul(ctx context.Context, version int64) error {
 	updates, err := b.controlPlane.WatchSoul(ctx, version)
 	if err != nil {

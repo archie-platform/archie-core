@@ -10,12 +10,34 @@ import (
 // modelReference is the part of a workflow body that names a model: an agent
 // step's settings.
 type modelReference struct {
-	Steps []struct {
-		Type     string `yaml:"type"`
-		Settings struct {
-			Model string `yaml:"model"`
-		} `yaml:"settings"`
-	} `yaml:"steps"`
+	Steps []modelStep `yaml:"steps"`
+}
+
+type modelStep struct {
+	Type     string `yaml:"type"`
+	Settings struct {
+		Model string `yaml:"model"`
+	} `yaml:"settings"`
+	Switch *struct {
+		Cases map[string][]modelStep `yaml:"cases"`
+	} `yaml:"switch"`
+}
+
+// names reports whether the step, or a step in one of its switch cases, gives
+// an agent the model.
+func (s modelStep) names(alias string) bool {
+	if (s.Type == typeAgent || s.Type == typeSandbox) && sameModelAlias(s.Settings.Model, alias) {
+		return true
+	}
+	if s.Switch == nil {
+		return false
+	}
+	for _, steps := range s.Switch.Cases {
+		if slices.ContainsFunc(steps, func(c modelStep) bool { return c.names(alias) }) {
+			return true
+		}
+	}
+	return false
 }
 
 // defaultModelAlias is what a step that names no model uses. It is also the
@@ -40,12 +62,7 @@ func namesModel(body, alias string) bool {
 	if err := yaml.Unmarshal([]byte(body), &doc); err != nil {
 		return false
 	}
-	for _, step := range doc.Steps {
-		if (step.Type == typeAgent || step.Type == typeSandbox) && sameModelAlias(step.Settings.Model, alias) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(doc.Steps, func(s modelStep) bool { return s.names(alias) })
 }
 
 // WorkflowsUsingModel returns the names of the saved workflows that give an

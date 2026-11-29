@@ -44,6 +44,11 @@ type Evidence struct {
 type runKey struct{}
 
 func withRun(ctx context.Context, r RunContext) context.Context {
+	reasoning := guard.Reasoning{Diagnosis: r.Diagnosis, Evidence: make([]guard.Evidence, len(r.Evidence))}
+	for i, e := range r.Evidence {
+		reasoning.Evidence[i] = guard.Evidence{Source: e.Source, Text: e.Text}
+	}
+	ctx = guard.WithReasoning(ctx, reasoning)
 	return guard.WithRun(context.WithValue(ctx, runKey{}, r), guard.Run{RunID: r.RunID, Key: r.Key})
 }
 

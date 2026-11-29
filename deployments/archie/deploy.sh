@@ -19,7 +19,7 @@ docker build -q --build-arg VERSION="$frontend_version" \
   --build-arg REVISION="$(git -C "$frontend" rev-parse HEAD)" \
   -t "$frontend_image" "$frontend" >/dev/null
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -C "$repo" -trimpath \
-  -ldflags "-X github.com/archie-platform/archie-core/internal/buildinfo.Version=$version" \
+  -ldflags "-X github.com/archie-platform/archie-core/internal/platform/buildinfo.Version=$version" \
   -o "$here/.build/archie" ./cmd/archie
 
 ssh "$target" "mkdir -p $dir/bin $dir/initdb $dir/extensions $dir/catalogue $dir/state && chown 65532:65532 $dir/state"

@@ -4,9 +4,9 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/infrastructure/spanrelay"
 	"github.com/archie-platform/archie-core/internal/infrastructure/telemetry"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 	"github.com/archie-platform/archie-core/internal/taskrun"
 )
 

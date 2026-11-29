@@ -98,6 +98,10 @@ func (m *Module) Register(api huma.API) {
 		OperationID: "put-credential", Method: http.MethodPut, Path: "/api/credentials/{name}",
 		Summary: "Store a credential sealed at a scope and restart what uses it", Tags: tags,
 	}, m.putCredential)
+	httpapi.Register(api, httpapi.Authorized(governance.ActionDelete, governance.KindSecret), huma.Operation{
+		OperationID: "delete-credential", Method: http.MethodDelete, Path: "/api/credentials/{name}",
+		Summary: "Delete a credential unless an installation still uses it", Tags: tags,
+	}, m.deleteCredential)
 	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSecret), huma.Operation{
 		OperationID: "list-credential-kinds", Method: http.MethodGet, Path: "/api/credential-kinds",
 		Summary: "List credential kinds and the fields each takes", Tags: tags,

@@ -11,7 +11,7 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath \
-    -ldflags "-s -w -X github.com/archie-platform/archie-core/internal/buildinfo.Version=${VERSION}" \
+    -ldflags "-s -w -X github.com/archie-platform/archie-core/internal/platform/buildinfo.Version=${VERSION}" \
     -o /usr/local/bin/archie ./cmd/archie \
     && mkdir -p /rootfs/var/lib/archie \
     && chmod 0775 /rootfs/var/lib/archie

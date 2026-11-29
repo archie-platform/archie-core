@@ -52,7 +52,6 @@ func (b *server) startGatewayRuntime(ctx context.Context, actor gateway.ChatTask
 		return nil, err
 	}
 	b.registerStandaloneTools(ctx)
-	b.serveSkills(ctx)
 	b.addCleanup(shutdownCapabilityHost(ctx, b.capabilityHost, b.log))
 	if err := b.capabilityHost.Start(ctx); err != nil {
 		return nil, fmt.Errorf("start gateway tool providers: %w", err)
@@ -64,9 +63,6 @@ func (b *server) startGatewayRuntime(ctx context.Context, actor gateway.ChatTask
 		return nil, fmt.Errorf("runtime resource watches: %w", err)
 	}
 	b.startModelCatalogRefresh(ctx)
-	if err := b.startCurators(ctx); err != nil {
-		return nil, err
-	}
 
 	return contract, nil
 }

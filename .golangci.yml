@@ -108,27 +108,19 @@ linters:
             - github.com/google/uuid
         single-binary:
           files: ["**/cmd/archie/**", "**/internal/app/archie/**", "**/internal/platform/**", "**/modules/**"]
+          list-mode: lax
+          allow:
+            - github.com/archie-platform/archie-core/internal/platform
+            - github.com/archie-platform/archie-core/internal/app/archie
+            # Extension contracts stay in internal/contracts until their proto
+            # packages move under the module that serves them.
+            - github.com/archie-platform/archie-core/internal/contracts/connector
+            - github.com/archie-platform/archie-core/internal/contracts/guard
+            - github.com/archie-platform/archie-core/internal/contracts/secretengine
+            # The archie-agent service still imports it, so it cannot move yet.
+            - github.com/archie-platform/archie-core/internal/sandboxagent
           deny:
-            - {pkg: "github.com/archie-platform/archie-core/internal/app/archied", desc: "an old service; move what you need into a module"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/app/statestore", desc: "an old service; move what you need into a module"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/app/archiegateway", desc: "an old service; move what you need into a module"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/app/archiemessaging", desc: "an old service; move what you need into a module"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/app/archieui", desc: "an old service; move what you need into a module"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/app/servicekit", desc: "old service plumbing"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/daemon", desc: "old service code; move what you need into a module"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/gateway", desc: "old service code; move what you need into a module"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/webui", desc: "old service code; move what you need into a module"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/domain", desc: "old domain code; move what you need into a module"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/infrastructure", desc: "old infrastructure; move what you need into a module"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/state", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/gateway", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/daemon", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/controlplane", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/messaging", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/logging", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/forge", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/contracts/channel", desc: "an internal service contract being deleted"}
-            - {pkg: "github.com/archie-platform/archie-core/internal/config", desc: "the single binary has its own bootstrap config"}
+            - {pkg: "github.com/archie-platform/archie-core/internal", desc: "legacy code; only internal/platform is shared with modules"}
             - {pkg: "github.com/nats-io", desc: "the single binary has no message bus"}
         shared:
           files: ["**/internal/app/servicekit/**"]

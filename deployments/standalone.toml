@@ -8,7 +8,7 @@
 # ==============================================================================
 
 # Standalone still needs a bot identity: it names the agent that chat turns and
-# the session curator attribute memory to, and it becomes the seeded identity's
+# session memory attribute memory to, and it becomes the seeded identity's
 # display name when there is no [[identities]] block.
 bot_user = "archie"
 

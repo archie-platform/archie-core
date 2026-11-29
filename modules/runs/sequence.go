@@ -51,9 +51,9 @@ func (p *progress) covered(name string) (*sequence, int) {
 
 // step returns the document step with this id.
 func (p *progress) step(id string) (Step, bool) {
-	for _, s := range p.steps {
-		if s.ID == id {
-			return s, true
+	for _, l := range flatten(p.steps) {
+		if l.step.ID == id {
+			return l.step, true
 		}
 	}
 	return Step{}, false

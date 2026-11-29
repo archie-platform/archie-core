@@ -6,7 +6,7 @@ contracts (or NATS, for task actions):
 | Service | Owns | Reaches |
 |---|---|---|
 | `archie-state-store` | tasks, events, control-plane settings, identities and access policies, installed packages (PostgreSQL) | nothing |
-| `archie-gateway` | conversations (PostgreSQL, its own tables) and every model call: chat turns, curators, MCP tools and sampling | State Store; daemon over NATS for task actions |
+| `archie-gateway` | conversations (PostgreSQL, its own tables) and every model call: chat turns, MCP tools and sampling | State Store; daemon over NATS for task actions |
 | `archied` | dispatch: forge polling, the task queue, the embedded NATS broker, agent containers | State Store; Gateway |
 | `archie-messaging` | the Telegram, email and webhook channel connections | Gateway; State Store for channel settings |
 | `archie-ui` | the dashboard and the webhook capture receiver | Gateway; State Store |

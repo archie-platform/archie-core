@@ -19,9 +19,15 @@ const guardContext = "github.com/archie-platform/archie-core/modules/judgement/i
 // effect of another change.
 func TestGuardImportsDoNotGrow(t *testing.T) {
 	allowed := map[string][]string{
-		"cost":          {"context", "fmt", "time", "github.com/google/uuid", guardContext},
-		"freeze":        {"context", "fmt", guardContext},
-		"impact":        {"context", "fmt", "slices", guardContext},
+		"confidence": {"context", "embed", "errors", "fmt", "strings", guardContext},
+		"cost":       {"context", "fmt", "time", "github.com/google/uuid", guardContext},
+		"freeze":     {"context", "fmt", guardContext},
+		"impact":     {"context", "fmt", "slices", guardContext},
+		"integrity": {
+			"bytes", "context", "crypto/sha256", "embed", "encoding/base64", "encoding/hex", "encoding/json", "encoding/json/v2",
+			"errors", "fmt", "io", "net/url", "regexp", "slices", "sort", "strconv", "strings", "sync", "time", "unicode", "unicode/utf8", guardContext,
+		},
+		"policy":        {"context", "embed", "errors", "fmt", "strconv", "strings", guardContext},
 		"precedent":     {"context", "fmt", "github.com/google/uuid", guardContext},
 		"provenance":    {"context", "encoding/json/jsontext", "encoding/json/v2", "fmt", "strings", "github.com/google/uuid", guardContext},
 		"reversibility": {"context", "errors", guardContext},
