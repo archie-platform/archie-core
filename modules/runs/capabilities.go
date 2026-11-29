@@ -39,7 +39,7 @@ func (e *Engine) capabilitiesOf(ctx context.Context, connector string) (connecto
 // names something its connector doesn't declare, so the workflow fails when it
 // is saved instead of when it runs. A step with invalid settings is already
 // reported by the document check.
-func (e *Engine) checkStepCapabilities(ctx context.Context, index int, step Step) ([]Problem, error) {
+func (e *Engine) checkStepCapabilities(ctx context.Context, at string, step Step) ([]Problem, error) {
 	connector := stepConnector(step)
 	if connector == "" {
 		return nil, nil
@@ -48,7 +48,7 @@ func (e *Engine) checkStepCapabilities(ctx context.Context, index int, step Step
 	if err != nil {
 		return nil, err
 	}
-	return stepProblems(caps, ok, index, step)
+	return stepProblems(caps, ok, at, step)
 }
 
 // stepConnector is the connector a step calls: an action step's connector, or
@@ -73,12 +73,12 @@ func stepConnector(step Step) string {
 // stepProblems checks one step against the capabilities its connector
 // declares, so a connector.action or message.send step that names something
 // the connector doesn't declare fails here rather than when it runs.
-func stepProblems(caps connectors.Capabilities, ok bool, index int, step Step) ([]Problem, error) {
+func stepProblems(caps connectors.Capabilities, ok bool, at string, step Step) ([]Problem, error) {
 	switch step.Type {
 	case typeAction:
-		return actionProblems(caps, ok, index, step)
+		return actionProblems(caps, ok, at, step)
 	case typeMessage:
-		return messageProblems(caps, ok, index, step)
+		return messageProblems(caps, ok, at, step)
 	}
 	return nil, nil
 }
@@ -94,12 +94,12 @@ func decodesValid(step Step, target interface{ valid() error }) bool {
 	return decodes(step, target) && target.valid() == nil
 }
 
-func actionProblems(caps connectors.Capabilities, ok bool, index int, step Step) ([]Problem, error) {
+func actionProblems(caps connectors.Capabilities, ok bool, at string, step Step) ([]Problem, error) {
 	var s actionSettings
 	if !decodesValid(step, &s) {
 		return nil, nil
 	}
-	name := fmt.Sprintf("steps[%d].settings.name", index)
+	name := at + ".settings.name"
 	if !ok {
 		return []Problem{{Path: name, Message: fmt.Sprintf("connector %q isn't accepted or has never loaded, so its actions aren't known", s.Connector)}}, nil
 	}
@@ -115,7 +115,7 @@ func actionProblems(caps connectors.Capabilities, ok bool, index int, step Step)
 		return nil, fmt.Errorf("encode the input of action %q: %w", s.Name, err)
 	}
 	if err := declared.CheckInput(input); err != nil {
-		return []Problem{{Path: fmt.Sprintf("steps[%d].settings.input", index), Message: fmt.Sprintf("input for action %q: %s", s.Name, err)}}, nil
+		return []Problem{{Path: at + ".settings.input", Message: fmt.Sprintf("input for action %q: %s", s.Name, err)}}, nil
 	}
 	return nil, nil
 }
@@ -141,7 +141,7 @@ func referencesInput(input map[string]any) bool {
 	return found
 }
 
-func messageProblems(caps connectors.Capabilities, ok bool, index int, step Step) ([]Problem, error) {
+func messageProblems(caps connectors.Capabilities, ok bool, at string, step Step) ([]Problem, error) {
 	var s messageSettings
 	if !decodes(step, &s) || strings.TrimSpace(s.Channel) == "" {
 		return nil, nil
@@ -150,7 +150,7 @@ func messageProblems(caps connectors.Capabilities, ok bool, index int, step Step
 		return nil, nil
 	}
 	return []Problem{{
-		Path:    fmt.Sprintf("steps[%d].settings.channel", index),
+		Path:    at + ".settings.channel",
 		Message: fmt.Sprintf("channel %q isn't an accepted connector that sends messages to a chat", s.Channel),
 	}}, nil
 }
@@ -193,11 +193,11 @@ func recheckWorkflows(bodies map[string]string, connector string, caps connector
 		if err != nil {
 			continue
 		}
-		for i, step := range doc.Steps {
-			if stepConnector(step) != connector {
+		for _, located := range flatten(doc.Steps) {
+			if stepConnector(located.step) != connector {
 				continue
 			}
-			found, err := stepProblems(caps, true, i, step)
+			found, err := stepProblems(caps, true, located.at, located.step)
 			if err != nil {
 				return nil, err
 			}

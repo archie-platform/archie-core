@@ -211,8 +211,9 @@ func (e *Engine) validateDocument(ctx context.Context, body string) (Document, e
 		return Document{}, err
 	}
 	var problems []Problem
-	for i, step := range doc.Steps {
-		found, err := e.checkStepCapabilities(ctx, i, step)
+	for _, located := range flatten(doc.Steps) {
+		step := located.step
+		found, err := e.checkStepCapabilities(ctx, located.at, step)
 		if err != nil {
 			return Document{}, err
 		}
@@ -242,7 +243,7 @@ func (e *Engine) validateDocument(ctx context.Context, body string) (Document, e
 		if _, err := deps.Settings.WorkflowModelForAlias(ctx, modelAlias(s.Model)); err != nil {
 			switch message, ok := modelProblem(err, s.Model); {
 			case ok:
-				problems = append(problems, Problem{Path: fmt.Sprintf("steps[%d].settings.model", i), Message: message})
+				problems = append(problems, Problem{Path: located.at + ".settings.model", Message: message})
 			case errors.Is(err, governance.ErrNoAgentModel):
 				// The default isn't configured yet. The operator can set it
 				// later and the run start checks it again, so it doesn't block

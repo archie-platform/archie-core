@@ -3,6 +3,7 @@ package runs
 import (
 	json "encoding/json/v2"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -53,6 +54,11 @@ func newRefScope(inputs map[string]InputSpec) *refScope {
 		scope.inputs[name] = true
 	}
 	return scope
+}
+
+// clone returns a scope that can take steps without changing s.
+func (s *refScope) clone() *refScope {
+	return &refScope{inputs: s.inputs, steps: maps.Clone(s.steps)}
 }
 
 func (s *refScope) has(id string) bool {
