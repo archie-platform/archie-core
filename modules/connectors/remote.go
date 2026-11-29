@@ -12,7 +12,6 @@ import (
 
 	"github.com/google/uuid"
 
-	cpb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/pkghost"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/script"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
@@ -145,18 +144,17 @@ func (m *Module) runOnRunner(ctx context.Context, a store.Installed, inv Invocat
 // invokeRemote runs a judged action on the runner and records the call the way
 // an in-process invoke records it.
 func (c *Connector) invokeRemote(ctx context.Context, inv Invocation, digest string) (string, error) {
-	req := &cpb.InvokeRequest{Action: inv.Action, Input: inv.Input, IdempotencyKey: inv.IdempotencyKey, Digest: digest}
+	req := invokeRequest{Action: inv.Action, Input: inv.Input, IdempotencyKey: inv.IdempotencyKey, Digest: digest}
 	res, err := c.remoteInvoke(ctx, inv, digest)
 	if err != nil {
-		recordProto(ctx, c.name, "invoke", req, nil, err)
+		recordCall(ctx, c.name, "invoke", req, nil, err)
 		return "", fmt.Errorf("connector %q: invoke %q on runner %q: %w", c.name, inv.Action, c.runner, err)
 	}
 	if res.Failure != "" {
-		resp := &cpb.InvokeResponse{Output: []byte(res.Output), OutcomeUnknown: res.Failure == FailureOutcomeUnknown}
-		recordProto(ctx, c.name, "invoke", req, resp, nil)
+		recordCall(ctx, c.name, "invoke", req, invokeResponse{Output: res.Output, OutcomeUnknown: res.Failure == FailureOutcomeUnknown}, nil)
 		return "", res.err(c.name, inv.Action)
 	}
-	recordProto(ctx, c.name, "invoke", req, &cpb.InvokeResponse{Output: []byte(res.Output), ExecutedDigest: digest}, nil)
+	recordCall(ctx, c.name, "invoke", req, invokeResponse{Output: res.Output}, nil)
 	return res.Output, nil
 }
 
@@ -264,7 +262,7 @@ func (l *Local) connector(ctx context.Context, call RemoteCall, cfg LocalConfig)
 	if err != nil {
 		return nil, err
 	}
-	conn, err := open(ctx, p.Name, client, spec.Settings, spec.Secrets)
+	conn, err := open(p.Name, client)
 	if err != nil {
 		client.close()
 		return nil, err

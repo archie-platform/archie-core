@@ -53,9 +53,10 @@ func (m *Module) effectiveSource(src store.Source) store.Source {
 	return src
 }
 
-// catalogueContracts are the contracts a catalogue entry may serve. An MCP
+// catalogueContracts are the contracts a catalogue entry may serve: the binary
+// extensions that are still hosted. A connector or guard is a package, and an MCP
 // server is configuration, not a package.
-var catalogueContracts = []string{store.ContractConnector, store.ContractSecretEngine, store.ContractGuard}
+var catalogueContracts = []string{store.ContractSecretEngine}
 
 // CatalogueSource is where the catalogue is read from and the key that signs it.
 type CatalogueSource struct {

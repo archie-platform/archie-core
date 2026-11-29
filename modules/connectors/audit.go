@@ -3,8 +3,6 @@ package connectors
 import (
 	"context"
 
-	"google.golang.org/protobuf/proto"
-
 	"github.com/archie-platform/archie-core/internal/platform/auditjson"
 )
 
@@ -40,15 +38,14 @@ func record(ctx context.Context, c Call) {
 	}
 }
 
-// recordProto records one protobuf wire call. The response is rendered only
-// when the call returned one; a transport error is recorded instead.
-func recordProto(ctx context.Context, connector, method string, req, resp proto.Message, err error) {
-	c := Call{Connector: connector, Method: method, Request: auditjson.FromProto(req)}
-	switch {
-	case err != nil:
+// recordCall records one call to a package. The response is rendered only when
+// the call returned one; an error is recorded instead.
+func recordCall(ctx context.Context, connector, method string, req, resp any, err error) {
+	c := Call{Connector: connector, Method: method, Request: auditjson.FromValue(req)}
+	if err != nil {
 		c.Error = err.Error()
-	case resp != nil:
-		c.Response = auditjson.FromProto(resp)
+	} else {
+		c.Response = auditjson.FromValue(resp)
 	}
 	record(ctx, c)
 }
