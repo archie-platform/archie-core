@@ -3,7 +3,10 @@ package telemetry
 import (
 	"bytes"
 	"context"
+	"database/sql"
+	"database/sql/driver"
 	json "encoding/json/v2"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -115,6 +118,56 @@ func TestMetricsMiddlewareAndPrometheusOutput(t *testing.T) {
 		"go_goroutines ",
 		"go_memstats_alloc_bytes ",
 		"go_gc_cycles_total ",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("/metrics output missing %q:\n%s", want, body)
+		}
+	}
+}
+
+// fakeDriver is a database/sql driver with no server behind it, so pool stats
+// can be exercised without opening a real database.
+type fakeDriver struct{}
+
+func (fakeDriver) Open(string) (driver.Conn, error) { return fakeConn{}, nil }
+
+type fakeConn struct{}
+
+func (fakeConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("no queries") }
+func (fakeConn) Close() error                        { return nil }
+func (fakeConn) Begin() (driver.Tx, error)           { return nil, errors.New("no transactions") }
+
+// TestMetricsHandlerExposesPoolStats guards that the database pool stats a
+// Metrics was given with UseDatabase appear in the /metrics output.
+func TestMetricsHandlerExposesPoolStats(t *testing.T) {
+	sql.Register("telemetry-fake", fakeDriver{})
+	db, err := sql.Open("telemetry-fake", "")
+	if err != nil {
+		t.Fatalf("sql.Open: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+	db.SetMaxOpenConns(25)
+	conn, err := db.Conn(t.Context())
+	if err != nil {
+		t.Fatalf("db.Conn: %v", err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	m := NewMetrics()
+	m.UseDatabase(db)
+	rec := httptest.NewRecorder()
+	m.MetricsHandler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/metrics", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("/metrics status = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"archie_db_open_connections 1",
+		"archie_db_in_use_connections 1",
+		"archie_db_idle_connections 0",
+		"archie_db_max_open_connections 25",
+		"archie_db_wait_count_total ",
+		"archie_db_wait_duration_seconds_total ",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("/metrics output missing %q:\n%s", want, body)
