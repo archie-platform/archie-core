@@ -257,7 +257,7 @@ func (l *Local) connector(ctx context.Context, call RemoteCall, cfg LocalConfig)
 		ID: call.Installation, PackageName: p.Name, Version: p.Version, Manifest: p.Manifest,
 		Egress: p.Egress, Dial: p.Dial,
 	}
-	spec := Spec{Name: p.Name, Key: call.Installation.String(), Egress: p.Egress, Settings: cfg.Settings, Secrets: cfg.Secrets}
+	spec := Spec(cfg)
 	client, err := buildScriptedClient(ctx, scriptDeps{scripts: l.scripts, log: l.log}, a, man, p.Script, spec, nil)
 	if err != nil {
 		return nil, err

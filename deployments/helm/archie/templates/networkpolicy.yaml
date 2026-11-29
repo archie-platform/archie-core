@@ -138,31 +138,6 @@ spec:
         {{- end }}
       {{- end }}
     {{- end }}
-    {{- if or .Values.config.extensions.remote .Values.networkPolicy.egress.extensions.cidrs .Values.networkPolicy.egress.extensions.namespaceSelector .Values.networkPolicy.egress.extensions.podSelector }}
-    # Remote gRPC+mTLS extension endpoints
-    - ports:
-        {{- range .Values.networkPolicy.egress.extensions.ports }}
-        - protocol: TCP
-          port: {{ . }}
-        {{- end }}
-      {{- if or .Values.networkPolicy.egress.extensions.cidrs .Values.networkPolicy.egress.extensions.namespaceSelector .Values.networkPolicy.egress.extensions.podSelector }}
-      to:
-        {{- range .Values.networkPolicy.egress.extensions.cidrs }}
-        - ipBlock:
-            cidr: {{ . | quote }}
-        {{- end }}
-        {{- if or .Values.networkPolicy.egress.extensions.namespaceSelector .Values.networkPolicy.egress.extensions.podSelector }}
-        - {{- if .Values.networkPolicy.egress.extensions.namespaceSelector }}
-          namespaceSelector:
-            {{- toYaml .Values.networkPolicy.egress.extensions.namespaceSelector | nindent 12 }}
-          {{- end }}
-          {{- if .Values.networkPolicy.egress.extensions.podSelector }}
-          podSelector:
-            {{- toYaml .Values.networkPolicy.egress.extensions.podSelector | nindent 12 }}
-          {{- end }}
-        {{- end }}
-      {{- end }}
-    {{- end }}
     {{- if .Values.openshellGateway.enabled }}
     # OpenShell sandbox gateway
     - ports:

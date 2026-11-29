@@ -110,7 +110,7 @@ func TestRemovingAPackage(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.DiscardHandler)
-	m := &Module{sealer: sealer, log: log, host: NewHost(log), failed: map[string]string{}, running: map[string]*Connector{}, engines: map[string]*Engine{}, guards: map[string]*Guard{}, servers: map[string]*Server{}, stops: map[string]context.CancelFunc{}}
+	m := &Module{sealer: sealer, log: log, failed: map[string]string{}, running: map[string]*Connector{}, guards: map[string]*Guard{}, servers: map[string]*Server{}, stops: map[string]context.CancelFunc{}}
 	credential := func(name string, fields map[string]Field) store.Credential {
 		plain, err := json.Marshal(fields)
 		if err != nil {

@@ -529,7 +529,7 @@ func (m *Module) resolveField(ctx context.Context, contract string, owner store.
 	if contract == store.ContractSecretEngine {
 		return "", errors.New("a secret engine's own credentials must hold their values")
 	}
-	engine, ok := m.engineAt(owner, f.Engine)
+	engine, ok := m.engine(f.Engine)
 	if !ok {
 		return "", fmt.Errorf("secret engine %q isn't running", f.Engine)
 	}

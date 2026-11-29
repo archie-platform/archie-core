@@ -97,8 +97,8 @@ func TestGatewayCredentialIsolation(t *testing.T) {
 	}
 
 	// MCP server credential resolution refuses the reserved gateway credential.
-	if _, _, err := m.mcpCredentials(t.Context(), store.Installed{Scope: store.ScopeInstance, Credentials: slots}, true); err == nil {
-		t.Fatal("mcpCredentials() resolved gateway credential")
+	if _, err := m.mcpHeaders(t.Context(), store.Installed{Scope: store.ScopeInstance, Credentials: slots}); err == nil {
+		t.Fatal("mcpHeaders() resolved gateway credential")
 	}
 
 	// BearerToken* callers cannot read or list the gateway credential.
@@ -188,8 +188,7 @@ func TestSandboxToolJudgementAndLifecycle(t *testing.T) {
 	promID := uuid.New()
 	hostID := uuid.New()
 	m := &Module{
-		log:  log,
-		host: NewHost(log),
+		log: log,
 		servers: map[string]*Server{
 			promID.String(): mcpSrv,
 			hostID.String(): hostSrv,
@@ -293,8 +292,7 @@ func TestToolIsReadOnlyMatching(t *testing.T) {
 	promEUID := uuid.New()
 	hostID := uuid.New()
 	m := &Module{
-		log:  log,
-		host: NewHost(log),
+		log: log,
 		servers: map[string]*Server{
 			promID.String(): {
 				name: "prom",

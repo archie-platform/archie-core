@@ -112,8 +112,6 @@ linters:
           allow:
             - github.com/archie-platform/archie-core/internal/platform
             - github.com/archie-platform/archie-core/internal/app/archie
-            # The secret engine contract stays until secret engines are packages.
-            - github.com/archie-platform/archie-core/internal/contracts/secretengine
           deny:
             - {pkg: "github.com/archie-platform/archie-core/internal", desc: "legacy code; only internal/platform is shared with modules"}
             - {pkg: "github.com/nats-io", desc: "the single binary has no message bus"}

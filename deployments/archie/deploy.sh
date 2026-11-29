@@ -22,11 +22,10 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -C "$repo" -trimpath \
   -ldflags "-X github.com/archie-platform/archie-core/internal/platform/buildinfo.Version=$version" \
   -o "$here/.build/archie" ./cmd/archie
 
-ssh "$target" "mkdir -p $dir/bin $dir/initdb $dir/extensions $dir/catalogue $dir/state && chown 65532:65532 $dir/state"
+ssh "$target" "mkdir -p $dir/bin $dir/initdb $dir/catalogue $dir/state && chown 65532:65532 $dir/state"
 scp -q "$here/compose.yml" "$target:$dir/compose.yml"
 scp -q "$here/edge.conf" "$target:$dir/edge.conf"
 docker save "$frontend_image" | ssh "$target" docker load -q
-scp -q "$here/seccomp.json" "$target:$dir/seccomp.json"
 scp -q "$here/initdb/01-roles.sh" "$target:$dir/initdb/01-roles.sh"
 scp -q "$here/.build/archie" "$target:$dir/bin/archie.new"
 

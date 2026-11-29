@@ -107,8 +107,7 @@ type InstallationRequest struct {
 	Dial        []pkghost.DialTarget `json:"dial,omitzero" doc:"The ssh targets a scripted package may open sessions to, each with its pinned host key. Only the instance grants them"`
 	Env         []string             `json:"env,omitzero" doc:"Host environment variables the extension may see; the instance's installations of the package bound them"`
 	Credentials map[string]string    `json:"credentials,omitzero" doc:"Each credential slot and the credential, by name, that fills it"`
-	// Args, URL and Tools configure an MCP server.
-	Args    []string   `json:"args,omitzero"`
+	// URL and Tools configure an MCP server.
 	URL     string     `json:"url,omitzero"`
 	Tools   []ToolDecl `json:"tools,omitzero"`
 	Enabled bool       `json:"enabled"`
@@ -237,15 +236,18 @@ func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.I
 	}
 	tools := jsontext.Value(`[]`)
 	if a.Contract == store.ContractMCP {
-		check := mcpRequest{URL: req.URL, Path: a.Path, SHA256: a.SHA256, Args: req.Args, Settings: req.Settings, Tools: req.Tools}
+		if len(req.Settings) > 0 {
+			return nil, huma.NewError(http.StatusBadRequest, "an MCP server takes no settings: it has no configuration channel of its own")
+		}
+		check := mcpRequest{URL: req.URL, Tools: req.Tools}
 		if err := check.check(); err != nil {
 			return nil, huma.NewError(http.StatusBadRequest, err.Error())
 		}
 		if tools, err = json.Marshal(req.Tools); err != nil {
 			return nil, huma.NewError(http.StatusBadRequest, err.Error())
 		}
-	} else if req.URL != "" || len(req.Args) > 0 || len(req.Tools) > 0 {
-		return nil, huma.NewError(http.StatusBadRequest, "only an MCP server takes a url, arguments or tools")
+	} else if req.URL != "" || len(req.Tools) > 0 {
+		return nil, huma.NewError(http.StatusBadRequest, "only an MCP server takes a url or tools")
 	}
 	dial, err := acceptedDial(req.Dial)
 	if err != nil {
@@ -255,7 +257,7 @@ func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.I
 		return nil, huma.NewError(http.StatusUnprocessableEntity, err.Error())
 	}
 	a.Settings, a.Credentials, a.Tools, a.Dial = settings, slots, tools, dial
-	a.Egress, a.Env, a.Args, a.URL, a.Enabled = req.Egress, req.Env, req.Args, req.URL, req.Enabled
+	a.Egress, a.Env, a.URL, a.Enabled = req.Egress, req.Env, req.URL, req.Enabled
 	if err := checkRunnerLabel(a, req.RunnerLabel); err != nil {
 		return nil, huma.NewError(http.StatusUnprocessableEntity, err.Error())
 	}

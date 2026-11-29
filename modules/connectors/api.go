@@ -79,6 +79,11 @@ func (m *Module) Register(api huma.API) {
 			}, m.acceptServer)
 			continue
 		}
+		if k.contract == store.ContractSecretEngine {
+			// Core compiles the age engine in, so there is no secret engine
+			// binary to accept.
+			continue
+		}
 		httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindConnector), huma.Operation{
 			OperationID: "accept-" + k.noun, Method: http.MethodPut, Path: k.path + "/{name}",
 			Summary: "Accept a package and start it", Tags: tags,

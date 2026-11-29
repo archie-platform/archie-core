@@ -39,7 +39,7 @@ Separate external webhook delivery from operator and administrator access using 
 1. **Perimeter webhook ingress (`ingress.perimeter`):** Expose only webhook intake paths (`/hooks/` for `cmd/archie` intake and `/webhooks/` where routed by a reverse proxy). Terminate TLS at the edge and apply rate limits. The `events` module verifies each payload's HMAC signature before parsing JSON (`modules/events/verify.go`).
 2. **Internal operator ingress (`ingress.internal`):** Serve the Dashboard, `/api/`, and OIDC routes behind a corporate VPN or internal load balancer. Never expose `/api/` or the setup surface on the perimeter ingress.
 
-Enforce default-deny `NetworkPolicy` rules (`deployments/helm/archie/templates/networkpolicy.yaml`) in `staging` and `prod`. Permit ingress only from the perimeter ingress controller (port `8080`), internal ingress controller (port `8080`), and Prometheus scraper (port `9090` on `/metrics`). Permit egress only to DNS (`53`), PostgreSQL or PgBouncer (`5432`), the OIDC issuer (`443`), configured remote extension endpoints, the corporate proxy (`HTTPS_PROXY`), and the OpenTelemetry collector (`4317`).
+Enforce default-deny `NetworkPolicy` rules (`deployments/helm/archie/templates/networkpolicy.yaml`) in `staging` and `prod`. Permit ingress only from the perimeter ingress controller (port `8080`), internal ingress controller (port `8080`), and Prometheus scraper (port `9090` on `/metrics`). Permit egress only to DNS (`53`), PostgreSQL or PgBouncer (`5432`), the OIDC issuer (`443`), the hosts an accepted package or MCP server is granted, the corporate proxy (`HTTPS_PROXY`), and the OpenTelemetry collector (`4317`).
 
 ## Database Role Split and PgBouncer Session Pooling
 
@@ -54,20 +54,18 @@ At boot, `cmd/archie` calls `pg.ClaimServe` (`internal/platform/pg/pg.go`). `Cla
 
 If you deploy PgBouncer in front of PostgreSQL, configure `pool_mode = session` for Archie's runtime pool. PgBouncer `transaction` and `statement` pooling modes share server backends across clients and release or drop session advisory locks between transactions. Direct connections to the HA PostgreSQL primary also satisfy this requirement.
 
-## Pod Security and Extension Confinement
+## Pod Security and Extension Isolation
 
-Extension execution differs between Kubernetes and Docker Compose because Kubernetes `restricted` Pod Security Standards forbid user namespaces.
+An extension is a package: a manifest and a script that core runs in its own process, with no binary, no environment and no filesystem of its own. It reaches the outside only through host functions, which check every call against the grants the operator accepted, so isolation needs no user or network namespace and no seccomp exception.
 
 | Control | Kubernetes (`deployments/helm/archie`) | Hardened Compose (`deployments/archie/compose.enterprise.yml`) |
 | --- | --- | --- |
 | User and root filesystem | `runAsNonRoot: true`, arbitrary UID in group `0` (no fixed `runAsUser`/`runAsGroup`/`fsGroup`), read-only root filesystem, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]` | `user: "65532:65532"`, `read_only: true`, `tmpfs: /tmp`, `cap_drop: [ALL]`, `no-new-privileges:true` |
-| Seccomp profile | `seccompProfile.type: RuntimeDefault` | `deployments/archie/seccomp.json` (Docker default plus `clone` for namespaces) |
-| Extension runtime | `RemoteGRPCRuntime` over mTLS or Unix socket (`require_remote = true`) | `LocalNamespaceRuntime` (`CLONE_NEWUSER` and `CLONE_NEWNET`) |
-| Egress proxy and PKI | `HTTPS_PROXY`, `NO_PROXY`, and `SSL_CERT_FILE` propagated to runtime and `NetworkPolicy` | `HTTPS_PROXY`, `NO_PROXY`, and `SSL_CERT_FILE` propagated into confined namespaces |
+| Seccomp profile | `seccompProfile.type: RuntimeDefault` | Docker's default profile |
+| Extension runtime | In process, grants enforced per call | In process, grants enforced per call |
+| Egress | `HTTPS_PROXY`, `NO_PROXY` and `SSL_CERT_FILE` for the whole process, and a `NetworkPolicy` that admits only the granted hosts | `HTTPS_PROXY`, `NO_PROXY` and `SSL_CERT_FILE`, with every outbound call checked against the accepted host list |
 
-In Kubernetes, run extensions as separate Pods or sidecars under `restricted` Pod Security Standards and isolate them with `NetworkPolicy`. Configure `[extensions]` in `config.toml` (`templates/configmap.yaml`) with `require_remote = true`, TLS 1.3 mTLS certificates (`ca_file`, `cert_file`, `key_file`), and explicit `[extensions.remote.<name>]` targets. If neither `RemoteGRPCRuntime` nor `LocalNamespaceRuntime` is available, `modules/connectors/internal/host/remote.go` fails closed.
-
-In Docker Compose and VM hosts, `LocalNamespaceRuntime` confines each extension binary in its own user and network namespace behind an allow-list forward proxy (`modules/connectors/internal/egress/tunnel.go`). The tunnel enforces Archie's host allow-list and loopback checks before chaining allowed traffic through `HTTPS_PROXY`.
+The secret engines are compiled into core: the age engine opens `secret_engines.age.file` with `secret_engines.age.identity_file`, which `AGE_FILE` and `AGE_IDENTITY` set. The identity that seals the credential store is separate, so keep both key files in the stage's secret store.
 
 ### OpenShift `restricted-v2` SCC
 

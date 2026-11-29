@@ -15,17 +15,18 @@ import (
 
 // TestCatalogueInstallsEveryPackageContract guards the contract gate on a
 // catalogue install: a connector and a guard are packages, so a catalogue
-// serves both and installing one registers it. Only an entry that is
-// configuration rather than a package is refused, naming its contract.
+// serves both and installing one registers it. A secret engine is refused
+// because core runs the age engine in process, and an MCP server because it is
+// configuration rather than a package, each with its own reason.
 func TestCatalogueInstallsEveryPackageContract(t *testing.T) {
 	tests := []struct {
 		contract string
-		refused  bool
+		refused  string
 	}{
-		{contract: store.ContractSecretEngine},
 		{contract: store.ContractConnector},
 		{contract: store.ContractGuard},
-		{contract: store.ContractMCP, refused: true},
+		{contract: store.ContractSecretEngine, refused: "secret engine"},
+		{contract: store.ContractMCP, refused: "doesn't install"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.contract, func(t *testing.T) {
@@ -45,11 +46,11 @@ func TestCatalogueInstallsEveryPackageContract(t *testing.T) {
 			version := catalogue.Version{Version: "1.0.0", Artifact: artifact, Digest: hex.EncodeToString(sum[:])}
 			_, _, err := m.register(t.Context(), source, entry, version)
 			switch {
-			case tt.refused && err == nil:
-				t.Fatal("registered an entry a catalogue doesn't install")
-			case tt.refused && !strings.Contains(err.Error(), "doesn't install"):
-				t.Fatalf("error = %v, want it to name the contract", err)
-			case !tt.refused && err != nil:
+			case tt.refused != "" && err == nil:
+				t.Fatalf("registered %s, want it refused", tt.contract)
+			case tt.refused != "" && !strings.Contains(err.Error(), tt.refused):
+				t.Fatalf("error = %v, want it to say %q", err, tt.refused)
+			case tt.refused == "" && err != nil:
 				t.Fatalf("register %s: %v", tt.contract, err)
 			}
 		})
