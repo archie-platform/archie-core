@@ -5,7 +5,19 @@ cd "$(dirname "$0")/.."
 
 case "${1:-}" in
   install)
-    go install github.com/bufbuild/buf/cmd/buf@v1.71.0
+    # buf ships checksummed release binaries; building it from source is slower.
+    buf_version=v1.71.0
+    buf_asset="buf-$(uname -s)-$(uname -m)"
+    bin_dir="$(go env GOBIN)"
+    bin_dir="${bin_dir:-$(go env GOPATH)/bin}"
+    download=$(mktemp -d)
+    trap 'rm -rf "$download"' EXIT
+    base="https://github.com/bufbuild/buf/releases/download/${buf_version}"
+    curl -fsSL -o "$download/$buf_asset" "$base/$buf_asset"
+    curl -fsSL -o "$download/sha256.txt" "$base/sha256.txt"
+    (cd "$download" && grep " ${buf_asset}\$" sha256.txt | sha256sum -c --quiet -)
+    mkdir -p "$bin_dir"
+    install -m 0755 "$download/$buf_asset" "$bin_dir/buf"
     go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
     go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
     ;;

@@ -29,21 +29,33 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version-file: go.mod
+          cache: false
+
+      - name: Restore Go caches
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum', 'tools/go.sum') }}-${{ github.sha }}
+          restore-keys: go-${{ runner.os }}-${{ hashFiles('go.sum', 'tools/go.sum') }}-
 
       - name: Install quality tools
         run: |
           go install github.com/go-task/task/v3/cmd/task@v3.48.0
-          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(cat .golangci-version)
           go install mvdan.cc/gofumpt@v0.11.0
+          version="$(cat .golangci-version)"
+          name="golangci-lint-${version#v}-linux-amd64"
+          base="https://github.com/golangci/golangci-lint/releases/download/${version}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o "$name.tar.gz" "$base/$name.tar.gz"
+          curl -fsSL -o checksums.txt "$base/golangci-lint-${version#v}-checksums.txt"
+          grep " $name.tar.gz\$" checksums.txt | sha256sum -c --quiet -
+          tar -xzf "$name.tar.gz"
+          install -m 0755 "$name/golangci-lint" "$(go env GOPATH)/bin/golangci-lint"
+          cd "$GITHUB_WORKSPACE"
           bash tools/proto.sh install
-
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: ~/.cache/golangci-lint
-          key: golangci-lint-${{ hashFiles('.golangci-version', '.golangci.yml', 'go.sum') }}-${{ github.sha }}
-          restore-keys: |
-            golangci-lint-${{ hashFiles('.golangci-version', '.golangci.yml', 'go.sum') }}-
-            golangci-lint-
 
       - name: Ensure contract baseline ref
         run: |
@@ -53,5 +65,15 @@ jobs:
 
       - name: Run definitive gate
         run: |
-          task --concurrency 1 check
+          task check
           git diff --exit-code
+
+      - name: Save Go caches
+        if: github.event_name == 'push'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum', 'tools/go.sum') }}-${{ github.sha }}

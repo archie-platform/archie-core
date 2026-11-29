@@ -226,9 +226,9 @@ Requires Go 1.27, Task, golangci-lint and Docker. Adopt `task fmt` and
 `go fix` output as-is.
 
 - Run the gate before every commit. It is exactly what CI runs:
-  `task --concurrency 1 check && git diff --exit-code`. Never claim a gate
-  result you did not just produce on that exact tree; if the gate could not
-  run, say what you did verify.
+  `task check && git diff --exit-code`. Never claim a gate result you did not
+  just produce on that exact tree; if the gate could not run, say what you did
+  verify.
 - `main` is protected: direct pushes are rejected, admins included. Work on a
   branch rebased on `origin/main`, push it, and open a pull request with
   `Closes #N` in its body; the issue closes when it merges. Never put
