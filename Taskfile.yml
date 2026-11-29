@@ -10,33 +10,24 @@ vars:
 
 tasks:
   fmt:
-    desc: Fix and format Go source with the gate's configured formatters
+    desc: Apply go fix, then the lint and formatter fixes the gate checks for
     cmds:
-      # One go fix pass is not a fixpoint: it applies each fixer once, to the
-      # parse it started with, so a rewrite made by one fixer is only fixed up
-      # by the next pass. stditerators turns `for i := range t.NumField()` into
-      # a field iterator that copies its loop variable, and forvar deletes that
-      # copy on the following pass -- leaving the copy behind for copyloopvar
-      # to reject. Apply passes until a dry run reports nothing left to fix,
-      # and fail rather than hand the lint step a tree it must reject.
-      - |
-        set -eu
-        converged=false
-        for pass in 1 2 3 4 5 6 7 8 9 10; do
-          go fix ./...
-          if go fix -diff ./... >/dev/null; then
-            converged=true
-            break
-          fi
-        done
-        if [ "$converged" != true ]; then
-          echo "go fix still rewrites the tree after 10 passes" >&2
-          exit 1
-        fi
-      # This must use the same engine and configuration as task lint. Running
-      # standalone gofumpt cannot reproduce gci's custom import grouping, so it
-      # can leave a tree that the gate rejects.
-      - golangci-lint fmt
+      # One go fix pass. A rewrite that only a second pass makes is reported by
+      # fix:check; run this task again to apply it.
+      - go fix ./...
+      - golangci-lint run --fix ./...
+
+  fix:check:
+    desc: Reject source that go fix would still rewrite
+    cmds:
+      - go fix -diff ./...
+
+  build:check:
+    desc: Compile every package as a release does, without linking binaries
+    env:
+      CGO_ENABLED: "0"
+    cmds:
+      - go build -trimpath ./...
 
   proto:install:
     desc: Install the pinned Buf and protobuf Go generators
@@ -319,10 +310,12 @@ tasks:
     desc: Run the full quality gate
     # Finish mutations before starting parallel checks.
     cmds:
-      - task: fmt
       - task: proto:check
       - task: db:check
       - task: openapi:check
+      # Compile once before the parallel checks, so that with a cold build
+      # cache they don't each compile the same packages at the same time.
+      - task: build:check
       - task: check:readonly
 
   wt:check:
@@ -339,24 +332,11 @@ tasks:
         fi
         if [ -n "$pkgs" ]; then
           echo "packages: $pkgs"
-          # The same fixes and formatters as task fmt, applied to these
-          # packages only; see fmt for why go fix runs until it converges.
-          converged=false
-          for pass in 1 2 3 4 5 6 7 8 9 10; do
-            go fix $pkgs
-            if go fix -diff $pkgs >/dev/null; then
-              converged=true
-              break
-            fi
-          done
-          if [ "$converged" != true ]; then
-            echo "go fix still rewrites these packages after 10 passes" >&2
-            exit 1
-          fi
-          golangci-lint fmt $pkgs
+          # The same fixes as task fmt, applied to these packages only.
+          go fix $pkgs
           go vet $pkgs
           go test -short $pkgs
-          golangci-lint run $pkgs
+          golangci-lint run --fix $pkgs
         fi
         if [ -z "$pkgs" ]; then
           echo "nothing changed since main"
@@ -368,8 +348,8 @@ tasks:
       - task: proto:lint
       - task: vet
       - task: lint
-      - task: build
       - task: test
+      - task: fix:check
 
   release:
     desc: "Tag main as a release (RELEASE=major|minor|patch|1.2.3)"

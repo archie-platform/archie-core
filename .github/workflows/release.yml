@@ -38,7 +38,7 @@ jobs:
 
       - name: Quality gate
         run: |
-          task --concurrency 1 check TEST_FLAGS=-count=1
+          task check TEST_FLAGS=-count=1
           git diff --exit-code
 
       - name: Vulnerability scan
