@@ -1,0 +1,86 @@
+{
+  "name": "semaphore",
+  "version": "0.1.0",
+  "display_name": "Semaphore",
+  "description": "Runs the Semaphore job templates an operator declares, each judged on the effect declared for it and the host it targets, once per idempotency key.",
+  "settings": [
+    {
+      "key": "base_url",
+      "label": "Base URL",
+      "description": "The base URL of the Semaphore server.",
+      "type": "string",
+      "required": true,
+      "example": "https://semaphore.example.com"
+    },
+    {
+      "key": "project_id",
+      "label": "Project",
+      "description": "The Semaphore project that holds the templates.",
+      "type": "number",
+      "required": true,
+      "example": "1"
+    },
+    {
+      "key": "templates",
+      "label": "Templates",
+      "description": "The job templates Archie may launch, as JSON. Each names an action, its Semaphore template_id and the reversibility, summary, privilege_change and secret_access of its effect. It may also declare a target (kind, environment, disposable), vars (name to description; every var is required) and host_var, for a playbook that targets a variable rather than honouring a task's limit. A summary may hold {host} and {var} placeholders. A template that omits privilege_change or secret_access is judged as if both were true.",
+      "type": "string",
+      "required": true,
+      "example": "[{\"action\": \"restart_service\", \"template_id\": 4, \"description\": \"Restart a service\", \"effect\": {\"reversibility\": \"recoverable\", \"summary\": \"restarts {service} on {host}\", \"privilege_change\": false, \"secret_access\": false}, \"target\": {\"kind\": \"host\", \"environment\": \"production\"}, \"vars\": {\"service\": \"The unit to restart\"}}]"
+    }
+  ],
+  "grants": {
+    "hosts": ["*"],
+    "secrets": ["api.token"]
+  },
+  "events": [
+    {
+      "name": "task.finished",
+      "schema": {
+        "type": "object",
+        "required": ["task_id", "template_id", "status", "key"],
+        "properties": {
+          "task_id": {"type": "integer"},
+          "template_id": {"type": "integer"},
+          "status": {"enum": ["success", "error", "stopped", "rejected"]},
+          "key": {"type": "string"}
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "run_template",
+      "description": "Launch a declared job template against one inventory host and report how its task ended, with the tail of its log. A launch that cannot be confirmed, or a task still running when the call returns, is reported as an unknown outcome and never launched twice.",
+      "class": "action",
+      "input": {
+        "type": "object",
+        "required": ["template", "host"],
+        "additionalProperties": false,
+        "properties": {
+          "template": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,62}$", "description": "The action name of a declared template."},
+          "host": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$", "not": {"const": "all"}, "description": "The one inventory host to run against."},
+          "vars": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The values of the template's declared vars."}
+        }
+      },
+      "effect": {"reversibility": "irreversible", "summary": "runs a Semaphore job template"},
+      "idempotent": true
+    },
+    {
+      "name": "task_status",
+      "description": "How the task launched under an idempotency key stands: its id, status and the tail of its log. Empty when no task carries the key.",
+      "class": "lookup",
+      "input": {
+        "type": "object",
+        "required": ["template", "key"],
+        "additionalProperties": false,
+        "properties": {
+          "template": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,62}$"},
+          "key": {"type": "string", "minLength": 1}
+        }
+      },
+      "effect": {"read_only": true, "summary": "reads a Semaphore task"}
+    }
+  ],
+  "capabilities": {"tick": true}
+}
