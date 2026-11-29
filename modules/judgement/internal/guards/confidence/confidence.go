@@ -141,6 +141,7 @@ type outcome struct {
 // and an unsupported one waits for a person.
 func (o outcome) verdict(st guard.Standing) guard.Verdict {
 	v := o.level()
+	v.Eval = st.Record
 	if o.Called {
 		v.Judges = []guard.JudgeRecord{o.Call.Record(o.Label, o.Confidence, o.evidence(), st)}
 	}

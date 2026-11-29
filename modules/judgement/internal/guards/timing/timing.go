@@ -21,8 +21,8 @@ const Name = "timing"
 // business hours and inside a blackout. Reading is never held.
 type Guard struct {
 	Calendar Calendar
-	// Now is the clock; nil means time.Now.
-	Now func() time.Time
+	// Clock is the time the guard reads. Nil is the wall clock.
+	Clock guard.Clock
 }
 
 func (Guard) Name() string { return Name }
@@ -35,11 +35,7 @@ func (t Guard) Judge(ctx context.Context, a guard.Action) (guard.Verdict, error)
 	if a.Effect.ReadOnly {
 		return guard.Verdict{Ceiling: guard.ActQuietly}, nil
 	}
-	now := time.Now
-	if t.Now != nil {
-		now = t.Now
-	}
-	reason, held, err := t.Calendar.Hold(ctx, now())
+	reason, held, err := t.Calendar.Hold(ctx, t.Clock.Now())
 	if err != nil {
 		return guard.Verdict{}, fmt.Errorf("read schedule: %w", err)
 	}

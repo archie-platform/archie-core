@@ -221,11 +221,13 @@ func (r EvalRecord) Shortfalls() []string {
 }
 
 // Standing is a judge's standing from the recorded eval: whether its verdicts
-// count, and if not, why.
+// count, and if not, why. Record is the shipped evaluation result the standing
+// was read from, nil when the result could not be read.
 type Standing struct {
 	Trusted  bool
 	Reason   string
 	EvalDate string
+	Record   *EvalRecord
 }
 
 // StandingOf reads a shipped evaluation result and says where it leaves the
@@ -245,7 +247,7 @@ func StandingOf(evalJSON []byte, judge Classifier, now time.Time, maxAge time.Du
 	if err != nil {
 		return Standing{Reason: err.Error()}
 	}
-	s := Standing{EvalDate: rec.Date}
+	s := Standing{EvalDate: rec.Date, Record: &rec}
 	taken, _ := time.Parse(time.DateOnly, rec.Date)
 	switch {
 	case rec.Model != model:

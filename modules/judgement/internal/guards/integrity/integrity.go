@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/guard"
@@ -24,22 +25,21 @@ type Guard struct {
 	Model  guard.Classifier
 	Assets guard.Assets
 	Clock  guard.Clock
-
-	auditor *Auditor
 }
 
-// New returns the integrity guard with its lens parsed.
-func New(model guard.Classifier, assets guard.Assets, clock guard.Clock) (Guard, error) {
+// lens is the shipped lens, compiled on first use. Every action of every run
+// is audited, so parsing the rules per call would be the guard's whole cost.
+var lens = sync.OnceValues(func() (*Auditor, error) {
 	rules, err := DefaultRules()
 	if err != nil {
-		return Guard{}, fmt.Errorf("lens: %w", err)
+		return nil, fmt.Errorf("lens: %w", err)
 	}
 	a, err := NewAuditor(rules)
 	if err != nil {
-		return Guard{}, fmt.Errorf("lens: %w", err)
+		return nil, fmt.Errorf("lens: %w", err)
 	}
-	return Guard{Model: model, Assets: assets, Clock: clock, auditor: a}, nil
-}
+	return a, nil
+})
 
 func (Guard) Name() string { return Name }
 
@@ -49,14 +49,16 @@ func (Guard) Advisory() bool { return false }
 
 // Judge audits the action with the lens, then asks the judge model about it.
 func (g Guard) Judge(ctx context.Context, a guard.Action) (guard.Verdict, error) {
-	if g.auditor == nil {
-		return guard.Verdict{}, errors.New("integrity guard built without New")
+	auditor, err := lens()
+	if err != nil {
+		return guard.Verdict{}, err
 	}
 	b := g.bundleFrom(a)
-	rep := g.auditor.Audit(b)
+	rep := auditor.Audit(b)
 	v := guard.Verdict{BlindSpots: append([]string(nil), rep.Coverage.NotAudited...)}
 
 	st := guard.StandingOf(recordedEval, g.Model, g.Clock.Now(), guard.DefaultMaxEvalAge)
+	v.Eval = st.Record
 	binding := st.Trusted
 	answer, err := g.ask(ctx, b, rep, binding)
 	switch {

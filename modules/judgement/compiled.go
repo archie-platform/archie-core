@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -148,24 +147,20 @@ func buildIdentity() (version, digest string) {
 // CompiledGuards returns the guards compiled into core, in the order they are
 // recorded. Each is called through the same Guard interface as a package guard
 // and carries the build's version and digest.
-func CompiledGuards(l Lookups) ([]Guard, error) {
+func CompiledGuards(l Lookups) []Guard {
 	facts := l.Facts
 	if facts != nil {
 		facts = recordingFacts{inner: facts}
-	}
-	integrityGuard, err := integrity.New(l.Judge, guardPrompts{}, l.Clock)
-	if err != nil {
-		return nil, fmt.Errorf("integrity guard: %w", err)
 	}
 	guards := []Guard{
 		impact.Guard{Lookup: facts, Defaults: l.Defaults},
 		reversibility.Guard{},
 		precedent.Guard{ActionTypes: l.ActionTypes},
 		provenance.Guard{Events: l.Events},
-		timing.Guard{Calendar: l.Calendar},
-		cost.Guard{Budgets: l.Budgets, Counts: l.Counts},
+		timing.Guard{Calendar: l.Calendar, Clock: l.Clock},
+		cost.Guard{Budgets: l.Budgets, Counts: l.Counts, Clock: l.Clock},
 		freeze.Guard{Freezes: l.Freezes},
-		integrityGuard,
+		integrity.Guard{Model: l.Judge, Assets: guardPrompts{}, Clock: l.Clock},
 		policy.Guard{Policy: l.Policy, Model: l.Judge, Assets: guardPrompts{}, Clock: l.Clock},
 		confidence.Guard{Model: l.Judge, Assets: guardPrompts{}, Clock: l.Clock},
 	}
@@ -173,5 +168,5 @@ func CompiledGuards(l Lookups) ([]Guard, error) {
 	for i, g := range guards {
 		guards[i] = builtGuard{Guard: g, version: version, digest: digest}
 	}
-	return guards, nil
+	return guards
 }
