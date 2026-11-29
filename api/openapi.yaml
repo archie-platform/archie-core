@@ -11887,6 +11887,63 @@ paths:
       summary: List agent models by alias
       tags:
         - Governance
+  /api/settings/decision-model:
+    delete:
+      operationId: delete-decision-model
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Clear the decision model; guards that need it record that they did not judge
+      tags:
+        - Governance
+    get:
+      operationId: get-decision-model
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceModel"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get the decision model the guards ask
+      tags:
+        - Governance
+    put:
+      operationId: put-decision-model
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GovernanceModel"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceModel"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Set the decision model the guards ask
+      tags:
+        - Governance
   /api/settings/instructions:
     get:
       operationId: get-instructions

@@ -37,6 +37,7 @@ var ErrNoAgentModel = errors.New("no agent model is set for the organisation")
 
 const (
 	roleAgent        = "agent"
+	roleDecision     = "decision"
 	agentAliasPrefix = "agent:"
 )
 
@@ -273,19 +274,28 @@ func (m *Module) AgentProvider(ctx context.Context, model Model) (chat.Provider,
 	return m.provider(ctx, model)
 }
 
+// modelAuth resolves the credential a model's provider names, confined to the
+// organisation.
+func (m *Module) modelAuth(ctx context.Context, model Model) (runtime.AuthConfig, error) {
+	if model.APIKeyCredentialID == nil || *model.APIKeyCredentialID == uuid.Nil {
+		return runtime.AuthConfig{Type: runtime.AuthTypeNone}, nil
+	}
+	if m.credentials == nil {
+		return runtime.AuthConfig{}, errors.New("no credential store is configured")
+	}
+	key, err := m.credentials.BearerTokenByID(m.orgScopeCtx(ctx), *model.APIKeyCredentialID)
+	if err != nil {
+		return runtime.AuthConfig{}, fmt.Errorf("model credential %s: %w", *model.APIKeyCredentialID, err)
+	}
+	return runtime.AuthConfig{Type: runtime.AuthTypeAPIKey, APIKey: key}, nil
+}
+
 // provider builds the chat client for model, resolving its credential when it
 // names one.
 func (m *Module) provider(ctx context.Context, model Model) (chat.Provider, chat.ModelInfo, error) {
-	auth := runtime.AuthConfig{Type: runtime.AuthTypeNone}
-	if model.APIKeyCredentialID != nil && *model.APIKeyCredentialID != uuid.Nil {
-		if m.credentials == nil {
-			return nil, chat.ModelInfo{}, errors.New("no credential store is configured")
-		}
-		key, err := m.credentials.BearerTokenByID(m.orgScopeCtx(ctx), *model.APIKeyCredentialID)
-		if err != nil {
-			return nil, chat.ModelInfo{}, fmt.Errorf("agent model credential %s: %w", *model.APIKeyCredentialID, err)
-		}
-		auth = runtime.AuthConfig{Type: runtime.AuthTypeAPIKey, APIKey: key}
+	auth, err := m.modelAuth(ctx, model)
+	if err != nil {
+		return nil, chat.ModelInfo{}, err
 	}
 	rt := runtime.NewRuntime(runtime.Config{Providers: map[string]runtime.ProviderConfig{
 		roleAgent: {ID: roleAgent, Class: model.Class, BaseURL: model.BaseURL, Auth: auth},
@@ -404,14 +414,19 @@ func (m *Module) AgentModelForAlias(ctx context.Context, alias string) (Model, e
 		}
 		return Model{}, ErrNoAgentModel
 	}
-	model := Model{
+	model := m.roleModel(ctx, role)
+	model.ContextWindow, model.MaxOutputTokens = m.modelFacts(ctx, model)
+	return model, nil
+}
+
+// roleModel is the model a role chose, with its provider's endpoint.
+func (m *Module) roleModel(ctx context.Context, role store.ResolvedRole) Model {
+	return Model{
 		ProviderID: role.ProviderID, Provider: role.Provider, Model: role.Model,
 		Class: role.Class, BaseURL: role.BaseURL,
 		APIKeyCredentialID: credentialIDPtr(role.APIKeyCredentialID),
 		APIKeyCredential:   m.credentialName(ctx, role.APIKeyCredentialID),
 	}
-	model.ContextWindow, model.MaxOutputTokens = m.modelFacts(ctx, model)
-	return model, nil
 }
 
 // Settings returns the organisation's settings, with a default for every one it
@@ -542,6 +557,7 @@ func (m *Module) Register(api huma.API) {
 		OperationID: "test-agent-model", Method: http.MethodPost, Path: "/api/settings/agent-model/test",
 		Summary: "Ask a model one question before saving it", Tags: tags,
 	}, m.testAgentModel)
+	m.registerDecisionModel(api)
 	m.registerModels(api)
 	m.registerInstructions(api)
 }
