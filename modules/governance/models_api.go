@@ -410,6 +410,10 @@ func (m *Module) registerModels(api huma.API) {
 		Summary: "Delete a model provider no alias uses", Tags: tags, DefaultStatus: http.StatusNoContent,
 	}, m.deleteModelProvider)
 	httpapi.Register(api, httpapi.Authorized(ActionRead, KindSettings), huma.Operation{
+		OperationID: "list-model-provider-models", Method: http.MethodGet, Path: "/api/settings/model-providers/{id}/models",
+		Summary: "List the models found for a model provider", Tags: tags,
+	}, m.listProviderModels)
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindSettings), huma.Operation{
 		OperationID: "list-model-classes", Method: http.MethodGet, Path: "/api/settings/model-classes",
 		Summary: "List the provider classes the runtime can build", Tags: tags,
 	}, listModelClasses)
