@@ -406,11 +406,11 @@ func (p *Policies) Register(api huma.API) {
 		{KindHardRules, "/api/policies/hard-rules", "hard-rules", "hard rules"},
 		{KindChangeRequest, "/api/policies/change-request", "change-request-rules", "change-request rules"},
 	} {
-		httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindGuard), huma.Operation{
+		httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindGuard), huma.Operation{
 			OperationID: "get-" + k.id, Method: http.MethodGet, Path: k.path,
 			Summary: "Get the " + k.noun, Tags: tags,
 		}, p.get(k.kind))
-		httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindGuard), huma.Operation{
+		httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindGuard), huma.Operation{
 			OperationID: "put-" + k.id, Method: http.MethodPut, Path: k.path,
 			Summary: "Replace the " + k.noun + " with a new version", Tags: tags,
 		}, p.put(k.kind))

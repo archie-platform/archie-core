@@ -24,59 +24,59 @@ import (
 
 func (m *Module) registerSchedules(api huma.API) {
 	tags := []string{"Schedules"}
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSchedule), huma.Operation{
 		OperationID: "list-schedules", Method: http.MethodGet, Path: "/api/schedules",
 		Summary: "List schedules", Tags: tags,
 	}, m.schedules)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSchedule), huma.Operation{
 		OperationID: "get-schedule", Method: http.MethodGet, Path: "/api/schedules/{id}",
 		Summary: "Get a schedule with its cron timing, next run and artefact record", Tags: tags,
 	}, m.getSchedule)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionCreate, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionCreate, governance.KindSchedule), huma.Operation{
 		OperationID: "create-schedule", Method: http.MethodPost, Path: "/api/schedules",
 		Summary: "Create a cron, interval or one-shot schedule", Tags: tags, DefaultStatus: http.StatusCreated,
 	}, m.createSchedule)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
 		OperationID: "put-schedule", Method: http.MethodPut, Path: "/api/schedules/{id}",
 		Summary: "Update a schedule", Tags: tags,
 	}, m.putSchedule)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionDelete, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionDelete, governance.KindSchedule), huma.Operation{
 		OperationID: "delete-schedule", Method: http.MethodDelete, Path: "/api/schedules/{id}",
 		Summary: "Retire a schedule", Tags: tags,
 	}, m.deleteSchedule)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionApprove, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionApprove, governance.KindSchedule), huma.Operation{
 		OperationID: "approve-schedule", Method: http.MethodPost, Path: "/api/schedules/{id}/approve",
 		Summary: "Approve a pending schedule and publish it", Tags: tags,
 	}, m.approveSchedule)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
 		OperationID: "pause-schedule", Method: http.MethodPost, Path: "/api/schedules/{id}/pause",
 		Summary: "Pause a schedule", Tags: tags,
 	}, m.pauseSchedule)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
 		OperationID: "resume-schedule", Method: http.MethodPost, Path: "/api/schedules/{id}/resume",
 		Summary: "Resume a paused schedule", Tags: tags,
 	}, m.resumeSchedule)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
 		OperationID: "revert-schedule", Method: http.MethodPost, Path: "/api/schedules/{id}/revert",
 		Summary: "Revert a schedule to an earlier published version", Tags: tags,
 	}, m.revertSchedule)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSchedule), huma.Operation{
 		OperationID: "get-schedule-draft", Method: http.MethodGet, Path: "/api/schedules/{id}/draft",
 		Summary: "Get a schedule's unpublished draft", Tags: tags,
 	}, m.getScheduleDraft)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
 		OperationID: "put-schedule-draft", Method: http.MethodPut, Path: "/api/schedules/{id}/draft",
 		Summary: "Save a schedule's unpublished draft", Tags: tags,
 	}, m.putScheduleDraft)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
 		OperationID: "discard-schedule-draft", Method: http.MethodDelete, Path: "/api/schedules/{id}/draft",
 		Summary: "Discard a schedule's unpublished draft", Tags: tags,
 	}, m.discardScheduleDraft)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSchedule), huma.Operation{
 		OperationID: "list-schedule-runs", Method: http.MethodGet, Path: "/api/schedules/{id}/runs",
 		Summary: "List execution history of a schedule", Tags: tags,
 	}, m.listScheduleRuns)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindSchedule), huma.Operation{
 		OperationID: "run-schedule-now", Method: http.MethodPost, Path: "/api/schedules/{id}/run",
 		Summary: "Run a schedule now without shifting its next scheduled time", Tags: tags,
 	}, m.runScheduleNow)

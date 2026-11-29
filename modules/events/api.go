@@ -34,51 +34,51 @@ func (m *Module) Register(api huma.API) {
 	m.registerSourceSettings(api)
 	m.registerSchedules(api)
 	tags := []string{"Events"}
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindSource), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSource), huma.Operation{
 		OperationID: "list-sources", Method: http.MethodGet, Path: "/api/sources",
 		Summary: "List sources", Tags: tags,
 	}, m.sources)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindSource), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindSource), huma.Operation{
 		OperationID: "create-source", Method: http.MethodPost, Path: "/api/sources",
 		Summary: "Add a source, owned by the organisation or by the caller", Tags: tags,
 	}, m.createSource)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindSource), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindSource), huma.Operation{
 		OperationID: "update-source", Method: http.MethodPut, Path: "/api/sources/{id}",
 		Summary: "Change a source's connector, verification scheme and token", Tags: tags,
 	}, m.updateSource)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindSource), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindSource), huma.Operation{
 		OperationID: "put-source-key-fields", Method: http.MethodPut, Path: "/api/sources/{id}/key-fields",
 		Summary: "Set the fields a source's events are grouped by", Tags: tags,
 	}, m.putKeyFields)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindTrigger), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindTrigger), huma.Operation{
 		OperationID: "list-triggers", Method: http.MethodGet, Path: "/api/triggers",
 		Summary: "List triggers", Tags: tags,
 	}, m.triggers)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindTrigger), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindTrigger), huma.Operation{
 		OperationID: "get-trigger", Method: http.MethodGet, Path: "/api/triggers/{id}",
 		Summary: "Get a trigger with its CEL condition, input mapping and artefact record", Tags: tags,
 	}, m.getTrigger)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionCreate, governance.KindTrigger), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionCreate, governance.KindTrigger), huma.Operation{
 		OperationID: "create-trigger", Method: http.MethodPost, Path: "/api/triggers",
 		Summary: "Add a trigger", Tags: tags, DefaultStatus: http.StatusCreated,
 	}, m.createTrigger)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindTrigger), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindTrigger), huma.Operation{
 		OperationID: "put-trigger", Method: http.MethodPut, Path: "/api/triggers/{id}",
 		Summary: "Change a trigger, including its name; its dispatches refer to it by id and are unchanged", Tags: tags,
 	}, m.putTrigger)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindTrigger), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindTrigger), huma.Operation{
 		OperationID: "preview-trigger", Method: http.MethodPost, Path: "/api/triggers/preview",
 		Summary: "Dry-run a candidate trigger condition and input mapping against stored events", Tags: tags,
 	}, m.previewTrigger)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindEventIngest), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindEventIngest), huma.Operation{
 		OperationID: "list-groups", Method: http.MethodGet, Path: "/api/groups",
 		Summary: "List groups of unmatched events", Tags: tags,
 	}, m.groups)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindEventIngest), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindEventIngest), huma.Operation{
 		OperationID: "list-events", Method: http.MethodGet, Path: "/api/events",
 		Summary: "List recent events", Tags: tags,
 	}, m.recent)
-	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindEventIngest), huma.Operation{
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindEventIngest), huma.Operation{
 		OperationID: "get-event", Method: http.MethodGet, Path: "/api/events/{id}",
 		Summary: "Get an event with its payload and the runs it started", Tags: tags,
 	}, m.event)

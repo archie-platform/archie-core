@@ -104,6 +104,52 @@ func TestEveryOperationIsAuthorized(t *testing.T) {
 	}
 }
 
+// member authenticates as an org member, not an instance administrator.
+type member struct{}
+
+func (member) Authenticate(ctx context.Context, _ *http.Request) (context.Context, bool, error) {
+	return ctx, false, nil
+}
+
+// TestRouteGuardMatrix pins which operations still carry the instance-admin
+// gate: org-scoped operations are decided by the policy chain alone, so the
+// shipped role policies give viewers reads and developers edits, and only
+// instance-level operations require an instance administrator. A refusing
+// chain distinguishes the gates: the admin gate refuses without asking the
+// chain, a policy refusal asks first.
+func TestRouteGuardMatrix(t *testing.T) {
+	probe := &refuses{err: httpapi.ErrDenied}
+	mux, api := emptyAPI(member{}, probe)
+	for _, route := range httpapi.Routes(api) {
+		if route.Access.IsPublic() {
+			continue
+		}
+		action, kind, ok := route.Access.Declared()
+		if !ok {
+			continue
+		}
+		if got := route.Access.RequiresInstanceAdmin(); got != (kind == string(governance.KindInstance)) {
+			t.Errorf("%s (kind %s): requires instance admin = %v, want %v", route.ID, kind, got, kind == string(governance.KindInstance))
+		}
+		probe.asked = nil
+		req := httptest.NewRequestWithContext(t.Context(), route.Method, pathParam.ReplaceAllString(route.Path, "x"), nil)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("%s: status = %d, want %d", route.ID, rec.Code, http.StatusForbidden)
+		}
+		if kind == string(governance.KindInstance) {
+			if len(probe.asked) != 0 {
+				t.Errorf("%s: refused by the chain %v, want the instance-admin gate", route.ID, probe.asked)
+			}
+			continue
+		}
+		if want := []string{action + " " + kind}; !slices.Equal(probe.asked, want) {
+			t.Errorf("%s: decided on %v, want %v", route.ID, probe.asked, want)
+		}
+	}
+}
+
 // TestUnwiredAuthorizerRefuses guards the boot order: until the policy chain
 // is wired, an authorised operation is refused rather than let through.
 func TestUnwiredAuthorizerRefuses(t *testing.T) {
