@@ -145,6 +145,8 @@ type Module struct {
 	ownerLookup OwnerLookup
 	authz       governance.Authorizer
 	confirm     approvals.Confirmer
+	models      Models
+	inventory   Inventory
 	log         *slog.Logger
 }
 
@@ -808,6 +810,9 @@ func (m *Module) Work(ctx context.Context) {
 }
 
 func (m *Module) finish(ctx context.Context) {
+	if _, err := m.DraftStarterSet(ctx, false); err != nil {
+		m.log.ErrorContext(ctx, "draft the starter set", "error", err)
+	}
 	open, err := m.store.Unfinished(ctx, m.orgID, 20)
 	if err != nil {
 		m.log.ErrorContext(ctx, "list approved proposals", "error", err)

@@ -34,6 +34,13 @@ var recordCause string
 //go:embed model-probe.md
 var modelProbe string
 
+//go:embed first_run_drafting.md
+var firstRunDrafting string
+
+// FirstRunDrafting is the system prompt of the call that picks which starter
+// controls and workflows suit what an organisation has connected.
+func FirstRunDrafting() string { return firstRunDrafting }
+
 // FollowThrough is added to an agent's prompt when it described an action it
 // didn't call.
 func FollowThrough() string { return followThrough }
