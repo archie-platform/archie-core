@@ -40,6 +40,24 @@ func retryBackoff(policy *RetryPolicy) (time.Duration, error) {
 	return backoff, nil
 }
 
+// errAttemptFailed stands for an attempt whose failure is recorded in the
+// journal and is not run again.
+var errAttemptFailed = errors.New("attempt failed")
+
+// retryEntryName is the journal name of failed attempt n of a step.
+func retryEntryName(name string, n int) string { return fmt.Sprintf("retry:%s:%d", name, n) }
+
+// retryEntry finds where failed attempt n of the step was journaled.
+func (rc *Context) retryEntry(name string, n int) (int, bool) {
+	want := retryEntryName(name, n)
+	for seq, s := range rc.saved {
+		if s.Name == want {
+			return seq, true
+		}
+	}
+	return 0, false
+}
+
 // attempt runs a step, and runs it again after each failure until it has run
 // policy.Attempts times. Every failed attempt is journaled before the wait, so
 // replay passes through the earlier attempts and the count survives a restart.
@@ -52,7 +70,15 @@ func attempt(rc *Context, name string, policy *RetryPolicy, run func() (StepResu
 		backoff, _ = retryBackoff(policy)
 	}
 	for n := 1; ; n++ {
-		res, err := run()
+		var res StepResult
+		var err error
+		if seq, ok := rc.retryEntry(name, n); ok {
+			// The entry is the attempt's recorded failure. Executing the step
+			// again could take a different path, so replay skips it.
+			rc.next, err = seq, errAttemptFailed
+		} else {
+			res, err = run()
+		}
 		if err == nil || n >= attempts || !retryable(err) {
 			return res, err
 		}
@@ -66,7 +92,7 @@ func attempt(rc *Context, name string, policy *RetryPolicy, run func() (StepResu
 // backoff has passed. The run waits in the store with a wake time, so no worker
 // sleeps. A dry run only journals.
 func (rc *Context) retryAfter(name string, n, of int, backoff time.Duration, cause error) error {
-	mark, err := rc.Step(fmt.Sprintf("retry:%s:%d", name, n), func(context.Context, string) (retryMark, error) {
+	mark, err := rc.Step(retryEntryName(name, n), func(context.Context, string) (retryMark, error) {
 		return retryMark{Attempt: n, Of: of, Error: cause.Error(), WakeAt: time.Now().Add(backoff).UTC()}, nil
 	})
 	if err != nil {

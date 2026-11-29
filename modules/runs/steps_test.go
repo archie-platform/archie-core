@@ -172,6 +172,10 @@ func TestDocumentStepsRun(t *testing.T) {
 		fail       error
 		failAction string
 		failFirst  int
+		// tooDeep starts the run too deep to call another workflow, which fails
+		// the step before it journals anything; the depth is back to normal when
+		// the run restarts, so re-executing the step succeeds.
+		tooDeep bool
 		// failFor makes the judge fail that many assessments, then recover.
 		failFor int
 		// wantWakes is how often the run waits out a retry backoff. Each wait
@@ -539,6 +543,13 @@ steps:
 			fail:   errors.New("judgement is down"), failFor: 1, wantAssessed: 1, wantExecuted: 1,
 		},
 		{
+			name: "a retry replays a failure that journaled nothing as that attempt's failure",
+			doc: `steps:
+  - {type: workflow.call, retry: {attempts: 2, backoff: 1h}, settings: {workflow: remediate}}
+`,
+			tooDeep: true, wantWakes: 1, wantStarted: 1,
+		},
+		{
 			name: "a step in a case retries after its backoff",
 			doc: `inputs: {event: {type: object}}
 steps:
@@ -570,6 +581,9 @@ steps:
 				work.bodies = map[string]string{"remediate": "steps:\n  - type: run.notify\n"}
 			}
 			run := store.Run{ID: uuid.New(), Dry: tt.dry}
+			if tt.tooDeep {
+				run.CallDepth = maxCallDepth
+			}
 			rc := newContext(t.Context(), work, run, uuid.New(), nil)
 			restart := func() {
 				rc = newContext(t.Context(), work, run, uuid.New(), slices.Clone(work.steps))
@@ -592,6 +606,7 @@ steps:
 					t.Fatalf("run error = %v, want it waiting out a backoff", err)
 				}
 				endBackoff(t, work)
+				run.CallDepth = 0
 				restart()
 				_, err = wf(rc, input)
 			}
