@@ -47,11 +47,11 @@ type Config struct {
 	// directory runs as another process.
 	StateDir string `toml:"state_dir"`
 	// ShutdownGraceRaw sets how long SIGTERM waits for active requests to finish.
-	ShutdownGraceRaw string           `toml:"shutdown_grace"`
-	ShutdownGrace    time.Duration    `toml:"-"`
-	Catalogue        CatalogueConfig  `toml:"catalogue"`
-	Extensions       ExtensionsConfig `toml:"extensions"`
-	Sandbox          SandboxConfig    `toml:"sandbox"`
+	ShutdownGraceRaw string              `toml:"shutdown_grace"`
+	ShutdownGrace    time.Duration       `toml:"-"`
+	Catalogue        CatalogueConfig     `toml:"catalogue"`
+	SecretEngines    SecretEnginesConfig `toml:"secret_engines"`
+	Sandbox          SandboxConfig       `toml:"sandbox"`
 }
 
 // CatalogueConfig overrides the default extension catalogue source and disables
@@ -75,15 +75,21 @@ func (c CatalogueConfig) Auth() connectors.CatalogueAuth {
 	}
 }
 
-// ExtensionsConfig configures remote gRPC+mTLS extension endpoints for
-// hardened Kubernetes clusters that disallow local namespace confinement.
-type ExtensionsConfig struct {
-	RequireRemote bool                                 `toml:"require_remote"`
-	CAFile        string                               `toml:"ca_file"`
-	CertFile      string                               `toml:"cert_file"`
-	KeyFile       string                               `toml:"key_file"`
-	Remote        map[string]connectors.RemoteEndpoint `toml:"remote"`
+// SecretEnginesConfig configures the secret engines compiled into core.
+type SecretEnginesConfig struct {
+	Age AgeEngineConfig `toml:"age"`
 }
+
+// AgeEngineConfig is the age engine: the encrypted file of key=value lines it
+// resolves references from, and the identity file that opens it. That identity
+// is not age_identity, which seals the credential store.
+type AgeEngineConfig struct {
+	File         string `toml:"file"`
+	IdentityFile string `toml:"identity_file"`
+}
+
+// Configured reports whether the age engine is set up.
+func (a AgeEngineConfig) Configured() bool { return a.File != "" || a.IdentityFile != "" }
 
 // SandboxConfig configures core's sandbox host, accepted image authority, and
 // OpenShell gateway client.
@@ -306,9 +312,8 @@ func applyEnv(cfg *Config) error {
 		{envKey: "ARCHIE_CATALOGUE_USERNAME", target: &cfg.Catalogue.Username},
 		{envKey: "ARCHIE_CATALOGUE_PASSWORD", fileKey: "ARCHIE_CATALOGUE_PASSWORD_FILE", target: &cfg.Catalogue.Password},
 		{envKey: "ARCHIE_CATALOGUE_AUTH_FILE", target: &cfg.Catalogue.AuthFile},
-		{envKey: "ARCHIE_EXTENSIONS_CA_FILE", target: &cfg.Extensions.CAFile},
-		{envKey: "ARCHIE_EXTENSIONS_CERT_FILE", target: &cfg.Extensions.CertFile},
-		{envKey: "ARCHIE_EXTENSIONS_KEY_FILE", target: &cfg.Extensions.KeyFile},
+		{envKey: "AGE_FILE", target: &cfg.SecretEngines.Age.File},
+		{envKey: "AGE_IDENTITY", target: &cfg.SecretEngines.Age.IdentityFile},
 		{envKey: "ARCHIE_SANDBOX_AGENT_IMAGE", target: &cfg.Sandbox.AgentImage},
 		{envKey: "ARCHIE_SANDBOX_SCRIPT_IMAGE", target: &cfg.Sandbox.ScriptImage},
 		{envKey: "ARCHIE_SANDBOX_SERVICES_HOST", target: &cfg.Sandbox.ServicesHost},
@@ -336,7 +341,6 @@ func applyEnv(cfg *Config) error {
 		target *bool
 	}{
 		{envKey: "ARCHIE_CATALOGUE_DISABLE_AUTO_UPDATE", target: &cfg.Catalogue.DisableAutoUpdate},
-		{envKey: "ARCHIE_EXTENSIONS_REQUIRE_REMOTE", target: &cfg.Extensions.RequireRemote},
 	} {
 		if raw := strings.TrimSpace(os.Getenv(b.envKey)); raw != "" {
 			v, err := strconv.ParseBool(raw)
@@ -408,6 +412,9 @@ func (c Config) validate() error {
 	}
 	if (c.Sandbox.OpenShell.CertFile != "") != (c.Sandbox.OpenShell.KeyFile != "") {
 		errs = append(errs, errors.New("sandbox.openshell.cert_file and sandbox.openshell.key_file must be set together"))
+	}
+	if (c.SecretEngines.Age.File == "") != (c.SecretEngines.Age.IdentityFile == "") {
+		errs = append(errs, errors.New("secret_engines.age.file and secret_engines.age.identity_file must be set together"))
 	}
 	return errors.Join(errs...)
 }

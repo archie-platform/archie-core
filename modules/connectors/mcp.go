@@ -20,7 +20,6 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/auditjson"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/egress"
-	"github.com/archie-platform/archie-core/modules/connectors/internal/host"
 )
 
 // Bounds on one MCP server. A server is a tool source like a connector, so the
@@ -43,26 +42,15 @@ const (
 	mcpBackoffMax = time.Minute
 )
 
-// ServerSpec is one accepted MCP server: how it is reached, the environment or
-// headers its credentials resolve into, and the tools its acceptance permits.
+// ServerSpec is one accepted MCP server: how it is reached, the headers its
+// credentials resolve into, and the tools its acceptance permits.
 type ServerSpec struct {
 	Name string
-	// Path and SHA256 identify a stdio server's binary; URL is an HTTP server's
-	// endpoint. Which one the acceptance set picks the transport.
-	Path   string
-	SHA256 string
-	URL    string
-	Args   []string
-	// Env names host environment variables the server may see.
-	Env []string
-	// Settings are handed to a stdio server as its environment, since MCP has
-	// no configuration channel of its own.
-	Settings []string
-	// Egress is the accepted host list. A stdio server reaches only these.
+	// URL is the server's endpoint.
+	URL string
+	// Egress is the accepted host list, everything the server may reach.
 	Egress []string
-	// SecretEnv is a stdio server's credential-derived environment, and
-	// SecretHeaders an HTTP server's credential-derived headers.
-	SecretEnv     []string
+	// SecretHeaders are the credential-derived headers it is called with.
 	SecretHeaders map[string]string
 	// Tools are the tools the acceptance permits.
 	Tools []ToolDecl
@@ -100,14 +88,13 @@ type mcpTool struct {
 	schema      jsontext.Value
 }
 
-// Server is one accepted MCP server: the process or endpoint its acceptance
-// names, and the declared subset of the tools that server offers.
+// Server is one accepted MCP server: the endpoint its acceptance names, and
+// the declared subset of the tools that server offers.
 type Server struct {
 	name         string
 	installation Installation
 	spec         ServerSpec
 	log          *slog.Logger
-	procs        *host.Host
 	// dial connects, initialises a session and returns the release that ends
 	// it. It is a field so a test can speak to an in-memory server.
 	dial func(context.Context) (*sdk.ClientSession, func(), error)
@@ -119,30 +106,16 @@ type Server struct {
 	lastErr error
 }
 
-// NewServer returns an MCP server that connects when it is first used and
-// reconnects when its process or endpoint fails.
-func (h *Host) NewServer(spec ServerSpec) *Server {
-	s := &Server{
-		name: spec.Name, spec: spec, log: h.log, procs: h.procs,
-		tools: map[string]mcpTool{},
-	}
+// newServer returns an MCP server that connects when it is first used and
+// reconnects when its endpoint fails.
+func (m *Module) newServer(spec ServerSpec) *Server {
+	s := &Server{name: spec.Name, spec: spec, log: m.log, tools: map[string]mcpTool{}}
 	s.dial = s.connect
 	return s
 }
 
 // Installation is the installation the server runs as.
 func (s *Server) Installation() Installation { return s.installation }
-
-// SettingsSchema names the environment settings the acceptance gave a stdio
-// server. MCP has no configuration channel, so the keys are the declaration.
-func (s *Server) SettingsSchema() []Setting {
-	out := make([]Setting, 0, len(s.spec.Settings))
-	for _, kv := range s.spec.Settings {
-		key, _, _ := strings.Cut(kv, "=")
-		out = append(out, Setting{Key: key, Label: key})
-	}
-	return out
-}
 
 // Declarations lists the tools the acceptance permits, in name order.
 func (s *Server) Declarations() []Declaration {
@@ -397,31 +370,17 @@ func (s *Server) Close() {
 	}
 }
 
-// connect opens the transport the acceptance names and initialises a session.
+// connect opens the endpoint the acceptance names and initialises a session.
 func (s *Server) connect(ctx context.Context) (*sdk.ClientSession, func(), error) {
 	client := sdk.NewClient(&sdk.Implementation{Name: "archie-core", Version: "1.0.0"}, nil)
-	if s.spec.URL != "" {
-		transport := &sdk.StreamableClientTransport{
-			Endpoint: s.spec.URL, HTTPClient: s.httpClient(), DisableStandaloneSSE: true,
-		}
-		cs, err := client.Connect(ctx, transport, nil)
-		if err != nil {
-			return nil, nil, err
-		}
-		return cs, func() { _ = cs.Close() }, nil
+	transport := &sdk.StreamableClientTransport{
+		Endpoint: s.spec.URL, HTTPClient: s.httpClient(), DisableStandaloneSSE: true,
 	}
-	cmd, release, err := s.procs.Command(ctx, host.Spec{
-		Name: s.spec.Name, Path: s.spec.Path, SHA256: s.spec.SHA256, Env: s.spec.Env, Egress: s.spec.Egress,
-	}, s.spec.Args, append(slices.Clone(s.spec.Settings), s.spec.SecretEnv...))
+	cs, err := client.Connect(ctx, transport, nil)
 	if err != nil {
 		return nil, nil, err
 	}
-	cs, err := client.Connect(ctx, &sdk.CommandTransport{Command: cmd}, nil)
-	if err != nil {
-		release()
-		return nil, nil, err
-	}
-	return cs, release, nil
+	return cs, func() { _ = cs.Close() }, nil
 }
 
 // httpClient dials only the hosts the acceptance names, and sends that

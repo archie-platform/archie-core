@@ -76,6 +76,11 @@ func (m *Module) checkEngineUnused(ctx context.Context, a store.Installed) error
 	if a.Contract != store.ContractSecretEngine {
 		return nil
 	}
+	// A compiled engine holds the credentials' references, not the installation
+	// of the same name, so removing that installation breaks nothing.
+	if _, compiled := m.engine(a.Name); compiled {
+		return nil
+	}
 	users, err := m.engineUsers(ctx, a)
 	if err != nil {
 		m.log.ErrorContext(ctx, "check secret engine use", "engine", a.Name, "error", err)

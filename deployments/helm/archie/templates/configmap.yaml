@@ -32,21 +32,6 @@ data:
     auth_file = "/run/secrets/archie-catalogue/config.json"
     {{- end }}
 
-    [extensions]
-    require_remote = {{ .Values.config.extensions.requireRemote }}
-    {{- if .Values.config.extensions.tls.existingSecret }}
-    ca_file = {{ printf "%s/ca.crt" .Values.config.extensions.tls.mountPath | quote }}
-    cert_file = {{ printf "%s/tls.crt" .Values.config.extensions.tls.mountPath | quote }}
-    key_file = {{ printf "%s/tls.key" .Values.config.extensions.tls.mountPath | quote }}
-    {{- end }}
-    {{- range $name, $ep := .Values.config.extensions.remote }}
-
-    [extensions.remote.{{ $name }}]
-    address = {{ $ep.address | quote }}
-    {{- if $ep.serverName }}
-    server_name = {{ $ep.serverName | quote }}
-    {{- end }}
-    {{- end }}
     {{- $openshellAddr := .Values.config.sandbox.openshell.address }}
     {{- if and (not $openshellAddr) .Values.openshellGateway.enabled }}
     {{- $openshellAddr = printf "%s:%v" (include "archie.openshellFullname" .) .Values.openshellGateway.service.port }}

@@ -7,8 +7,6 @@ image:
 config:
   catalogue:
     disableAutoUpdate: true
-  extensions:
-    requireRemote: true
 
 persistence:
   size: "5Gi"

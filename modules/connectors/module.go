@@ -36,7 +36,6 @@ var validName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 // serves their administration. Every running extension is one installation,
 // keyed by its ID; a name resolves to an installation for the scope that asks.
 type Module struct {
-	host   *Host
 	store  registry
 	sealer *seal.Sealer
 	audit  audit.Recorder
@@ -59,11 +58,12 @@ type Module struct {
 
 	mu  sync.RWMutex
 	idx index
-	// running, engines, guards and servers hold what each installation
-	// launched, keyed by installation ID. stops ends each MCP server's
-	// supervisor.
+	// builtin holds the secret engines compiled into core, by the name a
+	// reference uses.
+	builtin map[string]Engine
+	// running, guards and servers hold what each installation launched,
+	// keyed by installation ID. stops ends each MCP server's supervisor.
 	running map[string]*Connector
-	engines map[string]*Engine
 	guards  map[string]*Guard
 	servers map[string]*Server
 	stops   map[string]context.CancelFunc
@@ -123,11 +123,6 @@ func (m *Module) emitAudit(ctx context.Context, action, resourceKind, resourceID
 		Outcome:      "success",
 		Detail:       detail,
 	})
-}
-
-// UseRemotes configures static remote gRPC+mTLS extension endpoints.
-func (m *Module) UseRemotes(cfg RemoteConfig) error {
-	return m.host.UseRemotes(cfg)
 }
 
 // CatalogueAuth configures private OCI registry authentication for fetching
@@ -229,9 +224,9 @@ func NewModule(db *sqlx.DB, log *slog.Logger, sealing Sealing, artifactDir strin
 	}
 	st := store.New(db)
 	return &Module{
-		host: NewHost(log), store: st, sealer: sealer, log: log,
+		store: st, sealer: sealer, log: log,
 		sources: st, fetcher: catalogue.NewFetcher(artifactDir), scripts: script.New(script.DefaultLimits), packages: st,
-		running: map[string]*Connector{}, engines: map[string]*Engine{}, guards: map[string]*Guard{}, failed: map[string]string{},
+		running: map[string]*Connector{}, guards: map[string]*Guard{}, failed: map[string]string{},
 		servers: map[string]*Server{}, stops: map[string]context.CancelFunc{},
 		gatewayCreds: map[string]bool{ReservedGatewayCredential: true},
 	}, nil
@@ -488,18 +483,13 @@ func (m *Module) label(id string) string {
 	return info.name + " (" + info.scope + ")"
 }
 
-// Ready reports an extension that failed to start or whose process has exited,
-// an MCP server that doesn't answer, or an unreachable sandbox gateway.
+// Ready reports an extension that failed to start, an MCP server that doesn't
+// answer, or an unreachable sandbox gateway.
 func (m *Module) Ready(ctx context.Context) error {
 	m.mu.RLock()
 	var problems []string
 	for id, reason := range m.failed {
 		problems = append(problems, m.label(id)+": "+reason)
-	}
-	for id := range m.engines {
-		if !m.host.Alive(id) {
-			problems = append(problems, m.label(id)+": process exited")
-		}
 	}
 	servers := maps.Clone(m.servers)
 	labels := make(map[string]string, len(servers))
@@ -522,7 +512,7 @@ func (m *Module) Ready(ctx context.Context) error {
 	return errors.New(strings.Join(problems, "; "))
 }
 
-// Close stops every connector, secret engine, MCP server, and sandbox host.
+// Close stops every connector, MCP server and sandbox host.
 func (m *Module) Close() {
 	m.mu.Lock()
 	stops, servers := m.stops, m.servers
@@ -534,7 +524,6 @@ func (m *Module) Close() {
 	for _, s := range servers {
 		s.Close()
 	}
-	m.host.Close()
 }
 
 // persistFunc stores a launched installation and the declarations its package
@@ -609,23 +598,14 @@ func (m *Module) launchWith(ctx context.Context, a store.Installed, save func(co
 	if a.Contract == store.ContractMCP {
 		return m.startServer(ctx, a)
 	}
+	if a.Contract == store.ContractSecretEngine {
+		return m.fail(ctx, id, a.Name, errSecretEngineUnhosted)
+	}
 	spec, err := m.processSpec(ctx, a)
 	if err != nil {
 		return m.fail(ctx, id, a.Name, err)
 	}
 	inst := Installation{ID: a.ID, Scope: a.Scope}
-	if a.Contract == store.ContractSecretEngine {
-		e, err := m.host.StartEngine(ctx, spec)
-		if err != nil {
-			return m.fail(ctx, id, a.Name, err)
-		}
-		m.mu.Lock()
-		m.engines[id] = e
-		delete(m.failed, id)
-		m.mu.Unlock()
-		m.log.InfoContext(ctx, "secret engine started", "engine", a.Name, "installation", id, "scope", a.Scope)
-		return nil
-	}
 	if len(a.Manifest) == 0 {
 		return m.fail(ctx, id, a.Name, errNotAPackage)
 	}
@@ -664,9 +644,13 @@ func (m *Module) launchWith(ctx context.Context, a store.Installed, save func(co
 // packages run, in this process.
 var errNotAPackage = errors.New("only a package runs as a connector or guard: a binary is not hosted")
 
-// processSpec is what a connector, guard or secret engine runs with: its
-// settings with secret references resolved, and the secrets its credential
-// slots name.
+// errSecretEngineUnhosted refuses an installed secret engine: core runs secret
+// engines in process, and the age engine is configured rather than installed.
+var errSecretEngineUnhosted = errors.New(
+	"a secret engine is not installed: core runs the age engine in process, configured by secret_engines.age")
+
+// processSpec is what a connector or guard runs with: its settings with secret
+// references resolved, and the secrets its credential slots name.
 func (m *Module) processSpec(ctx context.Context, a store.Installed) (Spec, error) {
 	var settings map[string]string
 	if len(a.Settings) > 0 {
@@ -683,10 +667,7 @@ func (m *Module) processSpec(ctx context.Context, a store.Installed) (Spec, erro
 		return Spec{}, err
 	}
 	maps.Copy(secrets, secretSettings)
-	return Spec{
-		Name: a.Name, Key: a.ID.String(), Path: a.Path, SHA256: a.SHA256,
-		Env: a.Env, Egress: a.Egress, Settings: settings, Secrets: secrets,
-	}, nil
+	return Spec{Settings: settings, Secrets: secrets}, nil
 }
 
 // launchScriptedGuard runs a guard package in-process and records it as running.
@@ -745,19 +726,6 @@ func (m *Module) storeCapabilities(ctx context.Context, a store.Installed, c *Co
 // reference.
 const refSuffix = "_ref"
 
-// engineAt returns the running secret engine name resolves to for what o
-// owns: the engine of the same person or organisation, then the instance's.
-func (m *Module) engineAt(o store.Owner, name string) (*Engine, bool) {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	mem, ok := m.idx.resolve(scopeOf(o), name)
-	if !ok || mem.contract != store.ContractSecretEngine {
-		return nil, false
-	}
-	e, ok := m.engines[mem.id]
-	return e, ok
-}
-
 // splitSecretSettings separates an installation's secret settings from the
 // rest, resolves each reference, and returns the plain settings and the
 // secrets the extension is configured with. A secret engine's own settings
@@ -778,7 +746,7 @@ func (m *Module) splitSecretSettings(ctx context.Context, a store.Installed, set
 		if !ok || engineName == "" || ref == "" {
 			return nil, nil, fmt.Errorf("setting %q wants engine:key", key)
 		}
-		engine, running := m.engineAt(a.Owner(), engineName)
+		engine, running := m.engine(engineName)
 		if !running {
 			return nil, nil, fmt.Errorf("setting %q: secret engine %q isn't running", key, engineName)
 		}
@@ -794,20 +762,15 @@ func (m *Module) splitSecretSettings(ctx context.Context, a store.Installed, set
 // release stops whatever ran as installation id.
 func (m *Module) release(id string) {
 	m.mu.Lock()
-	_, engine := m.engines[id]
 	s, stop := m.servers[id], m.stops[id]
 	if c, ok := m.running[id]; ok {
 		defer c.close()
 	}
 	delete(m.running, id)
-	delete(m.engines, id)
 	delete(m.guards, id)
 	delete(m.servers, id)
 	delete(m.stops, id)
 	m.mu.Unlock()
-	if engine {
-		m.host.Stop(id)
-	}
 	if stop != nil {
 		stop()
 	}
@@ -849,7 +812,6 @@ func (m *Module) markStopped(id string) {
 func (m *Module) fail(ctx context.Context, id, name string, err error) error {
 	m.mu.Lock()
 	delete(m.running, id)
-	delete(m.engines, id)
 	delete(m.guards, id)
 	m.failed[id] = err.Error()
 	if m.failedAt == nil {

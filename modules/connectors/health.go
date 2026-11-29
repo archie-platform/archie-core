@@ -23,20 +23,16 @@ type Health struct {
 }
 
 // Health lists every installation the module launched, in name order: those
-// running, those that failed to start, and those whose process has since
-// exited or whose MCP server stopped answering.
+// running, those that failed to start, and those whose MCP server stopped
+// answering.
 func (m *Module) Health() []Health {
 	m.mu.RLock()
 	failed := maps.Clone(m.failed)
 	failedAt := maps.Clone(m.failedAt)
 	launched := maps.Clone(m.launched)
 	servers := maps.Clone(m.servers)
-	engines := maps.Clone(m.engines)
 	started := map[string]bool{}
 	for id := range m.running {
-		started[id] = true
-	}
-	for id := range m.engines {
 		started[id] = true
 	}
 	for id := range m.guards {
@@ -71,8 +67,6 @@ func (m *Module) Health() []Health {
 			if err := server.Ready(); err != nil {
 				h.Healthy, h.Error = false, err.Error()
 			}
-		case engines[id] != nil && !m.host.Alive(id):
-			h.Healthy, h.Error = false, "process exited"
 		}
 		out = append(out, h)
 	}

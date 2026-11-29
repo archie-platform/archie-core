@@ -141,11 +141,6 @@ spec:
               subPath: {{ .Values.caBundle.key }}
               readOnly: true
             {{- end }}
-            {{- if .Values.config.extensions.tls.existingSecret }}
-            - name: extensions-tls
-              mountPath: {{ .Values.config.extensions.tls.mountPath }}
-              readOnly: true
-            {{- end }}
             {{- if .Values.config.catalogue.authSecret }}
             - name: catalogue-auth
               mountPath: /run/secrets/archie-catalogue
@@ -196,12 +191,6 @@ spec:
           configMap:
             name: {{ .Values.caBundle.existingConfigMap }}
           {{- end }}
-        {{- end }}
-        {{- if .Values.config.extensions.tls.existingSecret }}
-        - name: extensions-tls
-          secret:
-            secretName: {{ .Values.config.extensions.tls.existingSecret }}
-            defaultMode: 292 # 0444: read-only in pod-private tmpfs for arbitrary UID/GID when fsGroup is omitted
         {{- end }}
         {{- if .Values.config.catalogue.authSecret }}
         - name: catalogue-auth

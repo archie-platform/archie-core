@@ -1221,12 +1221,6 @@ components:
       properties:
         accepted:
           $ref: "#/components/schemas/CatalogueGrants"
-        args:
-          items:
-            type: string
-          type:
-            - array
-            - "null"
         can_override:
           items:
             enum:
@@ -1434,12 +1428,6 @@ components:
     ConnectorsInstallationRequest:
       additionalProperties: false
       properties:
-        args:
-          items:
-            type: string
-          type:
-            - array
-            - "null"
         credentials:
           additionalProperties:
             type: string
@@ -1492,12 +1480,6 @@ components:
     ConnectorsMcpRequest:
       additionalProperties: false
       properties:
-        args:
-          items:
-            type: string
-          type:
-            - array
-            - "null"
         credentials:
           additionalProperties:
             type: string
@@ -1511,20 +1493,6 @@ components:
           type:
             - array
             - "null"
-        env:
-          items:
-            type: string
-          type:
-            - array
-            - "null"
-        path:
-          type: string
-        settings:
-          additionalProperties:
-            type: string
-          type: object
-        sha256:
-          type: string
         tools:
           items:
             $ref: "#/components/schemas/ConnectorsToolDecl"
@@ -1533,6 +1501,8 @@ components:
             - "null"
         url:
           type: string
+      required:
+        - url
       type: object
     ConnectorsPackageState:
       additionalProperties: false
@@ -1840,12 +1810,6 @@ components:
     CreateInstallationInputBody:
       additionalProperties: false
       properties:
-        args:
-          items:
-            type: string
-          type:
-            - array
-            - "null"
         credentials:
           additionalProperties:
             type: string
@@ -11802,38 +11766,6 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Remove an accepted package
-      tags:
-        - Secret engines
-    put:
-      operationId: accept-secret-engine
-      parameters:
-        - description: Lowercase letters, digits and hyphens
-          in: path
-          name: name
-          required: true
-          schema:
-            description: Lowercase letters, digits and hyphens
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ConnectorsAcceptRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ConnectorsPackageState"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Accept a package and start it
       tags:
         - Secret engines
   /api/security-admin/activation:

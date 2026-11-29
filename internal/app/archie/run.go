@@ -390,17 +390,9 @@ func configureConnectors(conns *connectors.Module, cfg Config) error {
 			return fmt.Errorf("catalogue auth: %w", err)
 		}
 	}
-	if cfg.Extensions.RequireRemote || len(cfg.Extensions.Remote) > 0 {
-		if err := conns.UseRemotes(connectors.RemoteConfig{
-			RequireRemote: cfg.Extensions.RequireRemote,
-			TLS: connectors.RemoteTLS{
-				CAFile:   cfg.Extensions.CAFile,
-				CertFile: cfg.Extensions.CertFile,
-				KeyFile:  cfg.Extensions.KeyFile,
-			},
-			Endpoints: cfg.Extensions.Remote,
-		}); err != nil {
-			return fmt.Errorf("remote extensions: %w", err)
+	if age := cfg.SecretEngines.Age; age.Configured() {
+		if err := conns.UseAgeEngine(age.File, age.IdentityFile); err != nil {
+			return fmt.Errorf("age secret engine: %w", err)
 		}
 	}
 	return nil

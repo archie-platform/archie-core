@@ -136,6 +136,12 @@ func withVersion(a store.Installed, v store.Version, pinned bool) store.Installe
 // register fetches a version the catalogue offers and records it, not yet
 // accepted.
 func (m *Module) register(ctx context.Context, source catalogueSnapshot, entry catalogue.Entry, v catalogue.Version) (store.Package, store.Version, error) {
+	// The catalogue fetches a binary, and core hosts none: the age secret
+	// engine is configured, so nothing a catalogue offers for it can run.
+	if entry.Contract == store.ContractSecretEngine {
+		return store.Package{}, store.Version{}, huma.NewError(http.StatusUnprocessableEntity,
+			entry.Name+" is a secret engine, and core runs the age engine in process from its own settings")
+	}
 	if !slices.Contains(catalogueContracts, entry.Contract) {
 		return store.Package{}, store.Version{}, huma.NewError(http.StatusUnprocessableEntity,
 			fmt.Sprintf("%s serves contract %q, which a catalogue doesn't install", entry.Name, entry.Contract))
