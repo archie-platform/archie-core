@@ -170,7 +170,7 @@ func (m *Module) deleteCredential(ctx context.Context, in *credentialDeleteInput
 		return nil, huma.NewError(http.StatusConflict,
 			fmt.Sprintf("credential %s is still used by installations: %s", in.Name, strings.Join(users, ", ")))
 	}
-	referrers, err := m.credentialReferrers(ctx, owner, in.Name)
+	id, referrers, err := m.credentialReferences(ctx, owner, in.Name)
 	if err != nil {
 		m.log.ErrorContext(ctx, "check credential references", "credential", in.Name, "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't check what refers to "+in.Name)
@@ -187,26 +187,29 @@ func (m *Module) deleteCredential(ctx context.Context, in *credentialDeleteInput
 	if !found {
 		return nil, huma.NewError(http.StatusNotFound, "no such credential")
 	}
-	m.emitAudit(ctx, "credential.delete", "credential", in.Name, map[string]any{"scope": owner.Scope})
+	m.emitAudit(ctx, "credential.delete", "credential", id.String(), map[string]any{"name": in.Name, "scope": owner.Scope})
 	return httpapi.OK(credentialRemoved{Name: in.Name, Scope: owner.Scope}), nil
 }
 
-// credentialReferrers names what other modules say refers to the credential
-// owned by owner. They store its id, so the name is resolved to the id first.
-func (m *Module) credentialReferrers(ctx context.Context, owner store.Owner, name string) ([]string, error) {
-	if m.references == nil {
-		return nil, nil
-	}
+// credentialReferences finds the credential owner holds by name and names what
+// other modules say refers to it. They store its id, so the name is resolved
+// first.
+func (m *Module) credentialReferences(ctx context.Context, owner store.Owner, name string) (uuid.UUID, []string, error) {
 	creds, err := m.store.Credentials(ctx)
 	if err != nil {
-		return nil, err
+		return uuid.Nil, nil, err
 	}
 	for _, c := range creds {
-		if c.Name == name && c.Owner() == owner {
-			return m.references.CredentialReferrers(ctx, c.ID)
+		if c.Name != name || c.Owner() != owner {
+			continue
 		}
+		if m.references == nil {
+			return c.ID, nil, nil
+		}
+		referrers, err := m.references.CredentialReferrers(ctx, c.ID)
+		return c.ID, referrers, err
 	}
-	return nil, nil
+	return uuid.Nil, nil, nil
 }
 
 // credentialUsers names the installations that may resolve the credential
