@@ -53,10 +53,11 @@ func (m *Module) effectiveSource(src store.Source) store.Source {
 	return src
 }
 
-// catalogueContracts are the contracts a catalogue entry may serve. A connector,
-// a guard and a secret engine are all packages now, so a catalogue serves all
-// three; an MCP server is configuration, not a package.
-var catalogueContracts = []string{store.ContractSecretEngine, store.ContractConnector, store.ContractGuard}
+// catalogueContracts are the contracts a catalogue entry may serve. A connector
+// and a guard are packages, so a catalogue serves both. A secret engine is
+// refused before this list is reached, because core runs the age engine in
+// process, and an MCP server is configuration rather than a package.
+var catalogueContracts = []string{store.ContractConnector, store.ContractGuard}
 
 // CatalogueSource is where the catalogue is read from and the key that signs it.
 type CatalogueSource struct {
