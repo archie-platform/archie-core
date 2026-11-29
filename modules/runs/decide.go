@@ -1,17 +1,16 @@
 package runs
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"net/http"
 	"slices"
 	"strings"
-	"sync"
+
+	"github.com/archie-platform/archie-core/internal/platform/modelexchange"
 
 	"github.com/samcharles93/ai-sdk/decide"
 
@@ -78,7 +77,7 @@ const questionName = "route"
 // answer that names no listed route is an error. A failed call still returns
 // the exchange.
 func (m *ModelDecider) Decide(ctx context.Context, req DecisionRequest) (Decision, error) {
-	record := &exchange{base: http.DefaultTransport}
+	record := modelexchange.NewRecorder(http.DefaultTransport)
 	ask, model, err := m.settings.DecisionDecider(ctx, record)
 	if err != nil {
 		return Decision{}, err
@@ -91,7 +90,7 @@ func (m *ModelDecider) Decide(ctx context.Context, req DecisionRequest) (Decisio
 		question.Choices = append(question.Choices, decide.Option{Value: decide.String(name), Description: req.Routes[name]})
 	}
 	resp, err := ask(ctx, decide.Request{Model: model.Model, Input: req.Evidence, Questions: []decide.Question{question}})
-	out := record.decision(model.Model)
+	out := decisionRecord(record, model.Model)
 	if err != nil {
 		return out, err
 	}
@@ -117,63 +116,11 @@ func (m *ModelDecider) Decide(ctx context.Context, req DecisionRequest) (Decisio
 	return out, nil
 }
 
-// maxExchangeBytes bounds the response body kept in the record.
-const maxExchangeBytes = 4 << 20
-
-// exchange records the last request and response body that passed through it.
-// It never reads headers, so a credential is not recorded.
-type exchange struct {
-	base http.RoundTripper
-
-	mu       sync.Mutex
-	request  []byte
-	response []byte
-	path     string
-	status   int
-}
-
-func (e *exchange) RoundTrip(req *http.Request) (*http.Response, error) {
-	var sent []byte
-	if req.Body != nil {
-		body, err := io.ReadAll(req.Body)
-		_ = req.Body.Close()
-		if err != nil {
-			return nil, fmt.Errorf("read the decision request: %w", err)
-		}
-		sent = body
-		req = req.Clone(req.Context())
-		req.Body = io.NopCloser(bytes.NewReader(body))
-		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
-	}
-	e.mu.Lock()
-	e.request, e.path, e.response, e.status = sent, req.URL.Path, nil, 0
-	e.mu.Unlock()
-
-	resp, err := e.base.RoundTrip(req)
-	if err != nil {
-		return nil, err
-	}
-	body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxExchangeBytes+1))
-	_ = resp.Body.Close()
-	if readErr == nil && len(body) > maxExchangeBytes {
-		readErr = fmt.Errorf("the decision response is larger than %d bytes", maxExchangeBytes)
-	}
-	e.mu.Lock()
-	e.response, e.status = body, resp.StatusCode
-	e.mu.Unlock()
-	if readErr != nil {
-		return nil, fmt.Errorf("read the decision response: %w", readErr)
-	}
-	resp.Body = io.NopCloser(bytes.NewReader(body))
-	return resp, nil
-}
-
-func (e *exchange) decision(model string) Decision {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+func decisionRecord(record *modelexchange.Recorder, model string) Decision {
+	last := record.Last()
 	return Decision{
-		Source: DecisionSource, Model: model, Request: e.request, Response: e.response,
-		EndpointPath: e.path, HTTPStatus: e.status,
+		Source: DecisionSource, Model: model, Request: last.Request, Response: last.Response,
+		EndpointPath: last.Path, HTTPStatus: last.Status,
 	}
 }
 
