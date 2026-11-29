@@ -4942,6 +4942,50 @@ components:
         - decision_id
         - state
       type: object
+    ProposalsFirstRunView:
+      additionalProperties: false
+      properties:
+        count:
+          format: int64
+          type: integer
+        drafted:
+          type: boolean
+        error:
+          type: string
+        finished_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        model_calls:
+          items:
+            $ref: "#/components/schemas/StoreModelCall"
+          type:
+            - array
+            - "null"
+        proposals:
+          items:
+            $ref: "#/components/schemas/ProposalsView"
+          type:
+            - array
+            - "null"
+        started_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        state:
+          enum:
+            - drafting
+            - done
+            - failed
+          type: string
+      required:
+        - drafted
+        - count
+        - proposals
+        - model_calls
+      type: object
     ProposalsTrigger:
       additionalProperties: false
       properties:
@@ -6420,6 +6464,29 @@ components:
           type: string
       required:
         - label
+      type: object
+    StoreModelCall:
+      additionalProperties: false
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        error:
+          type: string
+        id:
+          type: string
+        model:
+          type: string
+        purpose:
+          type: string
+        request: {}
+        response: {}
+      required:
+        - id
+        - purpose
+        - model
+        - request
+        - created_at
       type: object
     SuppressInputBody:
       additionalProperties: false
@@ -8962,6 +9029,44 @@ paths:
       summary: Fetch a catalogue version, accept its grants, and create and start an installation
       tags:
         - Extension catalogue
+  /api/first-run:
+    get:
+      operationId: get-first-run
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProposalsFirstRunView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Show the starter controls and workflows drafted on first run, and the model calls behind them
+      tags:
+        - Proposals
+  /api/first-run/draft:
+    post:
+      operationId: draft-first-run
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProposalsFirstRunView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Draft the starter controls and workflows again
+      tags:
+        - Proposals
   /api/groups:
     get:
       operationId: list-groups

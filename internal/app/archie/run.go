@@ -668,6 +668,7 @@ func newProposals(db *sqlx.DB, log *slog.Logger, orgID string, hear *events.Modu
 	wireProposalsAndAudit(auditLog, engine, talk, proposed, remember, hear, policies, actionTypes)
 	proposed.UseOwnerLookup(targetOwnerLookup{conns: conns, settings: settings})
 	proposed.UseConfirmer(settings)
+	proposed.UseFirstRun(firstRunModels{settings: settings}, firstRunInventory{conns: conns})
 	return proposed
 }
 
