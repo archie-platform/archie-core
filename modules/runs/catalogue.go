@@ -331,10 +331,8 @@ func workflowsNamedIn(steps []Step) []string {
 		for _, branch := range s.Parallel {
 			out = append(out, workflowsNamedIn(branch)...)
 		}
-		if s.Switch != nil {
-			for _, branch := range s.Switch.Cases {
-				out = append(out, workflowsNamedIn(branch)...)
-			}
+		for _, b := range s.branches() {
+			out = append(out, workflowsNamedIn(b.steps)...)
 		}
 	}
 	return out

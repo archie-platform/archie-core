@@ -4,29 +4,21 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"testing"
-
-	"google.golang.org/grpc"
-
-	pb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
 )
 
 // effectsClient declares one action with the given effect and resolves it to
 // another.
 type effectsClient struct {
-	pb.ConnectorServiceClient
-	declared, resolved *pb.Effect
+	connectorClient
+	declared, resolved Effect
 }
 
-func (effectsClient) Configure(context.Context, *pb.ConfigureRequest, ...grpc.CallOption) (*pb.ConfigureResponse, error) {
-	return &pb.ConfigureResponse{}, nil
+func (c effectsClient) describe() description {
+	return description{actions: []actionDecl{{Name: "grant", effect: c.declared, idempotent: true}}}
 }
 
-func (c effectsClient) Describe(context.Context, *pb.DescribeRequest, ...grpc.CallOption) (*pb.DescribeResponse, error) {
-	return &pb.DescribeResponse{Contract: contractVersion, Actions: []*pb.ActionType{{Name: "grant", Effect: c.declared, Idempotent: true}}}, nil
-}
-
-func (c effectsClient) Resolve(context.Context, *pb.ResolveRequest, ...grpc.CallOption) (*pb.ResolveResponse, error) {
-	return &pb.ResolveResponse{Effect: c.resolved}, nil
+func (c effectsClient) resolve(context.Context, string, jsontext.Value) (Resolution, error) {
+	return Resolution{Effect: c.resolved}, nil
 }
 
 // TestResolveKeepsWhatAnActionDeclared guards the chat prohibition's input: a
@@ -35,33 +27,33 @@ func (c effectsClient) Resolve(context.Context, *pb.ResolveRequest, ...grpc.Call
 func TestResolveKeepsWhatAnActionDeclared(t *testing.T) {
 	tests := []struct {
 		name               string
-		declared, resolved *pb.Effect
+		declared, resolved Effect
 		want               PrivilegedEffects
 	}{
 		{
 			name:     "the declaration holds when the resolution says nothing",
-			declared: &pb.Effect{EffectsDeclared: true, PrivilegeChange: true}, resolved: &pb.Effect{},
+			declared: Effect{Privileged: PrivilegedEffects{Declared: true, PrivilegeChange: true}}, resolved: Effect{},
 			want: PrivilegedEffects{Declared: true, PrivilegeChange: true},
 		},
 		{
 			name:     "a resolution adds a privileged effect",
-			declared: &pb.Effect{EffectsDeclared: true}, resolved: &pb.Effect{SecretAccess: true},
+			declared: Effect{Privileged: PrivilegedEffects{Declared: true}}, resolved: Effect{Privileged: PrivilegedEffects{SecretAccess: true}},
 			want: PrivilegedEffects{Declared: true, SecretAccess: true},
 		},
 		{
 			name:     "a resolution can't declare for an action that never did",
-			declared: &pb.Effect{}, resolved: &pb.Effect{EffectsDeclared: true},
+			declared: Effect{}, resolved: Effect{Privileged: PrivilegedEffects{Declared: true}},
 			want: PrivilegedEffects{},
 		},
 		{
 			name:     "a resolution can't clear a declared effect",
-			declared: &pb.Effect{EffectsDeclared: true, SecretAccess: true}, resolved: &pb.Effect{EffectsDeclared: true},
+			declared: Effect{Privileged: PrivilegedEffects{Declared: true, SecretAccess: true}}, resolved: Effect{Privileged: PrivilegedEffects{Declared: true}},
 			want: PrivilegedEffects{Declared: true, SecretAccess: true},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, err := open(t.Context(), "iam", effectsClient{declared: tt.declared, resolved: tt.resolved}, nil, nil)
+			c, err := open("iam", effectsClient{declared: tt.declared, resolved: tt.resolved})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -72,8 +64,8 @@ func TestResolveKeepsWhatAnActionDeclared(t *testing.T) {
 			if res.Effect.Privileged != tt.want {
 				t.Fatalf("resolved effects = %+v, want %+v", res.Effect.Privileged, tt.want)
 			}
-			if got := c.Declarations()[0].Privileged; got.Declared != tt.declared.GetEffectsDeclared() {
-				t.Fatalf("declaration effects = %+v, want declared = %v", got, tt.declared.GetEffectsDeclared())
+			if got := c.Declarations()[0].Privileged; got.Declared != tt.declared.Privileged.Declared {
+				t.Fatalf("declaration effects = %+v, want declared = %v", got, tt.declared.Privileged.Declared)
 			}
 		})
 	}

@@ -31,6 +31,7 @@ func (m *Module) Health() []Health {
 	failedAt := maps.Clone(m.failedAt)
 	launched := maps.Clone(m.launched)
 	servers := maps.Clone(m.servers)
+	engines := maps.Clone(m.engines)
 	started := map[string]bool{}
 	for id := range m.running {
 		started[id] = true
@@ -70,7 +71,7 @@ func (m *Module) Health() []Health {
 			if err := server.Ready(); err != nil {
 				h.Healthy, h.Error = false, err.Error()
 			}
-		case !m.host.Alive(id):
+		case engines[id] != nil && !m.host.Alive(id):
 			h.Healthy, h.Error = false, "process exited"
 		}
 		out = append(out, h)

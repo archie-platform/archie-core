@@ -7,15 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/google/uuid"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
-	pb "github.com/archie-platform/archie-core/internal/contracts/connector/v1"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/pkghost"
 )
 
@@ -32,9 +31,8 @@ var (
 	// never declared.
 	ErrUnknownName = errors.New("not declared by the connector")
 	// ErrRejected means a delivery was rejected permanently, so retrying it
-	// cannot succeed: the connector returned InvalidArgument,
-	// FailedPrecondition, PermissionDenied or NotFound, or the input did not
-	// match the declared schema.
+	// cannot succeed: the package refused the call for good, or the input did
+	// not match the declared schema.
 	ErrRejected = errors.New("delivery permanently rejected")
 )
 
@@ -188,7 +186,7 @@ type Connector struct {
 	name         string
 	installation Installation
 	version      string
-	client       pb.ConnectorServiceClient
+	client       connectorClient
 	eventTypes   map[string]*jsonschema.Resolved
 	actions      map[string]action
 	lookups      map[string]lookup
@@ -198,8 +196,8 @@ type Connector struct {
 	listens    bool
 	// facts says it answers TargetFacts.
 	facts bool
-	// links says it serves LinkURL.
-	links bool
+	// linkURL is the template LinkURL fills in; empty when it links no accounts.
+	linkURL string
 	// settings is the schema it declared for its operator settings.
 	settings []Setting
 	// caps is everything it declared, in the form that is stored.
@@ -210,28 +208,19 @@ type Connector struct {
 	remoteInvoke func(ctx context.Context, inv Invocation, digest string) (RemoteResult, error)
 }
 
-// open configures a connector and reads its declaration.
-func open(ctx context.Context, name string, client pb.ConnectorServiceClient, settings, secrets map[string]string) (*Connector, error) {
-	if _, err := client.Configure(ctx, &pb.ConfigureRequest{Settings: settings, Secrets: secrets}); err != nil {
-		return nil, fmt.Errorf("connector %q: configure: %w", name, err)
-	}
-	desc, err := client.Describe(ctx, &pb.DescribeRequest{})
-	if err != nil {
-		return nil, fmt.Errorf("connector %q: describe: %w", name, err)
-	}
-	if desc.GetContract() != contractVersion {
-		return nil, fmt.Errorf("connector %q speaks contract %q, the host speaks %q", name, desc.GetContract(), contractVersion)
-	}
+// open reads a connector's declaration.
+func open(name string, client connectorClient) (*Connector, error) {
+	desc := client.describe()
 	c := &Connector{
-		name: name, version: desc.GetVersion(), client: client,
+		name: name, version: desc.version, client: client,
 		eventTypes: map[string]*jsonschema.Resolved{},
 		actions:    map[string]action{},
 		lookups:    map[string]lookup{},
 		deliveries: map[string]*jsonschema.Resolved{},
-		listens:    desc.GetListens(),
-		facts:      desc.GetTargetFacts(),
-		links:      desc.GetLinksAccounts(),
-		settings:   connectorSettings(desc.GetSettings()),
+		listens:    desc.listens,
+		facts:      desc.targetFacts,
+		linkURL:    desc.linkURL,
+		settings:   desc.settings,
 		caps:       capabilitiesOf(desc),
 	}
 	if err := validateSettingsSchema(c.settings); err != nil {
@@ -240,42 +229,49 @@ func open(ctx context.Context, name string, client pb.ConnectorServiceClient, se
 	return c, c.load(desc)
 }
 
-func (c *Connector) load(desc *pb.DescribeResponse) error {
-	for _, e := range desc.GetEvents() {
-		s, err := compile(e.GetSchema())
+func (c *Connector) load(desc description) error {
+	for _, e := range desc.events {
+		s, err := compile(e.Schema)
 		if err != nil {
-			return fmt.Errorf("connector %q: event %q: %w", c.name, e.GetName(), err)
+			return fmt.Errorf("connector %q: event %q: %w", c.name, e.Name, err)
 		}
-		c.eventTypes[e.GetName()] = s
+		c.eventTypes[e.Name] = s
 	}
-	for _, a := range desc.GetActions() {
-		s, err := compile(a.GetInputSchema())
+	for _, a := range desc.actions {
+		s, err := compile(a.Schema)
 		if err != nil {
-			return fmt.Errorf("connector %q: action %q: %w", c.name, a.GetName(), err)
+			return fmt.Errorf("connector %q: action %q: %w", c.name, a.Name, err)
 		}
-		c.actions[a.GetName()] = action{
-			effect: effectFrom(a.GetEffect()), idempotent: a.GetIdempotent(), input: s,
-			description: a.GetDescription(), schema: schemaOrEmpty(a.GetInputSchema()),
-		}
-	}
-	for _, l := range desc.GetLookups() {
-		s, err := compile(l.GetInputSchema())
-		if err != nil {
-			return fmt.Errorf("connector %q: lookup %q: %w", c.name, l.GetName(), err)
-		}
-		c.lookups[l.GetName()] = lookup{
-			input: s, description: l.GetDescription(), schema: schemaOrEmpty(l.GetInputSchema()),
-			privileged: effectFrom(l.GetEffect()).Privileged,
+		c.actions[a.Name] = action{
+			effect: a.effect, idempotent: a.idempotent, input: s,
+			description: a.Description, schema: schemaOrEmpty(a.Schema),
 		}
 	}
-	for _, d := range desc.GetDeliveries() {
-		s, err := compile(d.GetInputSchema())
+	for _, l := range desc.lookups {
+		s, err := compile(l.Schema)
 		if err != nil {
-			return fmt.Errorf("connector %q: delivery %q: %w", c.name, d.GetName(), err)
+			return fmt.Errorf("connector %q: lookup %q: %w", c.name, l.Name, err)
 		}
-		c.deliveries[d.GetName()] = s
+		c.lookups[l.Name] = lookup{
+			input: s, description: l.Description, schema: schemaOrEmpty(l.Schema),
+			privileged: l.effect.Privileged,
+		}
+	}
+	for _, d := range desc.deliveries {
+		s, err := compile(d.Schema)
+		if err != nil {
+			return fmt.Errorf("connector %q: delivery %q: %w", c.name, d.Name, err)
+		}
+		c.deliveries[d.Name] = s
 	}
 	return nil
+}
+
+// close releases what the connector's package holds open.
+func (c *Connector) close() {
+	if sc, ok := c.client.(*scriptedClient); ok {
+		sc.close()
+	}
 }
 
 // Delivers reports whether the connector sends the named delivery.
@@ -294,51 +290,40 @@ func (c *Connector) Deliver(ctx context.Context, name string, input jsontext.Val
 	if err := validate(schema, input); err != nil {
 		return "", fmt.Errorf("connector %q: delivery %q: %w: %w", c.name, name, ErrRejected, err)
 	}
-	req := &pb.DeliverRequest{Delivery: name, Input: input, IdempotencyKey: key}
-	resp, err := c.client.Deliver(ctx, req)
-	recordProto(ctx, c.name, "deliver", req, resp, err)
+	req := deliverRequest{Delivery: name, Input: input, IdempotencyKey: key}
+	externalID, err := c.client.deliver(ctx, req)
+	recordCall(ctx, c.name, "deliver", req, deliverResponse{ExternalID: externalID}, err)
 	if err != nil {
 		if rejectedForGood(err) {
 			return "", fmt.Errorf("connector %q: deliver %q: %w: %w", c.name, name, ErrRejected, err)
 		}
 		return "", fmt.Errorf("connector %q: deliver %q: %w", c.name, name, err)
 	}
-	return resp.GetExternalId(), nil
-}
-
-// rejectedForGood reports whether a connector's error status means that
-// retrying the same delivery cannot succeed.
-func rejectedForGood(err error) bool {
-	switch status.Code(err) {
-	case codes.InvalidArgument, codes.FailedPrecondition, codes.PermissionDenied, codes.NotFound:
-		return true
-	default:
-		return false
-	}
+	return externalID, nil
 }
 
 // Listens reports whether the connector holds its own connection to a source
 // and streams its events.
 func (c *Connector) Listens() bool { return c.listens }
 
-// Listen streams the connector's events from cursor on, handing each batch
+// Listen streams the connector's events, handing each batch
 // and the cursor after it to store. It returns when ctx ends, the stream
 // breaks, or store fails; the caller listens again from its last cursor.
-func (c *Connector) Listen(ctx context.Context, cursor string, store func(events []Event, cursor string) error) error {
-	stream, err := c.client.Listen(ctx, &pb.ListenRequest{Cursor: cursor})
+func (c *Connector) Listen(ctx context.Context, _ string, store func(events []Event, cursor string) error) error {
+	stream, err := c.client.listen(ctx)
 	if err != nil {
 		return fmt.Errorf("connector %q: listen: %w", c.name, err)
 	}
 	for {
-		resp, err := stream.Recv()
+		wire, next, err := stream.next()
 		if err != nil {
 			return fmt.Errorf("connector %q: listen: %w", c.name, err)
 		}
-		events, err := c.events(resp.GetEvents())
+		events, err := c.checkEvents(wire)
 		if err != nil {
 			return err
 		}
-		if err := store(events, resp.GetCursor()); err != nil {
+		if err := store(events, next); err != nil {
 			return err
 		}
 	}
@@ -359,40 +344,27 @@ func (c *Connector) TargetFacts(ctx context.Context, t Target) (TargetFacts, err
 	if !c.facts {
 		return TargetFacts{}, nil
 	}
-	req := &pb.TargetFactsRequest{Target: &pb.Target{
-		Kind: t.Kind, Id: t.ID, Environment: t.Environment, Disposable: t.Disposable,
-	}}
-	resp, err := c.client.TargetFacts(ctx, req)
-	recordProto(ctx, c.name, "target_facts", req, resp, err)
+	facts, found, err := c.client.targetFacts(ctx, t)
+	recordCall(ctx, c.name, "target_facts", targetFactsRequest{Target: t}, targetFactsResponse{Found: found, TargetFacts: facts}, err)
 	if err != nil {
 		return TargetFacts{}, fmt.Errorf("connector %q: target facts: %w", c.name, err)
 	}
-	if !resp.GetFound() {
+	if !found {
 		return TargetFacts{}, nil
 	}
-	return TargetFacts{
-		OwnerIdentity: resp.GetOwnerIdentity(), DataClass: resp.GetDataClass(), Count: int(resp.GetCount()),
-	}, nil
+	return facts, nil
 }
 
 // LinksAccounts reports whether the connector can link a person's channel
 // identity to their account.
-func (c *Connector) LinksAccounts() bool { return c.links }
+func (c *Connector) LinksAccounts() bool { return c.linkURL != "" }
 
-// LinkURL asks the connector for the URL that delivers a link code to it.
-func (c *Connector) LinkURL(ctx context.Context, code string) (string, error) {
-	if !c.links {
+// LinkURL returns the URL that delivers a link code to the connector.
+func (c *Connector) LinkURL(_ context.Context, code string) (string, error) {
+	if c.linkURL == "" {
 		return "", fmt.Errorf("connector %q: %w", c.name, ErrUnknownName)
 	}
-	req := &pb.LinkURLRequest{Code: code}
-	resp, err := c.client.LinkURL(ctx, req)
-	if err != nil {
-		return "", fmt.Errorf("connector %q: link URL: %w", c.name, err)
-	}
-	if resp.GetUrl() == "" {
-		return "", fmt.Errorf("connector %q: link URL: the connector returned none", c.name)
-	}
-	return resp.GetUrl(), nil
+	return strings.Replace(c.linkURL, "{code}", url.QueryEscape(code), 1), nil
 }
 
 // Declarations lists the connector's lookups and actions in name order.
@@ -433,32 +405,27 @@ func (c *Connector) SettingsSchema() []Setting { return c.settings }
 // Parse turns a payload the caller has already verified into typed events,
 // each checked against its declared schema.
 func (c *Connector) Parse(ctx context.Context, body []byte, headers map[string]string) ([]Event, error) {
-	req := &pb.ParseRequest{Body: body, Headers: headers}
-	resp, err := c.client.Parse(ctx, req)
-	recordProto(ctx, c.name, "parse", req, resp, err)
+	req := parseRequest{Body: body, Headers: headers}
+	wire, err := c.client.parse(ctx, body, headers)
+	recordCall(ctx, c.name, "parse", req, parseResponse{Events: wire}, err)
 	if err != nil {
 		return nil, fmt.Errorf("connector %q: parse: %w", c.name, err)
 	}
-	return c.events(resp.GetEvents())
+	return c.checkEvents(wire)
 }
 
-// events checks each wire event against its declared schema.
-func (c *Connector) events(wire []*pb.Event) ([]Event, error) {
-	events := make([]Event, 0, len(wire))
+// checkEvents checks each event against its declared schema.
+func (c *Connector) checkEvents(wire []Event) ([]Event, error) {
 	for _, e := range wire {
-		schema, ok := c.eventTypes[e.GetType()]
+		schema, ok := c.eventTypes[e.Type]
 		if !ok {
-			return nil, fmt.Errorf("connector %q: event type %q: %w", c.name, e.GetType(), ErrUnknownName)
+			return nil, fmt.Errorf("connector %q: event type %q: %w", c.name, e.Type, ErrUnknownName)
 		}
-		if err := validate(schema, e.GetFields()); err != nil {
-			return nil, fmt.Errorf("connector %q: event %q: %w", c.name, e.GetType(), err)
+		if err := validate(schema, e.Fields); err != nil {
+			return nil, fmt.Errorf("connector %q: event %q: %w", c.name, e.Type, err)
 		}
-		events = append(events, Event{
-			Type: e.GetType(), SourceEventID: e.GetSourceEventId(), Fields: e.GetFields(),
-			LinkKey: e.GetLinkKey(), OccurredAt: e.GetOccurredAt().AsTime(),
-		})
 	}
-	return events, nil
+	return wire, nil
 }
 
 // Resolve returns the target and effect of one concrete action.
@@ -467,31 +434,25 @@ func (c *Connector) Resolve(ctx context.Context, name string, input jsontext.Val
 	if err != nil {
 		return Resolution{}, err
 	}
-	req := &pb.ResolveRequest{Action: name, Input: input}
-	resp, err := c.client.Resolve(ctx, req)
-	recordProto(ctx, c.name, "resolve", req, resp, err)
+	req := resolveRequest{Action: name, Input: input}
+	res, err := c.client.resolve(ctx, name, input)
+	recordCall(ctx, c.name, "resolve", req, res, err)
 	if err != nil {
 		return Resolution{}, fmt.Errorf("connector %q: resolve %q: %w", c.name, name, err)
 	}
-	t := resp.GetTarget()
-	effect := effectFrom(resp.GetEffect())
 	// What the action declared holds for every input. A resolution can add a
 	// privileged effect for this input but can't remove one or declare none
 	// for an action that never declared.
-	effect.Privileged = PrivilegedEffects{
+	res.Effect.Privileged = PrivilegedEffects{
 		Declared:        declared.effect.Privileged.Declared,
-		PrivilegeChange: declared.effect.Privileged.PrivilegeChange || effect.Privileged.PrivilegeChange,
-		SecretAccess:    declared.effect.Privileged.SecretAccess || effect.Privileged.SecretAccess,
+		PrivilegeChange: declared.effect.Privileged.PrivilegeChange || res.Effect.Privileged.PrivilegeChange,
+		SecretAccess:    declared.effect.Privileged.SecretAccess || res.Effect.Privileged.SecretAccess,
 	}
-	return Resolution{
-		Target: Target{Kind: t.GetKind(), ID: t.GetId(), Environment: t.GetEnvironment(), Disposable: t.GetDisposable()},
-		Effect: effect,
-	}, nil
+	return res, nil
 }
 
-// Invoke runs one judged action and returns its output verbatim. The
-// connector must report the digest of what it ran; a different digest is
-// refused.
+// Invoke runs one judged action and returns its output verbatim. A
+// call whose digest differs from the judged one is refused.
 func (c *Connector) Invoke(ctx context.Context, inv Invocation) (string, error) {
 	a, err := c.action(inv.Action, inv.Input)
 	if err != nil {
@@ -508,21 +469,19 @@ func (c *Connector) Invoke(ctx context.Context, inv Invocation) (string, error) 
 	if c.runner != "" {
 		return c.invokeRemote(ctx, inv, digest)
 	}
-	req := &pb.InvokeRequest{
-		Action: inv.Action, Input: inv.Input, IdempotencyKey: inv.IdempotencyKey, Digest: digest,
+	req := invokeRequest{Action: inv.Action, Input: inv.Input, IdempotencyKey: inv.IdempotencyKey, Digest: digest}
+	resp, err := c.client.invoke(ctx, req)
+	recordCall(ctx, c.name, "invoke", req, resp, err)
+	if errors.Is(err, pkghost.ErrDigestMismatch) {
+		return "", fmt.Errorf("connector %q: action %q: %w: %w", c.name, inv.Action, ErrDigestMismatch, err)
 	}
-	resp, err := c.client.Invoke(ctx, req)
-	recordProto(ctx, c.name, "invoke", req, resp, err)
 	if err != nil {
 		return "", fmt.Errorf("connector %q: invoke %q: %w", c.name, inv.Action, err)
 	}
-	if resp.GetExecutedDigest() != digest {
-		return "", fmt.Errorf("connector %q: action %q: %w", c.name, inv.Action, ErrDigestMismatch)
+	if resp.OutcomeUnknown {
+		return "", fmt.Errorf("connector %q: action %q: %w: %s", c.name, inv.Action, ErrOutcomeUnknown, resp.Output)
 	}
-	if resp.GetOutcomeUnknown() {
-		return "", fmt.Errorf("connector %q: action %q: %w: %s", c.name, inv.Action, ErrOutcomeUnknown, resp.GetOutput())
-	}
-	return string(resp.GetOutput()), nil
+	return resp.Output, nil
 }
 
 // Lookup answers a read-only question and returns the answer verbatim. found
@@ -535,13 +494,13 @@ func (c *Connector) Lookup(ctx context.Context, name string, input jsontext.Valu
 	if err := validate(l.input, input); err != nil {
 		return "", false, fmt.Errorf("connector %q: lookup %q: %w", c.name, name, err)
 	}
-	req := &pb.LookupRequest{Lookup: name, Input: input}
-	resp, err := c.client.Lookup(ctx, req)
-	recordProto(ctx, c.name, "lookup", req, resp, err)
+	req := lookupRequest{Lookup: name, Input: input}
+	resp, err := c.client.lookup(ctx, name, input)
+	recordCall(ctx, c.name, "lookup", req, resp, err)
 	if err != nil {
 		return "", false, fmt.Errorf("connector %q: lookup %q: %w", c.name, name, err)
 	}
-	return string(resp.GetOutput()), resp.GetFound(), nil
+	return resp.Output, resp.Found, nil
 }
 
 func (c *Connector) action(name string, input jsontext.Value) (action, error) {
@@ -561,13 +520,6 @@ func Digest(action string, input jsontext.Value) string { return pkghost.Digest(
 
 // Canonical is the form an input is hashed and sent in; see pkghost.Canonical.
 func Canonical(input jsontext.Value) jsontext.Value { return pkghost.Canonical(input) }
-
-func effectFrom(e *pb.Effect) Effect {
-	return Effect{
-		ReadOnly: e.GetReadOnly(), Reversibility: Reversibility(e.GetReversibility()), Summary: e.GetSummary(),
-		Privileged: PrivilegedEffects{Declared: e.GetEffectsDeclared(), PrivilegeChange: e.GetPrivilegeChange(), SecretAccess: e.GetSecretAccess()},
-	}
-}
 
 func schemaOrEmpty(raw []byte) jsontext.Value {
 	if len(raw) == 0 {

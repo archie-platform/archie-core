@@ -48,6 +48,9 @@ type Step struct {
 	// Switch makes this step a choice: the case named by a reference's value
 	// runs, else the default, else nothing.
 	Switch *SwitchStep `yaml:"switch,omitempty"`
+	// Decide makes this step a choice the organisation's decision model
+	// makes among the routes the document declares.
+	Decide *DecideStep `yaml:"decide,omitempty"`
 }
 
 // SwitchStep runs the steps of the case whose key equals the value On
@@ -58,6 +61,59 @@ type SwitchStep struct {
 }
 
 const switchDefault = "default"
+
+// DecideStep asks the decision model to choose one of its routes. The model
+// chooses among the routes the document declares and can't add one.
+type DecideStep struct {
+	// Question is what the model decides. It may contain references.
+	Question string `yaml:"question"`
+	// Evidence is what the model is shown to decide from, usually a reference
+	// to an earlier step's result. It may contain references.
+	Evidence string `yaml:"evidence,omitempty"`
+	// Routes are the choices, by name.
+	Routes map[string]Route `yaml:"routes"`
+}
+
+// Route is one choice of a decide step. Exactly one of Forward and Steps
+// is set. The other fields name routes the engine can't run yet; a document
+// that sets one is refused when it is saved.
+type Route struct {
+	// Description tells the model when to choose the route.
+	Description string `yaml:"description"`
+	// Forward continues with the step after the decide step.
+	Forward bool `yaml:"forward,omitempty"`
+	// Steps run before the run continues with the step after the decide step.
+	Steps []Step `yaml:"steps,omitempty"`
+
+	Back     yaml.Node `yaml:"back,omitempty"`
+	Parallel yaml.Node `yaml:"parallel,omitempty"`
+	FanOut   yaml.Node `yaml:"fan_out,omitempty"`
+	Plan     yaml.Node `yaml:"plan,omitempty"`
+}
+
+// branch is the nested steps of a switch case or a decide route, with the
+// suffix of its field path.
+type branch struct {
+	at    string
+	steps []Step
+}
+
+// branches lists the steps nested in a switch's cases or a decide step's
+// routes, in name order.
+func (s Step) branches() []branch {
+	var out []branch
+	if s.Switch != nil {
+		for _, name := range slices.Sorted(maps.Keys(s.Switch.Cases)) {
+			out = append(out, branch{".switch.cases." + name, s.Switch.Cases[name]})
+		}
+	}
+	if s.Decide != nil {
+		for _, name := range slices.Sorted(maps.Keys(s.Decide.Routes)) {
+			out = append(out, branch{".decide.routes." + name + ".steps", s.Decide.Routes[name].Steps})
+		}
+	}
+	return out
+}
 
 // RetryPolicy is how often a failed step runs again, and how long it waits
 // between attempts.
@@ -86,8 +142,8 @@ type located struct {
 	step Step
 }
 
-// flatten lists every step of a document, including those in switch cases, in
-// document order. A switch's cases follow it in name order.
+// flatten lists every step of a document, including those in switch cases and
+// decide routes, in document order. A step's branches follow it in name order.
 func flatten(steps []Step) []located {
 	return flattenAt("steps", steps, nil)
 }
@@ -96,11 +152,8 @@ func flattenAt(prefix string, steps []Step, out []located) []located {
 	for i, s := range steps {
 		at := fmt.Sprintf("%s[%d]", prefix, i)
 		out = append(out, located{at: at, step: s})
-		if s.Switch == nil {
-			continue
-		}
-		for _, name := range slices.Sorted(maps.Keys(s.Switch.Cases)) {
-			out = flattenAt(at+".switch.cases."+name, s.Switch.Cases[name], out)
+		for _, b := range s.branches() {
+			out = flattenAt(at+b.at, b.steps, out)
 		}
 	}
 	return out

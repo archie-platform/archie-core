@@ -32,10 +32,9 @@ function resolve(req) { return {target: {kind: "service", id: "web"}, effect: {}
 function run(req) { return {output: req.operation + ":" + JSON.stringify(req.input)}; }
 `
 
-// TestScriptedInstallationServesAsAConnector guards the seam between the two
-// ways to run a package: a scripted installation opens as the same Connector a
-// go-plugin one does, so events, lookups and judged actions reach it unchanged,
-// .
+// TestScriptedInstallationServesAsAConnector guards the seam between a package
+// and the rest of core: a scripted installation opens as a Connector, so
+// events, lookups and judged actions reach it through the Connector.
 func TestScriptedInstallationServesAsAConnector(t *testing.T) {
 	m := &Module{scripts: script.New(script.DefaultLimits), log: slog.Default()}
 	man, err := pkghost.ParseManifest([]byte(scriptedManifest))
@@ -47,7 +46,7 @@ func TestScriptedInstallationServesAsAConnector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := open(t.Context(), "demo", client, nil, spec.Secrets)
+	c, err := open("demo", client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,8 +107,8 @@ function judge(a) {
 `
 
 // TestScriptedGuardAnswersThroughTheGuardInterface guards the SDK guard path:
-// judgement calls a guard package through the same Guard, request and answer
-// as an extension guard, and the package's advisory flag reaches the verdict.
+// judgement calls a guard package through Guard, and the package's advisory
+// flag reaches the verdict.
 func TestScriptedGuardAnswersThroughTheGuardInterface(t *testing.T) {
 	m := &Module{scripts: script.New(script.DefaultLimits), log: slog.Default(), host: NewHost(slog.Default()), guards: map[string]*Guard{}}
 	a := store.Installed{ID: uuid.New(), PackageName: "demo-guard", Manifest: []byte(guardManifest), SHA256: "digest"}

@@ -58,6 +58,7 @@ steps:
 | `on_failure` | `park` \| `continue` | `park` (the default) stops the run for an operator. `continue` records the failure and moves on. |
 | `retry` | mapping | `attempts` (1 to 10) and `backoff` (a duration such as `30s`). A failed step runs again before `on_failure` applies. |
 | `parallel` | mapping | Instead of `type`: named branches, each a list of steps, run at the same time. |
+| `decide` | mapping | Instead of `type`: the organisation's decision model chooses one of the step's routes (below). |
 
 ### References
 
@@ -103,6 +104,56 @@ Branches share one worktree, so only read-only `agent.run` and `workflow.call`
 steps may run in them. A branch sees the steps before the parallel step and its
 own earlier steps, never a sibling's. Every branch's results are visible after
 it. Parallel steps do not nest, and need at least two branches.
+
+### Decide
+
+```yaml
+  - id: verdict
+    decide:
+      question: Is this alert worth a fix now?
+      evidence: "{{ steps.investigate.summary }}"
+      routes:
+        fix:
+          description: The cause is clear and a fix is known.
+          steps:
+            - {type: workflow.call, settings: {workflow: remediate}}
+        wait:
+          description: The evidence is thin, or the alert is likely to clear.
+          forward: true
+  - {type: run.notify, settings: {title: "{{ steps.verdict.result.route }}"}}
+```
+
+A decide step judges what should happen next. It never approves anything:
+approvals stay with `approval.wait` and the organisation's policy, and a route's
+steps are judged like any other steps.
+
+| Field | Meaning |
+|---|---|
+| `question` | What the model decides. May contain references. |
+| `evidence` | What the model is shown, usually a reference to an earlier step. May contain references. |
+| `routes` | At least two named routes. The model chooses one and cannot add one. |
+
+A route has a `description` that tells the model when to choose it, and either
+`forward: true` (run nothing, continue with the next step) or `steps` (run them,
+then continue). To run another workflow, put a `workflow.call` step in `steps`.
+A route sees the steps before the decide step and its own earlier steps. Every
+route's step ids are visible after the decide step, and an id is declared in one
+route only. A route cannot read the decide step's own result.
+
+Later steps read `steps.<id>.result.route` and `steps.<id>.result.confidence`, the model's
+probability for the route it chose.
+
+The routes `back`, `parallel`, `fan_out` and `plan` are not supported yet, and
+the server refuses a document that sets one.
+
+The decision model is the organisation setting the guards also use
+(`/api/settings/decision-model`).
+With none set, or when the model fails or answers with a route the step does not
+declare, the step fails and parks the run like any failed step. The run records
+the full request sent to the model and its response in the step's result, shown
+in the run's decision trail with `source: decider`. It records the answer, so a
+resumed run takes the same route without asking the model again. Credentials are
+never recorded.
 
 ### How a run ends
 

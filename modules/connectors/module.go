@@ -496,8 +496,8 @@ func (m *Module) Ready(ctx context.Context) error {
 	for id, reason := range m.failed {
 		problems = append(problems, m.label(id)+": "+reason)
 	}
-	for _, id := range slices.Concat(slices.Collect(maps.Keys(m.running)), slices.Collect(maps.Keys(m.engines)), slices.Collect(maps.Keys(m.guards))) {
-		if !m.inProcess(id) && !m.host.Alive(id) {
+	for id := range m.engines {
+		if !m.host.Alive(id) {
 			problems = append(problems, m.label(id)+": process exited")
 		}
 	}
@@ -626,35 +626,30 @@ func (m *Module) launchWith(ctx context.Context, a store.Installed, save func(co
 		m.log.InfoContext(ctx, "secret engine started", "engine", a.Name, "installation", id, "scope", a.Scope)
 		return nil
 	}
+	if len(a.Manifest) == 0 {
+		return m.fail(ctx, id, a.Name, errNotAPackage)
+	}
 	if a.Contract == store.ContractGuard {
-		if len(a.Manifest) > 0 {
-			return m.launchScriptedGuard(ctx, a, spec)
-		}
-		return m.startGuard(ctx, a, spec)
+		return m.launchScriptedGuard(ctx, a, spec)
 	}
-	var c *Connector
-	if len(a.Manifest) > 0 {
-		c, err = m.startScripted(ctx, a, spec)
-	} else {
-		c, err = m.host.Start(ctx, spec)
-	}
+	c, err := m.startScripted(ctx, a, spec)
 	if err != nil {
 		return m.fail(ctx, id, a.Name, err)
 	}
 	c.installation = inst
 	m.routeToRunner(c, a)
 	if err := m.checkDeclarations(ctx, a.Name, c.Capabilities()); err != nil {
-		m.host.Stop(id)
+		c.close()
 		return m.fail(ctx, id, a.Name, err)
 	}
 	if save != nil {
 		if err := checkSettingValues(c.SettingsSchema(), a.Settings); err != nil {
-			m.host.Stop(id)
+			c.close()
 			return m.fail(ctx, id, a.Name, err)
 		}
 	}
 	if err := m.storeCapabilities(ctx, a, c, save); err != nil {
-		m.host.Stop(id)
+		c.close()
 		return m.fail(ctx, id, a.Name, err)
 	}
 	m.mu.Lock()
@@ -664,6 +659,10 @@ func (m *Module) launchWith(ctx context.Context, a store.Installed, save func(co
 	m.log.InfoContext(ctx, "connector started", "connector", a.Name, "installation", id, "scope", a.Scope)
 	return nil
 }
+
+// errNotAPackage refuses a connector or guard installed as a binary. Only
+// packages run, in this process.
+var errNotAPackage = errors.New("only a package runs as a connector or guard: a binary is not hosted")
 
 // processSpec is what a connector, guard or secret engine runs with: its
 // settings with secret references resolved, and the secrets its credential
@@ -698,21 +697,6 @@ func (m *Module) launchScriptedGuard(ctx context.Context, a store.Installed, spe
 		return m.fail(ctx, id, a.Name, err)
 	}
 	g, err := m.startScriptedGuard(ctx, a, spec, source, m.packages.StateFor(a.ID, a.OrgID))
-	if err != nil {
-		return m.fail(ctx, id, a.Name, err)
-	}
-	m.mu.Lock()
-	m.guards[id] = g
-	delete(m.failed, id)
-	m.mu.Unlock()
-	m.log.InfoContext(ctx, "guard started", "guard", a.Name, "installation", id, "scope", a.Scope)
-	return nil
-}
-
-// startGuard launches a guard and records it as running.
-func (m *Module) startGuard(ctx context.Context, a store.Installed, spec Spec) error {
-	id := a.ID.String()
-	g, err := m.host.StartGuard(ctx, spec)
 	if err != nil {
 		return m.fail(ctx, id, a.Name, err)
 	}
@@ -810,14 +794,10 @@ func (m *Module) splitSecretSettings(ctx context.Context, a store.Installed, set
 // release stops whatever ran as installation id.
 func (m *Module) release(id string) {
 	m.mu.Lock()
-	_, running := m.running[id]
 	_, engine := m.engines[id]
-	_, guard := m.guards[id]
 	s, stop := m.servers[id], m.stops[id]
 	if c, ok := m.running[id]; ok {
-		if sc, scripted := c.client.(*scriptedClient); scripted {
-			defer sc.close()
-		}
+		defer c.close()
 	}
 	delete(m.running, id)
 	delete(m.engines, id)
@@ -825,7 +805,7 @@ func (m *Module) release(id string) {
 	delete(m.servers, id)
 	delete(m.stops, id)
 	m.mu.Unlock()
-	if running || engine || guard {
+	if engine {
 		m.host.Stop(id)
 	}
 	if stop != nil {
@@ -834,21 +814,6 @@ func (m *Module) release(id string) {
 	if s != nil {
 		s.Close()
 	}
-}
-
-// inProcess reports whether the installation runs a package script inside this
-// process, so there is no extension process whose exit could be reported. The
-// caller holds m.mu.
-func (m *Module) inProcess(id string) bool {
-	if c, ok := m.running[id]; ok {
-		_, scripted := c.client.(*scriptedClient)
-		return scripted
-	}
-	if g, ok := m.guards[id]; ok {
-		_, scripted := g.client.(*scriptedGuardClient)
-		return scripted
-	}
-	return false
 }
 
 // releaseAs stops whatever ran as a's installation and records what it is

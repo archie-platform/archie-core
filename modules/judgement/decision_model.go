@@ -1,18 +1,17 @@
 package judgement
 
 import (
-	"bytes"
 	"context"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"net/http"
 	"slices"
 	"strconv"
-	"sync"
 	"time"
+
+	"github.com/archie-platform/archie-core/internal/platform/modelexchange"
 
 	"github.com/samcharles93/ai-sdk/decide"
 
@@ -32,8 +31,6 @@ const (
 	// modelLookupTimeout bounds the settings read behind Model, which has no
 	// context to take a deadline from.
 	modelLookupTimeout = 5 * time.Second
-	// maxExchangeBytes bounds the response body kept for the audit record.
-	maxExchangeBytes = 4 << 20
 )
 
 // Classifier answers the compiled guards' questions with the organisation's decision
@@ -66,7 +63,7 @@ func (j *Classifier) Model() string {
 // model chosen it returns guard.ErrNoJudge. A call that fails still returns
 // the request and response it exchanged.
 func (j *Classifier) Classify(ctx context.Context, state any, questions map[string]guard.Question) (guard.Classification, error) {
-	record := &exchange{base: http.DefaultTransport}
+	record := modelexchange.NewRecorder(http.DefaultTransport)
 	decider, model, err := j.settings.DecisionDecider(ctx, record)
 	switch {
 	case errors.Is(err, governance.ErrNoDecisionModel):
@@ -80,7 +77,7 @@ func (j *Classifier) Classify(ctx context.Context, state any, questions map[stri
 	}
 	start := j.now()
 	resp, callErr := decider(ctx, req)
-	out := record.classification(model.Model, j.now().Sub(start))
+	out := classification(record, model.Model, j.now().Sub(start))
 	if callErr != nil {
 		return out, callErr
 	}
@@ -162,59 +159,10 @@ func valueText(v decide.Value) string {
 	return s
 }
 
-// exchange records the last request and response body that passed through it.
-// It never reads headers, so a credential is not recorded.
-type exchange struct {
-	base http.RoundTripper
-
-	mu       sync.Mutex
-	request  []byte
-	response []byte
-	path     string
-	status   int
-}
-
-func (e *exchange) RoundTrip(req *http.Request) (*http.Response, error) {
-	var sent []byte
-	if req.Body != nil {
-		body, err := io.ReadAll(req.Body)
-		_ = req.Body.Close()
-		if err != nil {
-			return nil, fmt.Errorf("read the decision request: %w", err)
-		}
-		sent = body
-		req = req.Clone(req.Context())
-		req.Body = io.NopCloser(bytes.NewReader(body))
-		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
-	}
-	e.mu.Lock()
-	e.request, e.path, e.response, e.status = sent, req.URL.Path, nil, 0
-	e.mu.Unlock()
-
-	resp, err := e.base.RoundTrip(req)
-	if err != nil {
-		return nil, err
-	}
-	body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxExchangeBytes+1))
-	_ = resp.Body.Close()
-	if readErr == nil && len(body) > maxExchangeBytes {
-		readErr = fmt.Errorf("the decision response is larger than %d bytes", maxExchangeBytes)
-	}
-	e.mu.Lock()
-	e.response, e.status = body, resp.StatusCode
-	e.mu.Unlock()
-	if readErr != nil {
-		return nil, fmt.Errorf("read the decision response: %w", readErr)
-	}
-	resp.Body = io.NopCloser(bytes.NewReader(body))
-	return resp, nil
-}
-
-func (e *exchange) classification(model string, latency time.Duration) guard.Classification {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+func classification(record *modelexchange.Recorder, model string, latency time.Duration) guard.Classification {
+	last := record.Last()
 	return guard.Classification{
-		Model: model, Request: e.request, Response: e.response,
-		EndpointPath: e.path, HTTPStatus: e.status, Latency: latency,
+		Model: model, Request: last.Request, Response: last.Response,
+		EndpointPath: last.Path, HTTPStatus: last.Status, Latency: latency,
 	}
 }
