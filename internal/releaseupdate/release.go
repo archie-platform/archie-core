@@ -14,9 +14,9 @@ import (
 
 	"golang.org/x/mod/semver"
 
-	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/domain/distribution"
 	"github.com/archie-platform/archie-core/internal/infrastructure/signedoci"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 )
 
 // Annotation carries the source key's signature over a release statement.

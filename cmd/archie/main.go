@@ -13,7 +13,7 @@ import (
 	"syscall"
 
 	"github.com/archie-platform/archie-core/internal/app/archie"
-	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 )
 
 type exitCodeError int

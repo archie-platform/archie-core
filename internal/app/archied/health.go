@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 
 	"github.com/archie-platform/archie-core/internal/app/servicekit"
-	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/domain/health"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 )
 
 // healthSurface is archied's own liveness endpoint, served on

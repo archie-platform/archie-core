@@ -7,7 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/internal/platform/hub"
 	"github.com/archie-platform/archie-core/modules/alerts"

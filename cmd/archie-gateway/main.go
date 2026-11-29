@@ -10,8 +10,8 @@ import (
 	"syscall"
 
 	"github.com/archie-platform/archie-core/internal/app/archiegateway"
-	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/infrastructure/configuration"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 )
 
 func main() { os.Exit(run()) }

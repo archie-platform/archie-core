@@ -50,7 +50,7 @@ type CapturedEvent struct {
 	Source      string    `json:"source"`
 	RemoteAddr  string    `json:"remote_addr"`
 	ContentType string    `json:"content_type"`
-	// Headers and Body are redacted (webhookguard.RedactPayload) before
+	// Headers and Body are redacted (redact.RedactPayload) before
 	// they ever reach InsertCapture; the store persists what it is given.
 	Headers       string `json:"headers"`
 	Body          string `json:"body"`

@@ -7,7 +7,6 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/agentexec/modelloop"
 	"github.com/archie-platform/archie-core/internal/app/servicekit"
-	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/config"
 	"github.com/archie-platform/archie-core/internal/domain/agent"
 	"github.com/archie-platform/archie-core/internal/domain/messaging"
@@ -15,6 +14,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/gateway"
 	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanerpc"
 	"github.com/archie-platform/archie-core/internal/infrastructure/controlplanestore"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 	"github.com/archie-platform/archie-core/internal/taskstate"
 	"github.com/archie-platform/archie-core/internal/tools"
 )

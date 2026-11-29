@@ -1,3 +1,3 @@
-// Package webhookguard verifies, rate-limits and redacts inbound webhook
+// Package webhookguard verifies and rate-limits inbound webhook
 // requests.
 package webhookguard

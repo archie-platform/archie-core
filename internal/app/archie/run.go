@@ -22,7 +22,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/samcharles93/ai-sdk/runtime"
 
-	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 	"github.com/archie-platform/archie-core/internal/platform/deletions"
 	"github.com/archie-platform/archie-core/internal/platform/health"
 	"github.com/archie-platform/archie-core/internal/platform/httpjson"

@@ -219,7 +219,7 @@ if [ "${FROM_SOURCE}" = true ]; then
   mkdir -p "${STAGE}"
   # A source build is not a release: it says `dev`, and buildType=binary lets
   # it self-update. The agentworker stamp only lands in archie-agent.
-  LDFLAGS="-X ${MODULE}/internal/buildinfo.Version=dev -X ${MODULE}/internal/buildinfo.Runtime=dev -X ${MODULE}/internal/installtype.buildType=binary -X ${MODULE}/internal/app/agentworker.version=dev"
+  LDFLAGS="-X ${MODULE}/internal/platform/buildinfo.Version=dev -X ${MODULE}/internal/platform/buildinfo.Runtime=dev -X ${MODULE}/internal/installtype.buildType=binary -X ${MODULE}/internal/app/agentworker.version=dev"
   for cmd in $(jq -er '[.required_topology.units[], .required_topology.binaries[]?] | join(" ")' "${SRC_DIR}/release.json"); do
     (cd "${SRC_DIR}" && go build -ldflags "${LDFLAGS}" -o "${STAGE}/${cmd}" "./cmd/${cmd}")
   done

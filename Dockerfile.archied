@@ -13,7 +13,7 @@ ARG RUNTIME_VERSION=dev
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build \
-    -ldflags "-X github.com/archie-platform/archie-core/internal/buildinfo.Version=${GATEWAY_VERSION} -X github.com/archie-platform/archie-core/internal/buildinfo.Runtime=${RUNTIME_VERSION} -X github.com/archie-platform/archie-core/internal/installtype.buildType=container" \
+    -ldflags "-X github.com/archie-platform/archie-core/internal/platform/buildinfo.Version=${GATEWAY_VERSION} -X github.com/archie-platform/archie-core/internal/platform/buildinfo.Runtime=${RUNTIME_VERSION} -X github.com/archie-platform/archie-core/internal/installtype.buildType=container" \
     -o /usr/local/bin/archied ./cmd/archied/
 
 FROM debian:trixie-slim

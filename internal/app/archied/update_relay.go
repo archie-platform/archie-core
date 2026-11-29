@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/archie-platform/archie-core/internal/buildinfo"
 	"github.com/archie-platform/archie-core/internal/daemon"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 	"github.com/archie-platform/archie-core/internal/releaseupdate"
 )
 

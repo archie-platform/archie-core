@@ -23,7 +23,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	"gopkg.in/yaml.v3"
 
-	"github.com/archie-platform/archie-core/internal/buildinfo"
+	"github.com/archie-platform/archie-core/internal/platform/buildinfo"
 	"github.com/archie-platform/archie-core/internal/platform/pg"
 	"github.com/archie-platform/archie-core/internal/platform/stableid"
 	"github.com/archie-platform/archie-core/modules/audit"

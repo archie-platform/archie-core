@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/archie-platform/archie-core/internal/webhookguard"
+	"github.com/archie-platform/archie-core/internal/platform/redact"
 )
 
 // receivedAtField records when a shipped entry was received.
@@ -141,7 +141,7 @@ func (r *TaskRegistry) Remove(taskID int64) error {
 // stored or fed to the dashboard, the same way agent transcripts are. Fields
 // that cannot be round-tripped are dropped rather than written unscrubbed.
 func redactEntry(entry Entry) Entry {
-	entry.Message = webhookguard.RedactText(entry.Message)
+	entry.Message = redact.RedactText(entry.Message)
 	if len(entry.Fields) == 0 {
 		return entry
 	}
@@ -151,7 +151,7 @@ func redactEntry(entry Entry) Entry {
 	if err != nil {
 		return entry
 	}
-	raw, err = webhookguard.RedactPayload(raw)
+	raw, err = redact.RedactPayload(raw)
 	if err != nil {
 		return entry
 	}

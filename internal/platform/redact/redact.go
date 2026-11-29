@@ -1,4 +1,4 @@
-package webhookguard
+package redact
 
 import (
 	"encoding/json"

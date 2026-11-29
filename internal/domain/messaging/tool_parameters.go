@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/archie-platform/archie-core/internal/webhookguard"
+	"github.com/archie-platform/archie-core/internal/platform/redact"
 )
 
 const (
@@ -53,7 +53,7 @@ func redactToolParameters(value any, sensitive bool) any {
 
 func sensitiveParameterKey(key string) bool {
 	normalized := strings.NewReplacer("-", "_", " ", "_").Replace(strings.ToLower(key))
-	for _, marker := range webhookguard.SensitiveKeyMarkers {
+	for _, marker := range redact.SensitiveKeyMarkers {
 		if strings.Contains(normalized, marker) {
 			return true
 		}
