@@ -6431,13 +6431,33 @@ components:
       required:
         - until
       type: object
+    SystemAdminTokenRotated:
+      additionalProperties: false
+      properties:
+        hash_prefix:
+          description: The first eight hex digits of its hash, as the bootstrap view shows it
+          type: string
+        token:
+          description: The new admin token. It is returned once; only its hash is stored
+          type: string
+      required:
+        - token
+        - hash_prefix
+      type: object
     SystemBootstrap:
       additionalProperties: false
       properties:
         admin_token_hash_prefix:
+          description: The first eight hex digits of the live admin token's hash
           type: string
         admin_token_set:
           type: boolean
+        admin_token_source:
+          description: config until an operator rotates the admin token, then control_plane
+          enum:
+            - config
+            - control_plane
+          type: string
         database_host:
           type: string
         listen:
@@ -6453,6 +6473,7 @@ components:
         - schemas
         - admin_token_hash_prefix
         - admin_token_set
+        - admin_token_source
         - sealing_identity_set
       type: object
     SystemCheck:
@@ -12427,6 +12448,25 @@ paths:
       summary: Stream live dashboard updates
       tags:
         - Dashboard
+  /api/system/admin-token:
+    post:
+      operationId: rotate-admin-token
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemAdminTokenRotated"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Rotate the admin token, which is returned once; the old token stops working
+      tags:
+        - System
   /api/system/bootstrap:
     get:
       operationId: get-bootstrap
@@ -12443,7 +12483,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Get the bootstrap values, which only the config file sets
+      summary: Get the bootstrap values the config file set, and the admin token hash in force
       tags:
         - System
   /api/system/health:

@@ -425,6 +425,34 @@ func (s *Store) SaveAuthenticationSettings(ctx context.Context, row AuthSettings
 	return n == 1, err
 }
 
+// AdminTokenHash returns the hash of the admin token rotated in the control
+// plane, empty while the hash from the config file is the one in force.
+func (s *Store) AdminTokenHash(ctx context.Context) (string, error) {
+	var hash string
+	err := s.db.GetContext(ctx, &hash, `
+		SELECT admin_token_sha256 FROM governance.authentication_settings WHERE singleton`)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read the admin token hash: %w", err)
+	}
+	return hash, nil
+}
+
+// RotateAdminToken stores hash as the admin token hash. It reports false when
+// the instance has no authentication settings row yet: that row is where the
+// hash is kept, and rotation before first setup has nowhere to put it.
+func (s *Store) RotateAdminToken(ctx context.Context, hash string) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE governance.authentication_settings SET admin_token_sha256 = $1 WHERE singleton`, hash)
+	if err != nil {
+		return false, fmt.Errorf("rotate the admin token: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
 // InvitedIdentity returns the identity an invitation to subject reserved, when
 // the address is still waiting for an account: the placeholder binding holds an
 // identity with none of its own.

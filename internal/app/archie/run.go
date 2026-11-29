@@ -237,9 +237,11 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 
 	sys := system.New(system.Bootstrap{
 		Listen: cfg.Listen, Database: DatabaseHost(cfg.Database.URL), Schemas: len(schemas),
-		AdminPrefix: cfg.AdminTokenSHA256[:8], AdminSet: cfg.AdminTokenSHA256 != "",
 		Sealing: cfg.AgeIdentity != "",
-	}, log.With("module", "system"))
+	}, cfg.AdminTokenSHA256, log.With("module", "system"))
+	// A rotated admin token is stored in the control plane and wins over the
+	// hash in the config file.
+	sys.UseAdminTokens(settings)
 
 	live := hub.New()
 	// Messages go to the composer and to the addressee's linked channels, or

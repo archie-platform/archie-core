@@ -18,6 +18,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"github.com/archie-platform/archie-core/internal/platform/httpjson"
 	"github.com/archie-platform/archie-core/modules/governance/internal/store"
 )
 
@@ -775,6 +776,39 @@ func (m *Module) SaveAuthenticationSettings(ctx context.Context, value Authentic
 		"public_url": value.PublicURL, "oidc_issuer": value.OIDCIssuer, "sso_only": value.SSOOnly,
 	})
 	return nil
+}
+
+// AdminTokenHash returns the hash of the admin token rotated in the control
+// plane, empty while the hash from the config file is the one in force.
+func (m *Module) AdminTokenHash(ctx context.Context) (string, error) {
+	if m.store == nil {
+		return "", nil
+	}
+	return m.store.AdminTokenHash(ctx)
+}
+
+// RotateAdminToken generates a bootstrap admin token, stores its hash and
+// returns the token once. A stored rotation is authoritative: the moment this
+// hash is written, the token hashed in config.toml stops working.
+func (m *Module) RotateAdminToken(ctx context.Context) (string, error) {
+	p, ok := PrincipalFromContext(ctx)
+	if !ok || !p.InstanceAdmin() {
+		return "", ErrCredentialRejected
+	}
+	var secret [32]byte
+	if _, err := rand.Read(secret[:]); err != nil {
+		return "", fmt.Errorf("generate the admin token: %w", err)
+	}
+	token := hex.EncodeToString(secret[:])
+	updated, err := m.store.RotateAdminToken(ctx, httpjson.TokenHash(token))
+	if err != nil {
+		return "", err
+	}
+	if !updated {
+		return "", ErrNoAuthenticationSettings
+	}
+	m.auditSetting(ctx, "settings.admin_token.rotate", "admin_token", "instance", nil)
+	return token, nil
 }
 
 func (m *Module) sealOIDCSecret(issuer, secret string) ([]byte, error) {
