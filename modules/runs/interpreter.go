@@ -106,6 +106,8 @@ type Deps struct {
 	Settings Settings
 	Toolbox  Toolbox
 	Judge    Judge
+	// Decider answers decide steps. With none, a run that reaches one parks.
+	Decider  Decider
 	Approver Approver
 	// Proposals provides the actions of an approved proposal to the workflow
 	// that runs them.
@@ -293,6 +295,9 @@ func (d Deps) execute(rc *Context, p *progress, s Step, name string) (res StepRe
 		if s.Switch != nil {
 			return d.runSwitch(rc, p, s.Switch, name, values)
 		}
+		if s.Decide != nil {
+			return d.runDecide(rc, p, s.Decide, name, values)
+		}
 		return stepTypes[s.Type].run(d, rc, p, name, renderSettings(s.Settings, values))
 	})
 	if err != nil {
@@ -319,6 +324,14 @@ func (d Deps) runSwitch(rc *Context, p *progress, sw *SwitchStep, name string, v
 	if !ok {
 		chosen, steps = switchDefault, sw.Cases[switchDefault]
 	}
+	if err := d.runBranch(rc, p, steps, name, chosen); err != nil {
+		return StepResult{}, fmt.Errorf("case %s: %w", chosen, err)
+	}
+	return StepResult{Summary: p.last}, nil
+}
+
+// runBranch runs the steps of the chosen case or route in order.
+func (d Deps) runBranch(rc *Context, p *progress, steps []Step, name, chosen string) error {
 	for i, s := range steps {
 		if rc.ending != nil {
 			break
@@ -331,10 +344,10 @@ func (d Deps) runSwitch(rc *Context, p *progress, sw *SwitchStep, name string, v
 			childName = fmt.Sprintf("%s/%s/%s", name, chosen, s.name(i))
 		}
 		if _, _, err := d.execute(rc, p, s, childName); err != nil {
-			return StepResult{}, fmt.Errorf("case %s: %w", chosen, err)
+			return err
 		}
 	}
-	return StepResult{Summary: p.last}, nil
+	return nil
 }
 
 // stepFailed reports whether err is the step's own failure, which on_failure
@@ -392,7 +405,7 @@ func settlesAtEnd(doc Document) bool {
 	for _, located := range flatten(doc.Steps) {
 		s := located.step
 		switch {
-		case s.Type == typeApproval && s.When == "" && s.OnFailure != onFailureContinue && !strings.Contains(located.at, ".switch."):
+		case s.Type == typeApproval && s.When == "" && s.OnFailure != onFailureContinue && !strings.Contains(located.at, ".switch.") && !strings.Contains(located.at, ".decide."):
 			settled = true
 		case s.Type == typeApproval:
 			// A conditional approval may not run, and one that continues past

@@ -21,20 +21,31 @@ type modelStep struct {
 	Switch *struct {
 		Cases map[string][]modelStep `yaml:"cases"`
 	} `yaml:"switch"`
+	Decide *struct {
+		Routes map[string]struct {
+			Steps []modelStep `yaml:"steps"`
+		} `yaml:"routes"`
+	} `yaml:"decide"`
 }
 
-// names reports whether the step, or a step in one of its switch cases, gives
+// names reports whether the step, or a step in one of its switch cases or decide routes, gives
 // an agent the model.
 func (s modelStep) names(alias string) bool {
 	if (s.Type == typeAgent || s.Type == typeSandbox) && sameModelAlias(s.Settings.Model, alias) {
 		return true
 	}
-	if s.Switch == nil {
-		return false
+	if s.Switch != nil {
+		for _, steps := range s.Switch.Cases {
+			if slices.ContainsFunc(steps, func(c modelStep) bool { return c.names(alias) }) {
+				return true
+			}
+		}
 	}
-	for _, steps := range s.Switch.Cases {
-		if slices.ContainsFunc(steps, func(c modelStep) bool { return c.names(alias) }) {
-			return true
+	if s.Decide != nil {
+		for _, route := range s.Decide.Routes {
+			if slices.ContainsFunc(route.Steps, func(c modelStep) bool { return c.names(alias) }) {
+				return true
+			}
 		}
 	}
 	return false

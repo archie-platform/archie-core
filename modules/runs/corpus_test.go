@@ -77,7 +77,7 @@ steps:
 				`the workflow declares no input "other"`,
 				`case "a/b" is empty or contains /`,
 				`case "empty" has no steps`,
-				`step id "shared" is declared in another case too`,
+				`step id "shared" is declared in another branch too`,
 				`no earlier step has id "late"`,
 			},
 		},

@@ -281,7 +281,7 @@ func resultReadProblems(l located, calls map[string]startedCall) []Problem {
 }
 
 // referencePaths lists the reference paths a step reads in its settings, its
-// condition and its switch.
+// condition, its switch and its decide texts.
 func referencePaths(s Step) []string {
 	var out []string
 	walkStrings(&s.Settings, func(value string) {
@@ -294,6 +294,13 @@ func referencePaths(s Step) []string {
 	}
 	if s.Switch != nil {
 		out = append(out, strings.TrimSpace(s.Switch.On))
+	}
+	if s.Decide != nil {
+		for _, text := range []string{s.Decide.Question, s.Decide.Evidence} {
+			for _, match := range referencePattern.FindAllStringSubmatch(text, -1) {
+				out = append(out, match[1])
+			}
+		}
 	}
 	return slices.Compact(out)
 }

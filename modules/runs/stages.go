@@ -174,6 +174,8 @@ func stepKind(s Step) string {
 	switch {
 	case s.Switch != nil:
 		return "switch"
+	case s.Decide != nil:
+		return "decide"
 	case s.Parallel != nil:
 		return "parallel"
 	}
