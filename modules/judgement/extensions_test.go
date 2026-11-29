@@ -3,13 +3,17 @@ package judgement
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"google.golang.org/grpc"
 
 	gpb "github.com/archie-platform/archie-core/internal/contracts/guard/v1"
+	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // fakeGuardClient answers Judge as a guard extension's client would.
@@ -130,5 +134,60 @@ func TestGuardExtensionsDecideAtTheLowestCeiling(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// recordedEvents collects audit events for a test.
+type recordedEvents struct{ events []audit.Event }
+
+func (r *recordedEvents) Record(_ context.Context, e audit.Event) error {
+	r.events = append(r.events, e)
+	return nil
+}
+
+// TestExtensionEvalsAreAuditedWithPackageDigest guards that every extension
+// guard's verdict lands in the audit trail tied to the package digest that
+// answered, with the standing it gave, and that compiled guards are not
+// recorded as extension evaluations.
+func TestExtensionEvalsAreAuditedWithPackageDigest(t *testing.T) {
+	rec := &recordedEvents{}
+	m := &Module{log: slog.New(slog.DiscardHandler), audit: rec}
+	runID := uuid.New()
+	d := Decision{
+		RunID:  runID,
+		Action: Action{Connector: "host", Name: "clean"},
+		Verdicts: []Verdict{
+			{Guard: "impact", Ceiling: ActQuietly, Digest: "compiled-digest"},
+			{Guard: "hours", Version: "1.0.0", Digest: "sha256:aaa", Ceiling: Escalate, Judges: []JudgeRecord{{EvalDate: "2026-11-01"}}},
+			{Guard: "broken", Version: "2.0", Digest: "sha256:bbb", Failed: "unavailable"},
+			{Guard: "opinion", Version: "1.2", Digest: "sha256:ccc", Ceiling: ActQuietly, Advisory: true},
+		},
+	}
+	m.auditExtensionEvals(t.Context(), d, 1)
+
+	if len(rec.events) != 3 {
+		t.Fatalf("audit events = %d, want one per extension verdict (3)", len(rec.events))
+	}
+	want := []struct {
+		digest, outcome string
+	}{
+		{"sha256:aaa", "held"},
+		{"sha256:bbb", "failed"},
+		{"sha256:ccc", "allowed"},
+	}
+	for i, w := range want {
+		e := rec.events[i]
+		if e.Category != "extensions" || e.Action != "guard.evaluated" {
+			t.Errorf("event %d = %s/%s, want extensions/guard.evaluated", i, e.Category, e.Action)
+		}
+		if e.ResourceKind != "guard_package" || e.ResourceID != w.digest {
+			t.Errorf("event %d resource = %s/%s, want guard_package/%s", i, e.ResourceKind, e.ResourceID, w.digest)
+		}
+		if e.Outcome != w.outcome {
+			t.Errorf("event %d outcome = %s, want %s", i, e.Outcome, w.outcome)
+		}
+		if e.ActorID != string(governance.SystemID) {
+			t.Errorf("event %d actor = %s, want the system identity", i, e.ActorID)
+		}
 	}
 }

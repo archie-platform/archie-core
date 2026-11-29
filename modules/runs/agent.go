@@ -57,6 +57,9 @@ type AgentResult struct {
 // calls recorded in earlier attempts.
 func (rc *Context) Agent(req AgentRequest) (AgentResult, error) {
 	journal := rc.Journal[agentloop.Entry]("agent:" + req.Name)
+	// The span's context is not passed on: the loop takes the run handle's
+	// context, as the workflow does.
+	_, span := startAgentSpan(rc.ctx, rc.run, req.Name, req.Model)
 	res, err := agentloop.RunLoop(rc.ctx, agentloop.LoopConfig{
 		Provider:  retryModel(req.Provider),
 		Model:     req.Model,
@@ -68,6 +71,12 @@ func (rc *Context) Agent(req AgentRequest) (AgentResult, error) {
 		Journal:   loopJournal{journal},
 		RunID:     rc.run.ID.String() + ":" + req.Name,
 	})
+	setUsage(span, res.Usage)
+	outcome := "error"
+	if err == nil {
+		outcome = string(res.Status)
+	}
+	endSpan(span, outcome, err)
 	out := AgentResult{
 		Completed:  res.Status == agentloop.StatusCompleted,
 		StopReason: res.StopReason,
