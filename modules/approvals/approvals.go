@@ -790,6 +790,23 @@ func (m *Module) Expire(ctx context.Context, id uuid.UUID) error {
 	})
 }
 
+// Answered returns the answer recorded for a request, so a run whose signal
+// failed after the answer was stored still receives it. A request that is
+// pending, expired or discarded has no answer.
+func (m *Module) Answered(ctx context.Context, id uuid.UUID) (Answer, bool, error) {
+	row, err := m.reqStore().ByID(ctx, m.orgID, id)
+	if err != nil {
+		return Answer{}, false, err
+	}
+	if row.State != StateApproved && row.State != StateDenied {
+		return Answer{}, false, nil
+	}
+	return Answer{
+		RequestID: row.ID, Approved: row.State == StateApproved,
+		By: row.AnsweredBy.String, ByID: row.AnsweredByID.String, Via: row.AnsweredVia.String, At: row.AnsweredAt.Time,
+	}, true, nil
+}
+
 // Pending returns the requests waiting for an answer, oldest first.
 func (m *Module) Pending(ctx context.Context) ([]Request, error) {
 	rows, err := m.store.Pending(ctx, m.orgID)

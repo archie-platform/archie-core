@@ -105,6 +105,8 @@ func (s *signalAfter) Signalled(context.Context, uuid.UUID, string) (jsontext.Va
 type escalations struct {
 	steps   []int
 	expired int
+	// stored is an answer approvals recorded without the run's signal arriving.
+	stored *approvals.Answer
 }
 
 func (e *escalations) Ask(context.Context, uuid.UUID, string, []judgement.Decision, []governance.PathStep) (approvals.Request, error) {
@@ -116,7 +118,19 @@ func (e *escalations) Escalate(_ context.Context, _ uuid.UUID, step int, _ gover
 	return nil
 }
 
-func (e *escalations) Expire(context.Context, uuid.UUID) error { e.expired++; return nil }
+func (e *escalations) Expire(context.Context, uuid.UUID) error {
+	if e.stored == nil {
+		e.expired++
+	}
+	return nil
+}
+
+func (e *escalations) Answered(context.Context, uuid.UUID) (approvals.Answer, bool, error) {
+	if e.stored == nil {
+		return approvals.Answer{}, false, nil
+	}
+	return *e.stored, true, nil
+}
 
 func (e *escalations) Accept(context.Context, uuid.UUID) error { return nil }
 
@@ -125,7 +139,9 @@ func (e *escalations) Discard(context.Context, uuid.UUID, string) error { return
 // TestWaitThroughPathMovesOnAtEachDeadlineAndExpiresAtTheEnd guards the timed
 // escalation path: an unanswered request passes to each next step in order,
 // the last step's expiry settles it as expired with nothing acted on, and an
-// answer at any step stops the escalation there.
+// answer at any step stops the escalation there. An answer that approvals
+// recorded but could not signal to the run is read from approvals, so it is
+// never lost to an expiry.
 func TestWaitThroughPathMovesOnAtEachDeadlineAndExpiresAtTheEnd(t *testing.T) {
 	// A zero deadline has passed by the time it is waited on.
 	step := func(person string) governance.PathStep { return governance.PathStep{Account: person} }
@@ -133,6 +149,7 @@ func TestWaitThroughPathMovesOnAtEachDeadlineAndExpiresAtTheEnd(t *testing.T) {
 		name         string
 		path         []governance.PathStep
 		arrives      int
+		stored       *approvals.Answer
 		wantSteps    []int
 		wantExpired  int
 		wantAnswered bool
@@ -140,13 +157,14 @@ func TestWaitThroughPathMovesOnAtEachDeadlineAndExpiresAtTheEnd(t *testing.T) {
 		{name: "one step with no answer expires without escalating", path: []governance.PathStep{step("a")}, wantExpired: 1},
 		{name: "every step runs out and then the request expires", path: []governance.PathStep{step("a"), step("b"), step("c")}, wantSteps: []int{1, 2}, wantExpired: 1},
 		{name: "an answer at the second step stops the escalation", path: []governance.PathStep{step("a"), step("b"), step("c")}, arrives: 2, wantSteps: []int{1}, wantAnswered: true},
+		{name: "an answer recorded but never signalled is used instead of expiring", path: []governance.PathStep{step("a"), step("b")}, stored: &approvals.Answer{Approved: true, By: "Alice"}, wantAnswered: true},
 		{name: "an answer at the first step prevents escalation", path: []governance.PathStep{step("a"), step("b")}, arrives: 1, wantAnswered: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			work := &signalAfter{arrives: tt.arrives}
 			rc := newContext(context.Background(), work, store.Run{ID: uuid.New()}, uuid.New(), nil)
-			ask := &escalations{}
+			ask := &escalations{stored: tt.stored}
 			answer, expired, err := waitThroughPath(rc, ask, "k", approvals.Request{ID: uuid.New()}, tt.path)
 			if err != nil {
 				t.Fatalf("waitThroughPath: %v", err)
@@ -288,6 +306,10 @@ func (a *routingApprover) Escalate(_ context.Context, id uuid.UUID, step int, to
 func (a *routingApprover) Expire(_ context.Context, id uuid.UUID) error {
 	a.events = append(a.events, "expire:"+a.approverByReq[id])
 	return nil
+}
+
+func (a *routingApprover) Answered(context.Context, uuid.UUID) (approvals.Answer, bool, error) {
+	return approvals.Answer{}, false, nil
 }
 
 func (a *routingApprover) Accept(_ context.Context, id uuid.UUID) error {

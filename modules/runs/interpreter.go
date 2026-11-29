@@ -69,6 +69,10 @@ type Approver interface {
 	Ask(ctx context.Context, runID uuid.UUID, key string, ds []judgement.Decision, path []governance.PathStep) (approvals.Request, error)
 	Escalate(ctx context.Context, id uuid.UUID, step int, to governance.PathStep) error
 	Expire(ctx context.Context, id uuid.UUID) error
+	// Answered returns the answer a person recorded for the request. The run
+	// reads it when its wait times out, because the signal that carries the
+	// answer to the wait can fail after the answer is stored.
+	Answered(ctx context.Context, id uuid.UUID) (answer approvals.Answer, found bool, err error)
 	Accept(ctx context.Context, id uuid.UUID) error
 	Discard(ctx context.Context, id uuid.UUID, because string) error
 }
@@ -911,6 +915,9 @@ func waitPath(rc *Context, ask Approver, key string, request approvals.Request, 
 		}
 		payload, err := rc.Wait(waitKey(key), step.Deadline())
 		if errors.Is(err, ErrWaitTimedOut) {
+			if answer, found, err := storedAnswer(rc, ask, key+":"+strconv.Itoa(i), request.ID); err != nil || found {
+				return answer, false, err
+			}
 			continue
 		}
 		if err != nil {
@@ -927,7 +934,26 @@ func waitPath(rc *Context, ask Approver, key string, request approvals.Request, 
 	}); err != nil {
 		return approvals.Answer{}, true, err
 	}
+	// Expiring leaves an answered request as it is, so an answer that arrived
+	// during the last deadline wins over the expiry.
+	if answer, found, err := storedAnswer(rc, ask, key+":final", request.ID); err != nil || found {
+		return answer, false, err
+	}
 	return approvals.Answer{}, true, nil
+}
+
+// storedAnswer reads the answer recorded for a request as a journaled step, so
+// a resumed run sees the same result.
+func storedAnswer(rc *Context, ask Approver, label string, id uuid.UUID) (approvals.Answer, bool, error) {
+	type result struct {
+		Answer approvals.Answer `json:"answer"`
+		Found  bool             `json:"found"`
+	}
+	r, err := rc.Step("answered:"+label, func(ctx context.Context, _ string) (result, error) {
+		answer, found, err := ask.Answered(ctx, id)
+		return result{Answer: answer, Found: found}, err
+	})
+	return r.Answer, r.Found, err
 }
 
 // What an approval allows once the action is judged again.
@@ -988,6 +1014,12 @@ func runApproved(rc *Context, judge Judge, d judgement.Decision, approval judgem
 	})
 }
 
+// isSandboxStart reports whether d starts a sandbox. Its step asks for it and
+// starts it with the tool endpoint, so the end of the run never runs it.
+func isSandboxStart(d judgement.Decision) bool {
+	return d.Action.Connector == connectors.SandboxToolName && d.Action.Name == connectors.SandboxStartAction
+}
+
 // heldByJudgement is the actions an agent proposed that need a person before
 // they run, once each: an agent that asks for the same action twice is asked
 // about it once.
@@ -995,7 +1027,7 @@ func heldByJudgement(decisions []judgement.Decision) []judgement.Decision {
 	seen := make(map[string]bool, len(decisions))
 	out := make([]judgement.Decision, 0, len(decisions))
 	for _, d := range decisions {
-		if d.Level < judgement.ProposeAndWait || d.Level == judgement.Never || seen[d.Action.Digest] {
+		if d.Level < judgement.ProposeAndWait || d.Level == judgement.Never || isSandboxStart(d) || seen[d.Action.Digest] {
 			continue
 		}
 		seen[d.Action.Digest] = true
