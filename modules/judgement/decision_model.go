@@ -11,10 +11,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/archie-platform/archie-core/internal/platform/modelexchange"
-
 	"github.com/samcharles93/ai-sdk/decide"
 
+	"github.com/archie-platform/archie-core/internal/platform/modelexchange"
 	"github.com/archie-platform/archie-core/modules/governance"
 	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/guard"
 )
