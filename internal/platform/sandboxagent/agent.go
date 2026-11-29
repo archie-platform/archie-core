@@ -10,12 +10,14 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -34,16 +36,19 @@ import (
 // endpoint ones are written by the sandbox backend; the others are in the
 // judged policy's environment.
 const (
-	EnvEndpointURL    = "ARCHIE_TOOL_ENDPOINT_URL"
-	EnvEndpointToken  = "ARCHIE_TOOL_ENDPOINT_TOKEN" //nolint:gosec // the name of an environment variable, not a credential
-	EnvEndpointCA     = "ARCHIE_TOOL_ENDPOINT_CA_BASE64"
-	EnvModel          = "ARCHIE_MODEL"
-	EnvModelClass     = "ARCHIE_MODEL_CLASS"
-	EnvModelBaseURL   = "ARCHIE_MODEL_BASE_URL"
-	EnvSystem         = "ARCHIE_AGENT_SYSTEM"
-	EnvWorkdir        = "ARCHIE_WORKDIR"
-	EnvMaxSteps       = "ARCHIE_AGENT_MAX_STEPS"
-	EnvWallClock      = "ARCHIE_AGENT_WALL_CLOCK"
+	EnvEndpointURL   = "ARCHIE_TOOL_ENDPOINT_URL"
+	EnvEndpointToken = "ARCHIE_TOOL_ENDPOINT_TOKEN" //nolint:gosec // the name of an environment variable, not a credential
+	EnvEndpointCA    = "ARCHIE_TOOL_ENDPOINT_CA_BASE64"
+	EnvModel         = "ARCHIE_MODEL"
+	EnvModelClass    = "ARCHIE_MODEL_CLASS"
+	EnvModelBaseURL  = "ARCHIE_MODEL_BASE_URL"
+	EnvSystem        = "ARCHIE_AGENT_SYSTEM"
+	EnvWorkdir       = "ARCHIE_WORKDIR"
+	EnvMaxSteps      = "ARCHIE_AGENT_MAX_STEPS"
+	EnvWallClock     = "ARCHIE_AGENT_WALL_CLOCK"
+	// EnvTaskBrief carries the task brief as JSON; the agent writes it to
+	// <workdir>/.git/task.json at boot, where it is never committed.
+	EnvTaskBrief      = "ARCHIE_TASK_BRIEF"
 	defaultMaxSteps   = 30
 	defaultWallClock  = 10 * time.Minute
 	resultToolName    = "return_result"
@@ -63,6 +68,11 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	cfg, err := configFromEnv(getenv)
 	if err != nil {
 		return err
+	}
+	if raw := getenv(EnvTaskBrief); raw != "" {
+		if err := writeTaskBrief(cfg.workdir, raw); err != nil {
+			return err
+		}
 	}
 	session, err := connect(ctx, cfg)
 	if err != nil {
@@ -109,6 +119,19 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 		return fmt.Errorf("agent finished without returning a result (%s)", res.StopReason)
 	}
 	return nil
+}
+
+// writeTaskBrief writes the boot-time brief to <workdir>/.git/task.json, so
+// the task's metadata travels with its worktree without ever being committed.
+func writeTaskBrief(workdir, raw string) error {
+	if !jsontext.Value(raw).IsValid() {
+		return fmt.Errorf("%s isn't valid JSON", EnvTaskBrief)
+	}
+	gitDir := filepath.Join(workdir, ".git")
+	if err := os.MkdirAll(gitDir, 0o700); err != nil {
+		return fmt.Errorf("task brief: %w", err)
+	}
+	return os.WriteFile(filepath.Join(gitDir, "task.json"), []byte(raw), 0o600)
 }
 
 type config struct {
