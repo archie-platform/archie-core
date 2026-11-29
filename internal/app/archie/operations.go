@@ -2,6 +2,7 @@ package archie
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/health"
 	"github.com/archie-platform/archie-core/modules/approvals"
+	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/chat"
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/deliveries"
@@ -41,6 +43,7 @@ type operations struct {
 	allow    *approvals.Module
 	remember *memory.Module
 	proposed *proposals.Module
+	auditLog *audit.Module
 	// endpoints serves the tool endpoints sandboxed agents call, at endpointURL.
 	endpoints   *runs.ToolEndpoints
 	endpointURL string
@@ -115,10 +118,36 @@ func (o *operations) Start(ctx context.Context) error {
 		People: o.settings, Access: checked, Settings: o.settings, Toolbox: o.conns, Judge: o.judge,
 		Approver: o.allow, Memory: o.remember, Runs: o.engine, Notifier: o.tell,
 	})
-	for _, loop := range []func(context.Context){o.engine.Work, o.hear.Work, o.tell.Work, o.proposed.Work, o.talk.Work, o.retryDeletionRecord} {
+	for _, loop := range []func(context.Context){o.engine.Work, o.hear.Work, o.tell.Work, o.proposed.Work, o.talk.Work, o.retryDeletionRecord, o.sweepAuditRetention} {
 		o.workers.Go(func() { loop(ctx) })
 	}
 	return nil
+}
+
+// auditSweepInterval is how often the retention sweep runs.
+const auditSweepInterval = time.Hour
+
+// sweepAuditRetention prunes this organisation's prunable audit categories
+// past their retention window. A tick another instance is already sweeping is
+// skipped, not waited out.
+func (o *operations) sweepAuditRetention(ctx context.Context) {
+	ticker := time.NewTicker(auditSweepInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			removed, err := o.auditLog.Sweep(ctx, time.Now(), audit.DefaultPolicy())
+			switch {
+			case errors.Is(err, audit.ErrPruneBusy):
+			case err != nil:
+				o.log.ErrorContext(ctx, "audit retention sweep", "error", err)
+			case removed > 0:
+				o.log.InfoContext(ctx, "audit retention sweep", "removed", removed)
+			}
+		}
+	}
 }
 
 // retryDeletionRecord keeps trying to complete the record of a deletion that

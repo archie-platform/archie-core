@@ -278,6 +278,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	if err != nil {
 		return nil, err
 	}
+	judge.UseAudit(auditLog)
 	wireAuditAndChanges(log, auditLog, settings, allow, policies, conns, tell, hear)
 	remember, err := wireMemory(db, log, cfg.StateDir, checks)
 	if err != nil {
@@ -299,7 +300,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 		ops: &operations{
 			endpoints: endpoints, endpointURL: toolEndpointURL(cfg.Listen),
 			log: log, checks: checks, settings: settings, conns: conns, engine: engine, hear: hear,
-			tell: tell, talk: talk, judge: judge, allow: allow, remember: remember, proposed: proposed,
+			tell: tell, talk: talk, judge: judge, allow: allow, remember: remember, proposed: proposed, auditLog: auditLog,
 			disableCatalogueUpdates: cfg.Catalogue.DisableAutoUpdate,
 			completeRecord: func(ctx context.Context) (int, error) {
 				return memory.Reconcile(ctx, db, cfg.StateDir)

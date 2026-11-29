@@ -74,6 +74,7 @@ func (f Filter) Validate() error {
 type auditStore interface {
 	Insert(ctx context.Context, row store.EventRow) error
 	List(ctx context.Context, f store.Filter) ([]store.EventRow, error)
+	Prune(ctx context.Context, orgID string, cutoffs map[string]time.Time) (int64, error)
 }
 
 // Recorder records immutable security and operational audit events.

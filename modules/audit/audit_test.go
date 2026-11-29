@@ -36,6 +36,10 @@ func (f *fakeAuditStore) List(_ context.Context, _ store.Filter) ([]store.EventR
 	return f.rows, nil
 }
 
+func (f *fakeAuditStore) Prune(_ context.Context, _ string, _ map[string]time.Time) (int64, error) {
+	return 0, nil
+}
+
 // TestRecordRedactsDetailAndEmitsAuditLog guards that Record strips credentials
 // from detail before persistence and stdout logging, attaches the active trace
 // ID, and marks stdout records with audit=true.
