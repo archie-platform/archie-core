@@ -104,6 +104,7 @@ func (g Guard) Judge(ctx context.Context, a guard.Action) (guard.Verdict, error)
 		}
 	}
 	v := out.verdict()
+	v.Eval = st.Record
 	v.Judges = []guard.JudgeRecord{call.Record(out.Label, out.Confidence, out.evidence(), st)}
 	if !st.Trusted {
 		v.BlindSpots = append(v.BlindSpots, "advisory, so it sets no ceiling: "+st.Reason)

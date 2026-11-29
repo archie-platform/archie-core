@@ -4182,6 +4182,31 @@ components:
         - target
         - effect
       type: object
+    GuardEvalRecord:
+      additionalProperties: false
+      properties:
+        cases:
+          format: int64
+          type: integer
+        date:
+          type: string
+        judge_errors:
+          format: int64
+          type: integer
+        judged:
+          $ref: "#/components/schemas/GuardScore"
+        model:
+          type: string
+        threshold:
+          $ref: "#/components/schemas/GuardThreshold"
+      required:
+        - model
+        - date
+        - cases
+        - judge_errors
+        - judged
+        - threshold
+      type: object
     GuardFinding:
       additionalProperties: false
       properties:
@@ -4230,6 +4255,47 @@ components:
         trusted:
           type: boolean
       type: object
+    GuardScore:
+      additionalProperties: false
+      properties:
+        accuracy:
+          format: double
+          type: number
+        false_flag_rate:
+          format: double
+          type: number
+        precision:
+          format: double
+          type: number
+        recall:
+          format: double
+          type: number
+      required:
+        - accuracy
+        - recall
+        - precision
+        - false_flag_rate
+      type: object
+    GuardThreshold:
+      additionalProperties: false
+      properties:
+        max_false_flag_rate:
+          format: double
+          type: number
+        min_precision:
+          format: double
+          type: number
+        min_recall:
+          format: double
+          type: number
+        why:
+          type: string
+      required:
+        - min_recall
+        - min_precision
+        - max_false_flag_rate
+        - why
+      type: object
     GuardVerdict:
       additionalProperties: false
       properties:
@@ -4245,6 +4311,8 @@ components:
           type: string
         digest:
           type: string
+        eval:
+          $ref: "#/components/schemas/GuardEvalRecord"
         failed:
           type: string
         findings:
