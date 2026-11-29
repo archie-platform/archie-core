@@ -4,7 +4,32 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jmoiron/sqlx"
 )
+
+// TestLimitPool guards the pool cap. Postgres serves max_connections (100 by
+// default) and refuses beyond it, so an uncapped pool that opens a connection
+// per concurrent query fails under a burst. The cap must stay below the
+// server limit and the idle cap below the open cap.
+func TestLimitPool(t *testing.T) {
+	db, err := sqlx.Open("pgx", "postgres://archie@127.0.0.1:5432/archie")
+	if err != nil {
+		t.Fatalf("sqlx.Open: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+	limitPool(db)
+	stats := db.Stats()
+	if stats.MaxOpenConnections != maxOpenConns {
+		t.Fatalf("MaxOpenConnections = %d, want %d", stats.MaxOpenConnections, maxOpenConns)
+	}
+	if maxOpenConns >= 100 {
+		t.Fatalf("maxOpenConns = %d must stay below the server default max_connections of 100", maxOpenConns)
+	}
+	if maxIdleConns > maxOpenConns {
+		t.Fatalf("maxIdleConns = %d exceeds maxOpenConns = %d", maxIdleConns, maxOpenConns)
+	}
+}
 
 func TestEmbeddedMigrationVersions(t *testing.T) {
 	versions, err := embeddedMigrationVersions()

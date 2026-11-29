@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	// Registers the "pgx" database/sql driver that sqlx and goose use.
@@ -23,17 +24,38 @@ import (
 //go:embed migrations
 var migrationFiles embed.FS
 
-// Open connects with the runtime URL and checks the connection.
+// Pool limits. Postgres serves max_connections (100 by default) and reserves a
+// few of them for superusers, so one process must stay well below that: with no
+// cap, database/sql opens a new connection per concurrent query and a burst of
+// webhooks and runs fails outright once the server refuses more. With a cap,
+// queries wait for a free connection instead. The idle and lifetime limits
+// recycle connections so a restarted or long-idle database is not held open.
+const (
+	maxOpenConns    = 25
+	maxIdleConns    = 10
+	connMaxLifetime = 30 * time.Minute
+	connMaxIdleTime = 5 * time.Minute
+)
+
+// Open connects with the runtime URL, caps the pool, and checks the connection.
 func Open(ctx context.Context, url string) (*sqlx.DB, error) {
 	db, err := sqlx.Open("pgx", url)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
+	limitPool(db)
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("reach database: %w", err)
 	}
 	return db, nil
+}
+
+func limitPool(db *sqlx.DB) {
+	db.SetMaxOpenConns(maxOpenConns)
+	db.SetMaxIdleConns(maxIdleConns)
+	db.SetConnMaxLifetime(connMaxLifetime)
+	db.SetConnMaxIdleTime(connMaxIdleTime)
 }
 
 // migrateLockName names the advisory lock that serialises migration and
