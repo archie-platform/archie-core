@@ -137,6 +137,9 @@ CREATE TABLE events.schedules (
     inputs      jsonb NOT NULL DEFAULT '{}',
     next_run_at timestamptz,
     last_run_at timestamptz,
+    -- Scheduled runs claimed for execution, skipped slots excluded. Run history
+    -- is pruned, so max_runs counts this column instead.
+    executed_runs integer NOT NULL DEFAULT 0,
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX schedules_due ON events.schedules (org_id, next_run_at) WHERE next_run_at IS NOT NULL;

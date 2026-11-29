@@ -27,9 +27,10 @@ type Schedule struct {
 	Inputs       jsontext.Value `db:"inputs"`
 	NextRunAt    sql.NullTime   `db:"next_run_at"`
 	LastRunAt    sql.NullTime   `db:"last_run_at"`
+	ExecutedRuns int            `db:"executed_runs"`
 }
 
-const scheduleColumns = `id, org_id, kind, cron, every_s, at_time, time_zone, workflow_id, inputs, next_run_at, last_run_at`
+const scheduleColumns = `id, org_id, kind, cron, every_s, at_time, time_zone, workflow_id, inputs, next_run_at, last_run_at, executed_runs`
 
 // ScheduleRun is one claimed firing of a schedule in events.schedule_runs.
 type ScheduleRun struct {
@@ -162,7 +163,8 @@ func (s *Store) ClearScheduleNextRun(ctx context.Context, orgID string, id uuid.
 
 // ClaimScheduleSlot claims scheduledFor for scheduleID inside a row-locked
 // transaction, expiring stale running slots, recording a skipped slot if an
-// active run is still running, and advancing next_run_at to nextRunAt.
+// active run is still running, and advancing next_run_at to nextRunAt. A claim
+// that is not skipped also increments executed_runs in the same transaction.
 func (s *Store) ClaimScheduleSlot(ctx context.Context, orgID string, scheduleID uuid.UUID, scheduledFor time.Time, nextRunAt sql.NullTime, now time.Time, staleAfter time.Duration) (ScheduleRun, bool, error) {
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {
@@ -196,6 +198,10 @@ func (s *Store) ClaimScheduleSlot(ctx context.Context, orgID string, scheduleID 
 		sr.FinishedAt = sql.NullTime{Time: now.UTC(), Valid: true}
 		sr.Error = "previous scheduled run is still running"
 	}
+	executed := 0
+	if result != ScheduleRunSkipped {
+		executed = 1
+	}
 	res, err := tx.NamedExecContext(ctx, `
 		INSERT INTO events.schedule_runs (id, org_id, schedule_id, scheduled_for, started_at, finished_at, result, error)
 		VALUES (:id, :org_id, :schedule_id, :scheduled_for, :started_at, :finished_at, :result, :error)
@@ -208,8 +214,10 @@ func (s *Store) ClaimScheduleSlot(ctx context.Context, orgID string, scheduleID 
 		return ScheduleRun{}, false, err
 	}
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE events.schedules SET next_run_at = $3, last_run_at = $4, updated_at = now()
-		WHERE org_id = $1 AND id = $2`, orgID, scheduleID, nextRunAt, now.UTC()); err != nil {
+		UPDATE events.schedules
+		SET next_run_at = $3, last_run_at = $4, updated_at = now(),
+		    executed_runs = executed_runs + $5
+		WHERE org_id = $1 AND id = $2`, orgID, scheduleID, nextRunAt, now.UTC(), executed); err != nil {
 		return ScheduleRun{}, false, fmt.Errorf("advance schedule next run: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

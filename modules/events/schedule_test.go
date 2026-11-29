@@ -2,6 +2,7 @@ package events
 
 import (
 	"encoding/json/jsontext"
+	"slices"
 	"testing"
 	"time"
 
@@ -17,10 +18,11 @@ func TestEvaluateEndCondition(t *testing.T) {
 	future := now.Add(time.Hour)
 
 	tests := []struct {
-		name string
-		cond jsontext.Value
-		runs []store.ScheduleRun
-		want bool
+		name     string
+		cond     jsontext.Value
+		executed int
+		runs     []store.ScheduleRun
+		want     bool
 	}{
 		{
 			name: "empty end condition does not retire",
@@ -38,8 +40,9 @@ func TestEvaluateEndCondition(t *testing.T) {
 			want: false,
 		},
 		{
-			name: "max runs ignores skipped slots",
-			cond: jsontext.Value(`{"max_runs":2}`),
+			name:     "max runs below the executed count stays armed",
+			cond:     jsontext.Value(`{"max_runs":2}`),
+			executed: 1,
 			runs: []store.ScheduleRun{
 				{Result: store.ScheduleRunSkipped},
 				{Result: store.ScheduleRunSucceeded},
@@ -47,13 +50,28 @@ func TestEvaluateEndCondition(t *testing.T) {
 			want: false,
 		},
 		{
-			name: "max runs reached retires",
-			cond: jsontext.Value(`{"max_runs":2}`),
+			name:     "max runs reached retires",
+			cond:     jsontext.Value(`{"max_runs":2}`),
+			executed: 2,
 			runs: []store.ScheduleRun{
 				{Result: store.ScheduleRunSucceeded},
 				{Result: store.ScheduleRunFailed},
 			},
 			want: true,
+		},
+		{
+			name:     "max runs counts runs pruned from history",
+			cond:     jsontext.Value(`{"max_runs":150}`),
+			executed: 150,
+			runs:     slices.Repeat([]store.ScheduleRun{{Result: store.ScheduleRunSucceeded}}, 100),
+			want:     true,
+		},
+		{
+			name:     "max runs ignores a history full of executed runs when the count is lower",
+			cond:     jsontext.Value(`{"max_runs":5}`),
+			executed: 3,
+			runs:     slices.Repeat([]store.ScheduleRun{{Result: store.ScheduleRunSucceeded}}, 10),
+			want:     false,
 		},
 		{
 			name: "clean consecutive runs resets on failure",
@@ -81,7 +99,7 @@ func TestEvaluateEndCondition(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := EvaluateEndCondition(tt.cond, tt.runs, now); got != tt.want {
+			if got := EvaluateEndCondition(tt.cond, tt.executed, tt.runs, now); got != tt.want {
 				t.Fatalf("EvaluateEndCondition = %v, want %v", got, tt.want)
 			}
 		})

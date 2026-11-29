@@ -39,8 +39,10 @@ type ScheduleEndCondition struct {
 }
 
 // EvaluateEndCondition reports whether a schedule's end_condition is satisfied
-// given its newest-first run history and current time.
-func EvaluateEndCondition(raw jsontext.Value, recentRuns []store.ScheduleRun, now time.Time) bool {
+// given the schedule's durable executed run count, its newest-first recent run
+// history and the current time. Only clean_runs_consecutive reads the history,
+// which is pruned, so max_runs depends on executedRuns alone.
+func EvaluateEndCondition(raw jsontext.Value, executedRuns int, recentRuns []store.ScheduleRun, now time.Time) bool {
 	if len(raw) == 0 || string(raw) == "null" || string(raw) == "{}" {
 		return false
 	}
@@ -54,23 +56,13 @@ func EvaluateEndCondition(raw jsontext.Value, recentRuns []store.ScheduleRun, no
 	if ec.Until != nil && !now.Before(*ec.Until) {
 		return true
 	}
-	if ec.MaxRuns > 0 && countExecutedRuns(recentRuns) >= ec.MaxRuns {
+	if ec.MaxRuns > 0 && executedRuns >= ec.MaxRuns {
 		return true
 	}
 	if ec.CleanRunsConsecutive > 0 && consecutiveCleanRuns(recentRuns) >= ec.CleanRunsConsecutive {
 		return true
 	}
 	return false
-}
-
-func countExecutedRuns(recentRuns []store.ScheduleRun) int {
-	n := 0
-	for _, r := range recentRuns {
-		if r.Result != store.ScheduleRunSkipped {
-			n++
-		}
-	}
-	return n
 }
 
 func consecutiveCleanRuns(recentRuns []store.ScheduleRun) int {
@@ -132,7 +124,7 @@ func (m *Module) tickOneSchedule(ctx context.Context, a artefacts.Artefact, sc s
 	if err != nil {
 		return err
 	}
-	if EvaluateEndCondition(a.EndCondition, recent, now) {
+	if EvaluateEndCondition(a.EndCondition, sc.ExecutedRuns, recent, now) {
 		return m.retireCompletedSchedule(ctx, a.ID, a.Name)
 	}
 	if !sc.NextRunAt.Valid || sc.NextRunAt.Time.After(now) {
