@@ -1,104 +1,198 @@
 package connectors
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"time"
+	"io"
+	"log/slog"
+	"os"
+	"strings"
 
-	goplugin "github.com/hashicorp/go-plugin"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
-
-	sepb "github.com/archie-platform/archie-core/internal/contracts/secretengine/v1"
-	"github.com/archie-platform/archie-core/modules/connectors/internal/host"
+	"filippo.io/age"
+	"filippo.io/age/agessh"
+	"filippo.io/age/armor"
+	"filippo.io/age/plugin"
 )
 
-// engineSurface names the secret engine contract in the plugin handshake.
-const engineSurface = "secretengine"
-
-// resolveTimeout bounds one secret lookup, so a hung engine can't hold a
-// connector's start for ever.
-const resolveTimeout = 30 * time.Second
+// Engine resolves the keys a credential field or a secret setting refers to,
+// as engine:key. The age engine is compiled into core; a secret engine
+// package implements the same interface when one arrives.
+type Engine interface {
+	// Name is what a reference names the engine by, such as age in age:API_TOKEN.
+	Name() string
+	// Resolve returns the value of key, or an error wrapping
+	// ErrSecretNotFound when the engine holds nothing under it.
+	Resolve(ctx context.Context, key string) (string, error)
+}
 
 // ErrSecretNotFound means a secret engine holds nothing under the key.
 var ErrSecretNotFound = errors.New("secret engine holds no such key")
 
-// Engine is a running secret engine: an extension that resolves the keys
-// credentials name, such as entries in a sops file.
-type Engine struct {
-	name     string
-	version  string
-	settings []Setting
-	client   sepb.SecretEngineServiceClient
+// ageEngine resolves a key from an age-encrypted file of "key=value" lines.
+// Core holds the identity: it is key material like the one that seals the
+// credential store, so the engine needs no extension process and no key ever
+// enters a package.
+type ageEngine struct {
+	file     string
+	identity string
+	log      *slog.Logger
 }
 
-// Version is the engine's own release, as it described itself.
-func (e *Engine) Version() string { return e.version }
+var _ Engine = (*ageEngine)(nil)
 
-// SettingsSchema is what the engine declared an operator enters.
-func (e *Engine) SettingsSchema() []Setting { return e.settings }
-
-// Resolve returns the secret the engine holds under key.
-func (e *Engine) Resolve(ctx context.Context, key string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, resolveTimeout)
-	defer cancel()
-	resp, err := e.client.Resolve(ctx, &sepb.ResolveRequest{Key: key})
-	if status.Code(err) == codes.NotFound {
-		return "", fmt.Errorf("secret engine %q: key %q: %w", e.name, key, ErrSecretNotFound)
+// newAgeEngine returns the age engine that reads file and opens it with the
+// identity in identityFile. A passphrase-protected identity cannot be used:
+// there is nobody to type the passphrase.
+func newAgeEngine(file, identityFile string, log *slog.Logger) (*ageEngine, error) {
+	if file == "" || identityFile == "" {
+		return nil, errors.New("the age engine needs an encrypted file and an identity file")
 	}
-	if err != nil {
-		return "", fmt.Errorf("secret engine %q: %w", e.name, err)
-	}
-	return resp.GetValue(), nil
+	return &ageEngine{file: file, identity: identityFile, log: log}, nil
 }
 
-// StartEngine launches a secret engine and configures it with its settings
-// and its own secrets.
-func (h *Host) StartEngine(ctx context.Context, spec Spec) (*Engine, error) {
-	raw, err := h.procs.Start(ctx, host.Spec{
-		Name: spec.Name, Key: spec.key(), Path: spec.Path, SHA256: spec.SHA256, Env: spec.Env, Egress: spec.Egress,
-	}, engineSurface, &enginePlugin{})
+func (e *ageEngine) Name() string { return "age" }
+
+// Resolve reads the file on every call, so an operator replaces it without a
+// restart.
+func (e *ageEngine) Resolve(_ context.Context, key string) (string, error) {
+	plain, err := e.decrypt()
 	if err != nil {
-		return nil, err
+		return "", fmt.Errorf("secret engine age: %w", err)
 	}
-	client, ok := raw.(sepb.SecretEngineServiceClient)
+	value, ok := ageValue(plain, key)
 	if !ok {
-		h.procs.Stop(spec.key())
-		return nil, fmt.Errorf("secret engine %q: plugin is not a secret engine", spec.Name)
+		return "", fmt.Errorf("secret engine age: key %q: %w", key, ErrSecretNotFound)
 	}
-	if _, err := client.Configure(ctx, &sepb.ConfigureRequest{Settings: spec.Settings, Secrets: spec.Secrets}); err != nil {
-		h.procs.Stop(spec.key())
-		return nil, fmt.Errorf("secret engine %q: configure: %w", spec.Name, err)
-	}
-	e := &Engine{name: spec.Name, client: client}
-	desc, err := client.Describe(ctx, &sepb.DescribeRequest{})
-	if status.Code(err) == codes.Unimplemented {
-		// An engine built before settings were declarable still runs.
-		return e, nil
-	}
+	return value, nil
+}
+
+func (e *ageEngine) decrypt() ([]byte, error) {
+	keys, err := os.ReadFile(e.identity)
 	if err != nil {
-		h.procs.Stop(spec.key())
-		return nil, fmt.Errorf("secret engine %q: describe: %w", spec.Name, err)
+		return nil, fmt.Errorf("read identity: %w", err)
 	}
-	e.version, e.settings = desc.GetVersion(), engineSettings(desc.GetSettings())
-	if err := validateSettingsSchema(e.settings); err != nil {
-		h.procs.Stop(spec.key())
-		return nil, fmt.Errorf("secret engine %q: %w", spec.Name, err)
+	identities, err := e.identities(keys)
+	if err != nil {
+		return nil, fmt.Errorf("parse identity %s: %w", e.identity, err)
 	}
-	return e, nil
+	f, err := os.Open(e.file)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", e.file, err)
+	}
+	defer func() { _ = f.Close() }()
+	r, err := age.Decrypt(f, identities...)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt %s: %w", e.file, err)
+	}
+	plain, err := io.ReadAll(r)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt %s: %w", e.file, err)
+	}
+	return plain, nil
 }
 
-// enginePlugin is the host side of the go-plugin handshake for secret engines.
-type enginePlugin struct {
-	goplugin.NetRPCUnsupportedPlugin
+// identities reads an identity file as the age CLI does: an SSH private key,
+// or lines of native age keys and plugin identities such as a hardware key's.
+func (e *ageEngine) identities(keys []byte) ([]age.Identity, error) {
+	trimmed := bytes.TrimSpace(keys)
+	switch {
+	case bytes.HasPrefix(trimmed, []byte("-----BEGIN")):
+		id, err := agessh.ParseIdentity(trimmed)
+		if err != nil {
+			return nil, fmt.Errorf("SSH key: %w", err)
+		}
+		return []age.Identity{id}, nil
+	case bytes.HasPrefix(trimmed, []byte("age-encryption.org/")), bytes.HasPrefix(trimmed, []byte(armor.Header)):
+		return nil, errors.New("the identity file is passphrase-protected, which the engine cannot unlock")
+	}
+	var identities []age.Identity
+	var native []string
+	for line := range strings.SplitSeq(string(trimmed), "\n") {
+		line = strings.TrimSpace(line)
+		switch {
+		case line == "" || strings.HasPrefix(line, "#"):
+		case strings.HasPrefix(line, "AGE-PLUGIN-"):
+			id, err := plugin.NewIdentity(line, pluginUI(e.log))
+			if err != nil {
+				return nil, fmt.Errorf("plugin identity: %w", err)
+			}
+			identities = append(identities, id)
+		default:
+			native = append(native, line)
+		}
+	}
+	if len(native) > 0 {
+		ids, err := age.ParseIdentities(strings.NewReader(strings.Join(native, "\n")))
+		if err != nil {
+			return nil, err
+		}
+		identities = append(identities, ids...)
+	}
+	if len(identities) == 0 {
+		return nil, errors.New("no identities found")
+	}
+	return identities, nil
 }
 
-func (*enginePlugin) GRPCServer(*goplugin.GRPCBroker, *grpc.Server) error {
-	return errors.New("secret engines are served by extensions, not by the host")
+// pluginUI answers an age plugin that wants a person: nobody is there. A
+// plugin that needs only a touch, such as a hardware key's presence check,
+// still works.
+func pluginUI(log *slog.Logger) *plugin.ClientUI {
+	return &plugin.ClientUI{
+		DisplayMessage: func(name, message string) error {
+			log.Info("age plugin message", "plugin", name, "message", message)
+			return nil
+		},
+		RequestValue: func(name, prompt string, _ bool) (string, error) {
+			return "", fmt.Errorf("age plugin %s asked for input (%q), which the engine cannot give", name, prompt)
+		},
+		Confirm: func(name, prompt, _, _ string) (bool, error) {
+			return false, fmt.Errorf("age plugin %s asked for confirmation (%q), which the engine cannot give", name, prompt)
+		},
+		WaitTimer: func(name string) { log.Info("age plugin is waiting, likely for a hardware key touch", "plugin", name) },
+	}
 }
 
-func (*enginePlugin) GRPCClient(_ context.Context, _ *goplugin.GRPCBroker, conn *grpc.ClientConn) (any, error) {
-	return sepb.NewSecretEngineServiceClient(conn), nil
+// ageValue finds key in "key=value" lines. Blank lines and "#" comments are
+// skipped, a value may hold "=", and an empty value counts as missing.
+func ageValue(plain []byte, key string) (string, bool) {
+	for line := range strings.SplitSeq(string(plain), "\n") {
+		line = strings.TrimSpace(line)
+		name, value, ok := strings.Cut(line, "=")
+		if line == "" || strings.HasPrefix(line, "#") || !ok || strings.TrimSpace(name) != key {
+			continue
+		}
+		if value = strings.TrimSpace(value); value != "" {
+			return value, true
+		}
+		return "", false
+	}
+	return "", false
+}
+
+// UseAgeEngine registers the age engine, which resolves engine:key references
+// from file with the identity in identityFile.
+func (m *Module) UseAgeEngine(file, identityFile string) error {
+	e, err := newAgeEngine(file, identityFile, m.log)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.builtin == nil {
+		m.builtin = map[string]Engine{}
+	}
+	m.builtin[e.Name()] = e
+	return nil
+}
+
+// engine returns the compiled secret engine name refers to, or false when
+// core serves no engine by that name.
+func (m *Module) engine(name string) (Engine, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	e, ok := m.builtin[name]
+	return e, ok
 }

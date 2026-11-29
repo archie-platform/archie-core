@@ -130,8 +130,8 @@ type Installed struct {
 	Settings jsontext.Value `db:"settings"`
 	// Credentials maps a slot to a credential name, as a JSON object.
 	Credentials jsontext.Value `db:"credentials"`
-	// Args are a stdio MCP server's arguments; URL is an HTTP server's
-	// endpoint. Which one is set picks the transport.
+	// Args is a column an MCP server no longer fills: a server is reached over
+	// HTTP, so nothing reads it. URL is its endpoint.
 	Args Strings `db:"args"`
 	URL  string  `db:"url"`
 	// Tools are the lookups and actions an MCP server declares, as a JSON

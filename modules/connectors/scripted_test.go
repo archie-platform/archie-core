@@ -83,17 +83,6 @@ func TestInstallationRunsTheScriptedVersion(t *testing.T) {
 	}
 }
 
-// TestReadyCountsAScriptedInstallationAsAlive guards readiness: a scripted
-// installation has no extension process, so it must not be reported as one
-// that exited, or a pod with one never becomes ready after a restart.
-func TestReadyCountsAScriptedInstallationAsAlive(t *testing.T) {
-	id := uuid.New().String()
-	m := &Module{host: NewHost(slog.Default()), running: map[string]*Connector{id: {client: &scriptedClient{}}}}
-	if err := m.Ready(t.Context()); err != nil {
-		t.Fatalf("Ready = %v, want nil", err)
-	}
-}
-
 const guardManifest = `{
   "name": "demo-guard", "version": "1.0.0",
   "capabilities": {"judge": true, "advisory": true}
@@ -110,7 +99,7 @@ function judge(a) {
 // judgement calls a guard package through Guard, and the package's advisory
 // flag reaches the verdict.
 func TestScriptedGuardAnswersThroughTheGuardInterface(t *testing.T) {
-	m := &Module{scripts: script.New(script.DefaultLimits), log: slog.Default(), host: NewHost(slog.Default()), guards: map[string]*Guard{}}
+	m := &Module{scripts: script.New(script.DefaultLimits), log: slog.Default(), guards: map[string]*Guard{}}
 	a := store.Installed{ID: uuid.New(), PackageName: "demo-guard", Manifest: []byte(guardManifest), SHA256: "digest"}
 	g, err := m.startScriptedGuard(t.Context(), a, Spec{}, []byte(guardSource), nil)
 	if err != nil {

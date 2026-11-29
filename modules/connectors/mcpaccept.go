@@ -1,17 +1,13 @@
 package connectors
 
 import (
-	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"net/url"
-	"regexp"
-	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -20,10 +16,6 @@ import (
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 )
 
-// envSettingName is the shape of a setting's name: a stdio server's settings
-// are its environment.
-var envSettingName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
-
 type mcpInput struct {
 	Name string `path:"name" doc:"Lowercase letters, digits and hyphens"`
 	Body mcpRequest
@@ -31,17 +23,8 @@ type mcpInput struct {
 
 // mcpRequest is one acceptance of an MCP server.
 type mcpRequest struct {
-	// URL reaches an HTTP server; Path and SHA256 name a stdio server's binary.
-	// Setting one of the two picks the transport.
-	URL    string `json:"url,omitzero"`
-	Path   string `json:"path,omitzero"`
-	SHA256 string `json:"sha256,omitzero"`
-	// Args are a stdio server's arguments.
-	Args []string `json:"args,omitzero"`
-	// Env names host environment variables the server may see.
-	Env []string `json:"env,omitzero"`
-	// Settings are handed to a stdio server as its environment.
-	Settings map[string]string `json:"settings,omitzero"`
+	// URL is the server's endpoint.
+	URL string `json:"url"`
 	// Egress is the accepted host list: everything the server may reach.
 	Egress []string `json:"egress,omitzero"`
 	// Credentials maps each slot the server's credentials are read from to a
@@ -71,36 +54,14 @@ func (e *ServerEffects) privileged() PrivilegedEffects {
 
 // check refuses an acceptance that couldn't work, before anything is stored.
 func (r mcpRequest) check() error {
-	if err := r.checkTransport(); err != nil {
+	if err := r.checkURL(); err != nil {
 		return err
-	}
-	for _, name := range slices.Sorted(maps.Keys(r.Settings)) {
-		if !envSettingName.MatchString(name) {
-			return fmt.Errorf("setting %q isn't an environment variable name", name)
-		}
 	}
 	return r.checkTools()
 }
 
-// checkTransport refuses an acceptance that names no transport, both of them,
-// or a field the transport it named has no use for.
-func (r mcpRequest) checkTransport() error {
-	stdio, exchange := r.Path != "" || r.SHA256 != "", r.URL != ""
-	switch {
-	case stdio && exchange:
-		return errors.New("an MCP server is reached over stdio or HTTP, not both")
-	case !stdio && !exchange:
-		return errors.New("an MCP server needs a path and its sha256 (stdio), or a url (HTTP)")
-	}
-	if stdio {
-		if r.Path == "" || r.SHA256 == "" {
-			return errors.New("a stdio MCP server needs its binary's path and sha256")
-		}
-		return nil
-	}
-	if len(r.Args) > 0 || len(r.Settings) > 0 {
-		return errors.New("an HTTP MCP server takes no arguments or settings: both belong to a stdio server")
-	}
+// checkURL refuses an acceptance whose endpoint no client could reach.
+func (r mcpRequest) checkURL() error {
 	u, err := url.Parse(r.URL)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return fmt.Errorf("url %q needs an http or https scheme and a host", r.URL)
@@ -196,10 +157,6 @@ func (m *Module) acceptServer(ctx context.Context, in *mcpInput) (*httpapi.Reply
 // accepted is the instance installation, and the package it installs, that an
 // acceptance stores.
 func (r mcpRequest) accepted(name string) (store.Installed, error) {
-	settings, err := json.Marshal(r.Settings, json.FormatNilMapAsNull(false))
-	if err != nil {
-		return store.Installed{}, err
-	}
 	slots, err := json.Marshal(r.Credentials, json.FormatNilMapAsNull(false))
 	if err != nil {
 		return store.Installed{}, err
@@ -216,9 +173,8 @@ func (r mcpRequest) accepted(name string) (store.Installed, error) {
 	}
 	return store.Installed{
 		ID: uuid.New(), Scope: store.ScopeInstance, Name: name, PackageName: name, Contract: store.ContractMCP,
-		Version: localVersion(cmp.Or(r.SHA256, r.URL)), Path: r.Path, SHA256: r.SHA256, URL: r.URL, Args: r.Args,
-		Env: r.Env, Egress: r.Egress, Settings: settings, Credentials: slots, Tools: tools, Effects: effects,
-		Enabled: true,
+		Version: localVersion(r.URL), URL: r.URL, Egress: r.Egress, Credentials: slots, Tools: tools,
+		Effects: effects, Enabled: true,
 	}, nil
 }
 
@@ -232,7 +188,7 @@ func (m *Module) startServer(ctx context.Context, a store.Installed) error {
 		return m.fail(ctx, id, a.Name, err)
 	}
 	base, stop := context.WithCancel(context.WithoutCancel(ctx))
-	s := m.host.NewServer(spec)
+	s := m.newServer(spec)
 	s.installation = Installation{ID: a.ID, Scope: a.Scope}
 	m.mu.Lock()
 	m.servers[id], m.stops[id] = s, stop
@@ -249,19 +205,7 @@ func (m *Module) startServer(ctx context.Context, a store.Installed) error {
 
 // serverSpec is what a stored acceptance says a running server must be.
 func (m *Module) serverSpec(ctx context.Context, a store.Installed) (ServerSpec, error) {
-	spec := ServerSpec{
-		Name: a.Name, Path: a.Path, SHA256: a.SHA256, URL: a.URL,
-		Args: a.Args, Egress: a.Egress,
-	}
-	if len(a.Settings) > 0 {
-		var settings map[string]string
-		if err := json.Unmarshal(a.Settings, &settings); err != nil {
-			return ServerSpec{}, fmt.Errorf("settings: %w", err)
-		}
-		for _, name := range slices.Sorted(maps.Keys(settings)) {
-			spec.Settings = append(spec.Settings, name+"="+settings[name])
-		}
-	}
+	spec := ServerSpec{Name: a.Name, URL: a.URL, Egress: a.Egress}
 	if len(a.Tools) > 0 {
 		if err := json.Unmarshal(a.Tools, &spec.Tools); err != nil {
 			return ServerSpec{}, fmt.Errorf("tools: %w", err)
@@ -274,10 +218,10 @@ func (m *Module) serverSpec(ctx context.Context, a store.Installed) (ServerSpec,
 		}
 		spec.Privileged = effects.privileged()
 	}
-	env, headers, err := m.mcpCredentials(ctx, a, spec.URL != "")
+	headers, err := m.mcpHeaders(ctx, a)
 	if err != nil {
 		return ServerSpec{}, err
 	}
-	spec.SecretEnv, spec.SecretHeaders = env, headers
+	spec.SecretHeaders = headers
 	return spec, nil
 }

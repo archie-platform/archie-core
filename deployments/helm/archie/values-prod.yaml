@@ -1,4 +1,4 @@
-# Production stage overlay: full restricted hardening, split ingress, remote mTLS extensions, and PDB.
+# Production stage overlay: full restricted hardening, split ingress, and PDB.
 
 replicaCount: 1
 
@@ -13,8 +13,6 @@ config:
   shutdownGrace: "30s"
   catalogue:
     disableAutoUpdate: true
-  extensions:
-    requireRemote: true
 
 persistence:
   enabled: true

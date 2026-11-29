@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	sepb "github.com/archie-platform/archie-core/internal/contracts/secretengine/v1"
 )
 
 // Setting is one value an operator enters for an extension to run. The
@@ -192,36 +190,4 @@ func checkSelect(s Setting, value string) (string, error) {
 		return "", fmt.Errorf("%s must be one of %s", s.Label, strings.Join(s.Options, ", "))
 	}
 	return value, nil
-}
-
-// settingTypeName maps a declared type, wire-compatible across the extension
-// contracts, to its API name.
-func settingTypeName(t int32) string {
-	switch sepb.SettingType(t) {
-	case sepb.SettingType_SETTING_TYPE_NUMBER:
-		return SettingNumber
-	case sepb.SettingType_SETTING_TYPE_BOOLEAN:
-		return SettingBoolean
-	case sepb.SettingType_SETTING_TYPE_DURATION:
-		return SettingDuration
-	case sepb.SettingType_SETTING_TYPE_LIST:
-		return SettingList
-	case sepb.SettingType_SETTING_TYPE_SELECT:
-		return SettingSelect
-	case sepb.SettingType_SETTING_TYPE_TEXT:
-		return SettingText
-	}
-	return SettingString
-}
-
-func engineSettings(in []*sepb.Setting) []Setting {
-	out := make([]Setting, 0, len(in))
-	for _, s := range in {
-		out = append(out, Setting{
-			Key: s.GetKey(), Label: s.GetLabel(), Description: s.GetDescription(),
-			Secret: s.GetSecret(), Required: s.GetRequired(), Type: settingTypeName(int32(s.GetType())),
-			Options: s.GetOptions(),
-		})
-	}
-	return out
 }

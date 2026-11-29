@@ -49,7 +49,6 @@ type ExtensionView struct {
 	Digest         string               `json:"digest"`
 	Path           string               `json:"path,omitempty"`
 	URL            string               `json:"url,omitempty"`
-	Args           []string             `json:"args,omitempty"`
 	Egress         []string             `json:"egress"`
 	Dial           []pkghost.DialTarget `json:"dial"`
 	Env            []string             `json:"env"`
@@ -173,7 +172,7 @@ func (m *Module) viewOf(a store.Installed, editable bool) (ExtensionView, error)
 		Settings: map[string]string{}, Credentials: map[string]string{}, SettingsSchema: []Setting{},
 	}
 	if editable {
-		view.Path, view.URL, view.Args, view.Egress, view.Env = a.Path, a.URL, a.Args, a.Egress, a.Env
+		view.Path, view.URL, view.Egress, view.Env = a.Path, a.URL, a.Egress, a.Env
 		view.RunnerLabel = a.RunnerLabel
 	}
 	if editable {
@@ -244,7 +243,6 @@ func (m *Module) stateOf(a store.Installed) (state, reason, version string, sche
 	m.mu.RLock()
 	reason = m.failed[id]
 	connector, running := m.running[id]
-	engine, isEngine := m.engines[id]
 	guard, isGuard := m.guards[id]
 	server, isServer := m.servers[id]
 	m.mu.RUnlock()
@@ -254,15 +252,13 @@ func (m *Module) stateOf(a store.Installed) (state, reason, version string, sche
 		return "failed", reason, "", nil
 	case running:
 		return "running", "", connector.Version(), connector.SettingsSchema()
-	case isEngine:
-		return "running", "", engine.Version(), engine.SettingsSchema()
 	case isGuard:
 		return "running", "", guard.Version(), guard.SettingsSchema()
 	case isServer:
 		if err := server.Ready(); err != nil {
-			return "failed", err.Error(), "", server.SettingsSchema()
+			return "failed", err.Error(), "", nil
 		}
-		return "running", "", "", server.SettingsSchema()
+		return "running", "", "", nil
 	}
 	return "stopped", "", "", nil
 }
@@ -274,12 +270,8 @@ func (m *Module) schemaOf(id string) ([]Setting, bool) {
 	switch {
 	case m.running[id] != nil:
 		return m.running[id].SettingsSchema(), true
-	case m.engines[id] != nil:
-		return m.engines[id].SettingsSchema(), true
 	case m.guards[id] != nil:
 		return m.guards[id].SettingsSchema(), true
-	case m.servers[id] != nil:
-		return m.servers[id].SettingsSchema(), true
 	}
 	return nil, false
 }

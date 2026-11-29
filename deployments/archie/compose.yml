@@ -29,14 +29,9 @@ services:
       # is in this file.
       AGE_FILE: /archie/state/age/secrets.age
       AGE_IDENTITY: /archie/state/age/identity.txt
-    # Docker's default seccomp profile plus the one clone the extension host
-    # needs to confine an extension in its own user and network namespace.
-    security_opt:
-      - seccomp=./seccomp.json
     volumes:
       - ./bin/archie:/archie/archie:ro
       - ./config.toml:/archie/config.toml:ro
-      - ./extensions:/archie/extensions:ro
       - ./state:/archie/state
       - ./catalogue:/archie/catalogue:ro
     networks: [internal]

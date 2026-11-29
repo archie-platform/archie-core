@@ -47,7 +47,6 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-      - seccomp=./seccomp.json
     environment:
       HOME: /tmp
       SSL_CERT_FILE: /etc/ssl/certs/enterprise-ca.crt

@@ -108,9 +108,9 @@ func TestLoadMigrateConfigRequiresOnlyDatabaseRoles(t *testing.T) {
 	}
 }
 
-// TestLoadConfigCatalogueAndExtensions guards air-gapped catalogue overrides
-// and remote Kubernetes extension endpoint configuration.
-func TestLoadConfigCatalogueAndExtensions(t *testing.T) {
+// TestLoadConfigCatalogueAndSecretEngines guards air-gapped catalogue
+// overrides and the age secret engine's file and identity.
+func TestLoadConfigCatalogueAndSecretEngines(t *testing.T) {
 	id, err := age.GenerateX25519Identity()
 	if err != nil {
 		t.Fatal(err)
@@ -133,15 +133,9 @@ location = "oci://registry.internal/archie/catalogue"
 public_key = "PLouShOzvRqy1QbYaJplaM41/ulgKFN8ZQ7g1rI02Fc="
 disable_auto_update = true
 
-[extensions]
-require_remote = true
-ca_file = "/etc/archie/tls/ca.crt"
-cert_file = "/etc/archie/tls/tls.crt"
-key_file = "/etc/archie/tls/tls.key"
-
-[extensions.remote.vault]
-address = "vault-ext.archie-prod.svc:9443"
-server_name = "vault-ext.archie-prod.svc"
+[secret_engines.age]
+file = "/state/age/secrets.age"
+identity_file = "/state/age/identity.txt"
 `
 	if err := os.WriteFile(path, []byte(tomlBody), 0o600); err != nil {
 		t.Fatal(err)
@@ -153,8 +147,28 @@ server_name = "vault-ext.archie-prod.svc"
 	if !cfg.Catalogue.DisableAutoUpdate || cfg.Catalogue.Location != "oci://registry.internal/archie/catalogue" {
 		t.Fatalf("unexpected catalogue config: %+v", cfg.Catalogue)
 	}
-	if !cfg.Extensions.RequireRemote || cfg.Extensions.Remote["vault"].Address != "vault-ext.archie-prod.svc:9443" {
-		t.Fatalf("unexpected extensions config: %+v", cfg.Extensions)
+	if age := cfg.SecretEngines.Age; age.File != "/state/age/secrets.age" || age.IdentityFile != "/state/age/identity.txt" {
+		t.Fatalf("unexpected age engine config: %+v", age)
+	}
+
+	// The deployment names both paths in the environment, and half of the pair
+	// is refused rather than read as a whole one.
+	t.Setenv("AGE_FILE", "/state/age/secrets.age")
+	t.Setenv("AGE_IDENTITY", "/state/age/identity.txt")
+	envPath := filepath.Join(dir, "env.toml")
+	if err := os.WriteFile(envPath, []byte(strings.SplitN(tomlBody, "[secret_engines.age]", 2)[0]), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	envCfg, err := LoadConfig(envPath)
+	if err != nil {
+		t.Fatalf("LoadConfig with the age paths in the environment: %v", err)
+	}
+	if envCfg.SecretEngines.Age.IdentityFile != "/state/age/identity.txt" {
+		t.Fatalf("age identity from the environment = %q", envCfg.SecretEngines.Age.IdentityFile)
+	}
+	t.Setenv("AGE_IDENTITY", "")
+	if _, err := LoadConfig(envPath); err == nil || !strings.Contains(err.Error(), "must be set together") {
+		t.Fatalf("expected paired age engine error, got %v", err)
 	}
 
 	// Catalogue location without public_key must fail validation.

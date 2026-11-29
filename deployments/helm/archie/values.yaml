@@ -57,15 +57,6 @@ config:
     # Optional Secret containing Docker config.json for private OCI catalogue registries.
     authSecret: ""
     authSecretKey: "config.json"
-  extensions:
-    # Disable local subprocess execution so no binary beyond archie runs inside the pod (R60).
-    requireRemote: true
-    tls:
-      # Secret holding ca.crt, tls.crt, and tls.key for mTLS client authentication to extensions.
-      existingSecret: ""
-      mountPath: "/etc/archie/extensions-tls"
-    # Map extension key or name to { address: "ext.ns.svc:50051", serverName: "ext.internal" }.
-    remote: {}
   sandbox:
     # Host-accepted container images (sandbox actions cannot pick an arbitrary image).
     agentImage: ""
@@ -395,12 +386,6 @@ networkPolicy:
     proxy:
       port: 3128
       cidrs: []
-    extensions:
-      ports:
-        - 50051
-      cidrs: []
-      namespaceSelector: {}
-      podSelector: {}
     otlp:
       port: 4317
       cidrs: []
