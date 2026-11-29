@@ -771,6 +771,9 @@ func (m *Module) SaveAuthenticationSettings(ctx context.Context, value Authentic
 	if !updated {
 		return ErrInvalidIdentity
 	}
+	m.auditSetting(ctx, "settings.authentication.update", "authentication", "instance", map[string]any{
+		"public_url": value.PublicURL, "oidc_issuer": value.OIDCIssuer, "sso_only": value.SSOOnly,
+	})
 	return nil
 }
 

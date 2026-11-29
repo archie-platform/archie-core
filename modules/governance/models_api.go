@@ -260,6 +260,7 @@ func (m *Module) createModelProvider(ctx context.Context, in *struct {
 		m.log.ErrorContext(ctx, "create model provider", "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the model provider")
 	}
+	m.auditSetting(ctx, "settings.model_provider.create", "model_provider", p.ID.String(), map[string]any{"name": p.Name, "class": p.Class})
 	return httpapi.OK(providerView(p, credName)), nil
 }
 
@@ -291,6 +292,7 @@ func (m *Module) putModelProvider(ctx context.Context, in *struct {
 		m.log.ErrorContext(ctx, "update model provider", "provider_id", id, "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the model provider")
 	}
+	m.auditSetting(ctx, "settings.model_provider.update", "model_provider", id.String(), map[string]any{"name": p.Name, "class": p.Class})
 	return httpapi.OK(providerView(p, credName)), nil
 }
 
@@ -326,6 +328,7 @@ func (m *Module) deleteModelProvider(ctx context.Context, in *struct {
 	if !found {
 		return nil, huma.NewError(http.StatusNotFound, "no such model provider")
 	}
+	m.auditSetting(ctx, "settings.model_provider.delete", "model_provider", id.String(), nil)
 	return nil, nil
 }
 
@@ -372,6 +375,8 @@ func (m *Module) putModelPolicy(ctx context.Context, in *struct{ Body ModelPolic
 		m.log.ErrorContext(ctx, "put the model policy", "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the model policy")
 	}
+	m.auditSetting(ctx, "settings.model_policy.update", "model_policy", m.orgID,
+		map[string]any{"workflow_aliases": in.Body.WorkflowAliases, "chat_aliases": in.Body.ChatAliases})
 	return httpapi.OK(in.Body), nil
 }
 
