@@ -2,14 +2,25 @@ package connectors
 
 import (
 	"bytes"
+	"context"
+	json "encoding/json/v2"
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"filippo.io/age"
+	"github.com/google/uuid"
+
+	"github.com/archie-platform/archie-core/internal/platform/seal"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/script"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
+	"github.com/archie-platform/archie-core/modules/connectors/packages/vault"
 )
 
 // TestAgeEngineResolvesFromAnEncryptedFile guards the engine this instance's
@@ -108,4 +119,126 @@ func writeFile(t *testing.T, dir, name, content string) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+// scriptedVersion is a package version's script, as the store keeps it.
+type scriptedVersion []byte
+
+func (s scriptedVersion) Script(context.Context, uuid.UUID) ([]byte, error) { return s, nil }
+func (scriptedVersion) StateFor(uuid.UUID, string) *store.PackageState      { return nil }
+
+// vaultStub answers the reads the Vault package makes: one secret with one
+// field under a KV version 2 mount. It answers only a read that carries the
+// installation's token, so a value that comes back proves the credential slot
+// reached the package.
+type vaultStub struct{ token string }
+
+func (v vaultStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("X-Vault-Token") != v.token {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	if strings.TrimPrefix(r.URL.Path, "/v1/") != "secret/data/app/config" {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = io.WriteString(w, `{"data":{"data":{"password":"s3cr3t"},"metadata":{"version":1}}}`)
+}
+
+// TestSecretEnginePackageAnswersReferences guards the two halves of a secret
+// engine: the age engine compiled into core still resolves its own references,
+// and a reference whose scheme names an installed secret engine package is
+// answered by that package's read operation. The Vault package is installed the
+// way any package is, a missing key is refused by the engine that was asked,
+// and a scheme that names neither kind is refused with the schemes that exist.
+func TestSecretEnginePackageAnswersReferences(t *testing.T) {
+	const token = "fake-vault-token-never-a-real-one" //nolint:gosec // a fake token the stub compares against
+	srv := httptest.NewServer(vaultStub{token: token})
+	t.Cleanup(srv.Close)
+
+	identity, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealer, err := seal.New(identity.String(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	m := &Module{
+		scripts: script.New(script.DefaultLimits), log: slog.New(slog.DiscardHandler), sealer: sealer,
+		failed: map[string]string{}, running: map[string]*Connector{}, guards: map[string]*Guard{},
+		servers: map[string]*Server{}, stops: map[string]context.CancelFunc{},
+	}
+	reg := &fakeRegistry{}
+	m.store = reg
+	if err := m.UseAgeEngine(
+		writeSealed(t, dir, "secrets.age", identity.Recipient(), "API_TOKEN=from-age\n"),
+		writeFile(t, dir, "identity.txt", identity.String()),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	pkg, ver, err := m.AcceptPackage(t.Context(), vault.Manifest(), vault.Script(), "tester")
+	if err != nil {
+		t.Fatalf("accept the Vault package: %v", err)
+	}
+	if pkg.Contract != store.ContractSecretEngine {
+		t.Fatalf("contract = %q, want the package installed as a secret engine", pkg.Contract)
+	}
+	settings, err := json.Marshal(map[string]string{"base_url": srv.URL, "mount": "secret", "kv_version": "2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slots, err := json.Marshal(map[string]string{"vault": "vault-token"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := json.Marshal(map[string]Field{"token": {Value: token}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := store.Owner{Scope: store.ScopeInstance}
+	sealed, err := sealer.Seal(credentialLabel(owner, "vault-token", "bearer"), plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg.creds = []store.Credential{{Scope: store.ScopeInstance, Name: "vault-token", Kind: "bearer", Sealed: sealed}}
+
+	a := withVersion(store.Installed{
+		ID: uuid.New(), PackageID: pkg.ID, Scope: store.ScopeInstance, Name: "vault", PackageName: pkg.Name,
+		Contract: pkg.Contract, Enabled: true, Egress: []string{"127.0.0.1"}, Settings: settings, Credentials: slots,
+	}, ver, false)
+	reg.installed = map[string]store.Installed{"vault": a}
+	m.packages = scriptedVersion(ver.Script)
+	if err := m.launch(t.Context(), a); err != nil {
+		t.Fatalf("launch the Vault package: %v", err)
+	}
+	if _, err := m.refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	resolve := func(engine, key string) (string, error) {
+		t.Helper()
+		return m.resolveField(t.Context(), store.ContractConnector, owner, Field{Engine: engine, Key: key})
+	}
+	got, err := resolve("vault", "app/config/password")
+	if err != nil || got != "s3cr3t" {
+		t.Fatalf("vault:app/config/password = (%q, %v), want the value the server holds", got, err)
+	}
+	for _, tt := range []struct{ key, wantErr string }{
+		{key: "app/config/absent", wantErr: "vault holds no absent under secret/app/config"},
+		{key: "app/missing/password", wantErr: "vault holds no secret at secret/app/missing"},
+	} {
+		if got, err := resolve("vault", tt.key); err == nil || !strings.Contains(err.Error(), tt.wantErr) || got != "" {
+			t.Errorf("resolve(%q) = (%q, %v), want it refused naming %q", tt.key, got, err, tt.wantErr)
+		}
+	}
+	if got, err := resolve("age", "API_TOKEN"); err != nil || got != "from-age" {
+		t.Fatalf("age:API_TOKEN = (%q, %v), want the compiled engine still to resolve", got, err)
+	}
+	if _, err := resolve("bws", "any"); err == nil || !strings.Contains(err.Error(), "age") || !strings.Contains(err.Error(), "vault") {
+		t.Fatalf("a reference naming no installed engine gave %v, want the schemes that exist", err)
+	}
 }

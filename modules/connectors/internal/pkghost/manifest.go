@@ -26,6 +26,11 @@ const (
 	ClassSecret   = "secret"
 )
 
+// SecretOperation is the operation a secret engine package answers a
+// reference with. Core calls it with the reference as its key, so a package
+// that serves secrets declares one secret-class operation and names it read.
+const SecretOperation = "read"
+
 // Reversibility values an effect may declare.
 const (
 	UndoneAutomatically = "undone_automatically"
@@ -194,7 +199,9 @@ func (m *Manifest) validate() error {
 	if m.Version == "" {
 		return errors.New("version is required")
 	}
-	steps := []func() error{m.checkSettings, m.checkGrants, m.checkEvents, m.checkOperations, m.checkCapabilities, m.checkLinkURL}
+	steps := []func() error{
+		m.checkSettings, m.checkGrants, m.checkEvents, m.checkOperations, m.checkSecretOperations, m.checkCapabilities, m.checkLinkURL,
+	}
 	for _, step := range steps {
 		if err := step(); err != nil {
 			return err
@@ -286,6 +293,17 @@ func (m *Manifest) checkOperations() error {
 			return fmt.Errorf("operation %q: input: %w", o.Name, err)
 		}
 		m.ops[o.Name] = operation{Operation: o, input: s}
+	}
+	return nil
+}
+
+// checkSecretOperations holds a secret operation to the one name core calls, so
+// every package that serves secrets answers the references made to it.
+func (m *Manifest) checkSecretOperations() error {
+	for _, o := range m.Operations {
+		if o.Class == ClassSecret && o.Name != SecretOperation {
+			return fmt.Errorf("a secret operation is named %s, not %q", SecretOperation, o.Name)
+		}
 	}
 	return nil
 }
@@ -394,6 +412,13 @@ func (d DialTarget) validate(accepted bool) error {
 		return fmt.Errorf("grant dial %s:%d pins a host key but isn't ssh", d.Host, d.Port)
 	}
 	return nil
+}
+
+// SecretEngine reports whether the manifest declares the operation a secret
+// engine package is called through, which is what makes it one.
+func (m *Manifest) SecretEngine() bool {
+	o, ok := m.ops[SecretOperation]
+	return ok && o.Class == ClassSecret
 }
 
 // Operation returns the declared operation.

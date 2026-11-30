@@ -3,31 +3,39 @@ package connectors
 import (
 	"bytes"
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	"filippo.io/age"
 	"filippo.io/age/agessh"
 	"filippo.io/age/armor"
 	"filippo.io/age/plugin"
+
+	"github.com/archie-platform/archie-core/modules/connectors/internal/pkghost"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 )
 
 // Engine resolves the keys a credential field or a secret setting refers to,
-// as engine:key. The age engine is compiled into core; a secret engine
-// package implements the same interface when one arrives.
+// as engine:key. The age engine is compiled into core; a secret engine package
+// implements the same interface, and a reference that names an installed one is
+// answered by its read operation.
 type Engine interface {
 	// Name is what a reference names the engine by, such as age in age:API_TOKEN.
 	Name() string
-	// Resolve returns the value of key, or an error wrapping
-	// ErrSecretNotFound when the engine holds nothing under it.
+	// Resolve returns the value of key, or an error naming the key when the
+	// engine holds nothing under it.
 	Resolve(ctx context.Context, key string) (string, error)
 }
 
-// ErrSecretNotFound means a secret engine holds nothing under the key.
+// ErrSecretNotFound means an age engine holds nothing under the key. A secret
+// engine package names what it was missing itself.
 var ErrSecretNotFound = errors.New("secret engine holds no such key")
 
 // ageEngine resolves a key from an age-encrypted file of "key=value" lines.
@@ -195,4 +203,80 @@ func (m *Module) engine(name string) (Engine, bool) {
 	defer m.mu.RUnlock()
 	e, ok := m.builtin[name]
 	return e, ok
+}
+
+// scriptedEngine answers a reference by calling the read operation a secret
+// engine package declares, with the reference as its key.
+type scriptedEngine struct {
+	name string
+	pkg  *pkghost.Package
+}
+
+var _ Engine = (*scriptedEngine)(nil)
+
+func (e *scriptedEngine) Name() string { return e.name }
+
+// Resolve returns the one value the package reads for key. Its refusal names
+// what the engine holds nothing under, and nothing falls back to another
+// store.
+func (e *scriptedEngine) Resolve(ctx context.Context, key string) (string, error) {
+	input, err := json.Marshal(struct {
+		Key string `json:"key"`
+	}{key})
+	if err != nil {
+		return "", fmt.Errorf("secret engine %s: key %q: %w", e.name, key, err)
+	}
+	out, err := e.pkg.Run(ctx, pkghost.Call{
+		Operation: pkghost.SecretOperation, Input: input, Digest: pkghost.Digest(pkghost.SecretOperation, input),
+	})
+	if err != nil {
+		return "", fmt.Errorf("secret engine %s: %w", e.name, err)
+	}
+	return out.Value, nil
+}
+
+// serveEngine makes the package installation a runs answer the references that
+// name it, until the installation is released.
+func (m *Module) serveEngine(a store.Installed, c *scriptedClient) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.engines == nil {
+		m.engines = map[string]Engine{}
+	}
+	m.engines[a.ID.String()] = &scriptedEngine{name: a.Name, pkg: c.pkg}
+}
+
+// engineFor returns the engine a reference made for scope s names: the one
+// compiled into core, or the package a running secret engine installation of
+// that name serves.
+func (m *Module) engineFor(s Scope, name string) (Engine, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if e, ok := m.builtin[name]; ok {
+		return e, true
+	}
+	mem, ok := m.idx.resolve(s, name)
+	if !ok {
+		return nil, false
+	}
+	e, ok := m.engines[mem.id]
+	return e, ok
+}
+
+// engineSchemes names the engines a reference made for scope s may use, so a
+// refused reference can say which schemes exist.
+func (m *Module) engineSchemes(s Scope) string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	names := slices.Collect(maps.Keys(m.builtin))
+	for id, mem := range m.idx.members {
+		if _, served := m.engines[id]; served && m.idx.usable(s, mem) {
+			names = append(names, mem.name)
+		}
+	}
+	slices.Sort(names)
+	if len(names) == 0 {
+		return "no secret engine"
+	}
+	return strings.Join(slices.Compact(names), ", ")
 }

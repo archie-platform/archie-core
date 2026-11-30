@@ -24,7 +24,7 @@ const validManifest = `{
      "input": {"type": "object", "required": ["host"], "properties": {"host": {"type": "string"}}},
      "effect": {"reversibility": "recoverable", "summary": "restarts a host"}},
     {"name": "status", "class": "lookup", "effect": {"read_only": true}},
-    {"name": "api_key", "class": "secret", "effect": {"read_only": true, "secret_access": true}}
+    {"name": "read", "class": "secret", "effect": {"read_only": true, "secret_access": true}}
   ],
   "capabilities": {"intake": true, "tick": true},
   "link_url": "https://demo.example.com/link/{code}",
@@ -47,6 +47,9 @@ func TestManifestIsRefusedWithTheReason(t *testing.T) {
 		{"write without reversibility", func(s string) string { return strings.Replace(s, `"reversibility": "recoverable", `, ``, 1) }, "reversibility"},
 		{"lookup that writes", func(s string) string { return strings.Replace(s, `{"read_only": true}}`, `{}}`, 1) }, "lookup is read-only"},
 		{"unknown class", func(s string) string { return strings.Replace(s, `"class": "lookup"`, `"class": "tool"`, 1) }, "class"},
+		{"secret operation under another name", func(s string) string {
+			return strings.Replace(s, `{"name": "read", "class": "secret"`, `{"name": "api_key", "class": "secret"`, 1)
+		}, "read"},
 		{"broken schema", func(s string) string { return strings.Replace(s, `"required": ["id"]`, `"required": "id"`, 1) }, "schema"},
 		{"host with a scheme", func(s string) string { return strings.Replace(s, `"api.example.com"`, `"https://api.example.com"`, 1) }, "grant host"},
 		{"dial port out of range", func(s string) string { return strings.Replace(s, `"port": 587`, `"port": 0`, 1) }, "port"},

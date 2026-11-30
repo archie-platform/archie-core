@@ -254,7 +254,16 @@ func (m *Module) startScripted(ctx context.Context, a store.Installed, spec Spec
 	if err != nil {
 		return nil, err
 	}
-	return open(a.PackageName, client)
+	c, err := open(a.PackageName, client)
+	if err != nil {
+		return nil, err
+	}
+	// A secret engine package answers the references that name its
+	// installation, from the moment it is open.
+	if a.Contract == store.ContractSecretEngine {
+		m.serveEngine(a, client)
+	}
+	return c, nil
 }
 
 // newScriptedClient compiles the script into a runtime of its own, binds the

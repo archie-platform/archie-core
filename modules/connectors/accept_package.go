@@ -76,10 +76,14 @@ func (m *Module) acceptPackage(ctx context.Context, in *acceptPackageInput) (*ht
 }
 
 // contractOf is the kind of package a manifest declares: a guard when it
-// answers judge, a connector otherwise.
+// answers judge, a secret engine when it declares the read operation a
+// reference resolves through, a connector otherwise.
 func contractOf(m *pkghost.Manifest) string {
-	if m.Capabilities.Judge {
+	switch {
+	case m.Capabilities.Judge:
 		return store.ContractGuard
+	case m.SecretEngine():
+		return store.ContractSecretEngine
 	}
 	return store.ContractConnector
 }

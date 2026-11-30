@@ -59,8 +59,10 @@ type Module struct {
 	mu  sync.RWMutex
 	idx index
 	// builtin holds the secret engines compiled into core, by the name a
-	// reference uses.
+	// reference uses. engines holds the one each running secret engine
+	// installation serves, by installation ID.
 	builtin map[string]Engine
+	engines map[string]Engine
 	// running, guards and servers hold what each installation launched,
 	// keyed by installation ID. stops ends each MCP server's supervisor.
 	running map[string]*Connector
@@ -598,9 +600,6 @@ func (m *Module) launchWith(ctx context.Context, a store.Installed, save func(co
 	if a.Contract == store.ContractMCP {
 		return m.startServer(ctx, a)
 	}
-	if a.Contract == store.ContractSecretEngine {
-		return m.fail(ctx, id, a.Name, errSecretEngineUnhosted)
-	}
 	spec, err := m.processSpec(ctx, a)
 	if err != nil {
 		return m.fail(ctx, id, a.Name, err)
@@ -640,17 +639,13 @@ func (m *Module) launchWith(ctx context.Context, a store.Installed, save func(co
 	return nil
 }
 
-// errNotAPackage refuses a connector or guard installed as a binary. Only
-// packages run, in this process.
-var errNotAPackage = errors.New("only a package runs as a connector or guard: a binary is not hosted")
+// errNotAPackage refuses a connector, guard or secret engine installed as a
+// binary. Only packages run, in this process.
+var errNotAPackage = errors.New("only a package runs as a connector, guard or secret engine: a binary is not hosted")
 
-// errSecretEngineUnhosted refuses an installed secret engine: core runs secret
-// engines in process, and the age engine is configured rather than installed.
-var errSecretEngineUnhosted = errors.New(
-	"a secret engine is not installed: core runs the age engine in process, configured by secret_engines.age")
-
-// processSpec is what a connector or guard runs with: its settings with secret
-// references resolved, and the secrets its credential slots name.
+// processSpec is what a connector, guard or secret engine runs with: its
+// settings with secret references resolved, and the secrets its credential
+// slots name.
 func (m *Module) processSpec(ctx context.Context, a store.Installed) (Spec, error) {
 	var settings map[string]string
 	if len(a.Settings) > 0 {
@@ -746,9 +741,10 @@ func (m *Module) splitSecretSettings(ctx context.Context, a store.Installed, set
 		if !ok || engineName == "" || ref == "" {
 			return nil, nil, fmt.Errorf("setting %q wants engine:key", key)
 		}
-		engine, running := m.engine(engineName)
+		engine, running := m.engineFor(scopeOf(a.Owner()), engineName)
 		if !running {
-			return nil, nil, fmt.Errorf("setting %q: secret engine %q isn't running", key, engineName)
+			return nil, nil, fmt.Errorf("setting %q: no secret engine named %q: this instance serves %s",
+				key, engineName, m.engineSchemes(scopeOf(a.Owner())))
 		}
 		secret, err := engine.Resolve(ctx, ref)
 		if err != nil {
@@ -770,6 +766,7 @@ func (m *Module) release(id string) {
 	delete(m.guards, id)
 	delete(m.servers, id)
 	delete(m.stops, id)
+	delete(m.engines, id)
 	m.mu.Unlock()
 	if stop != nil {
 		stop()
