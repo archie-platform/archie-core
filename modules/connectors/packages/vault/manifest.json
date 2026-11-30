@@ -1,0 +1,63 @@
+{
+  "name": "vault",
+  "version": "0.1.0",
+  "display_name": "Vault / OpenBao",
+  "description": "Resolves a secret reference from a KV mount over the Vault or OpenBao API, on KV version 1 or 2, with the token from a credential slot.",
+  "settings": [
+    {
+      "key": "base_url",
+      "label": "Server URL",
+      "description": "The base URL of the Vault or OpenBao server.",
+      "type": "string",
+      "required": true,
+      "example": "https://vault.example.com:8200"
+    },
+    {
+      "key": "mount",
+      "label": "KV mount",
+      "description": "The mount that holds the secrets. A reference names a path inside it, so the mount is named here rather than in every reference.",
+      "type": "string",
+      "required": true,
+      "example": "secret"
+    },
+    {
+      "key": "kv_version",
+      "label": "KV version",
+      "description": "The version of the KV secrets engine the mount runs. KV version 2 keeps a version of every secret; KV version 1 keeps only the current one.",
+      "type": "select",
+      "options": ["1", "2"],
+      "required": true,
+      "example": "2"
+    }
+  ],
+  "grants": {
+    "hosts": ["*"],
+    "secrets": ["vault.token"]
+  },
+  "operations": [
+    {
+      "name": "read",
+      "description": "Resolve one reference to the value it names. A secret the mount doesn't hold, or a field it doesn't hold, is an error naming what was missing, never an empty value.",
+      "class": "secret",
+      "input": {
+        "type": "object",
+        "required": ["key"],
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The reference with its scheme removed: a path inside the mount and the field to read, such as app/config/password."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The version of a KV version 2 secret to read. Default: the current version."
+          }
+        }
+      },
+      "effect": {"read_only": true, "secret_access": true, "summary": "reads a secret from Vault or OpenBao"}
+    }
+  ]
+}
