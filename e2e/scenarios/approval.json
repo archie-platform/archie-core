@@ -1,0 +1,82 @@
+{
+  "name": "approval",
+  "doc": "An action covered by approval.wait waits for a person and runs once approved. ARCHIE_E2E_ACTION_CONNECTOR and ARCHIE_E2E_ACTION_NAME name a harmless action of an installed connector; the guards must not refuse it.",
+  "env": [
+    "ARCHIE_E2E_ACTION_CONNECTOR",
+    "ARCHIE_E2E_ACTION_NAME"
+  ],
+  "steps": [
+    {
+      "step": "call",
+      "path": "/api/workflows",
+      "status": 201,
+      "body": {
+        "name": "e2e-approval-{{nonce}}",
+        "owner": "e2e",
+        "purpose": "Prove an approval holds an action until answered.",
+        "body": "steps:\n  - id: approve\n    type: approval.wait\n    settings: {covers: [act]}\n  - id: act\n    type: connector.action\n    settings: {connector: ${ARCHIE_E2E_ACTION_CONNECTOR}, name: ${ARCHIE_E2E_ACTION_NAME}}\n"
+      },
+      "save": {
+        "workflow": "id"
+      },
+      "check": "A workflow with a covered action can be created."
+    },
+    {
+      "step": "call",
+      "path": "/api/workflows/{{workflow}}/runs",
+      "status": 202,
+      "body": {},
+      "save": {
+        "run": "id"
+      },
+      "check": "The workflow can be run by hand."
+    },
+    {
+      "step": "await",
+      "path": "/api/approvals",
+      "where": {
+        "run_id": "{{run}}",
+        "state": "pending"
+      },
+      "save": {
+        "approval": "id"
+      },
+      "timeout": "1m",
+      "check": "The run asks for approval."
+    },
+    {
+      "step": "expect",
+      "path": "/api/runs/{{run}}",
+      "not": true,
+      "where": {
+        "run.state": "succeeded"
+      },
+      "check": "Nothing runs before the approval is answered."
+    },
+    {
+      "step": "call",
+      "path": "/api/approvals/{{approval}}/answer",
+      "body": {
+        "approved": true
+      },
+      "check": "The approval can be answered."
+    },
+    {
+      "step": "await",
+      "path": "/api/runs/{{run}}",
+      "where": {
+        "run.state": "succeeded"
+      },
+      "timeout": "2m",
+      "check": "The action runs once approved and the run finishes."
+    }
+  ],
+  "cleanup": [
+    {
+      "step": "call",
+      "method": "DELETE",
+      "status": 204,
+      "path": "/api/workflows/{{workflow}}"
+    }
+  ]
+}

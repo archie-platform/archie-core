@@ -1,21 +1,122 @@
 {
   "name": "alert-pipeline",
-  "doc": "An Alertmanager alert reaches a published workflow through its trigger, the run waits for approval, and finishes once approved. No model or agent takes part, so every check is deterministic.",
+  "doc": "An Alertmanager alert reaches a published workflow through its trigger, and the run finishes. No model or agent takes part, so every check is deterministic.",
   "steps": [
-    {"step": "call", "path": "/api/sources", "body": {"label": "e2e-alertmanager-{{nonce}}", "connector": "alertmanager", "verification": "token"}, "save": {"source": "id", "hook_token": "token"}, "check": "An Alertmanager source can be created."},
-    {"step": "call", "path": "/api/workflows", "status": 201, "body": {"name": "e2e-alert-{{nonce}}", "owner": "e2e", "purpose": "Prove the alert pipeline end to end.", "body": "steps:\n  - id: approve\n    type: approval.wait\n  - id: tell\n    type: run.notify\n"}, "save": {"workflow": "id"}, "check": "A workflow can be created and published."},
-    {"step": "call", "path": "/api/triggers", "status": 201, "body": {"name": "e2e-alert-{{nonce}}", "source_id": "{{source}}", "declared_event_type": "alert", "workflow_id": "{{workflow}}", "owner": "e2e", "purpose": "Prove the alert pipeline end to end."}, "save": {"trigger": "id"}, "check": "A trigger can join the source to the workflow."},
-    {"step": "deliver", "path": "/hooks/id/{{source}}", "token": "{{hook_token}}", "fixture": "alertmanager-firing.json", "check": "The source accepts the alert."},
-    {"step": "await", "path": "/api/events?source_id={{source}}&limit=10", "since": "received_at", "where": {"matched": "true"}, "save": {"event": "id"}, "timeout": "1m", "check": "The alert is stored as an event and the trigger matches it."},
-    {"step": "await", "path": "/api/runs?workflow_id={{workflow}}&limit=10", "detail": "/api/runs/{id}", "where": {"origin.event_id": "{{event}}"}, "save": {"run": "run.id"}, "timeout": "1m", "check": "The trigger starts the workflow for that event."},
-    {"step": "await", "path": "/api/approvals", "where": {"run_id": "{{run}}", "state": "pending"}, "save": {"approval": "id"}, "timeout": "1m", "check": "The run waits for approval."},
-    {"step": "expect", "path": "/api/runs/{{run}}", "not": true, "where": {"stages[].type": "run.notify", "stages[].state": "succeeded"}, "check": "Nothing after the approval runs before it is answered."},
-    {"step": "call", "path": "/api/approvals/{{approval}}/answer", "body": {"approved": true}, "check": "The approval can be answered."},
-    {"step": "await", "path": "/api/runs/{{run}}", "where": {"run.state": "succeeded"}, "timeout": "2m", "check": "The run finishes once approved."}
+    {
+      "step": "call",
+      "path": "/api/sources",
+      "body": {
+        "label": "e2e-alertmanager-{{nonce}}",
+        "connector": "alertmanager",
+        "verification": "token"
+      },
+      "save": {
+        "source": "id",
+        "hook_token": "token"
+      },
+      "check": "An Alertmanager source can be created."
+    },
+    {
+      "step": "call",
+      "path": "/api/workflows",
+      "status": 201,
+      "body": {
+        "name": "e2e-alert-{{nonce}}",
+        "owner": "e2e",
+        "purpose": "Prove the alert pipeline end to end.",
+        "body": "steps:\n  - id: tell\n    type: run.notify\n"
+      },
+      "save": {
+        "workflow": "id"
+      },
+      "check": "A workflow can be created and published."
+    },
+    {
+      "step": "call",
+      "path": "/api/triggers",
+      "status": 201,
+      "body": {
+        "name": "e2e-alert-{{nonce}}",
+        "source_id": "{{source}}",
+        "declared_event_type": "alert",
+        "workflow_id": "{{workflow}}",
+        "owner": "e2e",
+        "purpose": "Prove the alert pipeline end to end."
+      },
+      "save": {
+        "trigger": "id"
+      },
+      "check": "A trigger can join the source to the workflow."
+    },
+    {
+      "step": "deliver",
+      "path": "/hooks/id/{{source}}",
+      "token": "{{hook_token}}",
+      "fixture": "alertmanager-firing.json",
+      "check": "The source accepts the alert."
+    },
+    {
+      "step": "await",
+      "path": "/api/events?source_id={{source}}&limit=10",
+      "since": "received_at",
+      "where": {
+        "matched": "true"
+      },
+      "save": {
+        "event": "id"
+      },
+      "timeout": "1m",
+      "check": "The alert is stored as an event and the trigger matches it."
+    },
+    {
+      "step": "await",
+      "path": "/api/runs?workflow_id={{workflow}}&limit=10",
+      "detail": "/api/runs/{id}",
+      "where": {
+        "origin.event_id": "{{event}}"
+      },
+      "save": {
+        "run": "run.id"
+      },
+      "timeout": "1m",
+      "check": "The trigger starts the workflow for that event."
+    },
+    {
+      "step": "await",
+      "path": "/api/runs/{{run}}",
+      "where": {
+        "run.state": "succeeded"
+      },
+      "timeout": "2m",
+      "check": "The run finishes."
+    },
+    {
+      "step": "expect",
+      "path": "/api/runs/{{run}}",
+      "where": {
+        "stages[].type": "run.notify"
+      },
+      "check": "The run reports its result."
+    }
   ],
   "cleanup": [
-    {"step": "call", "method": "DELETE", "status": 204, "path": "/api/triggers/{{trigger}}"},
-    {"step": "call", "method": "DELETE", "status": 204, "path": "/api/workflows/{{workflow}}"},
-    {"step": "call", "method": "DELETE", "status": 204, "path": "/api/sources/{{source}}"}
+    {
+      "step": "call",
+      "method": "DELETE",
+      "status": 204,
+      "path": "/api/triggers/{{trigger}}"
+    },
+    {
+      "step": "call",
+      "method": "DELETE",
+      "status": 204,
+      "path": "/api/workflows/{{workflow}}"
+    },
+    {
+      "step": "call",
+      "method": "DELETE",
+      "status": 204,
+      "path": "/api/sources/{{source}}"
+    }
   ]
 }
