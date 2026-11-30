@@ -563,11 +563,13 @@ func (s *Store) Event(ctx context.Context, orgID, person string, id uuid.UUID) (
 // TriggerRun is the outcome of a trigger for an event: the run it started, or
 // the reason no run started.
 type TriggerRun struct {
-	TriggerID uuid.UUID      `db:"trigger_id"`
-	Trigger   string         `db:"trigger"`
-	RunID     uuid.NullUUID  `db:"run_id"`
-	Outcome   string         `db:"outcome"`
-	Reason    jsontext.Value `db:"reason"`
+	TriggerID uuid.UUID     `db:"trigger_id"`
+	Trigger   string        `db:"trigger"`
+	RunID     uuid.NullUUID `db:"run_id"`
+	Outcome   string        `db:"outcome"`
+	// Reason is a []byte, not a jsontext.Value: a started dispatch has no
+	// reason, and database/sql won't scan NULL into a jsontext.Value.
+	Reason []byte `db:"reason"`
 }
 
 // RunsForEvent returns the dispatches of every trigger for an event. The

@@ -966,7 +966,7 @@ func (m *Module) event(ctx context.Context, in *eventInput) (*httpapi.Reply[even
 		if name == "" {
 			name = triggerNames[run.TriggerID]
 		}
-		view.Runs = append(view.Runs, triggerRun{TriggerID: run.TriggerID, Trigger: name, RunID: runIDOf(run.RunID), Outcome: run.Outcome, Reason: run.Reason})
+		view.Runs = append(view.Runs, triggerRun{TriggerID: run.TriggerID, Trigger: name, RunID: runIDOf(run.RunID), Outcome: run.Outcome, Reason: jsontext.Value(run.Reason)})
 	}
 	return httpapi.OK(view), nil
 }

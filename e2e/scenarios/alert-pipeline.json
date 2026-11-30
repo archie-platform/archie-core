@@ -82,6 +82,15 @@
       "check": "The trigger starts the workflow for that event."
     },
     {
+      "step": "expect",
+      "path": "/api/events/{{event}}",
+      "where": {
+        "runs[].run_id": "{{run}}",
+        "runs[].outcome": "started"
+      },
+      "check": "The event shows the run it started."
+    },
+    {
       "step": "await",
       "path": "/api/runs/{{run}}",
       "where": {
