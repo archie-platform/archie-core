@@ -1,0 +1,14 @@
+{
+  "name": "agent",
+  "doc": "An agent step answers, and calls a tool Archie gives it. Needs a model configured on the target.",
+  "steps": [
+    {"step": "call", "path": "/api/workflows", "status": 201, "body": {"name": "e2e-agent-{{nonce}}", "owner": "e2e", "purpose": "Prove an agent answers and calls a tool.", "body": "steps:\n  - id: answer\n    type: agent.run\n    settings:\n      read_only: true\n      memory: true\n      mission: |\n        Call memory_past_incidents once for the host e2e-host, then reply with\n        one sentence saying what it returned.\n"}, "save": {"workflow": "id"}, "check": "A workflow with an agent step can be created."},
+    {"step": "call", "path": "/api/workflows/{{workflow}}/runs", "status": 202, "body": {}, "save": {"run": "id"}, "check": "The workflow can be run by hand."},
+    {"step": "await", "path": "/api/runs/{{run}}", "where": {"run.state": "succeeded"}, "check": "The agent's run finishes."},
+    {"step": "expect", "path": "/api/runs/{{run}}", "where": {"entries[].kind": "model", "entries[].text": "*"}, "check": "The agent responds."},
+    {"step": "expect", "path": "/api/runs/{{run}}", "where": {"entries[].kind": "tool", "entries[].name": "memory_past_incidents", "entries[].error": ""}, "check": "The agent calls a tool and the call succeeds."}
+  ],
+  "cleanup": [
+    {"step": "call", "method": "DELETE", "status": 204, "path": "/api/workflows/{{workflow}}"}
+  ]
+}

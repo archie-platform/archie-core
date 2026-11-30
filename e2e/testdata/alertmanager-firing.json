@@ -1,0 +1,27 @@
+{
+  "version": "4",
+  "groupKey": "{}:{alertname=\"DiskSpaceLow\"}",
+  "status": "firing",
+  "receiver": "archie",
+  "groupLabels": {"alertname": "DiskSpaceLow"},
+  "commonLabels": {"alertname": "DiskSpaceLow", "severity": "warning"},
+  "commonAnnotations": {"summary": "Filesystem /tmp is filling"},
+  "externalURL": "http://alertmanager.example",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "DiskSpaceLow",
+        "severity": "warning",
+        "instance": "e2e-host:9100",
+        "mountpoint": "/tmp",
+        "e2e_run": "{{nonce}}"
+      },
+      "annotations": {"summary": "Filesystem /tmp on e2e-host is 85% full and rising"},
+      "startsAt": "2026-12-01T00:00:00Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example/graph",
+      "fingerprint": "e2e{{nonce}}"
+    }
+  ]
+}
