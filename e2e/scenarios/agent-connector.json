@@ -1,15 +1,70 @@
 {
   "name": "agent-connector",
-  "doc": "A sandboxed agent calls a connector's tool through Archie. Needs a model, a sandbox host and the connector installed on the target; ARCHIE_E2E_CONNECTOR_TOOL names a read-only tool of it.",
-  "env": ["ARCHIE_E2E_CONNECTOR_TOOL"],
+  "doc": "A sandboxed agent calls a connector's tool through Archie. Needs a model, a sandbox host and the connector installed on the target. ARCHIE_E2E_CONNECTOR_TOOL names a read-only tool of it (connector_operation) and ARCHIE_E2E_CONNECTOR_INPUT is the tool's arguments as JSON.",
+  "env": [
+    "ARCHIE_E2E_CONNECTOR_TOOL",
+    "ARCHIE_E2E_CONNECTOR_INPUT"
+  ],
   "steps": [
-    {"step": "call", "path": "/api/workflows", "status": 201, "body": {"name": "e2e-sandbox-{{nonce}}", "owner": "e2e", "purpose": "Prove a sandboxed agent calls a connector.", "body": "steps:\n  - id: look\n    type: agent.sandbox\n    settings:\n      tools: [${ARCHIE_E2E_CONNECTOR_TOOL}]\n      lifetime: 5m\n      mission: |\n        Call ${ARCHIE_E2E_CONNECTOR_TOOL} once, then reply with one sentence\n        saying what it returned.\n"}, "save": {"workflow": "id"}, "check": "A workflow with a sandboxed agent step can be created."},
-    {"step": "call", "path": "/api/workflows/{{workflow}}/runs", "status": 202, "body": {}, "save": {"run": "id"}, "check": "The workflow can be run by hand."},
-    {"step": "await", "path": "/api/runs/{{run}}", "where": {"run.state": "succeeded"}, "timeout": "10m", "check": "The sandboxed agent's run finishes."},
-    {"step": "expect", "path": "/api/runs/{{run}}", "where": {"stages[].type": "agent.sandbox"}, "check": "The step ran in a sandbox."},
-    {"step": "expect", "path": "/api/runs/{{run}}", "where": {"entries[].kind": "tool", "entries[].name": "${ARCHIE_E2E_CONNECTOR_TOOL}", "entries[].error": ""}, "check": "The agent calls the connector's tool and the call succeeds."}
+    {
+      "step": "call",
+      "path": "/api/workflows",
+      "status": 201,
+      "body": {
+        "name": "e2e-sandbox-{{nonce}}",
+        "owner": "e2e",
+        "purpose": "Prove a sandboxed agent calls a connector.",
+        "body": "steps:\n  - id: look\n    type: agent.sandbox\n    settings:\n      tools: [${ARCHIE_E2E_CONNECTOR_TOOL}]\n      lifetime: 5m\n      mission: |\n        Call ${ARCHIE_E2E_CONNECTOR_TOOL} once with the arguments\n        ${ARCHIE_E2E_CONNECTOR_INPUT}, then reply with one sentence saying what\n        it returned.\n"
+      },
+      "save": {
+        "workflow": "id"
+      },
+      "check": "A workflow with a sandboxed agent step can be created."
+    },
+    {
+      "step": "call",
+      "path": "/api/workflows/{{workflow}}/runs",
+      "status": 202,
+      "body": {},
+      "save": {
+        "run": "id"
+      },
+      "check": "The workflow can be run by hand."
+    },
+    {
+      "step": "await",
+      "path": "/api/runs/{{run}}",
+      "where": {
+        "run.state": "succeeded"
+      },
+      "timeout": "10m",
+      "check": "The sandboxed agent's run finishes."
+    },
+    {
+      "step": "expect",
+      "path": "/api/runs/{{run}}",
+      "where": {
+        "stages[].type": "agent.sandbox"
+      },
+      "check": "The step ran in a sandbox."
+    },
+    {
+      "step": "expect",
+      "path": "/api/runs/{{run}}",
+      "where": {
+        "entries[].kind": "tool",
+        "entries[].name": "${ARCHIE_E2E_CONNECTOR_TOOL}",
+        "entries[].error": ""
+      },
+      "check": "The agent calls the connector's tool and the call succeeds."
+    }
   ],
   "cleanup": [
-    {"step": "call", "method": "DELETE", "status": 204, "path": "/api/workflows/{{workflow}}"}
+    {
+      "step": "call",
+      "method": "DELETE",
+      "status": 204,
+      "path": "/api/workflows/{{workflow}}"
+    }
   ]
 }

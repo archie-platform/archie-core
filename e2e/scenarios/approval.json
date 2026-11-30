@@ -1,9 +1,10 @@
 {
   "name": "approval",
-  "doc": "An action covered by approval.wait waits for a person and runs once approved. ARCHIE_E2E_ACTION_CONNECTOR and ARCHIE_E2E_ACTION_NAME name a harmless action of an installed connector; the guards must not refuse it.",
+  "doc": "An action covered by approval.wait waits for a person and runs once approved. ARCHIE_E2E_ACTION_CONNECTOR and ARCHIE_E2E_ACTION_NAME name a harmless operation of an installed connector, and ARCHIE_E2E_ACTION_INPUT is its input as JSON; the guards must not refuse it.",
   "env": [
     "ARCHIE_E2E_ACTION_CONNECTOR",
-    "ARCHIE_E2E_ACTION_NAME"
+    "ARCHIE_E2E_ACTION_NAME",
+    "ARCHIE_E2E_ACTION_INPUT"
   ],
   "steps": [
     {
@@ -14,7 +15,7 @@
         "name": "e2e-approval-{{nonce}}",
         "owner": "e2e",
         "purpose": "Prove an approval holds an action until answered.",
-        "body": "steps:\n  - id: approve\n    type: approval.wait\n    settings: {covers: [act]}\n  - id: act\n    type: connector.action\n    settings: {connector: ${ARCHIE_E2E_ACTION_CONNECTOR}, name: ${ARCHIE_E2E_ACTION_NAME}}\n"
+        "body": "steps:\n  - id: approve\n    type: approval.wait\n    settings: {covers: [act]}\n  - id: act\n    type: connector.action\n    settings: {connector: ${ARCHIE_E2E_ACTION_CONNECTOR}, name: ${ARCHIE_E2E_ACTION_NAME}, input: ${ARCHIE_E2E_ACTION_INPUT}}\n"
       },
       "save": {
         "workflow": "id"
