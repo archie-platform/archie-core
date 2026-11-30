@@ -65,7 +65,7 @@ An extension is a package: a manifest and a script that core runs in its own pro
 | Extension runtime | In process, grants enforced per call | In process, grants enforced per call |
 | Egress | `HTTPS_PROXY`, `NO_PROXY` and `SSL_CERT_FILE` for the whole process, and a `NetworkPolicy` that admits only the granted hosts | `HTTPS_PROXY`, `NO_PROXY` and `SSL_CERT_FILE`, with every outbound call checked against the accepted host list |
 
-The secret engines are compiled into core: the age engine opens `secret_engines.age.file` with `secret_engines.age.identity_file`, which `AGE_FILE` and `AGE_IDENTITY` set. The identity that seals the credential store is separate, so keep both key files in the stage's secret store.
+The first-party secret engine is compiled into core, and any other is a package: the age engine opens `secret_engines.age.file` with `secret_engines.age.identity_file`, which `AGE_FILE` and `AGE_IDENTITY` set, while a secret-engine package answers references through its manifest's read operation. The identity that seals the credential store is separate, so keep both key files in the stage's secret store.
 
 ### OpenShift `restricted-v2` SCC
 
