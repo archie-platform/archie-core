@@ -257,19 +257,9 @@ tasks:
       - go.mod
       - go.sum
     generates:
-      - "{{.BIN_DIR}}/archied"
-      - "{{.BIN_DIR}}/archie-gateway"
-      - "{{.BIN_DIR}}/archie-state-store"
-      - "{{.BIN_DIR}}/archie-ui"
-      - "{{.BIN_DIR}}/archie-messaging"
-      - "{{.BIN_DIR}}/archie-agent"
       - "{{.BIN_DIR}}/archie"
     cmds:
-      # One flag set for every service, matching the release workflow, so each
-      # binary reports the same version.
-      - for: [archie, archied, archie-gateway, archie-state-store, archie-ui, archie-messaging]
-        cmd: go build -trimpath -ldflags "{{.SERVICE_LDFLAGS}}" -o {{.BIN_DIR}}/{{.ITEM}} ./cmd/{{.ITEM}}
-      - go build -trimpath -ldflags "-X github.com/archie-platform/archie-core/internal/app/agentworker.version={{.RUNTIME_VERSION}} -X github.com/archie-platform/archie-core/internal/installtype.buildType=binary" -o {{.BIN_DIR}}/archie-agent ./cmd/archie-agent
+      - go build -trimpath -ldflags "{{.SERVICE_LDFLAGS}}" -o {{.BIN_DIR}}/archie ./cmd/archie
 
   dist:
     desc: Build the linux/amd64 binaries a release ships into dist/ (VERSION=1.2.3; needs jq)

@@ -32,7 +32,9 @@ const (
 	// TaskLabel identifies the task or step owning a sandbox.
 	TaskLabel = "archie.task"
 
-	agentBinary = "/usr/local/bin/archie-agent"
+	// agentBinary is the archie binary the agent image carries; an agent
+	// sandbox runs it as `archie agent`.
+	agentBinary = "/usr/local/bin/archie"
 	anyBinary   = "/**"
 
 	defaultPollInterval  = 2 * time.Second
@@ -290,7 +292,7 @@ func resolveCommand(spec sandbox.Spec) ([]string, string, error) {
 	if spec.Kind == sandbox.WorkloadScript {
 		return nil, "", errors.New("script sandbox requires a command")
 	}
-	return []string{agentBinary}, agentBinary, nil
+	return []string{agentBinary, "agent"}, agentBinary, nil
 }
 
 func (b *OpenShellBackend) applyNetworkRules(

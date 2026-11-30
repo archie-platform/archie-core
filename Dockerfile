@@ -1,4 +1,5 @@
-# archie-agent image: multi-ecosystem dev environment for agent workloads.
+# Agent image: a sandboxed agent step runs `archie agent` from it, in a
+# multi-ecosystem dev environment.
 # Pre-installs system tools agents can't install themselves (no apt, no sudo).
 # Language packages are installed at runtime via uv/npm/go.
 #
@@ -17,8 +18,8 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build \
-    -ldflags "-X github.com/archie-platform/archie-core/internal/app/agentworker.version=${RUNTIME_VERSION} -X github.com/archie-platform/archie-core/internal/installtype.buildType=container" \
-    -o /usr/local/bin/archie-agent ./cmd/archie-agent/
+    -ldflags "-X github.com/archie-platform/archie-core/internal/platform/buildinfo.Version=${RUNTIME_VERSION}" \
+    -o /usr/local/bin/archie ./cmd/archie/
 
 FROM node:24-trixie-slim AS node
 
@@ -53,7 +54,7 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && \
 
 # ── Go ──
 # Reuse the builder's toolchain so the runtime Go can't drift from the one
-# archie-agent was compiled with.
+# archie was compiled with.
 COPY --from=builder /usr/local/go /usr/local/go
 ENV GOPATH="/go"
 # /go/bin must be on PATH or anything `go install` puts there is unreachable.
@@ -101,7 +102,6 @@ ENV GOMODCACHE=/data/cache/go/mod \
     UV_CACHE_DIR=/data/cache/pip \
     CARGO_HOME=/data/cache/cargo
 
-COPY --from=builder /usr/local/bin/archie-agent /usr/local/bin/archie-agent
+COPY --from=builder /usr/local/bin/archie /usr/local/bin/archie
 
-# The daemon injects NATS_URL.
-ENTRYPOINT ["archie-agent"]
+ENTRYPOINT ["archie", "agent"]
