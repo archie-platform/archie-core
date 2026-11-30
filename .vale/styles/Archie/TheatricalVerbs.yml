@@ -7,8 +7,7 @@ tokens:
   # "names" as a verb ("it names the target"), not the noun ("field names").
   - '\b(?:[Ii]t|[Tt]hat|[Ww]hich|[Tt]his|[Ww]ho|[Ee]ach|[Ee]very|[Oo]ne)\s+names\s+(?:a|an|the|its|their|every|each|one|which|what|who|whoever|nothing)\b'
   - '\b[Nn]ames\s+(?:who|whoever|which|what)\b'
-  # Lowercase only: "Hears" is the first stage of Archie's loop.
-  - '\bhears?\b'
+  - '\b[Hh]ears?\b'
   - '\b[Rr]ecalls?\b'
   - '\b[Oo]rchestrat(?:e|es|ed|ing)\b'
   - '\b[Ee]nsur(?:e|es|ed|ing)\b'
