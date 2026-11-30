@@ -9,11 +9,12 @@
 //	await    poll a path until it returns an item that matches
 //	expect   GET a path once and require that it matches, or with "not", that it doesn't
 //
-// "where" maps dotted JSON paths to the text their value must have; "*" is
-// any non-empty value. A path through an array names it with []
-// ("stages[].type"), and conditions under the same array must hold for one
-// element together. Every string field takes {{name}} for a value an earlier
-// step saved and ${NAME} for an environment variable; fixtures take both too.
+// "where" maps dotted JSON paths to the text their value must equal; "*"
+// matches any non-empty value. A path through an array marks the array with
+// [] ("stages[].type"), and conditions under the same array must hold for one
+// element together. Every string field accepts {{name}} for a value an
+// earlier step saved and ${NAME} for an environment variable; fixtures accept
+// both too.
 // "save" maps a name to a field of the response or the matched item, for
 // later steps to use as {{name}}. {{nonce}} is unique to each run, so the
 // resources a scenario creates don't collide with an earlier run's.
@@ -76,8 +77,8 @@ func TestScenarios(t *testing.T) {
 	if base == "" || token == "" {
 		t.Fatal("set ARCHIE_E2E_URL and ARCHIE_E2E_TOKEN")
 	}
-	// One authenticated read first, so a refused token is one clear failure
-	// rather than every scenario's first step.
+	// Make one authenticated read first, so a refused token fails once
+	// instead of failing every scenario's first step.
 	probe := &runner{base: base, token: token}
 	if _, err := probe.call(t.Context(), http.MethodGet, "/api/runs?limit=1", nil, token, http.StatusOK); err != nil {
 		t.Fatalf("can't read %s with ARCHIE_E2E_TOKEN: %v", base, err)
@@ -382,7 +383,7 @@ func lookup(v any, path string) any {
 	return v
 }
 
-// text renders a JSON value as the text a condition compares.
+// text converts a JSON value to the text that conditions compare.
 func text(v any) string {
 	switch x := v.(type) {
 	case nil:
