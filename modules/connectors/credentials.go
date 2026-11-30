@@ -529,9 +529,9 @@ func (m *Module) resolveField(ctx context.Context, contract string, owner store.
 	if contract == store.ContractSecretEngine {
 		return "", errors.New("a secret engine's own credentials must hold their values")
 	}
-	engine, ok := m.engine(f.Engine)
+	engine, ok := m.engineFor(scopeOf(owner), f.Engine)
 	if !ok {
-		return "", fmt.Errorf("secret engine %q isn't running", f.Engine)
+		return "", fmt.Errorf("no secret engine named %q: this instance serves %s", f.Engine, m.engineSchemes(scopeOf(owner)))
 	}
 	return engine.Resolve(ctx, f.Key)
 }

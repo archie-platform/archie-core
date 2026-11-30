@@ -80,8 +80,8 @@ func (m *Module) Register(api huma.API) {
 			continue
 		}
 		if k.contract == store.ContractSecretEngine {
-			// Core compiles the age engine in, so there is no secret engine
-			// binary to accept.
+			// A secret engine binary is not accepted: core runs the age engine in
+			// process, and any other secret engine is accepted as a package.
 			continue
 		}
 		httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindConnector), huma.Operation{
