@@ -1,5 +1,5 @@
-// Command archie-ui serves the operator dashboard and the compiled SPA as its
-// own process, against a Gateway and a State Store reached over their gRPC
+// Command archie-ui serves the operator dashboard's HTTP API as its own
+// process, against a Gateway and a State Store reached over their gRPC
 // contracts. It is the .5.2 companion to archie-gateway and
 // archie-state-store: a thin main that parses process inputs and hands them
 // to archieui.Run.

@@ -49,7 +49,7 @@ and calls its composition root in `internal/app/<service>`.
 | `archie-gateway` | Chat contract; owns the conversation tables | State Store, PostgreSQL |
 | `archied` | Daemon contract; scheduling, workflow runs, task containers | State Store, Gateway, Messaging, NATS |
 | `archie-messaging` | Messaging contract; external channel frontends | State Store, Gateway |
-| `archie-ui` | Dashboard HTTP API (`internal/webui`) and the embedded SPA | State Store, Gateway, Daemon, Messaging |
+| `archie-ui` | Dashboard HTTP API (`internal/webui`); the dashboard itself ships from archie-frontend | State Store, Gateway, Daemon, Messaging |
 | `archie-agent` | The worker inside each task container | NATS |
 
 Forge, channel and secret-engine contracts are extension boundaries, not

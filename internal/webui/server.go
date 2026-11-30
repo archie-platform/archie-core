@@ -1,4 +1,4 @@
-// Package webui implements the dashboard's HTTP API and serves the embedded SPA.
+// Package webui implements the dashboard's HTTP API.
 package webui
 
 import (
