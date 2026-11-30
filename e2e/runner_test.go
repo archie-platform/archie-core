@@ -21,7 +21,7 @@
 //
 //	ARCHIE_E2E_URL=https://<staging> ARCHIE_E2E_TOKEN=<admin token> go test -tags e2e ./e2e/
 //
-// Each scenario's own variables are listed in its "env".
+// A scenario whose own variables, listed in its "env", aren't set is skipped.
 package e2e
 
 import (
@@ -76,6 +76,12 @@ func TestScenarios(t *testing.T) {
 	if base == "" || token == "" {
 		t.Fatal("set ARCHIE_E2E_URL and ARCHIE_E2E_TOKEN")
 	}
+	// One authenticated read first, so a refused token is one clear failure
+	// rather than every scenario's first step.
+	probe := &runner{base: base, token: token}
+	if _, err := probe.call(t.Context(), http.MethodGet, "/api/runs?limit=1", nil, token, http.StatusOK); err != nil {
+		t.Fatalf("can't read %s with ARCHIE_E2E_TOKEN: %v", base, err)
+	}
 	files, err := filepath.Glob("scenarios/*.json")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no scenarios: %v", err)
@@ -92,7 +98,7 @@ func TestScenarios(t *testing.T) {
 		t.Run(sc.Name, func(t *testing.T) {
 			for _, name := range sc.Env {
 				if os.Getenv(name) == "" {
-					t.Fatalf("%s needs %s", sc.Name, name)
+					t.Skipf("set %s to run %s", name, sc.Name)
 				}
 			}
 			r := &runner{base: base, token: token, since: time.Now().UTC(), saved: map[string]string{
@@ -103,6 +109,10 @@ func TestScenarios(t *testing.T) {
 				ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 				defer cancel()
 				for _, s := range sc.Cleanup {
+					// A resource the scenario never created has nothing to delete.
+					if !r.resolved(s.Path) {
+						continue
+					}
 					if err := r.do(ctx, s); err != nil {
 						t.Logf("cleanup %s %s: %v", s.Method, r.expand(s.Path), err)
 					}
@@ -138,6 +148,16 @@ var (
 func (r *runner) expand(s string) string {
 	s = savedRef.ReplaceAllStringFunc(s, func(m string) string { return r.saved[m[2:len(m)-2]] })
 	return envRef.ReplaceAllStringFunc(s, func(m string) string { return os.Getenv(m[2 : len(m)-1]) })
+}
+
+// resolved reports whether every {{name}} in s was saved.
+func (r *runner) resolved(s string) bool {
+	for _, m := range savedRef.FindAllStringSubmatch(s, -1) {
+		if _, ok := r.saved[m[1]]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *runner) do(ctx context.Context, s step) error {
