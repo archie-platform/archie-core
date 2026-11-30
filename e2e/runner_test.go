@@ -150,6 +150,23 @@ func (r *runner) expand(s string) string {
 	return envRef.ReplaceAllStringFunc(s, func(m string) string { return os.Getenv(m[2 : len(m)-1]) })
 }
 
+// expandAll expands every string in a decoded JSON value.
+func (r *runner) expandAll(v any) any {
+	switch x := v.(type) {
+	case string:
+		return r.expand(x)
+	case []any:
+		for i := range x {
+			x[i] = r.expandAll(x[i])
+		}
+	case map[string]any:
+		for k := range x {
+			x[k] = r.expandAll(x[k])
+		}
+	}
+	return v
+}
+
 // resolved reports whether every {{name}} in s was saved.
 func (r *runner) resolved(s string) bool {
 	for _, m := range savedRef.FindAllStringSubmatch(s, -1) {
@@ -180,7 +197,16 @@ func (r *runner) do(ctx context.Context, s step) error {
 		}
 		var body []byte
 		if len(s.Body) > 0 {
-			body = []byte(r.expand(string(s.Body)))
+			// Expand inside the decoded strings, so a substituted value
+			// holding quotes (JSON input, say) can't break the request.
+			var v any
+			if err := json.Unmarshal(s.Body, &v); err != nil {
+				return err
+			}
+			var err error
+			if body, err = json.Marshal(r.expandAll(v)); err != nil {
+				return err
+			}
 		}
 		out, err := r.call(ctx, method, r.expand(s.Path), body, r.token, status)
 		if err != nil || len(s.Save) == 0 {
