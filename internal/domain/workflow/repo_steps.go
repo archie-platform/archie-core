@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -114,8 +115,8 @@ func runRepoTooling(ctx context.Context, tc *TaskContext) error {
 
 type repoCommitSettings struct {
 	Message string `yaml:"message" doc:"The commit message. Hooks in the checkout never run, so commit-message policy (commitlint, DCO) is not applied."`
-	// Reference is the verb that links the commit to the task's issue
-	// ("Fixes", "Implements", "Refs"); empty links nothing.
+	// Reference is the verb that links the commit to the task's issue; empty
+	// links nothing. The tag carries the same keywords for the editor schema.
 	Reference string `yaml:"reference" enum:"Fixes,Implements,Refs" doc:"How the commit links to the task issue."`
 	Push      bool   `yaml:"push" doc:"Push the branch after committing."`
 	// IfEmpty is what an empty worktree does: "fail" (the default), "skip",
@@ -123,18 +124,34 @@ type repoCommitSettings struct {
 	IfEmpty string `yaml:"if_empty" title:"If nothing changed" enum:"fail,skip,complete" doc:"fail stops the run, skip moves on, complete closes the issue and ends the run."`
 }
 
+// commitReferenceKeywords are the verbs a commit may link the task's issue
+// with. The check reads this list, so a keyword is added here once.
+var commitReferenceKeywords = []string{"Fixes", "Implements", "Refs"}
+
+// valid refuses settings a commit step could not carry out: a message it needs,
+// a reference it would write into that message verbatim, and a choice for an
+// empty worktree it does not have.
+func (s repoCommitSettings) valid() error {
+	if strings.TrimSpace(s.Message) == "" {
+		return fmt.Errorf("%s: settings.message is required", RepoCommitStepName)
+	}
+	if s.Reference != "" && !slices.Contains(commitReferenceKeywords, s.Reference) {
+		return fmt.Errorf("%s: settings.reference is %s or empty, not %q", RepoCommitStepName, strings.Join(commitReferenceKeywords, ", "), s.Reference)
+	}
+	switch s.IfEmpty {
+	case "", "fail", "skip", "complete":
+		return nil
+	}
+	return fmt.Errorf("%s: settings.if_empty is fail, skip or complete, not %q", RepoCommitStepName, s.IfEmpty)
+}
+
 func newRepoCommitStage(settings yaml.Node) (Stage, error) {
 	s, err := decodeSettings[repoCommitSettings](RepoCommitStepName, settings)
 	if err != nil {
 		return Stage{}, err
 	}
-	if strings.TrimSpace(s.Message) == "" {
-		return Stage{}, fmt.Errorf("%s: settings.message is required", RepoCommitStepName)
-	}
-	switch s.IfEmpty {
-	case "", "fail", "skip", "complete":
-	default:
-		return Stage{}, fmt.Errorf("%s: settings.if_empty is fail, skip or complete, not %q", RepoCommitStepName, s.IfEmpty)
+	if err := s.valid(); err != nil {
+		return Stage{}, err
 	}
 	return Stage{Name: RepoCommitStepName, Run: func(ctx context.Context, tc *TaskContext) error {
 		message := s.Message

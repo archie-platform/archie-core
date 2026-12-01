@@ -26,6 +26,20 @@ func TestParseDefinitionRejectsUnknownStepSettings(t *testing.T) {
 		{name: "workflow.finish", step: `{type: workflow.finish, settings: {status: completed, reason: r}}`, wantErr: "reason"},
 		{name: "workflow.call", step: `{id: c, type: workflow.call, settings: {workflow: other, wiat: true}}`, wantErr: "wiat"},
 		{name: "repo.prepare", step: `{type: repo.prepare, settings: {brnach: task}}`, wantErr: "brnach"},
+		{
+			name:    "repo.commit refuses a reference keyword it would write into the commit",
+			step:    `{type: repo.commit, settings: {message: m, reference: Closes}}`,
+			wantErr: `settings.reference is Fixes, Implements, Refs or empty, not "Closes"`,
+		},
+		{
+			name:    "repo.commit refuses a keyword in another case",
+			step:    `{type: repo.commit, settings: {message: m, reference: fixes}}`,
+			wantErr: `not "fixes"`,
+		},
+		{name: "repo.commit accepts no reference", step: `{type: repo.commit, settings: {message: m}}`},
+		{name: "repo.commit accepts Fixes", step: `{type: repo.commit, settings: {message: m, reference: Fixes}}`},
+		{name: "repo.commit accepts Implements", step: `{type: repo.commit, settings: {message: m, reference: Implements}}`},
+		{name: "repo.commit accepts Refs", step: `{type: repo.commit, settings: {message: m, reference: Refs}}`},
 		{name: "a step that takes no settings", step: `{type: forge.close-issue, settings: {comment: done}}`, wantErr: "takes no settings"},
 		{name: "known settings", step: `{type: agent.run, settings: {mission: m, read_only: true}}`},
 	}
