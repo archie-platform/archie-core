@@ -72,11 +72,6 @@ breaking:
       - controlplane/v1/controlplane.proto
       - forge/v1/forge.proto
       - gateway/v1/chat.proto
-      - gateway/v1/task_tools.proto
-      - state/v1/harness_secret.proto
-      # google.protobuf.Duration left the module's dependencies with
-      # guard/v1, its only importer. Drop this once main carries the deletion.
-      - google/protobuf/duration.proto
     FIELD_NO_DELETE:
       - state/v1
       - controlplane/v1/controlplane.proto
