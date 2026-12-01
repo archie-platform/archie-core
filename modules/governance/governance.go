@@ -104,6 +104,10 @@ const (
 	DefaultSandboxAgentsPerRun = 4
 	maxSandboxAgentsPerRun     = 64
 	maxActionBudget            = 10000
+	// DefaultRunConcurrency is how many runs execute at once when the
+	// organisation hasn't set a limit.
+	DefaultRunConcurrency = 4
+	maxRunConcurrency     = 64
 )
 
 // The bounds on an approval deadline. Below a minute nobody could answer; past
@@ -144,6 +148,8 @@ type Settings struct {
 	// SandboxAgentsPerRun is how many sandboxed agents one run may start, across
 	// all its steps.
 	SandboxAgentsPerRun int
+	// RunConcurrency is how many runs the engine executes at once.
+	RunConcurrency int
 }
 
 // Step is one stop on the escalation path: a member and how long an unanswered
@@ -182,6 +188,7 @@ type settingsRequest struct {
 	ActionsPerRun        int           `json:"actions_per_run"`
 	ActionsPerDay        int           `json:"actions_per_day"`
 	SandboxAgentsPerRun  int           `json:"sandbox_agents_per_run"`
+	RunConcurrency       int           `json:"run_concurrency"`
 }
 
 func (s Settings) request() settingsRequest {
@@ -190,7 +197,7 @@ func (s Settings) request() settingsRequest {
 		RecurrenceThreshold: s.RecurrenceThreshold, AttemptsPerRun: s.AttemptsPerRun,
 		DefaultOwner: s.DefaultOwner, Escalation: stepRequests(s.Escalation),
 		Timing: s.Timing, ActionsPerRun: s.ActionsPerRun, ActionsPerDay: s.ActionsPerDay,
-		SandboxAgentsPerRun: s.SandboxAgentsPerRun,
+		SandboxAgentsPerRun: s.SandboxAgentsPerRun, RunConcurrency: s.RunConcurrency,
 	}
 }
 
@@ -442,7 +449,7 @@ func (m *Module) Settings(ctx context.Context) (Settings, error) {
 			RecurrenceThreshold: DefaultRecurrenceThreshold, AttemptsPerRun: DefaultAttemptsPerRun,
 			Escalation: []Step{}, Timing: Timing{}.normalised(),
 			ActionsPerRun: DefaultActionsPerRun, ActionsPerDay: DefaultActionsPerDay,
-			SandboxAgentsPerRun: DefaultSandboxAgentsPerRun,
+			SandboxAgentsPerRun: DefaultSandboxAgentsPerRun, RunConcurrency: DefaultRunConcurrency,
 		}, nil
 	}
 	var rows []stepRow
@@ -460,6 +467,7 @@ func (m *Module) Settings(ctx context.Context) (Settings, error) {
 	return Settings{
 		Timing: timing.normalised(), ActionsPerRun: row.ActionsPerRun, ActionsPerDay: row.ActionsPerDay,
 		SandboxAgentsPerRun:  row.SandboxAgentsPerRun,
+		RunConcurrency:       row.RunConcurrency,
 		ApprovalDeadline:     time.Duration(row.ApprovalDeadlineMS) * time.Millisecond,
 		ProposeAutonomyAfter: row.ProposeAutonomyAfter,
 		Frozen:               row.Frozen,
@@ -515,6 +523,15 @@ func (m *Module) SandboxAgentsPerRun(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	return set.SandboxAgentsPerRun, nil
+}
+
+// RunConcurrency is how many runs the engine executes at once.
+func (m *Module) RunConcurrency(ctx context.Context) (int, error) {
+	set, err := m.Settings(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return set.RunConcurrency, nil
 }
 
 // ApprovalDeadline is how long an approval request waits for an answer.
@@ -586,7 +603,7 @@ func (m *Module) putSettings(ctx context.Context, in *struct{ Body settingsReque
 		RecurrenceThreshold: req.RecurrenceThreshold, AttemptsPerRun: req.AttemptsPerRun,
 		DefaultOwner: req.DefaultOwner, Escalation: steps,
 		Timing: req.Timing.normalised(), ActionsPerRun: req.ActionsPerRun, ActionsPerDay: req.ActionsPerDay,
-		SandboxAgentsPerRun: req.SandboxAgentsPerRun,
+		SandboxAgentsPerRun: req.SandboxAgentsPerRun, RunConcurrency: req.RunConcurrency,
 	}
 	if err := set.validate(); err != nil {
 		return nil, huma.NewError(http.StatusBadRequest, err.Error())
@@ -616,7 +633,7 @@ func (m *Module) putSettings(ctx context.Context, in *struct{ Body settingsReque
 		ProposeAutonomyAfter: set.ProposeAutonomyAfter, Frozen: set.Frozen, RecurrenceThreshold: set.RecurrenceThreshold,
 		AttemptsPerRun: set.AttemptsPerRun, DefaultOwner: set.DefaultOwner, Escalation: string(escalation),
 		Timing: string(timing), ActionsPerRun: set.ActionsPerRun, ActionsPerDay: set.ActionsPerDay,
-		SandboxAgentsPerRun: set.SandboxAgentsPerRun,
+		SandboxAgentsPerRun: set.SandboxAgentsPerRun, RunConcurrency: set.RunConcurrency,
 	}); err != nil {
 		m.log.ErrorContext(ctx, "put settings", "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the settings")
@@ -651,14 +668,17 @@ func (s Settings) validate() error {
 	return s.Timing.validate()
 }
 
-// validBudgets keeps the action and sandbox agent budgets inside the range a
-// run can use.
+// validBudgets keeps the action, sandbox agent and run concurrency limits inside
+// the range a run can use.
 func (s Settings) validBudgets() error {
 	if s.ActionsPerRun < 1 || s.ActionsPerRun > maxActionBudget || s.ActionsPerDay < s.ActionsPerRun || s.ActionsPerDay > maxActionBudget {
 		return fmt.Errorf("actions per run must be at least 1, and actions per day at least that and at most %d", maxActionBudget)
 	}
 	if s.SandboxAgentsPerRun < 1 || s.SandboxAgentsPerRun > maxSandboxAgentsPerRun {
 		return fmt.Errorf("sandbox agents per run must be between 1 and %d", maxSandboxAgentsPerRun)
+	}
+	if s.RunConcurrency < 1 || s.RunConcurrency > maxRunConcurrency {
+		return fmt.Errorf("run concurrency must be between 1 and %d", maxRunConcurrency)
 	}
 	return nil
 }

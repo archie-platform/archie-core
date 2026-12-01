@@ -11,6 +11,7 @@ import (
 
 // RunnerHealth is the state of the workers that execute runs.
 type RunnerHealth struct {
+	// Workers is the current limit on how many runs execute at once.
 	Workers int `json:"workers"`
 	// Error is the last failure to claim work, until a claim succeeds again.
 	Error   string     `json:"error,omitzero"`
@@ -44,9 +45,10 @@ func (e *Engine) noteClaim(err error) {
 	e.claimFailure.Store(&claimFailure{err: err.Error(), at: time.Now()})
 }
 
-// Runner reports the workers and the last failure to claim work.
+// Runner reports the current limit on concurrent runs and the last failure to
+// claim work.
 func (e *Engine) Runner() RunnerHealth {
-	h := RunnerHealth{Workers: e.opts.Workers}
+	h := RunnerHealth{Workers: e.gate.current()}
 	if f := e.claimFailure.Load(); f != nil {
 		h.Error, h.ErrorAt = f.err, &f.at
 	}

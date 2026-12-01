@@ -252,6 +252,9 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	engine := runs.New(db, log.With("module", "runs"), runs.Options{Owner: owner()})
 	// A run that starts, moves or ends tells every open dashboard to re-read.
 	engine.UseLive(live)
+	// The organisation sets how many runs execute at once; the engine applies a
+	// change within one poll interval.
+	engine.UseConcurrency(settings)
 	// A model alias a saved workflow names can't be deleted out from under it.
 	settings.UseWorkflowAliases(engine)
 	talk := chat.NewModule(db, log.With("module", "chat"), orgID, live)

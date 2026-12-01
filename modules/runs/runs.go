@@ -37,7 +37,10 @@ type StartRequest struct {
 
 // Options tune the engine. Zero values take the defaults.
 type Options struct {
-	Owner        string
+	Owner string
+	// Workers is the boot default for how many runs execute at once. The
+	// operator's stored setting overrides it, and MaxRunConcurrency is the
+	// ceiling.
 	Workers      int
 	LeaseTTL     time.Duration
 	PollInterval time.Duration
@@ -88,6 +91,11 @@ type Engine struct {
 	opts   Options
 	mu     sync.RWMutex
 	deps   *Deps
+	// conc is where the operator's limit on concurrent runs is read from; it is
+	// nil until UseConcurrency.
+	conc RunConcurrencySettings
+	// gate admits runs up to that limit.
+	gate *gate
 	// referrers finds the triggers that name a workflow.
 	referrers Referrers
 	// claimFailure is the last failed attempt to claim a run, cleared by the
@@ -132,6 +140,14 @@ func (e *Engine) UseLive(h *hub.Hub) {
 	e.db.UseChange(func() { h.Publish(hub.Note{Topic: hub.WorkTopic}) })
 }
 
+// UseConcurrency lets an operator change how many runs execute at once. The
+// engine re-reads the limit every poll interval, so a change applies without a
+// restart and a lowered limit lets the runs in flight finish. Call it before
+// Work.
+func (e *Engine) UseConcurrency(s RunConcurrencySettings) {
+	e.conc = s
+}
+
 // Recorder writes an audit event inside the transaction of the change it
 // records.
 type Recorder interface {
@@ -150,6 +166,9 @@ func newEngine(db *store.Store, work runWork, log *slog.Logger, opts Options) *E
 	if opts.Workers <= 0 {
 		opts.Workers = 4
 	}
+	if opts.Workers > MaxRunConcurrency {
+		opts.Workers = MaxRunConcurrency
+	}
 	if opts.LeaseTTL <= 0 {
 		opts.LeaseTTL = 30 * time.Second
 	}
@@ -160,7 +179,7 @@ func newEngine(db *store.Store, work runWork, log *slog.Logger, opts Options) *E
 		opts.Owner = "archie"
 	}
 	wf := newWorkflowStore(db, nil)
-	e := &Engine{db: db, wf: wf, defs: wf, queue: wf, cancel: db, work: work, log: log, opts: opts}
+	e := &Engine{db: db, wf: wf, defs: wf, queue: wf, cancel: db, work: work, gate: newGate(opts.Workers), log: log, opts: opts}
 	e.load = e.loadDocument
 	return e
 }
@@ -472,18 +491,24 @@ func (e *Engine) Retry(ctx context.Context, orgID string, id uuid.UUID, from str
 	return err
 }
 
-// Work runs the engine's workers until ctx ends.
+// Work runs the engine's workers until ctx ends. The pool is the ceiling of
+// workers and the gate decides how many of them claim a run.
 func (e *Engine) Work(ctx context.Context) {
 	var wg sync.WaitGroup
-	for range e.opts.Workers {
+	for range MaxRunConcurrency {
 		wg.Go(func() { e.workerLoop(ctx) })
 	}
+	wg.Go(func() { e.watchConcurrency(ctx) })
 	wg.Wait()
 }
 
 func (e *Engine) workerLoop(ctx context.Context) {
 	for ctx.Err() == nil {
+		if !e.gate.take(ctx) {
+			return
+		}
 		claimed, err := e.claimAndExecute(ctx)
+		e.gate.release()
 		if ctx.Err() == nil {
 			e.noteClaim(err)
 		}
