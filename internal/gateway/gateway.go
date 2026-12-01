@@ -3,7 +3,6 @@
 package gateway
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -121,9 +120,6 @@ type Router struct {
 	Tasks        TaskCreator    // nil = /spawn not configured
 	Controller   TaskController // nil = /approve and /cancel not configured
 	Settings     *messaging.SettingsCommand
-	// TaskLister backs /tasks: the live work view (id, title, status,
-	// workflow/stage, age). nil = /tasks not configured.
-	TaskLister ChatTaskLister
 	// Health backs /status' daemon-health section (broker, worker pool,
 	// channels, chat model, last poll). nil = this process wired no health
 	// source, in which case /status omits the section rather than
@@ -308,9 +304,6 @@ func (r *Router) dispatchLocal(ctx context.Context, msg messaging.Message, platf
 	switch cmd {
 	case "/status":
 		reply, err := r.handleStatus(ctx)
-		return reply, true, err
-	case "/tasks":
-		reply, err := r.handleTasks(ctx)
 		return reply, true, err
 	case "/model":
 		_, arg := parseCmd(text, "")
@@ -615,54 +608,15 @@ func (r *Router) handleStatus(ctx context.Context) (string, error) {
 	return formatStatus(ctx, counts, report, r.Models, time.Now()), nil
 }
 
-// handleTasks answers /tasks: the live view of this identity's work, with
-// enough identity and state to act on it. This is the division of labour
-// /status used to blur -- /status now reports health, /tasks reports work.
-func (r *Router) handleTasks(ctx context.Context) (string, error) {
-	if r.TaskLister == nil {
-		return "task list not configured", nil
-	}
-	tasks, err := r.TaskLister.ListChatTasks(ctx, r.Identity, defaultTaskListLimit)
-	if err != nil {
-		return "", fmt.Errorf("tasks: %w", err)
-	}
-	return formatTasks(tasks, time.Now()), nil
-}
-
 // reportLineBreak is a Markdown hard line break.
 const reportLineBreak = "  \n"
 
-// parkReasonMaxRunes bounds the park reason shown per task. A reason carries
-// whatever the failing stage reported, which for a lint or test gate is a
-// whole tool log; unbounded, one parked task pushes every other task out of
-// the reply.
-const parkReasonMaxRunes = 160
-
-// summarizeParkReason reduces a park reason to one readable line: the first
-// non-empty line, bounded. The full reason stays on the task, which /task and
-// the dashboard show in full -- this is the list view.
-func summarizeParkReason(reason string) string {
-	line := reason
-	if first, _, ok := strings.Cut(reason, "\n"); ok {
-		line = first
-	}
-	line = strings.TrimSpace(line)
-	if line == "" {
-		line = strings.TrimSpace(reason)
-	}
-	runes := []rune(line)
-	if len(runes) <= parkReasonMaxRunes {
-		return line
-	}
-	return strings.TrimSpace(string(runes[:parkReasonMaxRunes])) + "..."
-}
-
-// listingTitleMaxRunes bounds a task title in a listing. New titles are capped
+// listingTitleMaxRunes bounds a title in a listing. New titles are capped
 // when created, but a task from another writer (an issue, a schedule) can still
 // carry a long one, and a listing line must stay readable.
 const listingTitleMaxRunes = 80
 
-// listingTitle reduces a task title to one bounded line.
+// listingTitle reduces a title to one bounded line.
 func listingTitle(title string) string {
 	line := strings.Join(strings.Fields(title), " ")
 	runes := []rune(line)
@@ -670,106 +624,6 @@ func listingTitle(title string) string {
 		return line
 	}
 	return strings.TrimSpace(string(runes[:listingTitleMaxRunes])) + "..."
-}
-
-// formatTasks renders each task's id, title, status, workflow/stage and age
-// since its last transition.
-func formatTasks(tasks []ChatTaskSummary, now time.Time) string {
-	var b strings.Builder
-	b.WriteString("🗂 Archie tasks\n\n")
-	if len(tasks) == 0 {
-		b.WriteString("No tasks yet\n")
-		return strings.TrimSpace(b.String())
-	}
-	sortTasksByPriority(tasks)
-	for _, t := range tasks {
-		icon, label := "•", formatCustomStatus(t.Status)
-		if d, ok := taskStateDisplays[t.Status]; ok {
-			icon, label = d.icon, d.label
-		}
-		fmt.Fprintf(&b, "%s #%d %s%s", icon, t.ID, listingTitle(t.Title), reportLineBreak)
-		fmt.Fprintf(&b, "  %s", label)
-		if t.Workflow != "" {
-			fmt.Fprintf(&b, " · %s", t.Workflow)
-		}
-		if t.Attempt > 1 {
-			fmt.Fprintf(&b, " · attempt %d", t.Attempt)
-		}
-		if age := relativeAge(t.UpdatedAt, now); age != "" {
-			fmt.Fprintf(&b, " · updated %s", age)
-		}
-		if t.Status == taskstate.Parked && t.ParkReason != "" {
-			fmt.Fprintf(&b, "%s  ↳ %s", reportLineBreak, summarizeParkReason(t.ParkReason))
-		}
-		b.WriteString("\n\n")
-	}
-	return strings.TrimSpace(b.String())
-}
-
-type taskStateDisplay struct {
-	icon  string
-	label string
-}
-
-var taskStateDisplays = map[string]taskStateDisplay{
-	taskstate.Running:         {icon: "▶", label: "Running"},
-	taskstate.WaitingApproval: {icon: "👤", label: "Waiting"},
-	taskstate.Parked:          {icon: "⏸", label: "Blocked"},
-	taskstate.Queued:          {icon: "⏳", label: "Queued"},
-	taskstate.PROpen:          {icon: "🔀", label: "PR open"},
-	taskstate.Merged:          {icon: "✅", label: "Merged"},
-	taskstate.Completed:       {icon: "✅", label: "Completed"},
-	taskstate.Rejected:        {icon: "❌", label: "Rejected"},
-	taskstate.Declined:        {icon: "🚫", label: "Declined"},
-	"declined":                {icon: "🚫", label: "Declined"},
-	taskstate.Dead:            {icon: "🛑", label: "Dead"},
-}
-
-var statusOrder = []string{
-	taskstate.Running,
-	taskstate.WaitingApproval,
-	taskstate.Parked,
-	taskstate.Queued,
-	taskstate.PROpen,
-	taskstate.Merged,
-	taskstate.Completed,
-	taskstate.Rejected,
-	taskstate.Declined,
-	"declined",
-	taskstate.Dead,
-}
-
-// sortTasksByPriority stably orders running, then waiting, then parked
-// tasks, with terminal tasks last.
-func sortTasksByPriority(tasks []ChatTaskSummary) {
-	orderMap := make(map[string]int, len(statusOrder))
-	for i, s := range statusOrder {
-		orderMap[s] = i
-	}
-	slices.SortStableFunc(tasks, func(a, b ChatTaskSummary) int {
-		idxA, okA := orderMap[a.Status]
-		idxB, okB := orderMap[b.Status]
-		if okA && okB {
-			return cmp.Compare(idxA, idxB)
-		}
-		if okA {
-			return -1
-		}
-		if okB {
-			return 1
-		}
-		return strings.Compare(a.Status, b.Status)
-	})
-}
-
-func formatCustomStatus(s string) string {
-	s = strings.TrimSpace(strings.ReplaceAll(s, "_", " "))
-	if s == "" {
-		return "Unknown"
-	}
-	r := []rune(s)
-	r[0] = unicode.ToUpper(r[0])
-	return string(r)
 }
 
 var knownProviderNames = map[string]string{

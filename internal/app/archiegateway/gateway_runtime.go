@@ -190,7 +190,7 @@ func (b *server) setupGatewayChat(ctx context.Context, actor gateway.ChatTaskAct
 	router.Models = b.chatModels
 	router.Updates = b.updateService
 	router.InitSessions(b.chatSessionStore)
-	configureTaskCommands(router, b.chatTasks, b.chatController, chatTaskListerAdapter{tasks: b.stateStore.Tasks, task: b.stateStore.TaskByID}, b.defaultChatIdentity)
+	configureTaskCommands(router, b.chatTasks, b.chatController, b.defaultChatIdentity)
 	router.Health = b.statusHealth
 	// ToolLimits reads the live holder, not cfg: the runtime-resource
 	// watch republishes a tool-settings change through it, so a policy edit
@@ -200,7 +200,6 @@ func (b *server) setupGatewayChat(ctx context.Context, actor gateway.ChatTaskAct
 		ToolLimits: func() modelloop.ToolLimits { return toolLimits(b.cfgHolder.Get()) },
 		LLM:        b.chatLLM, ChatModels: b.chatModels, ToolReg: b.toolReg,
 		Soul: b.soul, ChatTasks: b.chatTasks,
-		ChatTaskLister:      chatTaskListerAdapter{tasks: b.stateStore.Tasks, task: b.stateStore.TaskByID},
 		ChatTaskLogs:        chatTaskLogReaderAdapter{tasks: b.stateStore.TaskByID, taskLogs: b.stateStore},
 		ChatTaskActor:       actor,
 		DefaultChatIdentity: b.defaultChatIdentity,

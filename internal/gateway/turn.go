@@ -95,7 +95,6 @@ type TurnRunnerConfig struct {
 	Ledger             TurnLedger
 	OwnerID            string
 	PersistenceTimeout time.Duration
-	TaskLister         ChatTaskLister
 	Tasks              TaskCreator
 	TaskLogs           ChatTaskLogReader
 	TaskActor          ChatTaskActor
@@ -299,7 +298,7 @@ type preparedTurn struct {
 func (r *TurnRunner) prepareTurn(ctx context.Context, sessionID string, in Inbound, history []messaging.Message) (preparedTurn, error) {
 	subject := r.resolveSubject(ctx, in)
 	extraTools := append(
-		TaskTools(r.TaskLister, r.Tasks, r.TaskLogs, r.TaskActor, r.TaskIdentity),
+		TaskTools(r.Tasks, r.TaskLogs, r.TaskActor, r.TaskIdentity),
 		SessionTools(r.Sessions, r.Router.SessionTracker(), r.Router.sessionPlatform(in), in.Message)...,
 	)
 	// The dashboard tools (page_index, dashboard_navigate) belong to the web

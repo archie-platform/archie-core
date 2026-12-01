@@ -46,7 +46,6 @@ type chatSetup struct {
 	ToolReg             *tools.Registry
 	Soul                gateway.SoulSource
 	ChatTasks           gateway.TaskCreator
-	ChatTaskLister      gateway.ChatTaskLister
 	ChatTaskLogs        gateway.ChatTaskLogReader
 	ChatTaskActor       gateway.ChatTaskActor
 	DefaultChatIdentity string
@@ -138,7 +137,6 @@ func newChatTurnRunner(
 		Models:       s.ChatModels,
 		Soul:         s.Soul,
 		Model:        newChatTurnModel(s.LLM, s.ToolReg, cfg.Chat.MaxSteps, s.ToolLimits, s.ProviderOutcomes, s.Usage),
-		TaskLister:   s.ChatTaskLister,
 		Tasks:        s.ChatTasks,
 		TaskLogs:     s.ChatTaskLogs,
 		TaskActor:    s.ChatTaskActor,

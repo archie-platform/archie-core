@@ -4,7 +4,7 @@ package messaging
 // beside CommandSpec so adapter-published help surfaces cannot drift from
 // the executable router surface.
 var localCommands = []string{
-	"/status", "/tasks", "/model", "/spawn",
+	"/status", "/model", "/spawn",
 	"/settings",
 	"/approve", "/cancel", "/start",
 	"/new", "/reset", "/topic", "/retry", "/undo",
@@ -22,7 +22,6 @@ type CommandSpec struct {
 
 var localCommandSpecs = []CommandSpec{
 	{Command: "/status", Description: "Show health: queue depth, broker, and the last chat-model call", Usage: "/status"},
-	{Command: "/tasks", Description: "Show your tasks: state, stage, age, parked reason", Usage: "/tasks"},
 	{Command: "/model", Description: "Choose a provider and model", Usage: "/model [provider/model]"},
 	{Command: "/spawn", Description: "Create a tracked task", Usage: "/spawn <title>"},
 	{Command: "/settings", Description: "Inspect or change runtime settings", Usage: "/settings [list|get|set|identity]"},
