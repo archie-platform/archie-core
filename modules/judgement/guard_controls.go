@@ -32,6 +32,7 @@ type GuardControl struct {
 	Advisory       bool                 `json:"advisory"`
 	Enabled        bool                 `json:"enabled"`
 	State          string               `json:"state,omitempty"`
+	Status         string               `json:"status"`
 	Error          string               `json:"error,omitempty"`
 	Settings       map[string]string    `json:"settings"`
 	SettingsSchema []connectors.Setting `json:"settings_schema"`
@@ -78,14 +79,17 @@ func (m *Module) Guards(ctx context.Context) ([]GuardControl, error) {
 			Latest:   latest,
 		})
 	}
-	if m.extensions == nil {
-		return out, nil
+	if m.extensions != nil {
+		ext, err := m.extensionGuards(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ext...)
 	}
-	ext, err := m.extensionGuards(ctx)
-	if err != nil {
-		return nil, err
+	for i := range out {
+		out[i].Status = guardStatus(out[i].BuiltIn, out[i].Enabled, out[i].State, out[i].Error)
 	}
-	return append(out, ext...), nil
+	return out, nil
 }
 
 func (m *Module) extensionGuards(ctx context.Context) ([]GuardControl, error) {
@@ -198,7 +202,32 @@ var guardFilterFields = httpapi.Fields[GuardControl]{
 	"state":    func(v GuardControl) string { return v.State },
 }
 
-func (m *Module) listGuards(ctx context.Context, in *listGuardsInput) (*httpapi.Reply[[]GuardControl], error) {
+// guardStatuses are the states a guard control can report. A client renders a
+// row's badge from this, so the vocabulary is the server's.
+var guardStatuses = []httpapi.Status{
+	{Value: "running", Label: "Running", Tone: "ok"},
+	{Value: "failed", Label: "Failed", Tone: "danger"},
+	{Value: "disabled", Label: "Disabled", Tone: "idle"},
+	{Value: "stopped", Label: "Stopped", Tone: "idle"},
+}
+
+// guardStatus names the state a guard is in. A built-in guard runs in the
+// process, so it reports running whatever the installation it shadows says; a
+// failed evaluation outranks a running flag, because the guard is not judging.
+func guardStatus(builtIn, enabled bool, state, failure string) string {
+	switch {
+	case builtIn || state == "running":
+		return "running"
+	case failure != "" || state == "failed":
+		return "failed"
+	case !enabled:
+		return "disabled"
+	default:
+		return "stopped"
+	}
+}
+
+func (m *Module) listGuards(ctx context.Context, in *listGuardsInput) (*httpapi.Reply[httpapi.List[GuardControl]], error) {
 	out, err := m.Guards(ctx)
 	if err != nil {
 		m.log.ErrorContext(ctx, "list guards", "error", err)
@@ -208,5 +237,5 @@ func (m *Module) listGuards(ctx context.Context, in *listGuardsInput) (*httpapi.
 	if err != nil {
 		return nil, huma.Error400BadRequest(err.Error())
 	}
-	return httpapi.OK(filtered), nil
+	return httpapi.OKList(filtered, httpapi.FieldNames(guardFilterFields), guardStatuses), nil
 }

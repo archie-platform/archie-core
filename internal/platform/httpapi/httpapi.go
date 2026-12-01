@@ -43,6 +43,32 @@ func OK[T any](v T) *Reply[T] {
 	return &Reply[T]{Body: v}
 }
 
+// Status is one value a list's rows report, with the label a client shows for
+// it and the tone it shows it in.
+type Status struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+	Tone  string `json:"tone"`
+}
+
+// List is a list operation's body: the rows, the fields its filter compares,
+// and the status values its rows report. A client renders the filter's help
+// and a row's status from this rather than keeping its own copy.
+type List[T any] struct {
+	Items    []T      `json:"items"`
+	Fields   []string `json:"fields"`
+	Statuses []Status `json:"statuses,omitzero"`
+}
+
+// OKList wraps rows as a list operation's response body, naming the fields its
+// filter accepts and the status values its rows report.
+func OKList[T any](rows []T, fields []string, statuses []Status) *Reply[List[T]] {
+	if rows == nil {
+		rows = []T{}
+	}
+	return &Reply[List[T]]{Body: List[T]{Items: rows, Fields: fields, Statuses: statuses}}
+}
+
 // ErrDenied is what an Authorizer returns when the caller's grant does not
 // cover the operation.
 var ErrDenied = errors.New("not permitted")

@@ -67,7 +67,7 @@ func parseCondition[T any](term string, fields Fields[T]) (condition, error) {
 		return condition{}, fmt.Errorf("sys_query: %q has no operator; write field=value, field!=value or fieldLIKEtext", term)
 	}
 	if _, offered := fields[field]; !offered {
-		return condition{}, fmt.Errorf("sys_query: %q is not a field here; filter on %s", field, strings.Join(fieldNames(fields), ", "))
+		return condition{}, fmt.Errorf("sys_query: %q is not a field here; filter on %s", field, strings.Join(FieldNames(fields), ", "))
 	}
 	return condition{field: field, op: o, value: value}, nil
 }
@@ -126,9 +126,9 @@ func indexFold(s, needle string) int {
 	return -1
 }
 
-// fieldNames lists a list's filterable fields in a stable order, for the error
-// a bad filter gets.
-func fieldNames[T any](fields Fields[T]) []string {
+// FieldNames lists a list's filterable fields in a stable order, for the error
+// a bad filter gets and for the list's own reply.
+func FieldNames[T any](fields Fields[T]) []string {
 	names := make([]string, 0, len(fields))
 	for name := range fields {
 		names = append(names, name)

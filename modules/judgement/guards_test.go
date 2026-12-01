@@ -152,3 +152,40 @@ func TestGuardsReturnTheDemoVerdicts(t *testing.T) {
 type fakeFreeze struct{}
 
 func (fakeFreeze) Frozen(context.Context) (bool, error) { return false, nil }
+
+// TestGuardStatusIsOneOfTheReportedValues guards the dashboard's badge: it
+// renders a guard's status from the vocabulary the list reports, so a state
+// the status rule can answer must appear there.
+func TestGuardStatusIsOneOfTheReportedValues(t *testing.T) {
+	reported := make(map[string]bool, len(guardStatuses))
+	for _, s := range guardStatuses {
+		reported[s.Value] = true
+	}
+	tests := []struct {
+		name     string
+		builtIn  bool
+		enabled  bool
+		state    string
+		failure  string
+		expected string
+	}{
+		{name: "a built-in guard runs in the process", builtIn: true, enabled: false, state: "stopped", expected: "running"},
+		{name: "a guard still running after a failure reports running", enabled: true, state: "running", failure: "no model", expected: "running"},
+		{name: "a guard whose evaluation failed", enabled: true, state: "failed", failure: "no model", expected: "failed"},
+		{name: "a guard with no state", enabled: true, state: "failed", expected: "failed"},
+		{name: "a disabled installation", enabled: false, state: "stopped", expected: "disabled"},
+		{name: "an installation that is not running", enabled: true, state: "stopped", expected: "stopped"},
+		{name: "an installation that reported nothing", enabled: true, expected: "stopped"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := guardStatus(tt.builtIn, tt.enabled, tt.state, tt.failure)
+			if got != tt.expected {
+				t.Fatalf("guardStatus = %q, want %q", got, tt.expected)
+			}
+			if !reported[got] {
+				t.Fatalf("guardStatus answered %q, which the list does not report", got)
+			}
+		})
+	}
+}

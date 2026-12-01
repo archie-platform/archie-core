@@ -4301,6 +4301,45 @@ components:
         - guard
         - ceiling
       type: object
+    HttpapiListGuardControl:
+      additionalProperties: false
+      properties:
+        fields:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        items:
+          items:
+            $ref: "#/components/schemas/JudgementGuardControl"
+          type:
+            - array
+            - "null"
+        statuses:
+          items:
+            $ref: "#/components/schemas/HttpapiStatus"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+        - fields
+      type: object
+    HttpapiStatus:
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+        tone:
+          type: string
+        value:
+          type: string
+      required:
+        - value
+        - label
+        - tone
+      type: object
     InstallInputBody:
       additionalProperties: false
       properties:
@@ -4595,12 +4634,15 @@ components:
             - "null"
         state:
           type: string
+        status:
+          type: string
         version:
           type: string
       required:
         - name
         - advisory
         - enabled
+        - status
         - settings
         - settings_schema
       type: object
@@ -8647,11 +8689,7 @@ paths:
           content:
             application/json:
               schema:
-                items:
-                  $ref: "#/components/schemas/JudgementGuardControl"
-                type:
-                  - array
-                  - "null"
+                $ref: "#/components/schemas/HttpapiListGuardControl"
           description: OK
         default:
           content:
