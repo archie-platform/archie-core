@@ -12,13 +12,6 @@ import (
 )
 
 const (
-	// defaultTaskListLimit is how many tasks a bare task_list returns.
-	defaultTaskListLimit = 20
-
-	// maxTaskListLimit bounds what the model can ask for. A queue of a few
-	// hundred tasks would otherwise land in the context window whole.
-	maxTaskListLimit = 100
-
 	// defaultTaskLogLimit is how many log entries a bare task_logs returns.
 	defaultTaskLogLimit = 200
 
@@ -31,42 +24,6 @@ const (
 	// work-request API.
 	maxTaskTitleRunes = 80
 )
-
-// ChatTaskSummary is the per-task view the task tools return. It is
-// deliberately narrower than a store task: notes, plan and body are the bulk
-// of a row and none of them help answer "what are you working on?".
-type ChatTaskSummary struct {
-	ID       int64  `json:"id"`
-	Repo     string `json:"repo"` // "owner/name"
-	Title    string `json:"title"`
-	Status   string `json:"status"`
-	Workflow string `json:"workflow,omitempty"`
-	PRNumber int    `json:"pr_number,omitempty"`
-	// Attempt is the task's current retry attempt. 0 or 1 means it has never
-	// been retried; the /tasks command only surfaces this once it is
-	// actionable information (attempt > 1).
-	Attempt int `json:"attempt,omitempty"`
-	// ParkReason explains why a parked task is parked. Empty for any other
-	// status.
-	ParkReason string `json:"park_reason,omitempty"`
-	// UpdatedAt is the task's last transition time, so a caller can tell a
-	// task that is running but stuck (old UpdatedAt) from one making
-	// progress (recent UpdatedAt).
-	UpdatedAt time.Time `json:"updated_at,omitzero"`
-}
-
-// ChatTaskLister is the read surface the task tools need. It mirrors the
-// existing chatTaskWriter/chatTaskController pattern: gateway states what it
-// needs and the daemon supplies an adapter over the store, so this package
-// keeps its independence from the task store.
-type ChatTaskLister interface {
-	ListChatTasks(ctx context.Context, identity string, limit int) ([]ChatTaskSummary, error)
-}
-
-// TaskListResult is what task_list returns.
-type TaskListResult struct {
-	Tasks []ChatTaskSummary `json:"tasks"`
-}
 
 // TaskSpawnResult is what task_spawn returns.
 type TaskSpawnResult struct {
@@ -148,11 +105,8 @@ type ChatTaskLogReader interface {
 
 // TaskTools builds the task tools, bound to identity. A nil backend omits its
 // tool.
-func TaskTools(lister ChatTaskLister, creator TaskCreator, logs ChatTaskLogReader, actor ChatTaskActor, identity string) []tools.ToolEntry {
+func TaskTools(creator TaskCreator, logs ChatTaskLogReader, actor ChatTaskActor, identity string) []tools.ToolEntry {
 	var entries []tools.ToolEntry
-	if lister != nil {
-		entries = append(entries, taskListTool(lister, identity))
-	}
 	if creator != nil {
 		entries = append(entries, taskSpawnTool(creator, identity))
 	}
@@ -163,54 +117,6 @@ func TaskTools(lister ChatTaskLister, creator TaskCreator, logs ChatTaskLogReade
 		entries = append(entries, taskActionTool(actor, identity))
 	}
 	return entries
-}
-
-func taskListTool(lister ChatTaskLister, identity string) tools.ToolEntry {
-	return tools.ToolEntry{
-		Name:    "task_list",
-		Toolset: "tasks",
-		Description: "List the tasks this instance is working on, most recent first. " +
-			"Use it to answer questions about current, queued, parked or finished work. " +
-			"Optionally filter by status (queued, running, waiting_approval, parked, pr_open, merged, rejected).",
-		Classification: tools.ClassIdempotent,
-		Schema: tools.JSONSchema{
-			"type": "object",
-			"properties": map[string]any{
-				"status": map[string]any{
-					"type":        "string",
-					"description": "Only return tasks with this status. Omit for all statuses.",
-				},
-				"limit": map[string]any{
-					"type": "integer",
-					"description": fmt.Sprintf(
-						"Maximum tasks to return. Defaults to %d, capped at %d.",
-						defaultTaskListLimit, maxTaskListLimit,
-					),
-				},
-			},
-		},
-		Handler: func(ctx context.Context, input map[string]any) (any, error) {
-			limit := taskListLimit(input)
-
-			// The bound identity, never input["identity"].
-			all, err := lister.ListChatTasks(ctx, identity, limit)
-			if err != nil {
-				return nil, fmt.Errorf("task_list: %w", err)
-			}
-
-			status := strings.TrimSpace(strings.ToLower(asString(input["status"])))
-			// Non-nil even when empty: an empty queue is an answer, and a
-			// null would read to the model as a failed call worth retrying.
-			filtered := make([]ChatTaskSummary, 0, len(all))
-			for _, task := range all {
-				if status != "" && !strings.EqualFold(task.Status, status) {
-					continue
-				}
-				filtered = append(filtered, task)
-			}
-			return TaskListResult{Tasks: filtered}, nil
-		},
-	}
 }
 
 func taskSpawnTool(creator TaskCreator, identity string) tools.ToolEntry {
@@ -500,11 +406,6 @@ func asInt64(v any) (int64, bool) {
 	default:
 		return 0, false
 	}
-}
-
-// taskListLimit returns the requested limit, defaulted and clamped.
-func taskListLimit(input map[string]any) int {
-	return tools.ListLimit(input, defaultTaskListLimit, maxTaskListLimit)
 }
 
 // asString reads a string field, tolerating an absent or wrongly-typed value

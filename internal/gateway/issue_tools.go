@@ -44,7 +44,7 @@ func IssueTools(source IssueSource, authz access.Authorizer) []tools.ToolEntry {
 
 var repoProperty = map[string]any{
 	"type":        "string",
-	"description": "The repository as owner/name, as run_list reports it.",
+	"description": "The repository as owner/name.",
 }
 
 func splitRepo(input map[string]any) (owner, repo string, err error) {

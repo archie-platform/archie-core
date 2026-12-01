@@ -56,71 +56,6 @@ func (a chatTaskControllerAdapter) apply(ctx context.Context, taskID int64, acto
 	return a.act(ctx, scope, actor, taskID, action, taskactions.ActionPayload{})
 }
 
-// chatTaskListerAdapter gives the gateway a read view of an identity's tasks.
-// gateway deliberately does not import the task store, so the projection
-// happens here, as it does for the writer and controller adapters below.
-type chatTaskListerAdapter struct {
-	tasks func(context.Context, int) ([]workflow.Task, error)
-	// task reads one task in full. The list projection omits the definition
-	// pin, which names the workflow a plan wait's run was compiled from.
-	task func(context.Context, int64) (*workflow.Task, error)
-}
-
-func (a chatTaskListerAdapter) ListChatTasks(ctx context.Context, identity string, limit int) ([]gateway.ChatTaskSummary, error) {
-	all := taskactions.ActsForOperator(identity)
-	read := limit
-	if !all {
-		// Tasks applies its limit across the whole table, so over-read before
-		// filtering to this identity.
-		read *= taskListOverRead
-	}
-	rows, err := a.tasks(ctx, read)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]gateway.ChatTaskSummary, 0, limit)
-	for _, task := range rows {
-		if !all && task.Identity != identity {
-			continue
-		}
-		if len(out) >= limit {
-			break
-		}
-		out = append(out, gateway.ChatTaskSummary{
-			ID:         task.ID,
-			Repo:       task.Owner + "/" + task.Repo,
-			Title:      task.Title,
-			Status:     task.Status,
-			Workflow:   a.chatWorkflow(ctx, task),
-			PRNumber:   task.PRNumber,
-			Attempt:    task.Attempt,
-			ParkReason: task.ParkReason,
-			UpdatedAt:  task.UpdatedAt,
-		})
-	}
-	return out, nil
-}
-
-// chatWorkflow names the workflow the task's current run was compiled from, so
-// what chat shows agrees with the run's own log. A plan approval pre-writes the
-// workflow column with the workflow that runs once approved -- one that has not
-// started -- so the pinned definition answers there instead. A review wait and
-// every other status name the workflow the task is on or will run next.
-func (a chatTaskListerAdapter) chatWorkflow(ctx context.Context, task workflow.Task) string {
-	if a.task == nil || taskstate.ApprovalKind(task.Status, task.ReviewGate, task.RetryMode) != taskstate.ApprovalPlan {
-		return task.Workflow
-	}
-	full, err := a.task(ctx, task.ID)
-	if err != nil || full == nil {
-		return task.Workflow
-	}
-	compiled, ok, err := workflow.PinnedDefinitionID(full)
-	if err != nil || !ok {
-		return task.Workflow
-	}
-	return compiled
-}
-
 // chatTaskLogReaderAdapter gives the gateway a read view of a task's
 // persisted log history without importing internal/logging or the task store
 // into the gateway package.
@@ -174,15 +109,9 @@ func configureTaskCommands(
 	router *gateway.Router,
 	tasks gateway.TaskCreator,
 	controller gateway.TaskController,
-	lister gateway.ChatTaskLister,
 	identity string,
 ) {
 	router.Tasks = tasks
 	router.Controller = controller
-	router.TaskLister = lister
 	router.Identity = identity
 }
-
-// taskListOverRead multiplies the requested limit when rows are filtered by
-// identity afterwards.
-const taskListOverRead = 5

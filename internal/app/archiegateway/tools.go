@@ -109,9 +109,6 @@ func (b *server) registerWorkflowTools(ctx context.Context) {
 	authz := infraaccess.StartLive(ctx, b.stateStore.ListPolicies, b.stateStore.PoliciesVersion, b.log)
 	workflows := controlplanerpc.NewWorkflows(b.stateStore.ControlPlane())
 	entries := append(gateway.WorkflowTools(workflows, authz), gateway.IntegrationTools(integrationSource{Workflows: workflows, store: b.stateStore}, authz)...)
-	// Run-inspection tools: the State Store client satisfies the source
-	// directly.
-	entries = append(entries, gateway.RunTools(b.stateStore, authz)...)
 	// Issue tools reach the forge through the daemon, which alone holds its
 	// credentials; without the broker connection they are not registered.
 	if b.taskActionsConn != nil {
