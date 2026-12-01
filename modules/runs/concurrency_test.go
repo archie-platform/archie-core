@@ -41,11 +41,11 @@ func TestLoweredRunLimitLetsRunsInFlightFinish(t *testing.T) {
 	}
 }
 
-// admittedWithin reports whether a gate take returned within d.
+// admittedWithin reports whether a gate take reached the caller within d.
 func admittedWithin(admitted <-chan bool, d time.Duration) bool {
 	select {
-	case <-admitted:
-		return true
+	case ok := <-admitted:
+		return ok
 	case <-time.After(d):
 		return false
 	}
