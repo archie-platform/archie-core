@@ -225,25 +225,6 @@ func (m *Module) acceptGrants(ctx context.Context, v store.Version, want *grants
 	return accepted, nil
 }
 
-// relaunchFollowers restarts the installations of a package that run its
-// default version, so they run the version it now names. skip is one already
-// restarted.
-func (m *Module) relaunchFollowers(ctx context.Context, packageID uuid.UUID, skip ...uuid.UUID) error {
-	installed, err := m.refresh(ctx)
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, a := range ordered(installed) {
-		if a.PackageID == packageID && !a.PinnedVersion.Valid && !slices.Contains(skip, a.ID) {
-			if err := m.launch(ctx, a); err != nil {
-				errs = append(errs, err)
-			}
-		}
-	}
-	return errors.Join(errs...)
-}
-
 // promote leaves the saved default unchanged until every enabled follower starts
 // on the new version. If promotion fails, it restarts each affected installation
 // on its previous version.
@@ -285,7 +266,7 @@ func checkVersionGrants(a store.Installed) error {
 			return err
 		}
 	}
-	return checkAccepted(a, InstallationRequest{Egress: a.Egress, Env: a.Env, Credentials: credentials})
+	return checkAccepted(a, InstallationRequest{Egress: a.Egress, Credentials: credentials})
 }
 
 func (m *Module) launchVersion(ctx context.Context, a store.Installed) error {
@@ -403,16 +384,13 @@ func (m *Module) install(ctx context.Context, in *installInput) (*httpapi.Reply[
 		ID: uuid.New(), PackageID: pkg.ID, Scope: owner.Scope, OrgID: owner.OrgID, PersonID: owner.PersonID, Name: name,
 		PackageName: pkg.Name, Contract: pkg.Contract, Managed: true, DisplayName: pkg.DisplayName, Description: pkg.Description,
 	}, ver, pkg.DefaultVersion.UUID != ver.ID)
-	egress, env := req.Egress, req.Env
+	egress := req.Egress
 	if egress == nil {
 		egress = accepted.Egress
 	}
-	if env == nil {
-		env = accepted.Env
-	}
 	return m.saveInstallation(ctx, auth, a, InstallationRequest{
-		Settings: req.Settings, Egress: egress, Env: env, Credentials: req.Credentials, Enabled: req.Enabled,
-	}, installed, false, store.Installed{})
+		Settings: req.Settings, Egress: egress, Credentials: req.Credentials, Enabled: req.Enabled,
+	}, false, store.Installed{})
 }
 
 // fetchAccepted fetches a catalogue version of name and accepts it with want

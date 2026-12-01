@@ -2,15 +2,12 @@ package connectors
 
 import (
 	"context"
-	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/google/uuid"
 
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
@@ -77,17 +74,7 @@ func (m *Module) Register(api huma.API) {
 				OperationID: "accept-mcp-server", Method: http.MethodPut, Path: k.path + "/{name}",
 				Summary: "Accept an MCP server and the tools it may offer", Tags: tags,
 			}, m.acceptServer)
-			continue
 		}
-		if k.contract == store.ContractSecretEngine {
-			// A secret engine binary is not accepted: core runs the age engine in
-			// process, and any other secret engine is accepted as a package.
-			continue
-		}
-		httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindConnector), huma.Operation{
-			OperationID: "accept-" + k.noun, Method: http.MethodPut, Path: k.path + "/{name}",
-			Summary: "Accept a package and start it", Tags: tags,
-		}, m.accept(k.contract))
 	}
 	m.registerInstallations(api)
 	tags := []string{"Credentials"}
@@ -117,28 +104,6 @@ func (m *Module) Register(api huma.API) {
 	m.registerSandboxes(api)
 }
 
-type acceptRequest struct {
-	Path     string            `json:"path" doc:"The extension binary on the host"`
-	SHA256   string            `json:"sha256" doc:"The binary's digest; it runs only while the digest matches"`
-	Egress   []string          `json:"egress,omitzero" doc:"Every host the extension may reach"`
-	Env      []string          `json:"env,omitzero" doc:"Host environment variables the extension may see"`
-	Settings map[string]string `json:"settings,omitzero"`
-	// Credentials maps each credential slot the package declares to a
-	// credential by name.
-	Credentials map[string]string `json:"credentials,omitzero"`
-}
-
-func (m *Module) accept(contract string) func(context.Context, *packageInput) (*httpapi.Reply[packageState], error) {
-	return func(ctx context.Context, in *packageInput) (*httpapi.Reply[packageState], error) {
-		return m.acceptAs(ctx, in, contract)
-	}
-}
-
-type packageInput struct {
-	Name string `path:"name" doc:"Lowercase letters, digits and hyphens"`
-	Body acceptRequest
-}
-
 type nameInput struct {
 	Name string `path:"name"`
 }
@@ -149,58 +114,8 @@ type packageState struct {
 	State string `json:"state" enum:"running,removed"`
 }
 
-// acceptAs accepts a package by path for the instance and creates the
-// instance installation of the same name, so the extension runs for every
-// organisation.
-func (m *Module) acceptAs(ctx context.Context, in *packageInput, contract string) (*httpapi.Reply[packageState], error) {
-	m.pkgMu.Lock()
-	defer m.pkgMu.Unlock()
-	name, req := in.Name, in.Body
-	if name == SandboxToolName {
-		return nil, huma.NewError(http.StatusBadRequest, "sandbox is a reserved core host name")
-	}
-	if !validName.MatchString(name) || req.Path == "" || req.SHA256 == "" {
-		return nil, huma.NewError(http.StatusBadRequest, "a connector needs a lowercase name, a path and a sha256")
-	}
-	settings, err := json.Marshal(req.Settings)
-	if err != nil {
-		return nil, huma.NewError(http.StatusBadRequest, err.Error())
-	}
-	slots, err := json.Marshal(req.Credentials, json.FormatNilMapAsNull(false))
-	if err != nil {
-		return nil, huma.NewError(http.StatusBadRequest, err.Error())
-	}
-	a := store.Installed{
-		ID: uuid.New(), Scope: store.ScopeInstance, Name: name, PackageName: name, Contract: contract,
-		Version: localVersion(req.SHA256), Path: req.Path, SHA256: req.SHA256,
-		Egress: req.Egress, Env: req.Env, Settings: settings, Credentials: slots,
-		// Only an MCP server declares its tools at acceptance; the column
-		// holds a list either way.
-		Tools: jsontext.Value(`[]`), Enabled: true,
-	}
-	previous, found, err := m.instanceRow(ctx, name)
-	if err != nil {
-		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the installations")
-	}
-	if found {
-		if previous.Managed {
-			return nil, huma.NewError(http.StatusConflict, name+" is installed from the catalogue; change it through its extension page")
-		}
-		a.ID, a.PackageID = previous.ID, previous.PackageID
-	}
-	if err := m.commit(context.WithoutCancel(ctx), a, found, previous, m.persistInstance(ctx)); err != nil {
-		return nil, acceptError(err)
-	}
-	if found && (previous.Path != a.Path || previous.SHA256 != a.SHA256) {
-		if err := m.relaunchFollowers(context.WithoutCancel(ctx), a.PackageID, a.ID); err != nil {
-			return nil, m.packageError(ctx, err)
-		}
-	}
-	return httpapi.OK(packageState{Name: name, State: "running"}), nil
-}
-
-// localVersion names the version of a binary accepted by path after its digest,
-// so accepting a different binary records a new version.
+// localVersion names the version an installation runs after its digest, so
+// accepting a different one records a new version.
 func localVersion(sha256 string) string {
 	d := strings.ToLower(strings.TrimPrefix(sha256, "sha256:"))
 	if len(d) > 12 {
