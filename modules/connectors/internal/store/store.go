@@ -126,14 +126,10 @@ type Installed struct {
 	// Dial is the ssh targets the administrator accepted for the installation,
 	// each with its pinned host key, as a JSON array.
 	Dial     []byte         `db:"dial"`
-	Env      Strings        `db:"env"`
 	Settings jsontext.Value `db:"settings"`
 	// Credentials maps a slot to a credential name, as a JSON object.
 	Credentials jsontext.Value `db:"credentials"`
-	// Args is a column an MCP server no longer fills: a server is reached over
-	// HTTP, so nothing reads it. URL is its endpoint.
-	Args Strings `db:"args"`
-	URL  string  `db:"url"`
+	URL         string         `db:"url"`
 	// Tools are the lookups and actions an MCP server declares, as a JSON
 	// array.
 	Tools jsontext.Value `db:"tools"`
@@ -171,7 +167,7 @@ func (i Installed) Owner() Owner { return Owner{Scope: i.Scope, OrgID: i.OrgID, 
 
 const installedColumns = `i.id, i.package_id, i.scope, i.org_id, i.person_id, i.name, p.name AS package_name,
 	p.contract, v.id AS version_id, v.version, i.package_version_id AS pinned_version_id, v.path, v.sha256,
-	i.egress, i.dial, i.env, i.settings, i.credentials, i.args, i.url, i.tools, v.effects, v.capabilities, v.manifest, i.enabled, i.runner_label,
+	i.egress, i.dial, i.settings, i.credentials, i.url, i.tools, v.effects, v.capabilities, v.manifest, i.enabled, i.runner_label,
 	p.managed, p.display_name, p.description, v.declared, v.accepted, v.settings AS declared_settings`
 
 const installedFrom = ` FROM connectors.installations i JOIN connectors.packages p ON p.id = i.package_id
@@ -604,18 +600,18 @@ func upsertInstallation(ctx context.Context, tx *sqlx.Tx, in Installed) (uuid.UU
 	var id uuid.UUID
 	err := tx.GetContext(ctx, &id, `
 		INSERT INTO connectors.installations
-			(id, package_id, scope, org_id, person_id, name, settings, egress, dial, env, credentials, args, url, tools, enabled,
+			(id, package_id, scope, org_id, person_id, name, settings, egress, dial, credentials, url, tools, enabled,
 			 package_version_id, runner_label)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $16, $9, $10, $11, $12, $13, $14, $15, $17)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $14, $9, $10, $11, $12, $13, $15)
 		ON CONFLICT (scope, org_id, person_id, name) DO UPDATE
 		SET package_id = EXCLUDED.package_id, package_version_id = EXCLUDED.package_version_id,
 		    settings = EXCLUDED.settings, egress = EXCLUDED.egress, dial = EXCLUDED.dial,
-		    env = EXCLUDED.env, credentials = EXCLUDED.credentials, args = EXCLUDED.args, url = EXCLUDED.url,
+		    credentials = EXCLUDED.credentials, url = EXCLUDED.url,
 		    tools = EXCLUDED.tools, enabled = EXCLUDED.enabled,
 		    runner_label = EXCLUDED.runner_label, updated_at = now()
 		RETURNING id`,
-		cmp.Or(in.ID, uuid.New()), in.PackageID, in.Scope, in.OrgID, in.PersonID, in.Name, orDefault(in.Settings, "{}"), in.Egress, in.Env,
-		orDefault(in.Credentials, "{}"), in.Args, in.URL, orDefault(in.Tools, "[]"), in.Enabled, in.PinnedVersion,
+		cmp.Or(in.ID, uuid.New()), in.PackageID, in.Scope, in.OrgID, in.PersonID, in.Name, orDefault(in.Settings, "{}"), in.Egress,
+		orDefault(in.Credentials, "{}"), in.URL, orDefault(in.Tools, "[]"), in.Enabled, in.PinnedVersion,
 		orDefault(in.Dial, "[]"), in.RunnerLabel)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("save installation %q: %w", in.Name, err)

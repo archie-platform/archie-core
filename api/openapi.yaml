@@ -834,41 +834,6 @@ components:
         - navigate
         - created_at
       type: object
-    ConnectorsAcceptRequest:
-      additionalProperties: false
-      properties:
-        credentials:
-          additionalProperties:
-            type: string
-          type: object
-        egress:
-          description: Every host the extension may reach
-          items:
-            type: string
-          type:
-            - array
-            - "null"
-        env:
-          description: Host environment variables the extension may see
-          items:
-            type: string
-          type:
-            - array
-            - "null"
-        path:
-          description: The extension binary on the host
-          type: string
-        settings:
-          additionalProperties:
-            type: string
-          type: object
-        sha256:
-          description: The binary's digest; it runs only while the digest matches
-          type: string
-      required:
-        - path
-        - sha256
-      type: object
     ConnectorsAddedSetting:
       additionalProperties: false
       properties:
@@ -1264,12 +1229,6 @@ components:
             - "null"
         enabled:
           type: boolean
-        env:
-          items:
-            type: string
-          type:
-            - array
-            - "null"
         error:
           type: string
         group:
@@ -1341,7 +1300,6 @@ components:
         - digest
         - egress
         - dial
-        - env
         - settings
         - settings_schema
         - credentials
@@ -1449,13 +1407,6 @@ components:
             - "null"
         enabled:
           type: boolean
-        env:
-          description: Host environment variables the extension may see; the instance's installations of the package bound them
-          items:
-            type: string
-          type:
-            - array
-            - "null"
         runner_label:
           description: The label of the remote runners that run this installation's judged actions. Empty runs them in the archie process
           type: string
@@ -1831,13 +1782,6 @@ components:
             - "null"
         enabled:
           type: boolean
-        env:
-          description: Host environment variables the extension may see; the instance's installations of the package bound them
-          items:
-            type: string
-          type:
-            - array
-            - "null"
         name:
           description: "What a binding calls the installation. Default: the package's name"
           type: string
@@ -8645,38 +8589,6 @@ paths:
       summary: Remove an accepted package
       tags:
         - Connectors
-    put:
-      operationId: accept-connector
-      parameters:
-        - description: Lowercase letters, digits and hyphens
-          in: path
-          name: name
-          required: true
-          schema:
-            description: Lowercase letters, digits and hyphens
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ConnectorsAcceptRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ConnectorsPackageState"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Accept a package and start it
-      tags:
-        - Connectors
   /api/controls/guards:
     get:
       operationId: list-guard-controls
@@ -9317,38 +9229,6 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Remove an accepted package
-      tags:
-        - Guards
-    put:
-      operationId: accept-guard
-      parameters:
-        - description: Lowercase letters, digits and hyphens
-          in: path
-          name: name
-          required: true
-          schema:
-            description: Lowercase letters, digits and hyphens
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ConnectorsAcceptRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ConnectorsPackageState"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Accept a package and start it
       tags:
         - Guards
   /api/installations:

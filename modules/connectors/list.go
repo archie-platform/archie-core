@@ -51,7 +51,6 @@ type ExtensionView struct {
 	URL            string               `json:"url,omitempty"`
 	Egress         []string             `json:"egress"`
 	Dial           []pkghost.DialTarget `json:"dial"`
-	Env            []string             `json:"env"`
 	Settings       map[string]string    `json:"settings"`
 	SettingsSchema []Setting            `json:"settings_schema"`
 	Credentials    map[string]string    `json:"credentials"`
@@ -168,11 +167,11 @@ func (m *Module) viewOf(a store.Installed, editable bool) (ExtensionView, error)
 	view := ExtensionView{
 		ID: a.ID, Name: a.Name, Package: a.PackageName, Scope: a.Scope, OwnerID: cmp.Or(a.OrgID, a.PersonID), Editable: editable,
 		Contract: a.Contract, Group: string(store.GroupOf(a.Contract)), Digest: a.SHA256, Tools: a.Tools,
-		Egress: []string{}, Dial: []pkghost.DialTarget{}, Env: []string{},
+		Egress: []string{}, Dial: []pkghost.DialTarget{},
 		Settings: map[string]string{}, Credentials: map[string]string{}, SettingsSchema: []Setting{},
 	}
 	if editable {
-		view.Path, view.URL, view.Egress, view.Env = a.Path, a.URL, a.Egress, a.Env
+		view.Path, view.URL, view.Egress = a.Path, a.URL, a.Egress
 		view.RunnerLabel = a.RunnerLabel
 	}
 	if editable {

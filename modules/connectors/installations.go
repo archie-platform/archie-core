@@ -105,7 +105,6 @@ type InstallationRequest struct {
 	Settings    map[string]string    `json:"settings,omitzero"`
 	Egress      []string             `json:"egress,omitzero" doc:"Every host the extension may reach. An empty list grants no egress"`
 	Dial        []pkghost.DialTarget `json:"dial,omitzero" doc:"The ssh targets a scripted package may open sessions to, each with its pinned host key. Only the instance grants them"`
-	Env         []string             `json:"env,omitzero" doc:"Host environment variables the extension may see; the instance's installations of the package bound them"`
 	Credentials map[string]string    `json:"credentials,omitzero" doc:"Each credential slot and the credential, by name, that fills it"`
 	// URL and Tools configure an MCP server.
 	URL     string     `json:"url,omitzero"`
@@ -179,7 +178,7 @@ func (m *Module) createInstallation(ctx context.Context, in *createInstallationI
 	if a, err = pinVersion(a, pv, req.Version); err != nil {
 		return nil, err
 	}
-	return m.saveInstallation(ctx, auth, a, req.InstallationRequest, installed, false, store.Installed{})
+	return m.saveInstallation(ctx, auth, a, req.InstallationRequest, false, store.Installed{})
 }
 
 func (m *Module) updateInstallation(ctx context.Context, in *updateInstallationInput) (*httpapi.Reply[ExtensionView], error) {
@@ -188,10 +187,6 @@ func (m *Module) updateInstallation(ctx context.Context, in *updateInstallationI
 	previous, auth, err := m.installationFor(ctx, in.ID, true)
 	if err != nil {
 		return nil, err
-	}
-	installed, err := m.store.List(ctx)
-	if err != nil {
-		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the installations")
 	}
 	pv, err := m.packageNamed(ctx, previous.PackageName)
 	if err != nil {
@@ -205,7 +200,7 @@ func (m *Module) updateInstallation(ctx context.Context, in *updateInstallationI
 	if err != nil {
 		return nil, err
 	}
-	return m.saveInstallation(ctx, auth, next, in.Body, installed, true, previous)
+	return m.saveInstallation(ctx, auth, next, in.Body, true, previous)
 }
 
 // pinVersion points a at the named version of its package, or leaves it on the
@@ -222,7 +217,7 @@ func pinVersion(a store.Installed, pv packageVersions, version string) (store.In
 }
 
 // saveInstallation applies req to a, checks it, starts it and stores it.
-func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.Installed, req InstallationRequest, installed []store.Installed, hadPrevious bool, previous store.Installed) (*httpapi.Reply[ExtensionView], error) {
+func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.Installed, req InstallationRequest, hadPrevious bool, previous store.Installed) (*httpapi.Reply[ExtensionView], error) {
 	if err := checkAccepted(a, req); err != nil {
 		return nil, err
 	}
@@ -253,11 +248,11 @@ func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.I
 	if err != nil {
 		return nil, err
 	}
-	if err := checkGrants(a, req, installed); err != nil {
+	if err := checkGrants(a, req); err != nil {
 		return nil, huma.NewError(http.StatusUnprocessableEntity, err.Error())
 	}
 	a.Settings, a.Credentials, a.Tools, a.Dial = settings, slots, tools, dial
-	a.Egress, a.Env, a.URL, a.Enabled = req.Egress, req.Env, req.URL, req.Enabled
+	a.Egress, a.URL, a.Enabled = req.Egress, req.URL, req.Enabled
 	if err := checkRunnerLabel(a, req.RunnerLabel); err != nil {
 		return nil, huma.NewError(http.StatusUnprocessableEntity, err.Error())
 	}
@@ -294,8 +289,8 @@ func (m *Module) packagesAndInstallations(ctx context.Context) ([]store.Package,
 
 // checkAccepted bounds an installation of a catalogue version by what the
 // instance accepted for that version: the version must be accepted, and the
-// installation may reach only accepted hosts, see only accepted environment
-// variables and fill only accepted credential slots.
+// installation may reach only accepted hosts and fill only accepted credential
+// slots.
 func checkAccepted(a store.Installed, req InstallationRequest) error {
 	if !a.Managed {
 		return nil
@@ -307,7 +302,7 @@ func checkAccepted(a store.Installed, req InstallationRequest) error {
 	if !ok {
 		return huma.NewError(http.StatusConflict, fmt.Sprintf("the instance hasn't accepted %s %s", a.PackageName, a.Version))
 	}
-	want := catalogue.Grants{Egress: req.Egress, Env: req.Env, Credentials: slices.Collect(maps.Keys(req.Credentials))}.Normalised()
+	want := catalogue.Grants{Egress: req.Egress, Credentials: slices.Collect(maps.Keys(req.Credentials))}.Normalised()
 	if !held.Covers(want) {
 		return huma.NewError(http.StatusUnprocessableEntity,
 			fmt.Sprintf("%s %s isn't granted %v", a.PackageName, a.Version, held.Added(want)))
@@ -315,10 +310,9 @@ func checkAccepted(a store.Installed, req InstallationRequest) error {
 	return nil
 }
 
-// checkGrants limits organisation and personal installations to environment
-// variables granted to the package at instance scope. Only an instance
-// installation can request unrestricted egress.
-func checkGrants(a store.Installed, req InstallationRequest, installed []store.Installed) error {
+// checkGrants limits organisation and personal installations to what only the
+// instance may grant: ssh targets and unrestricted egress.
+func checkGrants(a store.Installed, req InstallationRequest) error {
 	if a.Scope == store.ScopeInstance {
 		return nil
 	}
@@ -327,23 +321,6 @@ func checkGrants(a store.Installed, req InstallationRequest, installed []store.I
 	}
 	if slices.Contains(req.Egress, "*") || slices.Contains(req.Egress, "**") {
 		return fmt.Errorf("only the instance can grant unrestricted egress")
-	}
-	var passed map[string]bool
-	for _, other := range installed {
-		if other.PackageID != a.PackageID || other.Scope != store.ScopeInstance {
-			continue
-		}
-		if passed == nil {
-			passed = map[string]bool{}
-		}
-		for _, name := range other.Env {
-			passed[name] = true
-		}
-	}
-	for _, name := range req.Env {
-		if !passed[name] {
-			return fmt.Errorf("environment variable %s isn't passed on by an instance installation of %s", name, a.PackageName)
-		}
 	}
 	return nil
 }
