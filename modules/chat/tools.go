@@ -21,6 +21,7 @@ import (
 	"github.com/archie-platform/archie-core/modules/governance"
 	"github.com/archie-platform/archie-core/modules/judgement"
 	"github.com/archie-platform/archie-core/modules/memory"
+	"github.com/archie-platform/archie-core/modules/runs"
 )
 
 // principal is who hard rules see acting when the chat agent calls an action.
@@ -426,16 +427,19 @@ func (m *Module) memoryTools(d Deps, t store.Turn) []dashboardTool {
 // approvals, what it remembers, and opening a page for the operator.
 func (m *Module) builtins(d Deps, t store.Turn) []dashboardTool {
 	tools := []dashboardTool{
-		m.builtinTool(d, governance.ActionRead, governance.KindRun, typedTool("run_list", "List the most recent workflow runs, newest first, with their state and error.",
-			`{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":100}}}`,
+		m.builtinTool(d, governance.ActionRead, governance.KindRun, typedTool("run_list", "List the most recent workflow runs, newest first, with their state, whether each was a dry run, and its error. Dry runs are listed with live ones.",
+			`{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":100},"dry":{"type":"boolean","description":"List only dry runs, or only live ones; by default both"},"since":{"type":"string","format":"date-time","description":"Only runs created at or after this time, as RFC 3339"},"until":{"type":"string","format":"date-time","description":"Only runs created at or before this time, as RFC 3339"}}}`,
 			func(ctx context.Context, in struct {
-				Limit int `json:"limit"`
+				Limit int        `json:"limit"`
+				Dry   *bool      `json:"dry"`
+				Since *time.Time `json:"since"`
+				Until *time.Time `json:"until"`
 			},
 			) (any, error) {
 				if in.Limit <= 0 || in.Limit > 100 {
 					in.Limit = 20
 				}
-				return d.Runs.Recent(ctx, m.orgID, in.Limit)
+				return d.Runs.Recent(ctx, m.orgID, runs.RunFilter{Limit: in.Limit, Dry: in.Dry, Since: in.Since, Until: in.Until})
 			})),
 		m.builtinTool(d, governance.ActionRead, governance.KindRun, typedTool("run_get", "Read one workflow run with its result.",
 			`{"type":"object","properties":{"id":{"type":"string","format":"uuid"}},"required":["id"]}`,
