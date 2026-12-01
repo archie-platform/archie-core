@@ -76,7 +76,7 @@ type Memory interface {
 
 // Runs reads workflow runs.
 type Runs interface {
-	Recent(ctx context.Context, orgID string, limit int) ([]runs.RunView, error)
+	Recent(ctx context.Context, orgID string, f runs.RunFilter) ([]runs.RunView, error)
 	Run(ctx context.Context, orgID string, id uuid.UUID) (runs.RunView, bool, error)
 }
 

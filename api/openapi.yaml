@@ -11318,6 +11318,32 @@ paths:
             description: Only this workflow's runs
             format: uuid
             type: string
+        - description: Only dry runs, or only live ones; by default both
+          explode: false
+          in: query
+          name: dry
+          schema:
+            description: Only dry runs, or only live ones; by default both
+            enum:
+              - "true"
+              - "false"
+            type: string
+        - description: Only runs created at or after this time, as RFC 3339
+          explode: false
+          in: query
+          name: since
+          schema:
+            description: Only runs created at or after this time, as RFC 3339
+            format: date-time
+            type: string
+        - description: Only runs created at or before this time, as RFC 3339
+          explode: false
+          in: query
+          name: until
+          schema:
+            description: Only runs created at or before this time, as RFC 3339
+            format: date-time
+            type: string
         - description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"
           explode: false
           in: query

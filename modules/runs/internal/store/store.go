@@ -741,13 +741,33 @@ type Recorded struct {
 	RecordedAt time.Time `db:"recorded_at"`
 }
 
-// Recent returns an organisation's latest runs, newest first, of one workflow
-// when workflow is valid.
-func (s *Store) Recent(ctx context.Context, orgID string, workflow uuid.NullUUID, limit int) ([]Summary, error) {
+// RunFilter narrows a run list. Its zero value takes every run an organisation
+// has, up to the limit.
+type RunFilter struct {
+	// Workflow, when valid, keeps only that workflow's runs.
+	Workflow uuid.NullUUID
+	// Dry keeps only dry runs when true and only live ones when false. A nil
+	// keeps both.
+	Dry   *bool
+	Since *time.Time
+	Until *time.Time
+	Limit int
+}
+
+// Recent returns the runs that match filter, newest first. The window applies
+// before the limit, so a limit inside a window counts the runs the window
+// holds.
+func (s *Store) Recent(ctx context.Context, orgID string, f RunFilter) ([]Summary, error) {
 	var out []Summary
 	if err := s.db.SelectContext(ctx, &out, `
 		SELECT r.id, r.workflow_id, '' AS workflow, r.workflow_version, r.state, r.attempts, r.error, r.detail, r.created_at, r.finished_at, r.dry FROM runs.runs r
-		WHERE r.org_id = $1 AND NOT r.dry AND ($3::uuid IS NULL OR r.workflow_id = $3) ORDER BY r.created_at DESC LIMIT $2`, orgID, limit, workflow); err != nil {
+		WHERE r.org_id = $1
+		  AND ($2::uuid IS NULL OR r.workflow_id = $2)
+		  AND ($3::boolean IS NULL OR r.dry = $3)
+		  AND ($4::timestamptz IS NULL OR r.created_at >= $4)
+		  AND ($5::timestamptz IS NULL OR r.created_at <= $5)
+		ORDER BY r.created_at DESC LIMIT $6`,
+		orgID, f.Workflow, f.Dry, f.Since, f.Until, f.Limit); err != nil {
 		return nil, fmt.Errorf("list runs: %w", err)
 	}
 	return out, nil

@@ -241,10 +241,66 @@ func (a *runAPI) cancel(ctx context.Context, in *cancelRunInput) (*httpapi.Reply
 	return httpapi.OK(detailView(d)), nil
 }
 
+// RunFilter is what a run list reads: one workflow, live or dry runs, and a
+// window on when the runs were created. Its fields match the store's filter,
+// which a list passes it on as.
+type RunFilter struct {
+	Workflow uuid.NullUUID
+	Dry      *bool
+	Since    *time.Time
+	Until    *time.Time
+	Limit    int
+}
+
 type recentRunsInput struct {
 	Limit      int    `query:"limit" minimum:"1" maximum:"200" default:"50"`
 	WorkflowID string `query:"workflow_id" format:"uuid" doc:"Only this workflow's runs"`
+	Dry        string `query:"dry" enum:"true,false" doc:"Only dry runs, or only live ones; by default both"`
+	Since      string `query:"since" format:"date-time" doc:"Only runs created at or after this time, as RFC 3339"`
+	Until      string `query:"until" format:"date-time" doc:"Only runs created at or before this time, as RFC 3339"`
 	SysQuery   string `query:"sys_query" doc:"Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"`
+}
+
+// filter is what the query asks a run list for, or the reason it doesn't parse.
+func (in recentRunsInput) filter() (RunFilter, error) {
+	f := RunFilter{Limit: in.Limit}
+	if in.WorkflowID != "" {
+		id, err := uuid.Parse(in.WorkflowID)
+		if err != nil {
+			return RunFilter{}, huma.NewError(http.StatusBadRequest, "a workflow id is a UUID")
+		}
+		f.Workflow = uuid.NullUUID{UUID: id, Valid: true}
+	}
+	if in.Dry != "" {
+		dry, err := strconv.ParseBool(in.Dry)
+		if err != nil {
+			return RunFilter{}, huma.NewError(http.StatusBadRequest, "dry is true or false")
+		}
+		f.Dry = &dry
+	}
+	var err error
+	if f.Since, err = rfc3339("since", in.Since); err != nil {
+		return RunFilter{}, err
+	}
+	if f.Until, err = rfc3339("until", in.Until); err != nil {
+		return RunFilter{}, err
+	}
+	if f.Since != nil && f.Until != nil && f.Until.Before(*f.Since) {
+		return RunFilter{}, huma.NewError(http.StatusBadRequest, "until is before since")
+	}
+	return f, nil
+}
+
+// rfc3339 reads a window bound a query gave, as a no bound when it gave none.
+func rfc3339(name, raw string) (*time.Time, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	at, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return nil, huma.NewError(http.StatusBadRequest, name+" is an RFC 3339 time")
+	}
+	return &at, nil
 }
 
 // runFilterFields are what a run list's filter may compare. The filter applies
@@ -270,25 +326,13 @@ type runAPI struct {
 }
 
 func (a *runAPI) recent(ctx context.Context, in *recentRunsInput) (*httpapi.Reply[[]RunView], error) {
-	var workflow uuid.NullUUID
-	if in.WorkflowID != "" {
-		id, err := uuid.Parse(in.WorkflowID)
-		if err != nil {
-			return nil, huma.NewError(http.StatusBadRequest, "a workflow id is a UUID")
-		}
-		workflow = uuid.NullUUID{UUID: id, Valid: true}
+	f, err := in.filter()
+	if err != nil {
+		return nil, err
 	}
-	runs, err := a.db.Recent(ctx, a.orgID, workflow, in.Limit)
+	views, err := a.engine.Recent(ctx, a.orgID, f)
 	if err != nil {
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't list runs")
-	}
-	names, _ := a.engine.wf.WorkflowNames(ctx, a.orgID)
-	views := make([]RunView, 0, len(runs))
-	for _, s := range runs {
-		if s.Workflow == "" && s.WorkflowID != uuid.Nil {
-			s.Workflow = names[s.WorkflowID]
-		}
-		views = append(views, view(s, nil))
 	}
 	filtered, err := httpapi.Filter(in.SysQuery, runFilterFields, views)
 	if err != nil {
@@ -539,9 +583,9 @@ func entry(s store.Recorded) TrailEntry {
 	return e
 }
 
-// Recent returns orgID's latest runs, newest first.
-func (e *Engine) Recent(ctx context.Context, orgID string, limit int) ([]RunView, error) {
-	runs, err := e.db.Recent(ctx, orgID, uuid.NullUUID{}, limit)
+// Recent returns orgID's runs that match f, newest first.
+func (e *Engine) Recent(ctx context.Context, orgID string, f RunFilter) ([]RunView, error) {
+	runs, err := e.db.Recent(ctx, orgID, store.RunFilter(f))
 	if err != nil {
 		return nil, err
 	}
