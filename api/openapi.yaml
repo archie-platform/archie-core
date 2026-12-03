@@ -1149,8 +1149,11 @@ components:
           type: integer
         Summary:
           type: string
+        TargetDisposable:
+          type: boolean
       required:
         - ReadOnly
+        - TargetDisposable
         - Reversibility
         - Summary
         - Privileged
@@ -1688,11 +1691,15 @@ components:
         name:
           type: string
         read_only:
+          description: The operator has verified that this action only reads
           type: boolean
         reversibility:
           type: string
         summary:
           type: string
+        target_disposable:
+          description: The operator has verified that this action targets disposable resources
+          type: boolean
       required:
         - name
         - kind

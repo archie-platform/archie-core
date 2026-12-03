@@ -20,9 +20,9 @@ var (
 	ErrBadInput = errors.New("input doesn't match the operation's schema")
 	// ErrDigestMismatch means the call is not the judged action.
 	ErrDigestMismatch = errors.New("call is not the judged action")
-	// ErrNoIdempotencyKey refuses an operation with external effects that
-	// carries no key, so a retry could run it twice.
-	ErrNoIdempotencyKey = errors.New("operation has external effects and needs an idempotency key")
+	// ErrNoIdempotencyKey refuses an action that carries no key, so a retry
+	// can't run it twice.
+	ErrNoIdempotencyKey = errors.New("action needs an idempotency key")
 	// ErrBadOutput means the script answered in a shape the entry point
 	// doesn't define.
 	ErrBadOutput = errors.New("package returned an unusable result")
@@ -256,7 +256,7 @@ func (p *Package) Run(ctx context.Context, c Call) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	if !op.Effect.ReadOnly && c.IdempotencyKey == "" {
+	if (op.Class == ClassAction || !op.Effect.ReadOnly) && c.IdempotencyKey == "" {
 		return Output{}, fmt.Errorf("run %q: %w", c.Operation, ErrNoIdempotencyKey)
 	}
 	in, err := json.Marshal(struct {

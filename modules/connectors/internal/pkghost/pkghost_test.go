@@ -41,9 +41,19 @@ func TestManifestIsRefusedWithTheReason(t *testing.T) {
 		wantErr string
 	}{
 		{"valid", func(s string) string { return s }, ""},
+		{"action target is operator-approved disposable", func(s string) string {
+			return strings.Replace(s, `"summary": "restarts a host"`, `"summary": "restarts a host", "target_disposable": true`, 1)
+		}, ""},
+		{"target_disposable on lookup", func(s string) string {
+			return strings.Replace(s, `"name": "status", "class": "lookup", "effect": {"read_only": true}`, `"name": "status", "class": "lookup", "effect": {"read_only": true, "target_disposable": true}`, 1)
+		}, "target_disposable is for an action"},
 		{"unknown field", func(s string) string { return strings.Replace(s, `"version"`, `"surprise": 1, "version"`, 1) }, "surprise"},
 		{"bad name", func(s string) string { return strings.Replace(s, `"name": "demo"`, `"name": "Demo"`, 1) }, "name"},
 		{"write without idempotency", func(s string) string { return strings.Replace(s, `"idempotent": true,`, ``, 1) }, "idempotent"},
+		{"read-only action without idempotency", func(s string) string {
+			s = strings.Replace(s, `"idempotent": true,`, ``, 1)
+			return strings.Replace(s, `"effect": {"reversibility": "recoverable", "summary": "restarts a host"}`, `"effect": {"read_only": true}`, 1)
+		}, "idempotent"},
 		{"write without reversibility", func(s string) string { return strings.Replace(s, `"reversibility": "recoverable", `, ``, 1) }, "reversibility"},
 		{"lookup that writes", func(s string) string { return strings.Replace(s, `{"read_only": true}}`, `{}}`, 1) }, "lookup is read-only"},
 		{"unknown class", func(s string) string { return strings.Replace(s, `"class": "lookup"`, `"class": "tool"`, 1) }, "class"},
@@ -117,6 +127,27 @@ func sign(key, body string) string {
 	mac := hmac.New(sha256.New, []byte(key))
 	mac.Write([]byte(body))
 	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
+}
+
+func TestReadOnlyActionStillRequiresIdempotencyKey(t *testing.T) {
+	manifest := strings.Replace(validManifest, `"effect": {"reversibility": "recoverable", "summary": "restarts a host"}`, `"effect": {"read_only": true}`, 1)
+	m, err := pkghost.ParseManifest([]byte(manifest))
+	if err != nil {
+		t.Fatalf("manifest: %v", err)
+	}
+	rt, err := script.New(script.DefaultLimits).Load(t.Context(), "demo", demoScript)
+	if err != nil {
+		t.Fatalf("script: %v", err)
+	}
+	p, err := pkghost.New(m, rt)
+	if err != nil {
+		t.Fatalf("package: %v", err)
+	}
+	input := jsontext.Value(`{"host":"web-1"}`)
+	_, err = p.Run(t.Context(), pkghost.Call{Operation: "restart", Input: input, Digest: pkghost.Digest("restart", input)})
+	if !errors.Is(err, pkghost.ErrNoIdempotencyKey) {
+		t.Fatalf("Run error = %v, want missing idempotency key", err)
+	}
 }
 
 // TestEntryPointsRunOnlyWhatWasJudged guards the host boundary: run refuses

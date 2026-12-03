@@ -95,7 +95,7 @@ func effectOf(e pkghost.Effect) Effect {
 		r = Irreversible
 	}
 	return Effect{
-		ReadOnly: e.ReadOnly, Reversibility: r, Summary: e.Summary,
+		ReadOnly: e.ReadOnly, TargetDisposable: e.TargetDisposable, Reversibility: r, Summary: e.Summary,
 		Privileged: PrivilegedEffects{Declared: true, PrivilegeChange: e.PrivilegeChange, SecretAccess: e.SecretAccess},
 	}
 }

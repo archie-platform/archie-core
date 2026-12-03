@@ -65,10 +65,14 @@ type ToolDecl struct {
 	Name string `json:"name"`
 	// Kind is KindLookup or KindAction.
 	Kind string `json:"kind"`
-	// ReadOnly, Reversibility and Summary are an action's effect.
-	ReadOnly      bool   `json:"read_only,omitzero"`
-	Reversibility string `json:"reversibility,omitzero"`
-	Summary       string `json:"summary,omitzero"`
+	// ReadOnly and TargetDisposable are operator-verified effect claims; the
+	// MCP server's own annotations are not authoritative.
+	ReadOnly bool `json:"read_only,omitzero" doc:"The operator has verified that this action only reads"`
+	// TargetDisposable opts the action into dry-run execution only for targets
+	// the operator has verified are disposable.
+	TargetDisposable bool   `json:"target_disposable,omitzero" doc:"The operator has verified that this action targets disposable resources"`
+	Reversibility    string `json:"reversibility,omitzero"`
+	Summary          string `json:"summary,omitzero"`
 }
 
 // effect is what the declaration says the tool does. Its reversibility and
@@ -76,7 +80,7 @@ type ToolDecl struct {
 // the server's declaration, which the tool inherits.
 func (d ToolDecl) effect(privileged PrivilegedEffects) Effect {
 	r, _ := reversibility(d.Reversibility)
-	return Effect{ReadOnly: d.Kind == KindLookup || d.ReadOnly, Reversibility: r, Summary: d.Summary, Privileged: privileged}
+	return Effect{ReadOnly: d.Kind == KindLookup || d.ReadOnly, TargetDisposable: d.TargetDisposable, Reversibility: r, Summary: d.Summary, Privileged: privileged}
 }
 
 // mcpTool is one declared tool as the server lists it.
@@ -149,7 +153,7 @@ func (s *Server) Resolve(_ context.Context, name string, input jsontext.Value) (
 	if err := validate(t.input, input); err != nil {
 		return Resolution{}, fmt.Errorf("mcp server %q: tool %q: %w", s.name, name, err)
 	}
-	return Resolution{Effect: t.effect}, nil
+	return Resolution{Target: Target{Disposable: t.effect.TargetDisposable}, Effect: t.effect}, nil
 }
 
 // Invoke calls one declared action and returns the result verbatim. It runs

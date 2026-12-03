@@ -421,7 +421,7 @@ func (m *Module) Execute(ctx context.Context, d Decision, input jsontext.Value, 
 		return "", fmt.Errorf("%w at %s", ErrHeld, d.Level)
 	case connectors.Digest(d.Action.Name, input) != d.Action.Digest:
 		return "", ErrAltered
-	case d.Dry && !d.Action.Effect.ReadOnly:
+	case d.Dry && !d.Action.Effect.ReadOnly && !d.Action.Target.Disposable:
 		return "", ErrDryRun
 	}
 	return m.invoke(ctx, d, input, key)
@@ -511,7 +511,7 @@ func (m *Module) ExecuteApproved(ctx context.Context, d Decision, a Approval, in
 		return "", fmt.Errorf("%w: the approval names another action", ErrUnapproved)
 	case connectors.Digest(d.Action.Name, input) != d.Action.Digest:
 		return "", ErrAltered
-	case d.Dry && !d.Action.Effect.ReadOnly:
+	case d.Dry && !d.Action.Effect.ReadOnly && !d.Action.Target.Disposable:
 		return "", ErrDryRun
 	}
 	return m.invoke(ctx, d, input, key)
