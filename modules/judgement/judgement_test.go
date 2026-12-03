@@ -163,6 +163,10 @@ func TestExecuteRunsOnlyTheJudgedAction(t *testing.T) {
 		d.Dry, d.Action.Effect.ReadOnly = true, readOnly
 		return d
 	}
+	disposableDry := func(d Decision) Decision {
+		d.Dry, d.Action.Target.Disposable = true, true
+		return d
+	}
 	tests := []struct {
 		name    string
 		d       Decision
@@ -177,6 +181,7 @@ func TestExecuteRunsOnlyTheJudgedAction(t *testing.T) {
 		{name: "altered input is refused", d: decided(ActQuietly), input: jsontext.Value(`{"path":"/"}`), wantErr: ErrAltered},
 		{name: "a dry run's changing action is never executed at act quietly", d: dry(decided(ActQuietly), false), input: judged, wantErr: ErrDryRun},
 		{name: "a dry run's changing action is never executed at act and tell", d: dry(decided(ActAndTell), false), input: judged, wantErr: ErrDryRun},
+		{name: "a dry run's operator-marked disposable target runs", d: disposableDry(decided(ActQuietly)), input: judged},
 		{name: "a dry run's read-only action runs for real", d: dry(decided(ActQuietly), true), input: judged},
 	}
 	for _, tt := range tests {

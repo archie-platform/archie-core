@@ -50,12 +50,13 @@ func readOverlay(raw jsontext.Value) (*dryOverlay, error) {
 	return &o, nil
 }
 
-// Dry reports whether the run is a dry run. Dry runs evaluate actions but
-// execute only read-only actions, and send no approval requests or notifications.
+// Dry reports whether the run is a dry run. Dry runs execute only read-only
+// actions or actions restricted to operator-marked disposable targets, and send
+// no approval requests or notifications.
 func (rc *Context) Dry() bool { return rc.run.Dry }
 
 func (rc *Context) mayExecute(d judgement.Decision) bool {
-	return !rc.run.Dry || d.Action.Effect.ReadOnly
+	return !rc.run.Dry || d.Action.Effect.ReadOnly || d.Action.Target.Disposable
 }
 
 // request asks judgement to decide an action of this run.
@@ -126,7 +127,8 @@ func (e *Engine) StartDry(ctx context.Context, req DryRequest) (uuid.UUID, error
 
 // The outcomes a dry run reports for an action.
 const (
-	// DryRan is an action that only reads, which ran for real.
+	// DryRan is an action that was safe to execute in the dry run because it
+	// was read-only or its target was marked disposable by the operator.
 	DryRan = "ran"
 	// DryWouldRun is an action that changes something and judgement lets run
 	// unattended. It was not executed.
@@ -219,7 +221,7 @@ func dryAction(d judgement.Decision, ask []string) DryAction {
 	switch {
 	case d.Level == judgement.Never:
 		a.Outcome, a.Why = DryRefused, firstText(d.Reason, "refused")
-	case d.Level.Runs() && d.Action.Effect.ReadOnly:
+	case d.Level.Runs() && (d.Action.Effect.ReadOnly || d.Action.Target.Disposable):
 		a.Outcome = DryRan
 	case d.Level.Runs():
 		a.Outcome = DryWouldRun

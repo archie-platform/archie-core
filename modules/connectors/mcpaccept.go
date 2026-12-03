@@ -86,6 +86,9 @@ func (r mcpRequest) checkTools() error {
 		seen[t.Name] = true
 		switch t.Kind {
 		case KindLookup:
+			if t.TargetDisposable {
+				return fmt.Errorf("lookup %q can't declare disposable targets", t.Name)
+			}
 		case KindAction:
 			if t.Summary == "" {
 				return fmt.Errorf("action %q needs a summary of its effect", t.Name)

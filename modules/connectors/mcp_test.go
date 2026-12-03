@@ -50,6 +50,49 @@ func inMemory(t *testing.T, spec ServerSpec, srv *sdk.Server) *Server {
 	return s
 }
 
+func TestMCPDisposableClassificationIsActionOnly(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		tool    ToolDecl
+		wantErr bool
+	}{
+		{
+			name: "operator marks an action disposable",
+			tool: ToolDecl{Name: "cleanup", Kind: KindAction, TargetDisposable: true, Reversibility: "recoverable", Summary: "cleans a disposable target"},
+		},
+		{
+			name: "lookup cannot declare disposable targets",
+			tool: ToolDecl{Name: "query", Kind: KindLookup, TargetDisposable: true}, wantErr: true,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := (mcpRequest{Tools: []ToolDecl{tt.tool}}).checkTools()
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("checkTools error = %v, want error %t", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestOperatorMarksMCPActionDisposable(t *testing.T) {
+	spec := ServerSpec{Name: "maintenance", Tools: []ToolDecl{{
+		Name: "clear_cache", Kind: KindAction, TargetDisposable: true,
+		Reversibility: "recoverable", Summary: "clears the disposable cache",
+	}}}
+	s := inMemory(t, spec, fakeTools(t, "clear_cache"))
+	if err := s.Connect(t.Context()); err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	t.Cleanup(s.Close)
+	got, err := s.Resolve(t.Context(), "clear_cache", jsontext.Value(`{}`))
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if !got.Target.Disposable {
+		t.Fatal("operator's disposable classification was not applied")
+	}
+}
+
 // TestOnlyDeclaredToolsAreOffered guards 2.5's allow-list: a tool the server
 // lists but the acceptance doesn't name is never offered to an agent and
 // can't be called by name, while a permitted tool keeps the server's own

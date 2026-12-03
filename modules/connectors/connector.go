@@ -24,9 +24,9 @@ var (
 	ErrDigestMismatch = errors.New("connector executed a different action than the one judged")
 	// ErrOutcomeUnknown means the connector can't confirm what its effect did.
 	ErrOutcomeUnknown = errors.New("connector can't confirm the outcome")
-	// ErrNotIdempotent refuses an action with external effects from a
-	// connector that doesn't honour idempotency keys.
-	ErrNotIdempotent = errors.New("action has external effects but the connector doesn't declare idempotency")
+	// ErrNotIdempotent refuses an action whose accepted declaration does not
+	// promise to honour idempotency keys.
+	ErrNotIdempotent = errors.New("action doesn't declare idempotency")
 	// ErrUnknownName names an action, lookup or event type the connector
 	// never declared.
 	ErrUnknownName = errors.New("not declared by the connector")
@@ -67,10 +67,11 @@ func (p PrivilegedEffects) ProhibitedInChat() bool {
 
 // Effect describes what one action does.
 type Effect struct {
-	ReadOnly      bool
-	Reversibility Reversibility
-	Summary       string
-	Privileged    PrivilegedEffects
+	ReadOnly         bool
+	TargetDisposable bool
+	Reversibility    Reversibility
+	Summary          string
+	Privileged       PrivilegedEffects
 }
 
 // Target is what an action acts on. Connector, action, kind and environment
@@ -440,6 +441,11 @@ func (c *Connector) Resolve(ctx context.Context, name string, input jsontext.Val
 	if err != nil {
 		return Resolution{}, fmt.Errorf("connector %q: resolve %q: %w", c.name, name, err)
 	}
+	// The immutable accepted manifest is the authority for action-wide safety
+	// claims. Resolve may identify a disposable target only when the manifest
+	// declares that classification; its own effect flags cannot grant it.
+	res.Effect.ReadOnly = declared.effect.ReadOnly
+	res.Target.Disposable = declared.effect.TargetDisposable && res.Target.Disposable
 	// What the action declared holds for every input. A resolution can add a
 	// privileged effect for this input but can't remove one or declare none
 	// for an action that never declared.
@@ -458,7 +464,7 @@ func (c *Connector) Invoke(ctx context.Context, inv Invocation) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	if !a.effect.ReadOnly && !a.idempotent {
+	if !a.idempotent {
 		return "", fmt.Errorf("connector %q: action %q: %w", c.name, inv.Action, ErrNotIdempotent)
 	}
 	inv.Input = Canonical(inv.Input)

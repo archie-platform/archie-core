@@ -145,15 +145,17 @@ type Operation struct {
 	Idempotent bool `json:"idempotent,omitzero"`
 }
 
-// Effect is what an operation does, declared once for every input. The
-// resolve entry point refines it for a concrete input but can't remove what
-// is declared here.
+// Effect is what an operation does, declared once for every input. The resolve
+// entry point refines it for a concrete input but can't remove what is declared.
 type Effect struct {
-	ReadOnly        bool   `json:"read_only,omitzero"`
-	Reversibility   string `json:"reversibility,omitzero"`
-	Summary         string `json:"summary,omitzero"`
-	PrivilegeChange bool   `json:"privilege_change,omitzero"`
-	SecretAccess    bool   `json:"secret_access,omitzero"`
+	ReadOnly bool `json:"read_only,omitzero"`
+	// TargetDisposable says an operator-approved catalogue entry considers the
+	// operation's resolved targets disposable. Resolve must still identify one.
+	TargetDisposable bool   `json:"target_disposable,omitzero"`
+	Reversibility    string `json:"reversibility,omitzero"`
+	Summary          string `json:"summary,omitzero"`
+	PrivilegeChange  bool   `json:"privilege_change,omitzero"`
+	SecretAccess     bool   `json:"secret_access,omitzero"`
 }
 
 // Capabilities are the optional entry points and facts a package offers.
@@ -325,17 +327,21 @@ func (o Operation) checkEffect() error {
 	default:
 		return fmt.Errorf("class %q is one of action, lookup, delivery or secret", o.Class)
 	}
-	if e.ReadOnly {
-		if e.Reversibility != "" {
-			return errors.New("a read-only operation has no reversibility")
-		}
-		return nil
+	if e.TargetDisposable && o.Class != ClassAction {
+		return errors.New("target_disposable is for an action")
 	}
-	if !slices.Contains([]string{UndoneAutomatically, Recoverable, Irreversible}, e.Reversibility) {
+	if e.ReadOnly && e.Reversibility != "" {
+		return errors.New("a read-only operation has no reversibility")
+	}
+	if !e.ReadOnly && !slices.Contains([]string{UndoneAutomatically, Recoverable, Irreversible}, e.Reversibility) {
 		return fmt.Errorf("reversibility %q is one of %s, %s or %s", e.Reversibility, UndoneAutomatically, Recoverable, Irreversible)
 	}
-	if !o.Idempotent {
-		return errors.New("an operation with external effects must declare idempotent")
+	return o.checkIdempotency()
+}
+
+func (o Operation) checkIdempotency() error {
+	if (o.Class == ClassAction || !o.Effect.ReadOnly) && !o.Idempotent {
+		return errors.New("an action or operation with external effects must declare idempotent")
 	}
 	return nil
 }

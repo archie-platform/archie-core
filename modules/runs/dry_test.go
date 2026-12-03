@@ -102,6 +102,11 @@ func TestDryRunNeverExecutesAChangingAction(t *testing.T) {
 		{name: "dry: a changing action at act quietly is not executed", dry: true, decision: decided(judgement.ActQuietly, false)},
 		{name: "dry: a changing action at act and tell is not executed", dry: true, decision: decided(judgement.ActAndTell, false)},
 		{name: "dry: a read-only action runs for real", dry: true, decision: decided(judgement.ActQuietly, true), wantExecuted: 1},
+		{name: "dry: an operator-marked disposable target runs", dry: true, decision: func() judgement.Decision {
+			d := decided(judgement.ActQuietly, false)
+			d.Action.Target.Disposable = true
+			return d
+		}(), wantExecuted: 1},
 		{name: "live: a changing action at act quietly runs", decision: decided(judgement.ActQuietly, false), wantExecuted: 1},
 	}
 	for _, tt := range tests {
