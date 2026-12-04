@@ -185,12 +185,6 @@ func packageEntry(p publishedPackage, meta packageMetadata, binary *ociBinary) E
 		Env:         append(meta.Grants.Env, meta.Authority.Env...),
 		Credentials: append(meta.Grants.Credentials, meta.Authority.CredentialServices...),
 	}
-	for i, field := range meta.Settings {
-		if field.Secret && !strings.HasSuffix(field.Key, "_ref") {
-			// Archie stores a reference and passes the resolved value under the original key.
-			meta.Settings[i].Key += "_ref"
-		}
-	}
 	return Entry{
 		Name: p.Name, DisplayName: meta.DisplayName, Description: p.Description, Contract: contractOf(p.Surface),
 		Versions: []Version{{Version: p.Version, Artifact: p.Reference, Digest: p.Digest, Grants: grants, Settings: meta.Settings, binary: binary}},

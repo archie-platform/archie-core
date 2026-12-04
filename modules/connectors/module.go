@@ -22,6 +22,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/platform/seal"
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/pkghost"
 	internalSandbox "github.com/archie-platform/archie-core/modules/connectors/internal/sandbox"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/script"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
@@ -600,14 +601,14 @@ func (m *Module) launchWith(ctx context.Context, a store.Installed, save func(co
 	if a.Contract == store.ContractMCP {
 		return m.startServer(ctx, a)
 	}
+	if len(a.Manifest) == 0 {
+		return m.fail(ctx, id, a.Name, errNotAPackage)
+	}
 	spec, err := m.processSpec(ctx, a)
 	if err != nil {
 		return m.fail(ctx, id, a.Name, err)
 	}
 	inst := Installation{ID: a.ID, Scope: a.Scope}
-	if len(a.Manifest) == 0 {
-		return m.fail(ctx, id, a.Name, errNotAPackage)
-	}
 	if a.Contract == store.ContractGuard {
 		return m.launchScriptedGuard(ctx, a, spec)
 	}
@@ -647,10 +648,30 @@ var errNotAPackage = errors.New("only a package runs as a connector, guard or se
 // settings with secret references resolved, and the secrets its credential
 // slots name.
 func (m *Module) processSpec(ctx context.Context, a store.Installed) (Spec, error) {
+	var manifest *pkghost.Manifest
+	if len(a.Manifest) > 0 {
+		var err error
+		manifest, err = pkghost.ParseManifest(a.Manifest)
+		if err != nil {
+			return Spec{}, err
+		}
+	}
 	var settings map[string]string
 	if len(a.Settings) > 0 {
 		if err := json.Unmarshal(a.Settings, &settings); err != nil {
 			return Spec{}, fmt.Errorf("settings: %w", err)
+		}
+	}
+	if manifest != nil {
+		schema := make([]Setting, 0, len(manifest.Settings))
+		for _, setting := range manifest.Settings {
+			schema = append(schema, runtimeSetting(setting, true))
+		}
+		if err := validateSettingsSchema(schema); err != nil {
+			return Spec{}, fmt.Errorf("manifest settings: %w", err)
+		}
+		if err := checkSettingValues(schema, a.Settings); err != nil {
+			return Spec{}, err
 		}
 	}
 	settings, secretSettings, err := m.splitSecretSettings(ctx, a, settings)

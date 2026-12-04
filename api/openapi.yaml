@@ -1633,6 +1633,14 @@ components:
           type: string
         example:
           type: string
+        fields:
+          items:
+            $ref: "#/components/schemas/ConnectorsSetting"
+          type:
+            - array
+            - "null"
+        items:
+          $ref: "#/components/schemas/ConnectorsSettingItem"
         key:
           type: string
         label:
@@ -1652,6 +1660,28 @@ components:
       required:
         - key
         - label
+      type: object
+    ConnectorsSettingItem:
+      additionalProperties: false
+      properties:
+        fields:
+          items:
+            $ref: "#/components/schemas/ConnectorsSetting"
+          type:
+            - array
+            - "null"
+        items:
+          $ref: "#/components/schemas/ConnectorsSettingItem"
+        options:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        type:
+          type: string
+      required:
+        - type
       type: object
     ConnectorsSourceView:
       additionalProperties: false

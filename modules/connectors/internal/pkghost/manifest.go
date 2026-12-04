@@ -44,6 +44,9 @@ const (
 	SettingNumber  = "number"
 	SettingBoolean = "boolean"
 	SettingSelect  = "select"
+	SettingList    = "list"
+	SettingObject  = "object"
+	SettingText    = "text"
 )
 
 // ErrInvalid means a manifest, or a script that doesn't match it, was refused
@@ -52,9 +55,9 @@ var ErrInvalid = errors.New("package is invalid")
 
 var (
 	nameRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
-	// identRE names an operation, an event type or a setting: a dotted or
-	// underscored lower-case identifier.
-	identRE = regexp.MustCompile(`^[a-z][a-z0-9_.]{0,62}$`)
+	// identRE matches operation and event-type identifiers, including dotted forms.
+	identRE      = regexp.MustCompile(`^[a-z][a-z0-9_.]{0,62}$`)
+	settingKeyRE = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 	// hostRE is a host name, or "*." and a domain for every subdomain of it.
 	hostRE = regexp.MustCompile(`^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
 )
@@ -86,14 +89,25 @@ type Manifest struct {
 
 // Setting is one value an operator enters.
 type Setting struct {
-	Key         string   `json:"key"`
-	Label       string   `json:"label"`
-	Description string   `json:"description,omitzero"`
-	Type        string   `json:"type,omitzero"`
-	Secret      bool     `json:"secret,omitzero"`
-	Required    bool     `json:"required,omitzero"`
-	Options     []string `json:"options,omitzero"`
-	Example     string   `json:"example,omitzero"`
+	Key         string       `json:"key"`
+	Label       string       `json:"label"`
+	Description string       `json:"description,omitzero"`
+	Type        string       `json:"type,omitzero"`
+	Secret      bool         `json:"secret,omitzero"`
+	Required    bool         `json:"required,omitzero"`
+	Options     []string     `json:"options,omitzero"`
+	Items       *SettingItem `json:"items,omitzero"`
+	Fields      []Setting    `json:"fields,omitzero"`
+	Example     string       `json:"example,omitzero"`
+}
+
+// SettingItem is one typed-list item schema; only object children have keys
+// and labels.
+type SettingItem struct {
+	Type    string       `json:"type"`
+	Options []string     `json:"options,omitzero"`
+	Items   *SettingItem `json:"items,omitzero"`
+	Fields  []Setting    `json:"fields,omitzero"`
 }
 
 // Grants is everything a package may reach. An empty grant allows nothing.
@@ -219,24 +233,124 @@ func (m *Manifest) validate() error {
 
 func (m *Manifest) checkSettings() error {
 	seen := map[string]bool{}
+	exposed := map[string]string{}
 	for _, s := range m.Settings {
-		switch {
-		case !identRE.MatchString(s.Key):
-			return fmt.Errorf("setting key %q must be a lowercase identifier", s.Key)
-		case seen[s.Key]:
+		if err := validateManifestSetting(s, false); err != nil {
+			return err
+		}
+		if s.Secret && strings.HasSuffix(s.Key, "_ref") {
+			return fmt.Errorf("secret setting key %q must not end in \"_ref\"", s.Key)
+		}
+		if seen[s.Key] {
 			return fmt.Errorf("setting %q is declared twice", s.Key)
-		case s.Label == "":
-			return fmt.Errorf("setting %q needs a label", s.Key)
-		case !slices.Contains([]string{"", SettingString, SettingNumber, SettingBoolean, SettingSelect}, s.Type):
-			return fmt.Errorf("setting %q has unknown type %q", s.Key, s.Type)
-		case s.Type == SettingSelect && len(s.Options) == 0:
-			return fmt.Errorf("setting %q is a select with no options", s.Key)
-		case s.Type != SettingSelect && len(s.Options) > 0:
-			return fmt.Errorf("setting %q has options but is not a select", s.Key)
-		case s.Secret && s.Type != "" && s.Type != SettingString:
-			return fmt.Errorf("setting %q is secret, so it must be a string", s.Key)
 		}
 		seen[s.Key] = true
+
+		apiKey := s.Key
+		if s.Secret {
+			apiKey += "_ref"
+		}
+		if previous, dup := exposed[apiKey]; dup {
+			return fmt.Errorf("exposed setting key %q is declared twice (settings %q and %q)", apiKey, previous, s.Key)
+		}
+		if !s.Secret && strings.HasSuffix(s.Key, "_ref") {
+			return fmt.Errorf("setting key %q is reserved for secret references", s.Key)
+		}
+		exposed[apiKey] = s.Key
+	}
+	return nil
+}
+
+func validateManifestItem(item *SettingItem, parent string) error {
+	if item.Type == "" {
+		return fmt.Errorf("setting %q: an items schema needs a type", parent)
+	}
+	schema := Setting{Type: item.Type, Options: item.Options, Items: item.Items, Fields: item.Fields}
+	if err := validateManifestType(schema); err != nil {
+		return fmt.Errorf("setting %q items: %w", parent, err)
+	}
+	return nil
+}
+
+func validateManifestSetting(s Setting, nested bool) error {
+	if !settingKeyRE.MatchString(s.Key) {
+		return fmt.Errorf("setting key %q must be lower-case letters, digits and underscores", s.Key)
+	}
+	if s.Label == "" {
+		return fmt.Errorf("setting %q needs a label", s.Key)
+	}
+	if nested && s.Secret {
+		return fmt.Errorf("setting %q: secrets are supported only at the root setting level", s.Key)
+	}
+	if s.Secret && s.Type != "" && s.Type != SettingString {
+		return fmt.Errorf("setting %q is secret, so it must be a string", s.Key)
+	}
+	if s.Required && s.Type == SettingBoolean {
+		return fmt.Errorf("setting %q: a boolean cannot be required, false counts as filled", s.Key)
+	}
+	return validateManifestType(s)
+}
+
+func validateManifestType(s Setting) error {
+	switch s.Type {
+	case "", SettingString, SettingNumber, SettingBoolean, SettingSelect, SettingText, SettingList, SettingObject:
+	default:
+		return fmt.Errorf("setting %q has unknown type %q", s.Key, s.Type)
+	}
+	if err := validateManifestOptions(s); err != nil {
+		return err
+	}
+	switch s.Type {
+	case SettingList:
+		if len(s.Fields) > 0 {
+			return fmt.Errorf("setting %q: fields belong to an object setting", s.Key)
+		}
+		if s.Items == nil {
+			return fmt.Errorf("setting %q: a scripted list needs an items schema", s.Key)
+		}
+		return validateManifestItem(s.Items, s.Key)
+	case SettingObject:
+		if s.Items != nil {
+			return fmt.Errorf("setting %q: items belong to a list setting", s.Key)
+		}
+		if len(s.Fields) == 0 {
+			return fmt.Errorf("setting %q: an object setting needs fields", s.Key)
+		}
+		return validateManifestFields(s)
+	default:
+		if s.Items != nil {
+			return fmt.Errorf("setting %q: items belong to a list setting", s.Key)
+		}
+		if len(s.Fields) > 0 {
+			return fmt.Errorf("setting %q: fields belong to an object setting", s.Key)
+		}
+		return nil
+	}
+}
+
+func validateManifestOptions(s Setting) error {
+	if s.Type == SettingSelect {
+		if len(s.Options) == 0 {
+			return fmt.Errorf("setting %q is a select with no options", s.Key)
+		}
+		return nil
+	}
+	if len(s.Options) > 0 {
+		return fmt.Errorf("setting %q has options but is not a select", s.Key)
+	}
+	return nil
+}
+
+func validateManifestFields(s Setting) error {
+	seen := make(map[string]bool, len(s.Fields))
+	for _, field := range s.Fields {
+		if err := validateManifestSetting(field, true); err != nil {
+			return err
+		}
+		if seen[field.Key] {
+			return fmt.Errorf("setting %q: field %q is declared twice", s.Key, field.Key)
+		}
+		seen[field.Key] = true
 	}
 	return nil
 }

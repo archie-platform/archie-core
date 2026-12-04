@@ -41,6 +41,24 @@ func TestManifestIsRefusedWithTheReason(t *testing.T) {
 		wantErr string
 	}{
 		{"valid", func(s string) string { return s }, ""},
+		{"ordinary setting key cannot use secret reference suffix", func(s string) string {
+			return strings.Replace(s, `"settings": [{"key": "token", "label": "Token", "secret": true}]`, `"settings": [{"key": "token_ref", "label": "Token reference"}]`, 1)
+		}, `setting key "token_ref"`},
+		{"valid typed setting tree", func(s string) string {
+			return strings.Replace(s, `"settings": [{"key": "token", "label": "Token", "secret": true}]`, `"settings": [{"key": "hosts", "label": "Hosts", "type": "list", "items": {"type": "object", "fields": [{"key": "address", "label": "Address", "required": true}, {"key": "path_roots", "label": "Path roots", "type": "list", "items": {"type": "string"}}]}}]`, 1)
+		}, ""},
+		{"nested secrets are refused", func(s string) string {
+			return strings.Replace(s, `"settings": [{"key": "token", "label": "Token", "secret": true}]`, `"settings": [{"key": "config", "label": "Config", "type": "object", "fields": [{"key": "token", "label": "Token", "secret": true}]}]`, 1)
+		}, "only at the root setting level"},
+		{"root secret key cannot end in reference suffix", func(s string) string {
+			return strings.Replace(s, `"key": "token"`, `"key": "token_ref"`, 1)
+		}, `secret setting key "token_ref" must not end in "_ref"`},
+		{"secret reference key cannot collide with ordinary setting", func(s string) string {
+			return strings.Replace(s, `"settings": [{"key": "token", "label": "Token", "secret": true}]`, `"settings": [{"key": "token", "label": "Token", "secret": true}, {"key": "token_ref", "label": "Token reference"}]`, 1)
+		}, `exposed setting key "token_ref" is declared twice`},
+		{"scripted lists require item schema", func(s string) string {
+			return strings.Replace(s, `"settings": [{"key": "token", "label": "Token", "secret": true}]`, `"settings": [{"key": "hosts", "label": "Hosts", "type": "list"}]`, 1)
+		}, "items schema"},
 		{"action target is operator-approved disposable", func(s string) string {
 			return strings.Replace(s, `"summary": "restarts a host"`, `"summary": "restarts a host", "target_disposable": true`, 1)
 		}, ""},

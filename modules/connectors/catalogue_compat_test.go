@@ -20,6 +20,25 @@ import (
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 )
 
+// TestPackageVersionSettingsRetainNestedSchema guards catalogue and package
+// version responses against dropping recursive host-row fields.
+func TestPackageVersionSettingsRetainNestedSchema(t *testing.T) {
+	item := catalogue.SettingItem{Type: SettingObject, Fields: []catalogue.Setting{{Key: "address", Label: "Address", Required: true}}}
+	catalogueSchema := catalogueSettings([]catalogue.Setting{{Key: "hosts", Label: "Hosts", Type: SettingList, Items: &item}})
+	if len(catalogueSchema) != 1 || catalogueSchema[0].Items == nil || len(catalogueSchema[0].Items.Fields) != 1 || catalogueSchema[0].Items.Fields[0].Key != "address" {
+		t.Fatalf("catalogue settings = %+v", catalogueSchema)
+	}
+
+	raw, err := json.Marshal(catalogueSchema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := versionView(store.Version{Settings: raw}, store.Package{}, nil)
+	if len(view.Settings) != 1 || view.Settings[0].Items == nil || len(view.Settings[0].Items.Fields) != 1 || view.Settings[0].Items.Fields[0].Key != "address" {
+		t.Fatalf("package version settings = %+v", view.Settings)
+	}
+}
+
 // fakeSources serves a fixed catalogue source.
 type fakeSources struct{ src store.Source }
 

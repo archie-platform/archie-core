@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -79,6 +80,74 @@ func TestAcceptRefusesGrantsTheExtensionNeverDeclared(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			if _, err := Accept(declared, c.grants); !errors.Is(err, c.wantErr) {
 				t.Fatalf("Accept() error = %v, want %v", err, c.wantErr)
+			}
+		})
+	}
+}
+
+// TestCatalogueNormalisesRootSecretKeysAndRejectsNestedSecrets guards the
+// catalogue schema boundary against secret references below the root.
+func TestCatalogueNormalisesRootSecretKeysAndRejectsNestedSecrets(t *testing.T) {
+	entry := Entry{
+		Name: "example", Contract: "connector",
+		Versions: []Version{{Version: "1.0.0", Artifact: "example", Digest: strings.Repeat("a", 64), Settings: []Setting{
+			{Key: "hosts", Label: "Hosts", Type: "list", Items: &SettingItem{Type: "object", Fields: []Setting{{Key: "address", Label: "Address", Required: true}}}},
+			{Key: "token", Label: "Token", Secret: true},
+		}}},
+	}
+	normalised, err := entry.Normalised()
+	if err != nil {
+		t.Fatalf("Normalised() error = %v", err)
+	}
+	settings := normalised.Versions[0].Settings
+	if settings[1].Key != "token_ref" {
+		t.Fatalf("secret key = %q, want token_ref", settings[1].Key)
+	}
+	settings[0].Items.Fields[0].Secret = true
+	entry.Versions[0].Settings = settings
+	if _, err := entry.Normalised(); err == nil || !strings.Contains(err.Error(), "only at the root setting level") {
+		t.Fatalf("nested secret error = %v, want root-only validation", err)
+	}
+}
+
+func TestCatalogueRejectsInvalidSecretReferenceNames(t *testing.T) {
+	cases := []struct {
+		name     string
+		settings []Setting
+	}{
+		{
+			name:     "ordinary key ends in ref",
+			settings: []Setting{{Key: "token_ref", Label: "Token"}},
+		},
+		{
+			name:     "secret key already ends in ref",
+			settings: []Setting{{Key: "token_ref", Label: "Token", Secret: true}},
+		},
+		{
+			name: "secret and ordinary keys expose same ref",
+			settings: []Setting{
+				{Key: "token", Label: "Token", Secret: true},
+				{Key: "token_ref", Label: "Token reference"},
+			},
+		},
+		{
+			name: "duplicate secrets expose same ref",
+			settings: []Setting{
+				{Key: "token", Label: "Token one", Secret: true},
+				{Key: "token", Label: "Token two", Secret: true},
+			},
+		},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			entry := Entry{
+				Name: "example", Contract: "connector",
+				Versions: []Version{{
+					Version: "1.0.0", Artifact: "example", Digest: strings.Repeat("a", 64), Settings: tt.settings,
+				}},
+			}
+			if _, err := entry.Normalised(); err == nil {
+				t.Fatal("Normalised() accepted invalid secret reference setting names")
 			}
 		})
 	}

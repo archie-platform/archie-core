@@ -63,13 +63,44 @@ func (m *Module) startScriptedGuard(ctx context.Context, a store.Installed, spec
 	}
 	settings := make([]Setting, 0, len(man.Settings))
 	for _, s := range man.Settings {
-		settings = append(settings, Setting{Key: s.Key, Label: s.Label, Description: s.Description, Secret: s.Secret, Required: s.Required, Type: settingType(s.Type), Options: s.Options})
+		settings = append(settings, runtimeSetting(s, true))
 	}
 	if err := validateSettingsSchema(settings); err != nil {
 		return nil, fmt.Errorf("guard %q: %w", a.PackageName, err)
 	}
 	g := NewGuard(a.PackageName, man.Version, a.SHA256, man.Capabilities.Advisory, spec.Settings, settings, &scriptedGuardClient{pkg: client.pkg})
 	return g, nil
+}
+
+func runtimeSetting(s pkghost.Setting, root bool) Setting {
+	key := s.Key
+	if root && s.Secret {
+		key += refSuffix
+	}
+	out := Setting{
+		Key: key, Label: s.Label, Description: s.Description, Secret: s.Secret, Required: s.Required,
+		Type: settingType(s.Type), Options: s.Options, Example: s.Example,
+	}
+	if s.Items != nil {
+		item := runtimeSettingItem(*s.Items)
+		out.Items = &item
+	}
+	for _, field := range s.Fields {
+		out.Fields = append(out.Fields, runtimeSetting(field, false))
+	}
+	return out
+}
+
+func runtimeSettingItem(s pkghost.SettingItem) SettingItem {
+	out := SettingItem{Type: settingType(s.Type), Options: s.Options}
+	if s.Items != nil {
+		item := runtimeSettingItem(*s.Items)
+		out.Items = &item
+	}
+	for _, field := range s.Fields {
+		out.Fields = append(out.Fields, runtimeSetting(field, false))
+	}
+	return out
 }
 
 func settingType(t string) string {
@@ -80,6 +111,12 @@ func settingType(t string) string {
 		return SettingBoolean
 	case pkghost.SettingSelect:
 		return SettingSelect
+	case pkghost.SettingList:
+		return SettingList
+	case pkghost.SettingObject:
+		return SettingObject
+	case pkghost.SettingText:
+		return SettingText
 	}
 	return SettingString
 }

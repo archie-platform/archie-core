@@ -335,7 +335,7 @@ func incompatible(name string, v catalogue.Version, running string) error {
 func catalogueSettings(in []catalogue.Setting) []Setting {
 	out := make([]Setting, 0, len(in))
 	for _, s := range in {
-		out = append(out, Setting(s))
+		out = append(out, catalogueSetting(s))
 	}
 	return out
 }
