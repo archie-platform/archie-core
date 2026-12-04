@@ -87,14 +87,24 @@ func (v Version) CompatibleWith(running string) bool {
 // Setting is one value an operator enters for an extension to run. Its fields
 // match the setting an extension declares when it runs.
 type Setting struct {
-	Key         string   `json:"key"`
-	Label       string   `json:"label"`
-	Description string   `json:"description,omitempty"`
-	Secret      bool     `json:"secret,omitempty"`
-	Required    bool     `json:"required,omitempty"`
-	Type        string   `json:"type,omitempty"`
-	Options     []string `json:"options,omitempty"`
-	Example     string   `json:"example,omitempty"`
+	Key         string       `json:"key"`
+	Label       string       `json:"label"`
+	Description string       `json:"description,omitempty"`
+	Secret      bool         `json:"secret,omitempty"`
+	Required    bool         `json:"required,omitempty"`
+	Type        string       `json:"type,omitempty"`
+	Options     []string     `json:"options,omitempty"`
+	Items       *SettingItem `json:"items,omitempty"`
+	Fields      []Setting    `json:"fields,omitempty"`
+	Example     string       `json:"example,omitempty"`
+}
+
+// SettingItem is one item in a list. Only its object fields have keys and labels.
+type SettingItem struct {
+	Type    string       `json:"type,omitempty"`
+	Options []string     `json:"options,omitempty"`
+	Items   *SettingItem `json:"items,omitempty"`
+	Fields  []Setting    `json:"fields,omitempty"`
 }
 
 // Document is a signed list of extensions.
@@ -204,6 +214,11 @@ func (e Entry) Normalised() (Entry, error) {
 		if err := v.checkNotes(); err != nil {
 			return Entry{}, fmt.Errorf("catalogue entry %q %s: %w", e.Name, v.Version, err)
 		}
+		settings, err := normaliseSettings(v.Settings)
+		if err != nil {
+			return Entry{}, fmt.Errorf("catalogue entry %q %s: %w", e.Name, v.Version, err)
+		}
+		v.Settings = settings
 		seen[v.Version] = true
 		v.Digest = d
 		v.Grants = v.Grants.Normalised()
@@ -211,6 +226,76 @@ func (e Entry) Normalised() (Entry, error) {
 	}
 	e.Versions = versions
 	return e, nil
+}
+
+func normaliseSettings(settings []Setting) ([]Setting, error) {
+	out := make([]Setting, 0, len(settings))
+	seen := make(map[string]string, len(settings))
+	for _, setting := range settings {
+		if strings.HasSuffix(setting.Key, "_ref") {
+			if setting.Secret {
+				return nil, fmt.Errorf("secret setting key %q must not end in \"_ref\"", setting.Key)
+			}
+			return nil, fmt.Errorf("setting key %q is reserved for secret references", setting.Key)
+		}
+		exposedKey := setting.Key
+		if setting.Secret {
+			exposedKey += "_ref"
+		}
+		if previous, duplicate := seen[exposedKey]; duplicate {
+			return nil, fmt.Errorf("exposed setting key %q is declared twice (settings %q and %q)", exposedKey, previous, setting.Key)
+		}
+		seen[exposedKey] = setting.Key
+
+		normalised, err := normaliseSetting(setting, false)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, normalised)
+	}
+	return out, nil
+}
+
+func normaliseSetting(setting Setting, nested bool) (Setting, error) {
+	if nested && setting.Secret {
+		return Setting{}, fmt.Errorf("setting %q: secrets are supported only at the root setting level", setting.Key)
+	}
+	if !nested && setting.Secret && !strings.HasSuffix(setting.Key, "_ref") {
+		setting.Key += "_ref"
+	}
+	if setting.Items != nil {
+		item, err := normaliseSettingItem(*setting.Items)
+		if err != nil {
+			return Setting{}, err
+		}
+		setting.Items = &item
+	}
+	for i, field := range setting.Fields {
+		normalised, err := normaliseSetting(field, true)
+		if err != nil {
+			return Setting{}, err
+		}
+		setting.Fields[i] = normalised
+	}
+	return setting, nil
+}
+
+func normaliseSettingItem(item SettingItem) (SettingItem, error) {
+	if item.Items != nil {
+		nested, err := normaliseSettingItem(*item.Items)
+		if err != nil {
+			return SettingItem{}, err
+		}
+		item.Items = &nested
+	}
+	for i, field := range item.Fields {
+		normalised, err := normaliseSetting(field, true)
+		if err != nil {
+			return SettingItem{}, err
+		}
+		item.Fields[i] = normalised
+	}
+	return item, nil
 }
 
 // checkNotes checks the release date, release notes and minimum archie release

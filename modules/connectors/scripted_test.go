@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"log/slog"
 	"strings"
@@ -69,6 +70,156 @@ func TestScriptedInstallationServesAsAConnector(t *testing.T) {
 	got, err := c.Invoke(t.Context(), Invocation{Action: "restart", Input: jsontext.Value(`{"host":"web"}`), IdempotencyKey: "k"})
 	if err != nil || !strings.HasPrefix(got, "restart:") {
 		t.Fatalf("invoke = %q, err = %v", got, err)
+	}
+}
+
+// TestAcceptPackageRejectsDottedNestedSettingKey guards the package-acceptance
+// boundary: nested setting keys must match the runtime settings schema.
+func TestAcceptPackageRejectsDottedNestedSettingKey(t *testing.T) {
+	settings := `"settings":[{"key":"hosts","label":"Hosts","type":"list","items":{"type":"object","fields":[{"key":"network.host","label":"Network host"}]}}],`
+	manifest := strings.Replace(scriptedManifest, `"grants":`, settings+`"grants":`, 1)
+	m := &Module{scripts: script.New(script.DefaultLimits), store: &fakeRegistry{}}
+	_, _, err := m.AcceptPackage(t.Context(), []byte(manifest), []byte(scriptedSource), "tester")
+	if err == nil || !strings.Contains(err.Error(), "network.host") {
+		t.Fatalf("AcceptPackage() error = %v, want refusal naming dotted setting key", err)
+	}
+}
+
+// TestAcceptPackageRejectsOrdinarySecretReferenceSuffix guards the trust
+// boundary: only secret settings may use keys the host interprets as refs.
+func TestAcceptPackageRejectsOrdinarySecretReferenceSuffix(t *testing.T) {
+	settings := `"settings":[{"key":"token_ref","label":"Token reference"}],`
+	manifest := strings.Replace(scriptedManifest, `"grants":`, settings+`"grants":`, 1)
+	m := &Module{scripts: script.New(script.DefaultLimits), store: &fakeRegistry{}}
+	_, _, err := m.AcceptPackage(t.Context(), []byte(manifest), []byte(scriptedSource), "tester")
+	if err == nil || !strings.Contains(err.Error(), `setting key "token_ref"`) {
+		t.Fatalf("AcceptPackage() error = %v, want refusal of ordinary _ref setting", err)
+	}
+}
+
+// TestLaunchRejectsUndeclaredSecretReferenceBeforeResolvingSettings guards
+// persisted settings against being resolved as secrets before schema validation.
+func TestLaunchRejectsUndeclaredSecretReferenceBeforeResolvingSettings(t *testing.T) {
+	if _, err := pkghost.ParseManifest([]byte(scriptedManifest)); err != nil {
+		t.Fatalf("fixture manifest is not valid: %v", err)
+	}
+	engine := &countingSecretEngine{}
+	m := &Module{
+		scripts: script.New(script.DefaultLimits), packages: scriptedVersion(scriptedSource),
+		store: &fakeRegistry{}, log: slog.New(slog.DiscardHandler),
+		builtin: map[string]Engine{"vault": engine}, failed: map[string]string{}, running: map[string]*Connector{},
+	}
+	a := store.Installed{
+		ID: uuid.New(), Name: "demo", PackageName: "demo", Contract: store.ContractConnector,
+		Enabled: true, Manifest: []byte(scriptedManifest), Settings: []byte(`{"token_ref":"vault:private-key"}`),
+	}
+	if err := m.launch(t.Context(), a); err == nil || !strings.Contains(err.Error(), "not declared by the extension") {
+		t.Fatalf("launch() error = %v, want undeclared stored setting refusal", err)
+	}
+	if engine.resolves != 0 {
+		t.Fatalf("secret engine Resolve called %d times, want no calls for undeclared setting", engine.resolves)
+	}
+}
+
+// TestLaunchRejectsInvalidStoredManifestBeforeResolvingSettings guards the
+// launch boundary: an invalid manifest must not turn an ordinary value into
+// a secret-engine request.
+func TestLaunchRejectsInvalidStoredManifestBeforeResolvingSettings(t *testing.T) {
+	settings := `"settings":[{"key":"token_ref","label":"Token reference"}],`
+	manifest := strings.Replace(scriptedManifest, `"grants":`, settings+`"grants":`, 1)
+	engine := &countingSecretEngine{}
+	m := &Module{
+		scripts: script.New(script.DefaultLimits), packages: scriptedVersion(scriptedSource),
+		store: &fakeRegistry{}, log: slog.New(slog.DiscardHandler),
+		builtin: map[string]Engine{"vault": engine}, failed: map[string]string{},
+	}
+	a := store.Installed{
+		ID: uuid.New(), Name: "demo", PackageName: "demo", Contract: store.ContractConnector,
+		Enabled: true, Manifest: []byte(manifest), Settings: []byte(`{"token_ref":"vault:private-key"}`),
+	}
+	if err := m.launch(t.Context(), a); err == nil {
+		t.Fatal("launch() accepted invalid stored manifest")
+	}
+	if engine.resolves != 0 {
+		t.Fatalf("secret engine Resolve called %d times, want no calls for invalid manifest", engine.resolves)
+	}
+}
+
+// TestLaunchRejectsManifestlessInstallationBeforeResolvingSettings guards
+// the package-host boundary: an enabled binary installation cannot resolve
+// stored secret references because only manifest-backed packages are hosted.
+func TestLaunchRejectsManifestlessInstallationBeforeResolvingSettings(t *testing.T) {
+	engine := &countingSecretEngine{}
+	m := &Module{
+		scripts: script.New(script.DefaultLimits), packages: scriptedVersion(scriptedSource),
+		store: &fakeRegistry{}, log: slog.New(slog.DiscardHandler),
+		builtin: map[string]Engine{"vault": engine}, failed: map[string]string{},
+	}
+	a := store.Installed{
+		ID: uuid.New(), Name: "demo", PackageName: "demo", Contract: store.ContractConnector,
+		Enabled: true, Settings: []byte(`{"token_ref":"vault:private-key"}`),
+	}
+	if err := m.launch(t.Context(), a); err == nil || !strings.Contains(err.Error(), "only a package runs") {
+		t.Fatalf("launch() error = %v, want manifest-less installation refusal", err)
+	}
+	if engine.resolves != 0 {
+		t.Fatalf("secret engine Resolve called %d times, want no calls for manifest-less installation", engine.resolves)
+	}
+}
+
+type countingSecretEngine struct{ resolves int }
+
+func (*countingSecretEngine) Name() string { return "vault" }
+
+func (e *countingSecretEngine) Resolve(context.Context, string) (string, error) {
+	e.resolves++
+	return "resolved", nil
+}
+
+// TestScriptedTopLevelSecretUsesReferenceKeyInSchema guards the package/API
+// boundary: a manifest secret named token is editable as token_ref.
+func TestScriptedTopLevelSecretUsesReferenceKeyInSchema(t *testing.T) {
+	manifest := strings.Replace(scriptedManifest, `"grants":`, `"settings": [{"key":"token","label":"Token","secret":true}], "grants":`, 1)
+	man, err := pkghost.ParseManifest([]byte(manifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := (&Module{scripts: script.New(script.DefaultLimits), log: slog.Default()}).newScriptedClient(
+		t.Context(), store.Installed{ID: uuid.New(), PackageName: "demo"}, man, []byte(scriptedSource), Spec{Secrets: map[string]string{"token": "value"}}, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.close()
+	schema := client.describe().settings
+	if len(schema) != 1 || schema[0].Key != "token_ref" || !schema[0].Secret {
+		t.Fatalf("settings schema = %+v, want secret reference token_ref", schema)
+	}
+}
+
+// TestScriptedTypedSettingsExposeRecursiveRuntimeSchema guards both connector
+// and guard declarations against losing nested setting descriptors.
+func TestScriptedTypedSettingsExposeRecursiveRuntimeSchema(t *testing.T) {
+	settings := `"settings":[{"key":"hosts","label":"Hosts","type":"list","items":{"type":"object","fields":[{"key":"address","label":"Address","type":"string","required":true},{"key":"roots","label":"Roots","type":"list","items":{"type":"string"}}]}}],`
+	manifest := strings.Replace(scriptedManifest, `"grants":`, settings+`"grants":`, 1)
+	man, err := pkghost.ParseManifest([]byte(manifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := (&Module{scripts: script.New(script.DefaultLimits), log: slog.Default()}).newScriptedClient(
+		t.Context(), store.Installed{ID: uuid.New(), PackageName: "demo"}, man, []byte(scriptedSource), Spec{}, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.close()
+	schema := client.describe().settings
+	if err := validateSettingsSchema(schema); err != nil {
+		t.Fatalf("runtime schema: %v", err)
+	}
+	stored := []byte(`{"hosts":"[{\"address\":\"build-1\",\"roots\":[\"/srv\"]}]"}`)
+	if err := checkSettingValues(schema, stored); err != nil {
+		t.Fatalf("checkSettingValues() error = %v", err)
 	}
 }
 

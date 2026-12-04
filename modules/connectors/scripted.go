@@ -58,10 +58,7 @@ func (c *scriptedClient) describe() description {
 		version: m.Version, listens: m.Capabilities.Tick, targetFacts: m.Capabilities.TargetFacts, linkURL: m.LinkURL,
 	}
 	for _, s := range m.Settings {
-		d.settings = append(d.settings, Setting{
-			Key: s.Key, Label: s.Label, Description: s.Description, Secret: s.Secret, Required: s.Required,
-			Type: settingType(s.Type), Options: s.Options, Example: s.Example,
-		})
+		d.settings = append(d.settings, runtimeSetting(s, true))
 	}
 	for _, e := range m.Events {
 		d.events = append(d.events, Capability{Name: e.Name, Schema: schemaOrEmpty(e.Schema)})
