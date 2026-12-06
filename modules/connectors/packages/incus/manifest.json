@@ -1,6 +1,6 @@
 {
   "name": "incus",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "display_name": "Incus",
   "description": "Lists Incus containers, runs an allow-list of read-only commands inside them, takes container snapshots, and deletes cache directories confined to per-container paths. Settings name the endpoint, the containers and their cache paths, the read-only commands and the snapshot window; the client credential slot holds the certificate and its key. Nothing inside a container is disposable.",
   "settings": [
@@ -15,17 +15,70 @@
     {
       "key": "containers",
       "label": "Containers",
-      "description": "The containers it may act on, as JSON: project, name, environment, and the cache paths a delete may remove something under. A container not listed is never touched.",
-      "type": "string",
+      "description": "The containers it may act on. A container not listed is never touched.",
+      "type": "list",
       "required": true,
-      "example": "[{\"project\": \"default\", \"name\": \"web-1\", \"environment\": \"production\", \"cache_paths\": [\"/var/cache/runner\"]}]"
+      "items": {
+        "type": "object",
+        "fields": [
+          {
+            "key": "project",
+            "label": "Project",
+            "type": "string",
+            "required": true,
+            "example": "default"
+          },
+          {
+            "key": "name",
+            "label": "Container",
+            "type": "string",
+            "required": true,
+            "example": "web-1"
+          },
+          {
+            "key": "environment",
+            "label": "Environment",
+            "description": "The environment reported for this container. Default: the default environment.",
+            "type": "string",
+            "example": "production"
+          },
+          {
+            "key": "cache_paths",
+            "label": "Cache paths",
+            "description": "The paths a delete may remove something under. A path outside them is refused.",
+            "type": "list",
+            "items": {"type": "string"},
+            "example": "/var/cache/runner"
+          }
+        ]
+      }
     },
     {
       "key": "commands",
       "label": "Read-only commands",
-      "description": "The read-only commands an agent may ask for, as JSON: a name and the fixed argv run inside a container. The agent supplies no argument.",
-      "type": "string",
-      "example": "[{\"name\": \"disk_usage\", \"argv\": [\"/usr/bin/df\", \"-P\", \"-B1\"]}]"
+      "description": "The read-only commands an agent may ask for. The agent supplies no argument.",
+      "type": "list",
+      "items": {
+        "type": "object",
+        "fields": [
+          {
+            "key": "name",
+            "label": "Name",
+            "type": "string",
+            "required": true,
+            "example": "disk_usage"
+          },
+          {
+            "key": "argv",
+            "label": "Argument vector",
+            "description": "The fixed argv run inside a container, starting with the program's absolute path.",
+            "type": "list",
+            "items": {"type": "string"},
+            "required": true,
+            "example": "/usr/bin/df -P -B1"
+          }
+        ]
+      }
     },
     {
       "key": "default_environment",
