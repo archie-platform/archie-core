@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/archie-platform/archie-core/internal/platform/notify"
 	"github.com/archie-platform/archie-core/modules/audit"
 )
 
@@ -266,7 +267,8 @@ func (s *Store) DeleteSession(ctx context.Context, orgID, owner string, id uuid.
 }
 
 // AddTurn stores a turn as queued in one of owner's conversations and marks
-// the conversation active.
+// the conversation active. The wake at the end reaches the settle loop of every
+// process, so another instance answers it at once.
 func (s *Store) AddTurn(ctx context.Context, orgID, owner string, t Turn) (Turn, error) {
 	var out Turn
 	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
@@ -281,8 +283,11 @@ func (s *Store) AddTurn(ctx context.Context, orgID, owner string, t Turn) (Turn,
 			RETURNING `+turnColumns, t.ID, orgID, t.SessionID, t.Text, t.Page, t.PageLabel); err != nil {
 			return fmt.Errorf("add turn: %w", err)
 		}
-		return b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, "create", "turn", t.ID.String(),
-			nil, SnapshotTurn(out)))
+		if err := b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, "create", "turn", t.ID.String(),
+			nil, SnapshotTurn(out))); err != nil {
+			return err
+		}
+		return notify.Notify(ctx, tx, notify.Chat)
 	})
 	if err != nil {
 		return Turn{}, err
@@ -509,15 +514,18 @@ func (s *Store) EventsOf(ctx context.Context, sessionID uuid.UUID, kinds []strin
 }
 
 // PutAction stores an action held for approval unless the turn already has
-// one under its key, and returns the stored one either way.
+// one under its key, and returns the stored one either way. A new action wakes
+// the settle loop so its first deadline is armed at once.
 func (s *Store) PutAction(ctx context.Context, orgID string, a Action) (Action, error) {
-	if _, err := s.db.ExecContext(ctx, `
+	if _, err := notify.InTx(ctx, s.db, notify.Chat, func(ctx context.Context, tx *sqlx.Tx) (sql.Result, error) {
+		return tx.ExecContext(ctx, `
 		INSERT INTO chat.actions (id, org_id, turn_id, key, decision, request_id, path, step_due, state, binding, binding_digest,
 			installation_id, installation_scope)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'waiting', $9, $10, $11, $12)
 		ON CONFLICT (turn_id, key) DO NOTHING`,
-		a.ID, orgID, a.TurnID, a.Key, a.Decision, a.RequestID, a.Path, a.StepDue, a.Binding, a.BindingDigest,
-		a.InstallationID, a.InstallationScope); err != nil {
+			a.ID, orgID, a.TurnID, a.Key, a.Decision, a.RequestID, a.Path, a.StepDue, a.Binding, a.BindingDigest,
+			a.InstallationID, a.InstallationScope)
+	}); err != nil {
 		return Action{}, fmt.Errorf("record held action: %w", err)
 	}
 	return s.actionBy(ctx, `turn_id = $1 AND key = $2`, a.TurnID, a.Key)
@@ -542,9 +550,11 @@ func (s *Store) actionBy(ctx context.Context, where string, args ...any) (Action
 // Answer records the answer to a waiting action under its turn and key, and
 // reports whether it was waiting.
 func (s *Store) Answer(ctx context.Context, turnID uuid.UUID, key, state string, answer []byte) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `
+	res, err := notify.InTx(ctx, s.db, notify.Chat, func(ctx context.Context, tx *sqlx.Tx) (sql.Result, error) {
+		return tx.ExecContext(ctx, `
 		UPDATE chat.actions SET state = $3, answer = $4 WHERE turn_id = $1 AND key = $2 AND state = 'waiting'`,
-		turnID, key, state, answer)
+			turnID, key, state, answer)
+	})
 	if err != nil {
 		return false, fmt.Errorf("answer action: %w", err)
 	}
@@ -577,8 +587,10 @@ func (s *Store) Move(ctx context.Context, id uuid.UUID, from, to, result string)
 
 // Escalated records that a waiting action moved to the next step of its path.
 func (s *Store) Escalated(ctx context.Context, id uuid.UUID, step int, due time.Time) error {
-	if _, err := s.db.ExecContext(ctx, `
-		UPDATE chat.actions SET step = $2, step_due = $3 WHERE id = $1 AND state = 'waiting'`, id, step, due); err != nil {
+	if _, err := notify.InTx(ctx, s.db, notify.Chat, func(ctx context.Context, tx *sqlx.Tx) (sql.Result, error) {
+		return tx.ExecContext(ctx, `
+		UPDATE chat.actions SET step = $2, step_due = $3 WHERE id = $1 AND state = 'waiting'`, id, step, due)
+	}); err != nil {
 		return fmt.Errorf("escalate action: %w", err)
 	}
 	return nil

@@ -108,6 +108,10 @@ func (m *Module) startTurns(ctx context.Context, slots chan struct{}) {
 	}
 }
 
+// Wake wakes the settle loop after another process committed a queued turn, a
+// held action or an answer to one.
+func (m *Module) Wake() { m.poke() }
+
 func (m *Module) poke() {
 	select {
 	case m.wake <- struct{}{}:

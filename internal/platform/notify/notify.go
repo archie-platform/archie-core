@@ -7,6 +7,7 @@ package notify
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -42,6 +43,32 @@ func Notify(ctx context.Context, tx sqlx.ExecerContext, channel string) error {
 		return fmt.Errorf("notify %s: %w", channel, err)
 	}
 	return nil
+}
+
+// InTx runs write in a transaction and notifies channel when it commits, so a
+// process waiting on the channel learns about the work only once it is durable.
+// A write that changed no rows wakes nothing, and neither does one that rolls
+// back.
+func InTx(ctx context.Context, db *sqlx.DB, channel string, write func(context.Context, *sqlx.Tx) (sql.Result, error)) (sql.Result, error) {
+	tx, err := db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin %s write: %w", channel, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := write(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return res, nil
+	}
+	if err := Notify(ctx, tx, channel); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return res, fmt.Errorf("commit %s write: %w", channel, err)
+	}
+	return res, nil
 }
 
 // Waker is what a listener calls when a channel's work is committed. It must

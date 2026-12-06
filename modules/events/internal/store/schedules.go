@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+
+	"github.com/archie-platform/archie-core/internal/platform/notify"
 )
 
 // Schedule is the kind row in events.schedules. Its name, owner, purpose,
@@ -119,7 +121,7 @@ func (s *Store) UpsertSchedule(ctx context.Context, sc Schedule) error {
 		if n, err := res.RowsAffected(); err != nil || n == 0 {
 			return ErrNotFound
 		}
-		return nil
+		return notify.Notify(ctx, tx, notify.Schedules)
 	})
 }
 
@@ -190,9 +192,11 @@ func (s *Store) ScheduleDepth(ctx context.Context, orgID string) (int, time.Dura
 
 // ClearScheduleNextRun stops a retired or paused schedule from queuing again.
 func (s *Store) ClearScheduleNextRun(ctx context.Context, orgID string, id uuid.UUID) error {
-	res, err := s.db.ExecContext(ctx, `
-		UPDATE events.schedules SET next_run_at = NULL, updated_at = now()
-		WHERE org_id = $1 AND id = $2`, orgID, id)
+	res, err := notify.InTx(ctx, s.db, notify.Schedules, func(ctx context.Context, tx *sqlx.Tx) (sql.Result, error) {
+		return tx.ExecContext(ctx, `
+			UPDATE events.schedules SET next_run_at = NULL, updated_at = now()
+			WHERE org_id = $1 AND id = $2`, orgID, id)
+	})
 	if err != nil {
 		return fmt.Errorf("clear schedule next run: %w", err)
 	}

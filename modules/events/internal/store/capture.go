@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
+
+	"github.com/archie-platform/archie-core/internal/platform/notify"
 )
 
 // ErrInUse means other rows still refer to the row being deleted.
@@ -289,7 +291,7 @@ func (s *Store) setSource(ctx context.Context, orgID string, id uuid.UUID, colum
 		if n, err := res.RowsAffected(); err != nil || n == 0 {
 			return ErrNotFound
 		}
-		return nil
+		return notify.Notify(ctx, tx, notify.Events)
 	})
 }
 
@@ -385,7 +387,7 @@ func (s *Store) DeleteSource(ctx context.Context, orgID string, id uuid.UUID) er
 		if n, err := res.RowsAffected(); err != nil || n == 0 {
 			return ErrNotFound
 		}
-		return nil
+		return notify.Notify(ctx, tx, notify.Events)
 	})
 }
 

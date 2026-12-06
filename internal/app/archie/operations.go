@@ -139,8 +139,12 @@ func (o *operations) wakeFromOtherInstances(ctx context.Context) {
 		return
 	}
 	wakes := map[string]notify.Waker{
-		notify.Runs:       o.engine.Wake,
+		notify.Runs:   o.engine.Wake,
+		notify.Events: o.hear.Wake,
+		// One loop dispatches events and fires schedules, so both channels wake it.
+		notify.Schedules:  o.hear.Wake,
 		notify.Deliveries: o.tell.Wake,
+		notify.Chat:       o.talk.Wake,
 	}
 	// Every queue wakes once on each connection, so work committed while this
 	// process was not listening is claimed at once rather than at the fallback.
