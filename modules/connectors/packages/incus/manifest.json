@@ -1,8 +1,8 @@
 {
   "name": "incus",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "display_name": "Incus",
-  "description": "Lists Incus containers, runs an allow-list of read-only commands inside them, takes container snapshots, and deletes cache directories confined to per-container paths. Settings name the endpoint, the containers and their cache paths, the read-only commands and the snapshot window; the client credential slot holds the certificate and its key. Nothing inside a container is disposable.",
+  "description": "Lists Incus containers, runs an allow-list of read-only commands inside them, takes container snapshots, and deletes cache directories confined to per-container paths. Settings name the endpoint, the containers and their cache paths, the read-only commands, the snapshot window and the server's certificate when the server is self-signed; the client credential slot holds the certificate and its key. Nothing inside a container is disposable.",
   "settings": [
     {
       "key": "endpoint",
@@ -11,6 +11,13 @@
       "type": "string",
       "required": true,
       "example": "https://incus.example.com:8443"
+    },
+    {
+      "key": "server_certificate",
+      "label": "Server certificate",
+      "description": "The Incus server's own certificate in PEM, pinned so a self-signed server is trusted. Without one, the host's trust store decides whether the server is trusted or the call fails.",
+      "type": "text",
+      "example": "-----BEGIN CERTIFICATE-----\nMIIB...\n-----END CERTIFICATE-----"
     },
     {
       "key": "containers",

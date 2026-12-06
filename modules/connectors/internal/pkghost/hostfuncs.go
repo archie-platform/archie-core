@@ -96,6 +96,10 @@ type FetchRequest struct {
 	Header        map[string]string
 	Body          []byte
 	ClientCertPEM []byte
+	// ServerCertPEM pins the server: the handshake fails unless the server
+	// presents exactly this certificate. The host's trust store decides when it
+	// is empty, which is what a self-signed server cannot satisfy.
+	ServerCertPEM []byte
 	Allow         func(*url.URL) bool
 	MaxResponse   int
 }
@@ -451,6 +455,9 @@ func (h *HostFunctions) fetch(ctx context.Context, args []any) (result, error) {
 		}
 		req.ClientCertPEM = pem
 	}
+	if err := h.pinServerCert(in, rec, &req); err != nil {
+		return result{req: rec}, err
+	}
 	resp, err := h.b.Fetch.Do(ctx, req)
 	if err != nil {
 		return result{req: rec}, fmt.Errorf("fetch %s: %w", u.Hostname(), err)
@@ -460,6 +467,24 @@ func (h *HostFunctions) fetch(ctx context.Context, args []any) (result, error) {
 	}
 	out := map[string]any{"status": resp.Status, "headers": resp.Header, "body": string(resp.Body)}
 	return result{value: out, req: rec, resp: out}, nil
+}
+
+// pinServerCert sets the certificate a fetch pins its server to, and names it
+// in the record by fingerprint rather than carrying the whole PEM on every
+// call. A server certificate is public, so it is a value on the call, not a
+// secret to resolve.
+func (h *HostFunctions) pinServerCert(in, rec map[string]any, req *FetchRequest) error {
+	pem, _ := in["server_cert"].(string)
+	if pem == "" {
+		return nil
+	}
+	sum, err := certFingerprint([]byte(pem))
+	if err != nil {
+		return fmt.Errorf("fetch: server_cert: %w", err)
+	}
+	req.ServerCertPEM = []byte(pem)
+	rec["server_cert"] = sum
+	return nil
 }
 
 func (h *HostFunctions) dial(ctx context.Context, args []any) (result, error) {
