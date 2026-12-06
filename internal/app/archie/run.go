@@ -305,6 +305,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 			log: log, checks: checks, settings: settings, conns: conns, engine: engine, hear: hear,
 			tell: tell, talk: talk, judge: judge, allow: allow, remember: remember, proposed: proposed, auditLog: auditLog,
 			disableCatalogueUpdates: cfg.Catalogue.DisableAutoUpdate,
+			notifyURL:               cfg.Database.URL,
 			completeRecord: func(ctx context.Context) (int, error) {
 				return memory.Reconcile(ctx, db, cfg.StateDir)
 			},

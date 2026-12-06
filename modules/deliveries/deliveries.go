@@ -565,6 +565,10 @@ func (m *Module) wait(ctx context.Context, d time.Duration) bool {
 	}
 }
 
+// Wake makes the sender claim now, for a process that learned of a message from
+// outside this one.
+func (m *Module) Wake() { m.queued() }
+
 // queued tells the sender a message was written, so it claims without waiting
 // for the fallback.
 func (m *Module) queued() {

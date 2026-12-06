@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/archie-platform/archie-core/internal/platform/notify"
 	"github.com/archie-platform/archie-core/modules/audit"
 )
 
@@ -194,9 +195,12 @@ func (s *Store) Start(ctx context.Context, n NewRun) (uuid.UUID, error) {
 		if err != nil {
 			return err
 		}
-		return record(ctx, tx, b, "start", "run", id, nil, runSnapshot{
+		if err := record(ctx, tx, b, "start", "run", id, nil, runSnapshot{
 			ID: id, WorkflowID: n.WorkflowID, Version: n.Version, State: StateQueued, Dry: n.Dry, StartKey: n.StartKey,
-		})
+		}); err != nil {
+			return err
+		}
+		return notify.Notify(ctx, tx, notify.Runs)
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("start run: %w", err)
@@ -238,9 +242,12 @@ func (s *Store) StartFor(ctx context.Context, token, parent uuid.UUID, n NewRun)
 		if err != nil {
 			return err
 		}
-		return record(ctx, tx, b, "start", "run", id, nil, runSnapshot{
+		if err := record(ctx, tx, b, "start", "run", id, nil, runSnapshot{
 			ID: id, WorkflowID: n.WorkflowID, Version: n.Version, State: StateQueued, StartKey: n.StartKey,
-		})
+		}); err != nil {
+			return err
+		}
+		return notify.Notify(ctx, tx, notify.Runs)
 	})
 	if errors.Is(err, ErrLeaseLost) {
 		return uuid.Nil, ErrLeaseLost
@@ -388,8 +395,13 @@ func (s *Store) RecordStep(ctx context.Context, token uuid.UUID, step Step) erro
 // Suspend releases the lease and parks the run until wakeAt or a signal for
 // waitingFor. A signal that arrived before the park queues the run at once.
 func (s *Store) Suspend(ctx context.Context, id, token uuid.UUID, wakeAt *time.Time, waitingFor string) error {
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("suspend run: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
 	var state string
-	err := s.db.GetContext(ctx, &state, `
+	err = tx.GetContext(ctx, &state, `
 		UPDATE runs.runs r
 		SET state = CASE WHEN $4 <> '' AND EXISTS (
 		                SELECT 1 FROM runs.signals s WHERE s.run_id = r.id AND s.key = $4)
@@ -402,6 +414,14 @@ func (s *Store) Suspend(ctx context.Context, id, token uuid.UUID, wakeAt *time.T
 		return ErrLeaseLost
 	}
 	if err != nil {
+		return fmt.Errorf("suspend run: %w", err)
+	}
+	if state == StateQueued {
+		if err := notify.Notify(ctx, tx, notify.Runs); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("suspend run: %w", err)
 	}
 	s.change()
@@ -450,6 +470,11 @@ func (s *Store) Finish(ctx context.Context, id, token uuid.UUID, e Ended) error 
 	queued, err := signalParent(ctx, tx, id)
 	if err != nil {
 		return err
+	}
+	if queued {
+		if err := notify.Notify(ctx, tx, notify.Runs); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("finish run: %w", err)
@@ -564,6 +589,9 @@ func (s *Store) Retry(ctx context.Context, orgID string, id uuid.UUID, from stri
 		runSnapshot{ID: id, State: state}, runSnapshot{ID: id, State: StateQueued, From: from}); err != nil {
 		return err
 	}
+	if err := notify.Notify(ctx, tx, notify.Runs); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("retry run: %w", err)
 	}
@@ -589,6 +617,9 @@ func (s *Store) Signal(ctx context.Context, id uuid.UUID, key string, payload js
 		UPDATE runs.runs SET state = 'queued', wake_at = NULL, updated_at = now()
 		WHERE id = $1 AND state = 'waiting' AND waiting_for = $2`, id, key); err != nil {
 		return fmt.Errorf("wake run: %w", err)
+	}
+	if err := notify.Notify(ctx, tx, notify.Runs); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("signal run: %w", err)
