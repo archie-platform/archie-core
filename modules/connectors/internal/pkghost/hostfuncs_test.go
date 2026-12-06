@@ -139,6 +139,7 @@ func (f *fakes) Complete(_ context.Context, req jsontext.Value) (jsontext.Value,
 // that is refused; and a secret the package read never appears in a record.
 func TestHostFunctionsAreCheckedAndRecorded(t *testing.T) {
 	const tokenValue = "s3cr3t-token-value"
+	pinnedCert := selfSignedCertificate(t)
 	identity, err := age.GenerateX25519Identity()
 	if err != nil {
 		t.Fatal(err)
@@ -196,6 +197,8 @@ func TestHostFunctionsAreCheckedAndRecorded(t *testing.T) {
 		{"fetch ungranted host", "fetch", map[string]any{"url": "https://evil.example.org/"}, pkghost.OutcomeRefused, true},
 		{"fetch the wildcard's apex", "fetch", map[string]any{"url": "https://cdn.example.com/"}, pkghost.OutcomeRefused, true},
 		{"fetch request over cap", "fetch", map[string]any{"url": "https://api.example.com/", "method": "POST", "body": big}, pkghost.OutcomeOverCap, false},
+		{"fetch with a pinned server certificate", "fetch", map[string]any{"url": "https://api.example.com/v1", "server_cert": string(pinnedCert)}, pkghost.OutcomeOK, false},
+		{"fetch with a server certificate that is not PEM", "fetch", map[string]any{"url": "https://api.example.com/v1", "server_cert": "not a certificate"}, pkghost.OutcomeError, false},
 		{"dial granted target", "dial", []any{"relay.example.com", 587, map[string]any{"tls": true}}, pkghost.OutcomeOK, false},
 		{"dial ssh to an accepted host", "dial", []any{"web-1.example.com", 22, map[string]any{"protocol": "ssh", "user": "ops", "auth": "ssh_key"}}, pkghost.OutcomeOK, false},
 		{"run a command over ssh", "conn.exec", []any{2, "df -h"}, pkghost.OutcomeOK, false},
@@ -249,6 +252,15 @@ func TestHostFunctionsAreCheckedAndRecorded(t *testing.T) {
 
 	if auth := f.fetched[0].Header["Authorization"]; auth != "Bearer other" {
 		t.Fatalf("the fetcher got Authorization %q, want the package's own value", auth)
+	}
+	var pinned bool
+	for _, r := range f.fetched {
+		if len(r.ServerCertPEM) > 0 {
+			pinned = bytes.Equal(r.ServerCertPEM, pinnedCert)
+		}
+	}
+	if !pinned {
+		t.Fatal("the fetcher never got the server certificate the package pinned")
 	}
 	if f.sshHostKey != "SHA256:pinned" {
 		t.Fatalf("core pinned host key %q for ssh, want the accepted one", f.sshHostKey)

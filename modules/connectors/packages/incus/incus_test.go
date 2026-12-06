@@ -216,10 +216,18 @@ func (f *fakeIncus) removed() []string {
 
 // testFetcher reaches the fake's test certificate and presents the client
 // certificate the package asks core for, the way pkghost.HTTPFetcher does in
-// the binary.
-type testFetcher struct{ roots *x509.CertPool }
+// the binary. It refuses a request that doesn't pin the server's own
+// certificate, so a package that stops passing the setting fails here.
+type testFetcher struct {
+	roots  *x509.CertPool
+	server *x509.Certificate
+}
 
 func (f testFetcher) Do(ctx context.Context, r pkghost.FetchRequest) (pkghost.FetchResponse, error) {
+	pinned, err := pemCertificate(r.ServerCertPEM)
+	if err != nil || !bytes.Equal(pinned.Raw, f.server.Raw) {
+		return pkghost.FetchResponse{}, fmt.Errorf("the request pinned %q, not the server's certificate", string(r.ServerCertPEM))
+	}
 	config := &tls.Config{RootCAs: f.roots, MinVersion: tls.VersionTLS12}
 	if len(r.ClientCertPEM) > 0 {
 		cert, err := tls.X509KeyPair(r.ClientCertPEM, r.ClientCertPEM)
@@ -269,9 +277,12 @@ func load(t *testing.T, srv *httptest.Server, clientCert string) *pkghost.Packag
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(srv.Certificate())
-	hf := pkghost.NewHostFunctions(man, pkghost.Backends{Fetch: testFetcher{roots: roots}, Secrets: secret(clientCert)}, pkghost.DefaultHostLimits)
+	hf := pkghost.NewHostFunctions(man, pkghost.Backends{
+		Fetch: testFetcher{roots: roots, server: srv.Certificate()}, Secrets: secret(clientCert),
+	}, pkghost.DefaultHostLimits)
 	hf.UseSettings(map[string]string{
-		"endpoint": srv.URL,
+		"endpoint":           srv.URL,
+		"server_certificate": string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})),
 		"containers": `[{"project":"default","name":"web-1","environment":"production","cache_paths":["/var/cache/runner"]},` +
 			`{"project":"default","name":"db-1","environment":"production","cache_paths":["/var/cache/postgres"]}]`,
 		"commands":        `[{"name":"disk_usage","argv":["/usr/bin/df","-P","-B1"]}]`,
@@ -454,4 +465,13 @@ func TestJudgedDeleteRunsOnlyTheJudgedAction(t *testing.T) {
 	if removed := inst.removed(); !slices.Equal(removed, []string{"/var/cache/runner/tmp"}) {
 		t.Errorf("removed %v, want the judged path", removed)
 	}
+}
+
+// pemCertificate reads the first certificate in a PEM value.
+func pemCertificate(pemBytes []byte) (*x509.Certificate, error) {
+	block, _ := pem.Decode(pemBytes)
+	if block == nil {
+		return nil, errors.New("no PEM certificate")
+	}
+	return x509.ParseCertificate(block.Bytes)
 }

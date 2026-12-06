@@ -3,7 +3,8 @@
 // and deletes cache directories confined to per-container paths.
 //
 // Every call goes through core's fetch host function, which holds the client
-// certificate and refuses any host the installation didn't accept. Nothing
+// certificate, pins the server's certificate when the installation names one,
+// and refuses any host the installation didn't accept. Nothing
 // inside a container is disposable: a delete is judged on its own effect, and
 // it counts as recoverable only while a snapshot taken within the configured
 // window exists.
@@ -16,6 +17,7 @@ declare function fetch(req: {
   headers?: Record<string, string>;
   body?: string;
   client_cert?: string;
+  server_cert?: string;
 }): { status: number; headers: Record<string, string>; body: string };
 
 type Row = Record<string, any>;
@@ -34,6 +36,9 @@ interface Command {
 
 interface Config {
   endpoint: string;
+  // serverCert is the server's own certificate in PEM, pinned when the
+  // installation names one. Empty lets the host's trust store decide.
+  serverCert: string;
   containers: Record<string, Container>;
   commands: Record<string, Command>;
   window: number;
@@ -155,7 +160,17 @@ function config(): Config {
   if (!endpoint.startsWith("https://")) {
     throw new Error("the endpoint setting must be the Incus API URL over https, such as https://incus.example.com:8443");
   }
-  const cfg: Config = { endpoint: endpoint, containers: {}, commands: {}, window: window(String(setting("snapshot_window") || "")) };
+  const serverCert = String(setting("server_certificate") || "").trim();
+  if (serverCert && serverCert.indexOf("-----BEGIN CERTIFICATE-----") !== 0) {
+    throw new Error("the server_certificate setting must be a PEM certificate starting with -----BEGIN CERTIFICATE-----");
+  }
+  const cfg: Config = {
+    endpoint: endpoint,
+    serverCert: serverCert,
+    containers: {},
+    commands: {},
+    window: window(String(setting("snapshot_window") || "")),
+  };
   for (const raw of settingList("containers")) {
     const container = containerOf(raw);
     cfg.containers[ref(container.project, container.name)] = container;
@@ -176,13 +191,18 @@ function target(cfg: Config, i: Row): Container {
 
 // ---- the Incus API ----
 
+// request is one call to the Incus API. Core presents the client certificate
+// and pins the server's certificate when the installation names one, so neither
+// is the script's to hold.
+function request(cfg: Config, path: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) {
+  return fetch({ url: cfg.endpoint + path, client_cert: CLIENT_CERT, server_cert: cfg.serverCert, ...init });
+}
+
 function api(cfg: Config, path: string, method: string, body?: any): any {
-  const res = fetch({
-    url: cfg.endpoint + path,
+  const res = request(cfg, path, {
     method: method,
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
-    client_cert: CLIENT_CERT,
   });
   const text = res.body || "";
   let parsed: any = {};
@@ -212,9 +232,9 @@ function operation(cfg: Config, started: any): any {
 function output(cfg: Config, ct: Container, url: string | undefined): string {
   if (!url) return "";
   const path = url + (url.indexOf("?") < 0 ? "?" : "&") + "project=" + encodeURIComponent(ct.project);
-  const res = fetch({ url: cfg.endpoint + path, client_cert: CLIENT_CERT });
+  const res = request(cfg, path);
   if (res.status >= 400) throw new Error(`read the exec output ${url}: ${res.status}`);
-  fetch({ url: cfg.endpoint + path, method: "DELETE", client_cert: CLIENT_CERT });
+  request(cfg, path, { method: "DELETE" });
   const text = res.body || "";
   return text.length > MAX_OUTPUT ? text.slice(0, MAX_OUTPUT) : text;
 }
