@@ -119,6 +119,20 @@ const withdrawType = "issue.withdrawn"
 // run at once. The events left over stay undispatched for the next pass.
 const intakePerPass = 20
 
+// fallback is how long a loop waits when nothing woke it: the dispatcher with
+// nothing to claim, and the listener check. Every producer of their work wakes
+// them, so this only covers a wake that arrived while the loop was busy, and a
+// source whose connector comes up after boot.
+const fallback = 30 * time.Second
+
+// retryDelay is how soon a query that failed is tried again, so a short
+// database outage costs a second rather than the fallback.
+const retryDelay = time.Second
+
+// intakePause is how long a pass that started its cap of runs waits before
+// starting more, so a burst queues its work over several passes.
+const intakePause = time.Second
+
 // listenRetry is how long a listener waits after its stream breaks.
 const listenRetry = 5 * time.Second
 
@@ -165,12 +179,11 @@ type Module struct {
 	links        Links
 	deliveries   Deliveries
 	log          *slog.Logger
-	poll         time.Duration
 	// scheduleWake carries a signal that a schedule write may have moved the
 	// next due time. nextPrune is only touched by the Work goroutine.
 	scheduleWake chan struct{}
 	// dispatchWake carries a signal that save stored a new event, so the
-	// dispatcher wakes instead of waiting out its poll.
+	// dispatcher wakes instead of waiting out the fallback.
 	dispatchWake chan struct{}
 	// listenerWake carries a signal that a source changed, so the listener
 	// check runs now instead of waiting out its interval.
@@ -195,7 +208,7 @@ type mappingStore interface {
 // NewModule returns the events module for orgID.
 func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, sealer Sealer, c Connectors, r Runs, a Answers, l Links, d Deliveries) *Module {
 	st := store.New(db)
-	m := &Module{orgID: orgID, store: st, sourceLister: st, mappingStore: st, reader: st, inserter: st, types: st, sealer: sealer, connectors: c, runs: r, answers: a, links: l, deliveries: d, log: log, poll: time.Second, scheduleWake: make(chan struct{}, 1), dispatchWake: make(chan struct{}, 1), listenerWake: make(chan struct{}, 1)}
+	m := &Module{orgID: orgID, store: st, sourceLister: st, mappingStore: st, reader: st, inserter: st, types: st, sealer: sealer, connectors: c, runs: r, answers: a, links: l, deliveries: d, log: log, scheduleWake: make(chan struct{}, 1), dispatchWake: make(chan struct{}, 1), listenerWake: make(chan struct{}, 1)}
 	m.parse = m.parseWith
 	return m
 }
@@ -466,6 +479,13 @@ func (m *Module) parseWith(ctx context.Context, connector string, body []byte, h
 // save stores each event with the payload it arrived in, recording at arrival
 // whether it echoes a delivery Archie sent, so those never reach grouping.
 func (m *Module) save(ctx context.Context, adm admission, parsed []connectors.Event, body []byte, a arrival) (stored, duplicates int, err error) {
+	// A batch that fails part way leaves the events stored before the failure,
+	// so it wakes the dispatcher on the way out however it ends.
+	defer func() {
+		if stored > 0 {
+			m.wakeDispatch()
+		}
+	}()
 	src := adm.src
 	for i, e := range parsed {
 		run, own, err := m.deliveries.SentBy(ctx, src.Connector, e.SourceEventID, e.LinkKey)
@@ -485,9 +505,6 @@ func (m *Module) save(ctx context.Context, adm admission, parsed []connectors.Ev
 		} else {
 			duplicates++
 		}
-	}
-	if stored > 0 {
-		m.wakeDispatch()
 	}
 	return stored, duplicates, nil
 }
@@ -512,8 +529,8 @@ func (m *Module) wakeListeners() {
 
 // Work listens to every listening source and dispatches stored events until
 // ctx ends. It sleeps only when there is nothing to do: a stored event or a
-// changed source wakes it in-process, and the poll and listener interval are
-// just fallbacks.
+// changed source wakes it in-process, and the fallback only covers a wake that
+// arrived while it was busy.
 func (m *Module) Work(ctx context.Context) {
 	var listeners sync.WaitGroup
 	defer listeners.Wait()
@@ -524,27 +541,35 @@ func (m *Module) Work(ctx context.Context) {
 		if now := time.Now(); !now.Before(nextSchedule) {
 			nextSchedule = m.tick(ctx, now)
 		}
-		if time.Now().After(nextCheck) {
-			m.checkListeners(ctx, &listeners, listening)
-			nextCheck = time.Now().Add(listenRetry)
+		if !time.Now().Before(nextCheck) {
+			nextCheck = m.checkListeners(ctx, &listeners, listening)
 		}
 		if m.runsThisPass >= intakePerPass {
-			// The pass has started its cap of runs, so it waits one poll before
-			// starting more, whatever wakes it. The events left over stay
+			// The pass has started its cap of runs, so it waits one short pause
+			// before starting more, whatever wakes it. The events left over stay
 			// undispatched for the next pass.
 			m.runsThisPass = 0
-			select {
-			case <-ctx.Done():
-			case <-time.After(m.poll):
+			if !m.pause(ctx, intakePause) {
+				return
 			}
 			continue
 		}
-		if m.dispatchOnce(ctx) {
+		dispatched, err := m.dispatchOnce(ctx)
+		if dispatched {
+			continue
+		}
+		if err != nil {
+			// A claim that failed has no event to wait on and no wake coming, so
+			// it is tried again soon rather than at the fallback.
+			m.runsThisPass = 0
+			if !m.pause(ctx, retryDelay) {
+				return
+			}
 			continue
 		}
 		select {
 		case <-ctx.Done():
-		case <-time.After(m.poll):
+		case <-time.After(fallback):
 		case <-m.scheduleWake:
 			nextSchedule = time.Time{}
 		case <-m.dispatchWake:
@@ -553,6 +578,18 @@ func (m *Module) Work(ctx context.Context) {
 		}
 		// A wait with nothing to dispatch ends the pass.
 		m.runsThisPass = 0
+	}
+}
+
+// pause sleeps for d or until ctx ends, and reports whether to keep going.
+func (m *Module) pause(ctx context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
 	}
 }
 
@@ -572,8 +609,9 @@ func (m *Module) drainWakes(nextSchedule, nextCheck time.Time) (time.Time, time.
 }
 
 // dispatchOnce dispatches one stored event, if any, and runs the after-commit
-// callbacks of the dispatch. It reports whether an event was dispatched.
-func (m *Module) dispatchOnce(ctx context.Context) bool {
+// callbacks of the dispatch. It reports whether an event was dispatched, and
+// the error that stopped the claim.
+func (m *Module) dispatchOnce(ctx context.Context) (bool, error) {
 	dctx, cancel := context.WithTimeout(ctx, dispatchTimeout)
 	found, err := m.store.Dispatch(dctx, m.dispatch)
 	cancel()
@@ -585,7 +623,7 @@ func (m *Module) dispatchOnce(ctx context.Context) bool {
 		done(ctx)
 	}
 	m.afterCommit = nil
-	return found && err == nil
+	return found, err
 }
 
 // SourceCount reports how many event sources exist for the organisation.
@@ -620,19 +658,20 @@ func (l *listener) exited() bool {
 // stops a listener whose source was deleted or whose connector changed, and
 // starts one for each source whose connector listens and has none running yet.
 // A stopped listener stays in the map until its goroutine exits, so a changed
-// source never gets two listeners at once.
-func (m *Module) checkListeners(ctx context.Context, wg *sync.WaitGroup, listening map[uuid.UUID]*listener) {
+// source never gets two listeners at once. It reports when to check again: soon
+// after a sources query that failed, and after the fallback otherwise.
+func (m *Module) checkListeners(ctx context.Context, wg *sync.WaitGroup, listening map[uuid.UUID]*listener) time.Time {
 	lister := m.sourceLister
 	if lister == nil {
 		lister = m.store
 	}
 	if lister == nil {
-		return
+		return time.Now().Add(fallback)
 	}
 	sources, err := lister.Sources(ctx, m.orgID)
 	if err != nil {
 		m.log.ErrorContext(ctx, "list sources", "error", err)
-		return
+		return time.Now().Add(retryDelay)
 	}
 	byID := make(map[uuid.UUID]store.Source, len(sources))
 	for _, src := range sources {
@@ -659,10 +698,14 @@ func (m *Module) checkListeners(ctx context.Context, wg *sync.WaitGroup, listeni
 		l := &listener{src: src, cancel: cancel, done: make(chan struct{})}
 		listening[src.ID] = l
 		wg.Go(func() {
-			defer close(l.done)
 			m.listen(lctx, src)
+			close(l.done)
+			// The stopped listener is replaced by the next check, so wake it
+			// rather than leaving the source unlistened until the fallback.
+			m.wakeListeners()
 		})
 	}
+	return time.Now().Add(fallback)
 }
 
 // listen streams one source's events, storing each batch before its cursor,
