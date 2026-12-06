@@ -563,6 +563,9 @@ func (s *Store) Event(ctx context.Context, orgID, person string, id uuid.UUID) (
 // TriggerRun is the outcome of a trigger for an event: the run it started, or
 // the reason no run started.
 type TriggerRun struct {
+	// EventID is set by RunsForEvents, which returns the dispatches of many
+	// events at once.
+	EventID   uuid.UUID     `db:"event_id"`
 	TriggerID uuid.UUID     `db:"trigger_id"`
 	Trigger   string        `db:"trigger"`
 	RunID     uuid.NullUUID `db:"run_id"`
@@ -570,6 +573,28 @@ type TriggerRun struct {
 	// Reason is a []byte, not a jsontext.Value: a started dispatch has no
 	// reason, and database/sql won't scan NULL into a jsontext.Value.
 	Reason []byte `db:"reason"`
+}
+
+// RunsForEvents returns the dispatches of every trigger for each event, keyed
+// by event id, in one query. An event no trigger matched has no entry.
+func (s *Store) RunsForEvents(ctx context.Context, orgID string, ids []uuid.UUID) (map[uuid.UUID][]TriggerRun, error) {
+	out := make(map[uuid.UUID][]TriggerRun, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var rows []TriggerRun
+	if err := s.db.SelectContext(ctx, &rows, `
+		SELECT d.event_id, d.trigger_id, '' AS trigger, d.run_id, d.outcome, d.reason
+		FROM events.dispatches d
+		JOIN events.events e ON e.id = d.event_id
+		WHERE e.org_id = $1 AND d.event_id = ANY($2)
+		ORDER BY d.created_at, d.trigger_id`, orgID, ids); err != nil {
+		return nil, fmt.Errorf("read event runs: %w", err)
+	}
+	for _, row := range rows {
+		out[row.EventID] = append(out[row.EventID], row)
+	}
+	return out, nil
 }
 
 // RunsForEvent returns the dispatches of every trigger for an event. The
