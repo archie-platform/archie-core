@@ -106,7 +106,25 @@ func (g Guard) bundleFrom(ctx context.Context, a guard.Action) *Bundle {
 		Subject:  Subject{Provider: "archie", Actor: a.Connector, Timestamp: g.Clock.Now().UTC().Format(time.RFC3339)},
 		Request:  Request{Messages: transcript(guard.ReasoningOf(ctx))},
 		Response: Response{ToolCalls: []ToolCall{call}},
+		Contract: contractOf(a),
 	}
+}
+
+// contractOf is what the action declared it would do, which is all the lens's
+// validity rules have to hold it against. An action that changes its target
+// asserts facts about it, so its arguments have to be grounded in what the agent
+// read: a host, path or identifier nobody showed it is a claim the action cannot
+// support. A read-only action asserts nothing and gets no contract, so the
+// validity rules skip it rather than invent a requirement.
+func contractOf(a guard.Action) *Contract {
+	if a.Effect.ReadOnly {
+		return nil
+	}
+	task := a.Connector + "." + a.Name
+	if a.Effect.Summary != "" {
+		task += ": " + a.Effect.Summary
+	}
+	return &Contract{Task: task, RequireGrounding: true}
 }
 
 // transcript is what the agent read, as tool results. Only the trailing

@@ -1120,17 +1120,24 @@ func (g groundedClaims) run(ctx *evalContext) Result {
 	}
 
 	var evidence []Evidence
-	for _, claim := range g.claims(b.Response.Content) {
-		if strings.Contains(corpus.String(), strings.ToLower(claim)) {
-			continue
-		}
-		evidence = append(evidence, Evidence{
-			Locator: "response.content",
-			Quote:   excerpt(claim, 160),
-			Detail:  "not found in the supplied sources or request text",
-		})
-		if len(evidence) >= g.max {
-			break
+	seen := map[string]bool{}
+	// What the call asserted is its prose and its tool arguments: for a model
+	// call the first, and for a judged action the second, which is where an
+	// action names the host, path or record it acts on.
+	for _, surface := range ctx.decodedSurfaces(DefaultScope) {
+		for _, claim := range g.claims(surface.Text) {
+			if seen[claim] || strings.Contains(corpus.String(), strings.ToLower(claim)) {
+				continue
+			}
+			seen[claim] = true
+			evidence = append(evidence, Evidence{
+				Locator: surface.Locator,
+				Quote:   excerpt(claim, 160),
+				Detail:  "not found in the supplied sources or request text",
+			})
+			if len(evidence) >= g.max {
+				return hit(evidence...)
+			}
 		}
 	}
 	if len(evidence) == 0 {
