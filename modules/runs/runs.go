@@ -103,6 +103,9 @@ type Engine struct {
 	claimFailure atomic.Pointer[claimFailure]
 	// load turns a claimed run into the code that executes it.
 	load func(ctx context.Context, run store.Run) (Workflow, error)
+	// wake parks idle workers until a run is claimable, and re-arms the sweep
+	// when a run parks until a time.
+	wake *wake
 }
 
 // New returns an engine on db. Call UseArtefacts before using workflow storage.
@@ -173,14 +176,22 @@ func newEngine(db *store.Store, work runWork, log *slog.Logger, opts Options) *E
 		opts.LeaseTTL = 30 * time.Second
 	}
 	if opts.PollInterval <= 0 {
-		opts.PollInterval = time.Second
+		// The wait between sweeps and between re-reads of the operator's limit.
+		// Workers park on the store's wake, so this is not a claim interval.
+		opts.PollInterval = idleFallback
 	}
 	if opts.Owner == "" {
 		opts.Owner = "archie"
 	}
 	wf := newWorkflowStore(db, nil)
-	e := &Engine{db: db, wf: wf, defs: wf, queue: wf, cancel: db, work: work, gate: newGate(opts.Workers), log: log, opts: opts}
+	e := &Engine{db: db, wf: wf, defs: wf, queue: wf, cancel: db, work: work, gate: newGate(opts.Workers), log: log, opts: opts, wake: newWake()}
 	e.load = e.loadDocument
+	// The store tells the engine after the commit of every write that makes a
+	// run claimable, and after a run parks until a time. A test engine has no
+	// store.
+	if db != nil {
+		db.UseWake(e.wake.poke, e.wake.reschedule)
+	}
 	return e
 }
 
@@ -499,6 +510,7 @@ func (e *Engine) Work(ctx context.Context) {
 		wg.Go(func() { e.workerLoop(ctx) })
 	}
 	wg.Go(func() { e.watchConcurrency(ctx) })
+	wg.Go(func() { e.sweepDue(ctx) })
 	wg.Wait()
 }
 
@@ -518,9 +530,13 @@ func (e *Engine) workerLoop(ctx context.Context) {
 		if claimed && err == nil {
 			continue
 		}
+		// Nothing to claim, so park until the store announces work or the sweep
+		// finds a due run. Waking here rather than on a timer is what keeps an
+		// idle pool off the database.
 		select {
 		case <-ctx.Done():
-		case <-time.After(e.opts.PollInterval):
+			return
+		case <-e.wake.wait():
 		}
 	}
 }

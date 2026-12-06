@@ -12,6 +12,19 @@ import (
 // the limit without the pool changing size.
 const MaxRunConcurrency = 64
 
+// Idle behaviour. A worker that finds nothing parks on the wake the store sends
+// after a commit that makes a run claimable, so an idle pool claims nothing. A
+// single sweep waits until a parked run's wake_at or a lapsed lease is due, and
+// wakes the pool then: an engine with no work runs one due query per fallback.
+const (
+	// idleFallback is how long the sweep waits when nothing is due. It covers a
+	// run that became claimable in a way no in-process poke announced.
+	idleFallback = 30 * time.Second
+	// dueRetry is how soon the sweep looks again when a run is due but nothing
+	// claimed it, which happens while another run holds its repository.
+	dueRetry = time.Second
+)
+
 // RunConcurrencySettings is where the engine reads the operator's limit on
 // concurrent runs.
 type RunConcurrencySettings interface {
@@ -111,5 +124,91 @@ func (e *Engine) watchConcurrency(ctx context.Context) {
 			return
 		case <-time.After(e.opts.PollInterval):
 		}
+	}
+}
+
+// wake is the engine's work signal. A poke closes the channel every parked
+// worker waits on and replaces it, so one run becoming claimable starts the
+// whole pool: a burst is taken by several workers at once, and a run claimed
+// while others are parked wakes them again when the next one arrives.
+type wake struct {
+	mu      sync.Mutex
+	changed chan struct{}
+	// redue is told a run parked with a wake_at, so the sweep recomputes its
+	// deadline instead of waiting out the fallback.
+	redue chan struct{}
+}
+
+func newWake() *wake {
+	return &wake{changed: make(chan struct{}), redue: make(chan struct{}, 1)}
+}
+
+// poke wakes every parked worker.
+func (w *wake) poke() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	close(w.changed)
+	w.changed = make(chan struct{})
+}
+
+// wait blocks until the pool is poked. The channel is taken under the lock so a
+// poke between a claim and this call is not missed.
+func (w *wake) wait() <-chan struct{} {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.changed
+}
+
+// reschedule tells the sweep a run parked until a time.
+func (w *wake) reschedule() {
+	select {
+	case w.redue <- struct{}{}:
+	default:
+	}
+}
+
+// sweepDue wakes the pool when a run is due and nothing announced it: a parked
+// run whose wake_at has arrived, or a run whose lease lapsed. It claims nothing
+// itself, so an idle engine runs no claim between due times.
+func (e *Engine) sweepDue(ctx context.Context) {
+	if e.db == nil {
+		// A test engine runs its workers against fakes; there is no due time to
+		// read and nothing to wake.
+		return
+	}
+	for {
+		d, ok, err := e.db.NextDue(ctx)
+		poke, wait := dueAction(d, ok, err)
+		if poke {
+			e.wake.poke()
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		case <-e.wake.redue:
+			timer.Stop()
+		}
+	}
+}
+
+// dueAction is what the sweep does next: whether to wake the pool, and how long
+// to wait before looking again. A run that is due but was not claimed is looked
+// at again after dueRetry, which is the case where another run holds its
+// repository.
+func dueAction(due time.Duration, ok bool, err error) (poke bool, wait time.Duration) {
+	switch {
+	case err != nil:
+		return false, dueRetry
+	case !ok:
+		return false, idleFallback
+	case due <= 0:
+		return true, dueRetry
+	case due < idleFallback:
+		return false, due
+	default:
+		return false, idleFallback
 	}
 }
