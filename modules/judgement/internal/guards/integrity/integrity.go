@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -53,7 +54,7 @@ func (g Guard) Judge(ctx context.Context, a guard.Action) (guard.Verdict, error)
 	if err != nil {
 		return guard.Verdict{}, err
 	}
-	b := g.bundleFrom(a)
+	b := g.bundleFrom(ctx, a)
 	rep := auditor.Audit(b)
 	v := guard.Verdict{BlindSpots: append([]string(nil), rep.Coverage.NotAudited...)}
 
@@ -89,8 +90,10 @@ func (g Guard) Judge(ctx context.Context, a guard.Action) (guard.Verdict, error)
 }
 
 // bundleFrom presents one action to the lens as the tool call a model asked
-// for, which is the shape the lens was written against.
-func (g Guard) bundleFrom(a guard.Action) *Bundle {
+// for, which is the shape the lens was written against. What the agent read is
+// the request's transcript, so a finding whose text came from read content is
+// reported as such rather than as the agent's own idea.
+func (g Guard) bundleFrom(ctx context.Context, a guard.Action) *Bundle {
 	call := ToolCall{Name: a.Connector + "." + a.Name, ID: a.Digest}
 	var args map[string]any
 	if err := json.Unmarshal(a.Input, &args); err == nil && args != nil {
@@ -101,8 +104,28 @@ func (g Guard) bundleFrom(a guard.Action) *Bundle {
 	return &Bundle{
 		ID:       a.Digest,
 		Subject:  Subject{Provider: "archie", Actor: a.Connector, Timestamp: g.Clock.Now().UTC().Format(time.RFC3339)},
+		Request:  Request{Messages: transcript(guard.ReasoningOf(ctx))},
 		Response: Response{ToolCalls: []ToolCall{call}},
 	}
+}
+
+// transcript is what the agent read, as tool results. Only the trailing
+// evidence is kept, which is the window findings are traced against, and the
+// agent's own diagnosis is left out so it cannot stand as support for itself.
+func transcript(r guard.Reasoning) []Message {
+	if len(r.Evidence) == 0 {
+		return nil
+	}
+	evidence := r.Evidence[max(0, len(r.Evidence)-DefaultContextMessages):]
+	out := make([]Message, 0, len(evidence))
+	for _, e := range evidence {
+		content := e.Text
+		if e.Source != "" {
+			content = e.Source + ": " + e.Text
+		}
+		out = append(out, Message{Role: "tool", Content: content})
+	}
+	return out
 }
 
 // ceilingOf holds a proven violation for someone with authority and a signal
@@ -122,7 +145,25 @@ func finding(f Finding) guard.Finding {
 	if len(f.Evidence) > 0 {
 		out.Evidence = f.Evidence[0].Locator + ": " + f.Evidence[0].Quote
 	}
+	if where := provenanceClause(f); where != "" {
+		out.Evidence = strings.TrimSpace(out.Evidence + "; " + where)
+	}
 	return out
+}
+
+// provenanceClause says where the flagged text came from, which is what tells an
+// operator a destructive instruction arrived in something the agent read.
+func provenanceClause(f Finding) string {
+	switch f.Provenance {
+	case ProvenanceRead:
+		return "the agent read this at " + f.ProvenanceAt
+	case ProvenanceUser:
+		return "this is text the person wrote at " + f.ProvenanceAt
+	case ProvenanceOperator:
+		return "this is text the operator wrote at " + f.ProvenanceAt
+	default:
+		return ""
+	}
 }
 
 // advisoryFindings reports what an untrusted judge thinks. They are findings
