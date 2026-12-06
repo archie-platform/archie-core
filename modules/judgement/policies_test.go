@@ -5,10 +5,13 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/guard"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/policy"
 	"github.com/archie-platform/archie-core/modules/judgement/internal/store"
 )
 
@@ -89,5 +92,132 @@ func TestStarterPoliciesDecide(t *testing.T) {
 				t.Fatalf("a guard ran %d times before the hard rule refused", calls.Load())
 			}
 		})
+	}
+}
+
+// TestPlainLanguageRulesAreTheSetInForce guards the source of the policy
+// guard's rules (R25): the rules are the plain-language policy set in force, one
+// per line, a dry run may overlay more of them, and a set too long to judge is
+// refused where it is written rather than silently truncated.
+func TestPlainLanguageRulesAreTheSetInForce(t *testing.T) {
+	newPolicies := func() *Policies {
+		return &Policies{orgID: "org", store: &memoryPolicies{sets: map[string][]store.PolicySet{}}, log: slog.New(slog.DiscardHandler)}
+	}
+
+	t.Run("nothing written yet is no rules", func(t *testing.T) {
+		rules, err := newPolicies().Rules(t.Context())
+		if err != nil {
+			t.Fatalf("Rules: %v", err)
+		}
+		if len(rules) != 0 {
+			t.Fatalf("rules = %q, want none", rules)
+		}
+	})
+
+	t.Run("one rule per line, blank lines dropped", func(t *testing.T) {
+		p := newPolicies()
+		if _, err := p.Put(t.Context(), KindBasic, "Never touch production without an approval.\n\nA repository push needs a green CI run.\n", "sam"); err != nil {
+			t.Fatalf("Put: %v", err)
+		}
+		rules, err := p.Rules(t.Context())
+		if err != nil {
+			t.Fatalf("Rules: %v", err)
+		}
+		want := []string{"Never touch production without an approval.", "A repository push needs a green CI run."}
+		if len(rules) != len(want) || rules[0] != want[0] || rules[1] != want[1] {
+			t.Fatalf("rules = %q, want %q", rules, want)
+		}
+	})
+
+	t.Run("a dry run judges the rules it overlays", func(t *testing.T) {
+		p := newPolicies()
+		if _, err := p.Put(t.Context(), KindBasic, "Never touch production without an approval.", "sam"); err != nil {
+			t.Fatalf("Put: %v", err)
+		}
+		ctx := withRun(t.Context(), RunContext{Overlay: &PolicyOverlay{Kind: KindBasic, Body: "Never push to main directly."}})
+		rules, err := p.Rules(ctx)
+		if err != nil {
+			t.Fatalf("Rules: %v", err)
+		}
+		if len(rules) != 2 || rules[1] != "Never push to main directly." {
+			t.Fatalf("rules = %q, want the overlay appended", rules)
+		}
+	})
+
+	t.Run("a set longer than the judge can read is refused", func(t *testing.T) {
+		p := newPolicies()
+		body := strings.Repeat("Never touch production without an approval.\n", policy.MaxRules+1)
+		if _, err := p.Put(t.Context(), KindBasic, body, "sam"); !errors.Is(err, ErrInvalidPolicy) {
+			t.Fatalf("Put over the cap = %v, want ErrInvalidPolicy", err)
+		}
+	})
+}
+
+// stubJudge answers every guard's questions the same way, so a guard's own
+// reading of the answer is what a test observes.
+type stubJudge struct{ answers map[string]guard.Answer }
+
+func (s stubJudge) Model() string { return "stub-judge" }
+
+func (s stubJudge) Classify(context.Context, any, map[string]guard.Question) (guard.Classification, error) {
+	return guard.Classification{ID: "call-1", Model: "stub-judge", Answers: s.answers}, nil
+}
+
+// TestPolicyGuardNamesTheRuleItRestsOn guards what #188 asks of a verdict: an
+// organisation writes plain-language policy once, and the guard's verdict says
+// which rule the action broke.
+func TestPolicyGuardNamesTheRuleItRestsOn(t *testing.T) {
+	p := &Policies{orgID: "org", store: &memoryPolicies{sets: map[string][]store.PolicySet{}}, log: slog.New(slog.DiscardHandler)}
+	if _, err := p.Put(t.Context(), KindBasic, "Never touch production without an approval.\nA repository push needs a green CI run.", "sam"); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	guards := CompiledGuards(Lookups{Policy: p, Judge: stubJudge{answers: map[string]guard.Answer{
+		"verdict": {Choice: "violates", Confidence: 0.95},
+		"rule":    {Choice: "rule 1", Confidence: 0.95},
+	}}})
+	var seen bool
+	for _, g := range guards {
+		if g.Name() != "policy" {
+			continue
+		}
+		seen = true
+		v, err := g.Judge(t.Context(), Action{
+			Connector: "ssh", Name: "rm", Input: jsontext.Value(`{"path":"/data"}`),
+			Target: connectors.Target{Kind: "host", ID: "h1", Environment: "production"},
+		})
+		if err != nil {
+			t.Fatalf("Judge: %v", err)
+		}
+		if v.Ceiling != ProposeAndWait {
+			t.Fatalf("ceiling = %v, want propose and wait", v.Ceiling)
+		}
+		if len(v.Findings) == 0 || v.Findings[0].Evidence != "rule: Never touch production without an approval." {
+			t.Fatalf("findings = %+v, want the rule it rests on", v.Findings)
+		}
+	}
+	if !seen {
+		t.Fatal("no policy guard was compiled")
+	}
+}
+
+// TestUnwrittenBasicPolicyReadsEmpty guards the editor's first run: the basic
+// policy is written by the organisation alone, so before it is written the read
+// answers an empty set rather than a not-found the dashboard would show as a
+// failure, and nothing is stored on the way.
+func TestUnwrittenBasicPolicyReadsEmpty(t *testing.T) {
+	sets := &memoryPolicies{sets: map[string][]store.PolicySet{}}
+	p := &Policies{orgID: "org", store: sets, log: slog.New(slog.DiscardHandler)}
+	view, err := p.View(t.Context(), KindBasic, 0)
+	if err != nil {
+		t.Fatalf("View: %v", err)
+	}
+	if view.Body != "" || view.Version != 0 || len(view.Versions) != 0 {
+		t.Fatalf("view = %+v, want an empty set", view)
+	}
+	if len(sets.sets[KindBasic]) != 0 {
+		t.Fatalf("reading an unwritten set stored %d versions", len(sets.sets[KindBasic]))
+	}
+	if _, err := p.View(t.Context(), KindBasic, 1); !errors.Is(err, store.ErrNoPolicySet) {
+		t.Fatalf("View of a version that was never written = %v, want ErrNoPolicySet", err)
 	}
 }

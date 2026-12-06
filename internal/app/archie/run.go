@@ -496,7 +496,7 @@ func newJudgement(db *sqlx.DB, log *slog.Logger, conns *connectors.Module, actio
 	guards := judgement.CompiledGuards(judgement.Lookups{
 		Facts: judgement.RecordedFacts{Source: conns, Accounts: settings}, Defaults: settings, ActionTypes: actionTypes,
 		Events: heard, Calendar: calendar{schedule: settings, external: conns}, Budgets: settings, Counts: judgement.NewSpend(db, orgID), Freezes: settings,
-		Judge: judgement.NewClassifier(settings),
+		Policy: policies, Judge: judgement.NewClassifier(settings),
 	})
 	judge := judgement.NewModule(db, log.With("module", "judgement"), orgID, conns, []judgement.HardRule{policies}, guards, actionTypes)
 	judge.UseExtensions(conns)
