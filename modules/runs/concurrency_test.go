@@ -2,6 +2,7 @@ package runs
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync/atomic"
 	"testing"
@@ -88,4 +89,38 @@ func waitLimit(t *testing.T, e *Engine, n int) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("Runner still reports %d runs, want %d", e.Runner().Workers, n)
+}
+
+// TestSweepWaitsOnTheNextDueRun guards the engine's idle behaviour (#138): a
+// pool with no work must not claim on a timer, so it parks on the store's wake
+// and a single sweeper decides when a parked run's wake_at or a lapsed lease is
+// worth waking it for. Claiming on a timer is what made an idle process issue
+// 64 claims a second.
+func TestSweepWaitsOnTheNextDueRun(t *testing.T) {
+	tests := []struct {
+		name   string
+		due    time.Duration
+		ok     bool
+		err    error
+		poke   bool
+		within time.Duration
+	}{
+		{name: "nothing parked, so wait the fallback", ok: false, within: idleFallback},
+		{name: "a run parked ten seconds out", due: 10 * time.Second, ok: true, within: 10 * time.Second},
+		{name: "a park further off than the fallback", due: time.Hour, ok: true, within: idleFallback},
+		{name: "a run already due wakes the pool", due: -time.Second, ok: true, poke: true, within: dueRetry},
+		{name: "a due run nothing claimed is looked at again", due: 0, ok: true, poke: true, within: dueRetry},
+		{name: "a failed read retries before the fallback", err: errors.New("the database is down"), within: dueRetry},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			poke, wait := dueAction(tt.due, tt.ok, tt.err)
+			if poke != tt.poke {
+				t.Errorf("poke = %v, want %v", poke, tt.poke)
+			}
+			if wait != tt.within {
+				t.Errorf("wait = %v, want %v", wait, tt.within)
+			}
+		})
+	}
 }
