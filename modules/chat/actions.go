@@ -62,26 +62,34 @@ func (m *Module) Signal(ctx context.Context, id uuid.UUID, key string, payload j
 
 // settleActions escalates or expires actions nobody answered in time and runs
 // the approved ones. An action found running was started by a process that
-// stopped: it may have taken effect, so it is never started again.
-func (m *Module) settleActions(ctx context.Context) {
+// stopped: it may have taken effect, so it is never started again. It returns
+// how long until the first step deadline, and whether any step failed and
+// wants retrying, which is what the work loop waits on.
+func (m *Module) settleActions(ctx context.Context) (time.Duration, bool) {
 	d, ok := m.uses()
 	if !ok {
-		return
+		return 0, false
 	}
 	open, err := m.store.Open(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
 			m.log.ErrorContext(ctx, "list held chat actions", "error", err)
 		}
-		return
+		return 0, true
 	}
+	var due time.Duration
+	failed := false
 	for _, a := range open {
 		var err error
 		switch a.State {
 		case actionWaiting:
-			if time.Now().After(a.StepDue) {
-				err = m.escalate(ctx, d, a)
+			if wait := time.Until(a.StepDue); wait > 0 {
+				if due == 0 || wait < due {
+					due = wait
+				}
+				continue
 			}
+			err = m.escalate(ctx, d, a)
 		case actionApproved:
 			err = m.runApproved(ctx, d, a)
 		case actionRunning:
@@ -89,9 +97,11 @@ func (m *Module) settleActions(ctx context.Context) {
 				"It was started before Archie restarted and its outcome is unknown; it may have taken effect and won't run again.")
 		}
 		if err != nil {
+			failed = true
 			m.log.ErrorContext(ctx, "settle chat action", "action", a.ID, "request", a.RequestID, "error", err)
 		}
 	}
+	return due, failed
 }
 
 // escalate passes an unanswered action to the next step of its path, or

@@ -123,3 +123,35 @@ func TestFailedAcceptLeavesActionApproved(t *testing.T) {
 		t.Fatalf("after accept recovered: state %q, ran %d; want succeeded, 1", ss.action.State, judge.ran)
 	}
 }
+
+// openFails is a store whose held actions can't be read.
+type openFails struct{ *stateStore }
+
+func (openFails) Open(context.Context) ([]store.Action, error) {
+	return nil, errors.New("the database is down")
+}
+
+// TestSweepWaitsOnTheNextDeadline guards the work loop's schedule (#142): a held
+// action that is not yet due is left alone and the sweep reports how long until
+// it is, so an idle instance sleeps on the deadline instead of polling, and a
+// step that failed asks for a retry rather than the fallback.
+func TestSweepWaitsOnTheNextDeadline(t *testing.T) {
+	fs := &fakeStore{sessions: map[uuid.UUID]store.Session{}, turns: map[uuid.UUID]store.Turn{}, events: map[uuid.UUID][]store.Event{}}
+	m, d, _ := taintDeps(t, fs, trustBox{}, &taintJudge{})
+	m.Use(d)
+
+	ss := &stateStore{fakeStore: fs, action: store.Action{ID: uuid.New(), State: actionWaiting, StepDue: time.Now().Add(time.Minute)}}
+	m.store = ss
+	due, failed := m.settleActions(t.Context())
+	if failed {
+		t.Fatal("an action due in a minute was reported as a failed step")
+	}
+	if due <= 0 || due > time.Minute {
+		t.Fatalf("due = %v, want the action's deadline within a minute", due)
+	}
+
+	m.store = openFails{ss}
+	if _, failed := m.settleActions(t.Context()); !failed {
+		t.Fatal("a store that couldn't be read didn't ask for a retry")
+	}
+}
