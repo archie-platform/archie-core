@@ -1,6 +1,7 @@
 // Package telemetry configures OpenTelemetry trace export, trace-correlated
 // structured logging, HTTP span middleware, and an internal Prometheus /metrics
-// endpoint using the Go standard library.
+// endpoint. The exposition is prometheus/client_golang's: this package owns the
+// families and the counts behind them, not the text format.
 package telemetry
 
 import (
@@ -10,12 +11,14 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
@@ -27,9 +30,8 @@ import (
 )
 
 const (
-	otlpEndpointEnv  = "OTEL_EXPORTER_OTLP_ENDPOINT"
-	metricsMediaType = "text/plain; version=0.0.4; charset=utf-8"
-	shutdownTimeout  = 5 * time.Second
+	otlpEndpointEnv = "OTEL_EXPORTER_OTLP_ENDPOINT"
+	shutdownTimeout = 5 * time.Second
 )
 
 // Setup registers the W3C TraceContext propagator and, when
@@ -113,24 +115,28 @@ func (h logHandler) WithGroup(name string) slog.Handler {
 	return logHandler{inner: h.inner.WithGroup(name)}
 }
 
-// Metrics tracks process-local HTTP request counts, latency sums, and Go
-// runtime metrics for Prometheus scraping.
+// Metrics tracks process-local HTTP request counts, latency sums, the
+// connection pool and the Go runtime for Prometheus scraping.
 type Metrics struct {
 	started       time.Time
 	inFlight      atomic.Int64
-	requests2xx   atomic.Int64
-	requests3xx   atomic.Int64
-	requests4xx   atomic.Int64
-	requests5xx   atomic.Int64
-	requestsOther atomic.Int64
+	requests      *prometheus.CounterVec
 	durationNanos atomic.Int64
 	durationCount atomic.Int64
 	dbStats       func() sql.DBStats
+
+	regOnce sync.Once
+	reg     *prometheus.Registry
 }
 
 // NewMetrics returns a Metrics collector anchored at the current time.
 func NewMetrics() *Metrics {
-	return &Metrics{started: time.Now()}
+	return &Metrics{
+		started: time.Now(),
+		requests: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "archie_http_requests_total", Help: "Total number of HTTP requests handled by status class.",
+		}, []string{"status"}),
+	}
 }
 
 // UseDatabase attaches db's connection pool stats to the /metrics output.
@@ -169,15 +175,15 @@ func (m *Metrics) recordRequest(status int, took time.Duration) {
 	m.durationNanos.Add(took.Nanoseconds())
 	switch status / 100 {
 	case 2:
-		m.requests2xx.Add(1)
+		m.requests.WithLabelValues("2xx").Inc()
 	case 3:
-		m.requests3xx.Add(1)
+		m.requests.WithLabelValues("3xx").Inc()
 	case 4:
-		m.requests4xx.Add(1)
+		m.requests.WithLabelValues("4xx").Inc()
 	case 5:
-		m.requests5xx.Add(1)
+		m.requests.WithLabelValues("5xx").Inc()
 	default:
-		m.requestsOther.Add(1)
+		m.requests.WithLabelValues("other").Inc()
 	}
 }
 
@@ -213,99 +219,10 @@ func (w *statusWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 
-// MetricsHandler serves Prometheus text format metrics on an internal endpoint.
+// MetricsHandler serves the registry on an internal endpoint.
 func (m *Metrics) MetricsHandler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		var ms runtime.MemStats
-		runtime.ReadMemStats(&ms)
-
-		uptime := time.Since(m.started).Seconds()
-		durSec := float64(m.durationNanos.Load()) / float64(time.Second)
-
-		w.Header().Set("Content-Type", metricsMediaType)
-		w.Header().Set("Cache-Control", "no-store")
-		_, _ = fmt.Fprintf(w,
-			"# HELP archie_uptime_seconds Process uptime in seconds.\n"+
-				"# TYPE archie_uptime_seconds gauge\n"+
-				"archie_uptime_seconds %.6f\n"+
-				"# HELP archie_http_requests_in_flight Current number of in-flight HTTP requests.\n"+
-				"# TYPE archie_http_requests_in_flight gauge\n"+
-				"archie_http_requests_in_flight %d\n"+
-				"# HELP archie_http_requests_total Total number of HTTP requests handled by status class.\n"+
-				"# TYPE archie_http_requests_total counter\n"+
-				"archie_http_requests_total{status=\"2xx\"} %d\n"+
-				"archie_http_requests_total{status=\"3xx\"} %d\n"+
-				"archie_http_requests_total{status=\"4xx\"} %d\n"+
-				"archie_http_requests_total{status=\"5xx\"} %d\n"+
-				"archie_http_requests_total{status=\"other\"} %d\n"+
-				"# HELP archie_http_request_duration_seconds Total HTTP request duration and count.\n"+
-				"# TYPE archie_http_request_duration_seconds summary\n"+
-				"archie_http_request_duration_seconds_sum %.6f\n"+
-				"archie_http_request_duration_seconds_count %d\n"+
-				"# HELP go_goroutines Number of goroutines that currently exist.\n"+
-				"# TYPE go_goroutines gauge\n"+
-				"go_goroutines %d\n"+
-				"# HELP go_memstats_alloc_bytes Number of bytes allocated and still in use.\n"+
-				"# TYPE go_memstats_alloc_bytes gauge\n"+
-				"go_memstats_alloc_bytes %d\n"+
-				"# HELP go_memstats_heap_inuse_bytes Number of heap bytes that are in use.\n"+
-				"# TYPE go_memstats_heap_inuse_bytes gauge\n"+
-				"go_memstats_heap_inuse_bytes %d\n"+
-				"# HELP go_memstats_sys_bytes Number of bytes obtained from system.\n"+
-				"# TYPE go_memstats_sys_bytes gauge\n"+
-				"go_memstats_sys_bytes %d\n"+
-				"# HELP go_gc_cycles_total Total number of completed GC cycles.\n"+
-				"# TYPE go_gc_cycles_total counter\n"+
-				"go_gc_cycles_total %d\n",
-			uptime,
-			m.inFlight.Load(),
-			m.requests2xx.Load(),
-			m.requests3xx.Load(),
-			m.requests4xx.Load(),
-			m.requests5xx.Load(),
-			m.requestsOther.Load(),
-			durSec,
-			m.durationCount.Load(),
-			runtime.NumGoroutine(),
-			ms.Alloc,
-			ms.HeapInuse,
-			ms.Sys,
-			ms.NumGC,
-		)
-		if m.dbStats != nil {
-			_, _ = fmt.Fprint(w, poolMetrics(m.dbStats()))
-		}
-	})
+	return promhttp.HandlerFor(m.registry(), promhttp.HandlerOpts{})
 }
 
-// poolMetrics formats database/sql pool stats as Prometheus text: how many
-// connections are open, in use and idle, the configured cap, and how long
-// queries have waited on the pool.
-func poolMetrics(s sql.DBStats) string {
-	return fmt.Sprintf(
-		"# HELP archie_db_open_connections Connections the pool currently holds open.\n"+
-			"# TYPE archie_db_open_connections gauge\n"+
-			"archie_db_open_connections %d\n"+
-			"# HELP archie_db_in_use_connections Connections currently serving a query.\n"+
-			"# TYPE archie_db_in_use_connections gauge\n"+
-			"archie_db_in_use_connections %d\n"+
-			"# HELP archie_db_idle_connections Open connections waiting for a query.\n"+
-			"# TYPE archie_db_idle_connections gauge\n"+
-			"archie_db_idle_connections %d\n"+
-			"# HELP archie_db_max_open_connections Cap on connections the pool may open.\n"+
-			"# TYPE archie_db_max_open_connections gauge\n"+
-			"archie_db_max_open_connections %d\n"+
-			"# HELP archie_db_wait_count_total Queries that waited for a free connection.\n"+
-			"# TYPE archie_db_wait_count_total counter\n"+
-			"archie_db_wait_count_total %d\n"+
-			"# HELP archie_db_wait_duration_seconds_total Time queries waited for a connection.\n"+
-			"# TYPE archie_db_wait_duration_seconds_total counter\n"+
-			"archie_db_wait_duration_seconds_total %.6f\n",
-		s.OpenConnections,
-		s.InUse,
-		s.Idle,
-		s.MaxOpenConnections,
-		s.WaitCount,
-		s.WaitDuration.Seconds(),
-	)
-}
+// uptime is how long the process has run.
+func (m *Metrics) uptime() float64 { return time.Since(m.started).Seconds() }
