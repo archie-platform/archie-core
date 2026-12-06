@@ -159,6 +159,8 @@ type Module struct {
 	channels Channels
 	sender   channelSender
 	log      *slog.Logger
+	// metrics is where the deliveries queue is reported; nil in tests.
+	metrics QueueMetrics
 	// wake tells the sender a message was queued. It is buffered to one, so a
 	// wake that arrives while the sender is busy is kept.
 	wake chan struct{}
@@ -223,6 +225,26 @@ func (m *Module) UseAccess(a governance.Authorizer) { m.access = a }
 // identities. Without it, addressed messages land only in the composer and are
 // never broadcast.
 func (m *Module) UseLinks(l ChannelLinks) { m.links = l }
+
+// QueueMetrics is where the module reports the deliveries queue.
+type QueueMetrics interface {
+	// ClaimAttempt records a claim query on queue, whether or not it returned an item.
+	ClaimAttempt(queue string)
+	// Claimed records a claim on queue that returned an item that waited for it.
+	Claimed(queue string, waited time.Duration)
+	// UseQueueDepth makes queue's depth readable by read at scrape time.
+	UseQueueDepth(queue string, read func(ctx context.Context) (claimable int, oldest time.Duration, err error))
+}
+
+// queueDeliveries is the deliveries queue's name in the queue metrics.
+const queueDeliveries = "deliveries"
+
+// UseQueueMetrics makes the module report its queue, and its depth, to q.
+// Without it the module reports nothing.
+func (m *Module) UseQueueMetrics(q QueueMetrics) {
+	m.metrics = q
+	q.UseQueueDepth(queueDeliveries, m.store.QueueDepth)
+}
 
 // NewModule returns the deliveries module for orgID, announcing new messages
 // on h and sending them on every connector in channels that delivers them.
@@ -472,6 +494,7 @@ func (m *Module) SentBy(ctx context.Context, channel string, ids ...string) (uui
 func (m *Module) Work(ctx context.Context) {
 	for ctx.Err() == nil {
 		msg, found, err := m.store.Claim(ctx, backoff)
+		m.reportClaim(msg, found)
 		switch {
 		case err != nil:
 			m.log.ErrorContext(ctx, "claim delivery", "error", err)
@@ -494,6 +517,18 @@ func (m *Module) Work(ctx context.Context) {
 		if !m.wait(ctx, untilDue(due)) {
 			return
 		}
+	}
+}
+
+// reportClaim records a claim attempt on the deliveries queue, and the claim
+// and its wait when the attempt returned a message.
+func (m *Module) reportClaim(msg store.Message, claimed bool) {
+	if m.metrics == nil {
+		return
+	}
+	m.metrics.ClaimAttempt(queueDeliveries)
+	if claimed {
+		m.metrics.Claimed(queueDeliveries, time.Since(msg.NextAttemptAt))
 	}
 }
 

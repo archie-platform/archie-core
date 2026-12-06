@@ -88,6 +88,12 @@ func (m *Module) startTurns(ctx context.Context, slots chan struct{}) {
 			return
 		}
 		t, ok, err := m.store.Claim(ctx)
+		if m.metrics != nil {
+			m.metrics.ClaimAttempt(queueChatTurns)
+			if ok {
+				m.metrics.Claimed(queueChatTurns, time.Since(t.CreatedAt))
+			}
+		}
 		if err != nil || !ok {
 			<-slots
 			if err != nil && ctx.Err() == nil {

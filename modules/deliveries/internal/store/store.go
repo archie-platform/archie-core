@@ -35,6 +35,9 @@ type Message struct {
 	RequestID uuid.NullUUID `db:"request_id"`
 	ExpiresAt sql.NullTime  `db:"expires_at"`
 	CreatedAt time.Time     `db:"created_at"`
+	// NextAttemptAt is when the message next becomes claimable. A claim returns
+	// it before it pushes it out by the backoff.
+	NextAttemptAt time.Time `db:"next_attempt_at"`
 	// Sent is set on a message its channel has confirmed. Composer messages
 	// count as sent as soon as they are stored.
 	Sent     bool `db:"-"`
@@ -121,6 +124,11 @@ func (s *Store) Latest(ctx context.Context, orgID, channel string, limit int) ([
 	return out, nil
 }
 
+// dueMessages is the predicate that makes a message claimable now. Claim and
+// QueueDepth both read it, so the queue's depth counts exactly what a claim
+// would take.
+const dueMessages = `sent_at IS NULL AND failed_at IS NULL AND next_attempt_at <= now()`
+
 // Claim takes the oldest unconfirmed message whose next attempt is due, across
 // every channel, and first pushes that attempt out by the backoff. The push is
 // the lease, so a crash mid-delivery retries after it rather than never.
@@ -132,9 +140,9 @@ func (s *Store) Claim(ctx context.Context, backoff func(attempts int) time.Durat
 	defer func() { _ = tx.Rollback() }()
 	var m Message
 	err = tx.GetContext(ctx, &m, `
-		SELECT seq, id, org_id, channel, kind, run_id, title, body, key, recipient_id, recipient, request_id, expires_at, created_at, attempts
+		SELECT seq, id, org_id, channel, kind, run_id, title, body, key, recipient_id, recipient, request_id, expires_at, created_at, next_attempt_at, attempts
 		FROM deliveries.messages
-		WHERE sent_at IS NULL AND failed_at IS NULL AND next_attempt_at <= now()
+		WHERE `+dueMessages+`
 		ORDER BY seq LIMIT 1 FOR UPDATE SKIP LOCKED`)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Message{}, false, nil
@@ -152,6 +160,22 @@ func (s *Store) Claim(ctx context.Context, backoff func(attempts int) time.Durat
 		return Message{}, false, fmt.Errorf("lease message: %w", err)
 	}
 	return m, true, nil
+}
+
+// QueueDepth returns how many messages are claimable now and how long the
+// oldest has been claimable.
+func (s *Store) QueueDepth(ctx context.Context) (int, time.Duration, error) {
+	var d struct {
+		Claimable int     `db:"claimable"`
+		Oldest    float64 `db:"oldest"`
+	}
+	err := s.db.GetContext(ctx, &d, `
+		SELECT count(*) AS claimable, coalesce(EXTRACT(EPOCH FROM (now() - min(next_attempt_at))), 0)::float8 AS oldest
+		FROM deliveries.messages WHERE `+dueMessages)
+	if err != nil {
+		return 0, 0, fmt.Errorf("read deliveries queue depth: %w", err)
+	}
+	return d.Claimable, time.Duration(d.Oldest * float64(time.Second)), nil
 }
 
 // NextDue is when the next unsent message may be claimed, if any is pending.

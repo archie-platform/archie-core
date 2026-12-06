@@ -44,6 +44,25 @@ type Options struct {
 	Workers      int
 	LeaseTTL     time.Duration
 	PollInterval time.Duration
+	// Metrics is where the runs queue and the runs executing here are reported.
+	// With none the engine reports nothing.
+	Metrics Metrics
+}
+
+// Metrics is where the engine reports its queue and the runs it executes.
+type Metrics interface {
+	// ClaimAttempt records a claim query on queue, whether or not it returned a run.
+	ClaimAttempt(queue string)
+	// Claimed records a claim on queue that returned a run that waited for it.
+	Claimed(queue string, waited time.Duration)
+	// UseQueueDepth makes queue's depth readable by read at scrape time.
+	UseQueueDepth(queue string, read func(ctx context.Context) (claimable int, oldest time.Duration, err error))
+	// UseRunsWorkers makes the number of workers that claim runs readable at scrape time.
+	UseRunsWorkers(read func() int)
+	// RunStarted records a run this process has begun executing.
+	RunStarted()
+	// RunFinished records that a run this process executed has ended.
+	RunFinished()
 }
 
 // workerStore is what a worker needs from storage; every write is fenced.
@@ -116,6 +135,10 @@ func New(db *sqlx.DB, log *slog.Logger, opts Options) *Engine {
 	e.wf = wf
 	e.defs = wf
 	e.queue = wf
+	if opts.Metrics != nil {
+		opts.Metrics.UseQueueDepth(queueRuns, s.QueueDepth)
+		opts.Metrics.UseRunsWorkers(func() int { return e.gate.current() })
+	}
 	return e
 }
 
@@ -544,6 +567,7 @@ func (e *Engine) workerLoop(ctx context.Context) {
 func (e *Engine) claimAndExecute(ctx context.Context) (bool, error) {
 	token := uuid.New()
 	run, ok, err := e.work.Claim(ctx, e.opts.Owner, token, e.opts.LeaseTTL)
+	e.reportClaim(run, ok)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -554,6 +578,10 @@ func (e *Engine) claimAndExecute(ctx context.Context) (bool, error) {
 	}
 	if err := e.mayExecute(ctx, run); err != nil {
 		return e.refuseClaim(ctx, run, token, err)
+	}
+	if q := e.opts.Metrics; q != nil {
+		q.RunStarted()
+		defer q.RunFinished()
 	}
 	e.execute(ctx, run, token)
 	return true, nil

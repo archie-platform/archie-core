@@ -168,6 +168,11 @@ type Module struct {
 	log     *slog.Logger
 	hub     *hub.Hub
 	wake    chan struct{}
+	// metrics is where the turn queue is reported; nil in tests.
+	metrics QueueMetrics
+	// depth reads the turn queue's depth for the metrics; it is the store
+	// except in tests that replace the store.
+	depth func(ctx context.Context) (int, time.Duration, error)
 
 	mu      sync.Mutex
 	deps    *Deps
@@ -179,7 +184,7 @@ type Module struct {
 func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, h *hub.Hub) *Module {
 	st := store.New(db)
 	return &Module{
-		orgID: orgID, store: st, audited: st, log: log, hub: h,
+		orgID: orgID, store: st, audited: st, log: log, hub: h, depth: st.QueueDepth,
 		wake: make(chan struct{}, 1), running: map[uuid.UUID]context.CancelFunc{},
 	}
 }
@@ -196,6 +201,26 @@ func (m *Module) UseAudit(r Recorder) {
 	if m.audited != nil {
 		m.audited.UseAudit(r)
 	}
+}
+
+// QueueMetrics is where the module reports the turn queue.
+type QueueMetrics interface {
+	// ClaimAttempt records a claim query on queue, whether or not it returned an item.
+	ClaimAttempt(queue string)
+	// Claimed records a claim on queue that returned an item that waited for it.
+	Claimed(queue string, waited time.Duration)
+	// UseQueueDepth makes queue's depth readable by read at scrape time.
+	UseQueueDepth(queue string, read func(ctx context.Context) (claimable int, oldest time.Duration, err error))
+}
+
+// queueChatTurns is the turn queue's name in the queue metrics.
+const queueChatTurns = "chat_turns"
+
+// UseQueueMetrics makes the module report its turn queue, and its depth, to q.
+// Without it the module reports nothing.
+func (m *Module) UseQueueMetrics(q QueueMetrics) {
+	m.metrics = q
+	q.UseQueueDepth(queueChatTurns, m.depth)
 }
 
 // Use gives the module what its agent uses. Approvals wake the module, so it

@@ -88,6 +88,9 @@ type Run struct {
 	CallDepth int `db:"call_depth"`
 	// DeadlineAt is the optional event-relative deadline for this run.
 	DeadlineAt sql.NullTime `db:"deadline_at"`
+	// ClaimableAt is when the run became claimable: its creation, its wake
+	// time, or the lease expiry that let a worker claim it again.
+	ClaimableAt time.Time `db:"claimable_at"`
 }
 
 // Step is one recorded step of a run.
@@ -250,6 +253,17 @@ func (s *Store) StartFor(ctx context.Context, token, parent uuid.UUID, n NewRun)
 	return id, nil
 }
 
+// claimableRuns is the predicate that makes a run claimable now: queued,
+// waiting until a wake time that has passed, or running under a lease that has
+// lapsed, and its repository not held by another run. Claim and QueueDepth both
+// read it, so the queue's depth counts exactly what a claim would take.
+const claimableRuns = `(c.state = 'queued'
+			   OR (c.state = 'waiting' AND c.wake_at <= now())
+			   OR (c.state = 'running' AND c.lease_expires_at < now()))
+			  AND (c.repository IS NULL OR NOT EXISTS (
+			      SELECT 1 FROM runs.runs holder
+			      WHERE holder.repository = c.repository AND holder.state = 'running' AND holder.id <> c.id))`
+
 // Claim takes the oldest run that is queued, due to wake, or whose lease has
 // expired, and whose repository no running run holds. SKIP LOCKED only keeps
 // claimers from waiting on each other; correctness rests on the lease token
@@ -262,18 +276,18 @@ func (s *Store) Claim(ctx context.Context, owner string, token uuid.UUID, ttl ti
 		SET state = 'running', lease_token = $1, lease_owner = $2,
 		    lease_expires_at = now() + make_interval(secs => $3),
 		    attempts = attempts + 1, updated_at = now()
-		WHERE r.id = (
-			SELECT c.id FROM runs.runs c
-			WHERE (c.state = 'queued'
-			   OR (c.state = 'waiting' AND c.wake_at <= now())
-			   OR (c.state = 'running' AND c.lease_expires_at < now()))
-			  AND (c.repository IS NULL OR NOT EXISTS (
-			      SELECT 1 FROM runs.runs holder
-			      WHERE holder.repository = c.repository AND holder.state = 'running' AND holder.id <> c.id))
+		FROM (
+			SELECT c.id,
+			       CASE WHEN c.state = 'queued' THEN c.created_at
+			            WHEN c.state = 'waiting' THEN c.wake_at
+			            ELSE c.lease_expires_at END AS claimable_at
+			FROM runs.runs c
+			WHERE `+claimableRuns+`
 			ORDER BY c.created_at
 			FOR UPDATE SKIP LOCKED
-			LIMIT 1)
-		RETURNING r.id, r.org_id, r.workflow_id, '' AS workflow, r.workflow_version, r.input, r.attempts, r.dry, r.overlay, r.call_depth, r.deadline_at`, token, owner, ttl.Seconds())
+			LIMIT 1) c
+		WHERE r.id = c.id
+		RETURNING r.id, r.org_id, r.workflow_id, '' AS workflow, r.workflow_version, r.input, r.attempts, r.dry, r.overlay, r.call_depth, r.deadline_at, c.claimable_at`, token, owner, ttl.Seconds())
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, false, nil
 	}
@@ -310,6 +324,26 @@ func (s *Store) NextDue(ctx context.Context) (d time.Duration, ok bool, err erro
 		return 0, false, nil
 	}
 	return time.Duration(secs.Float64 * float64(time.Second)), true, nil
+}
+
+// QueueDepth returns how many runs are claimable now and how long the oldest
+// has been claimable.
+func (s *Store) QueueDepth(ctx context.Context) (int, time.Duration, error) {
+	var d struct {
+		Claimable int     `db:"claimable"`
+		Oldest    float64 `db:"oldest"`
+	}
+	err := s.db.GetContext(ctx, &d, `
+		SELECT count(*) AS claimable,
+		       coalesce(EXTRACT(EPOCH FROM (now() - min(CASE WHEN c.state = 'queued' THEN c.created_at
+	                                                     WHEN c.state = 'waiting' THEN c.wake_at
+	                                                     ELSE c.lease_expires_at END))), 0)::float8 AS oldest
+		FROM runs.runs c
+		WHERE `+claimableRuns)
+	if err != nil {
+		return 0, 0, fmt.Errorf("read runs queue depth: %w", err)
+	}
+	return d.Claimable, time.Duration(d.Oldest * float64(time.Second)), nil
 }
 
 // RenewLease extends the lease while the token still holds it.

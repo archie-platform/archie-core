@@ -103,7 +103,7 @@ func Run(ctx context.Context, configPath string) error {
 		return err
 	}
 	var draining atomic.Bool
-	metrics := telemetry.NewMetrics()
+	metrics := telemetry.NewMetrics(log)
 	metrics.UseDatabase(db.DB)
 	b, err := wire(log, cfg, db, &draining, metrics) //nolint:contextcheck // the API's guard derives its context from each request
 	if err != nil {
@@ -249,7 +249,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	tell := deliveries.NewModule(db, log.With("module", "deliveries"), orgID, live, conns)
 
 	runnerHub := newRunners(db, log, conns)
-	engine := runs.New(db, log.With("module", "runs"), runs.Options{Owner: owner()})
+	engine := runs.New(db, log.With("module", "runs"), runs.Options{Owner: owner(), Metrics: metrics})
 	// A run that starts, moves or ends tells every open dashboard to re-read.
 	engine.UseLive(live)
 	// The organisation sets how many runs execute at once; the engine applies a
@@ -282,6 +282,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	judge := newJudgement(db, log, conns, actionTypes, policies, settings, hear)
 	judge.UseAudit(auditLog)
 	wireAuditAndChanges(log, auditLog, settings, allow, policies, conns, tell, hear)
+	wireQueueMetrics(metrics, hear, tell, talk)
 	remember, err := wireMemory(db, log, cfg.StateDir, checks)
 	if err != nil {
 		return nil, err
@@ -527,6 +528,14 @@ func wireAuditAndChanges(
 	policies.UseAudit(auditLog)
 	conns.UseAudit(auditLog)
 	allow.UseChangeRequests(changeRequests{tell: tell})
+}
+
+// wireQueueMetrics gives each module that claims work the collector its queue
+// families are reported to.
+func wireQueueMetrics(metrics *telemetry.Metrics, hear *events.Module, tell *deliveries.Module, talk *chat.Module) {
+	hear.UseQueueMetrics(metrics)
+	tell.UseQueueMetrics(metrics)
+	talk.UseQueueMetrics(metrics)
 }
 
 // wireProposalsAndAudit connects the shared artefact store, sends recurring

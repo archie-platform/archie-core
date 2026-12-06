@@ -116,8 +116,10 @@ func (h logHandler) WithGroup(name string) slog.Handler {
 }
 
 // Metrics tracks process-local HTTP request counts, latency sums, the
-// connection pool and the Go runtime for Prometheus scraping.
+// connection pool, the queues modules claim work from and the Go runtime for
+// Prometheus scraping.
 type Metrics struct {
+	log           *slog.Logger
 	started       time.Time
 	inFlight      atomic.Int64
 	requests      *prometheus.CounterVec
@@ -125,17 +127,48 @@ type Metrics struct {
 	durationCount atomic.Int64
 	dbStats       func() sql.DBStats
 
+	claimAttempts   *prometheus.CounterVec
+	claims          *prometheus.CounterVec
+	claimWait       *prometheus.HistogramVec
+	executing       atomic.Int64
+	queueDepthDesc  *prometheus.Desc
+	queueOldestDesc *prometheus.Desc
+
+	// mu guards what modules wire and a scrape reads at the same time: their
+	// depth readers, the last reading, and the run worker count.
+	mu       sync.Mutex
+	depths   map[string]depthReader
+	readings map[string]queueDepth
+	readAt   time.Time
+	workers  func() int
+
 	regOnce sync.Once
 	reg     *prometheus.Registry
 }
 
-// NewMetrics returns a Metrics collector anchored at the current time.
-func NewMetrics() *Metrics {
+// NewMetrics returns a Metrics collector anchored at the current time, logging
+// failed queue depth reads through log.
+func NewMetrics(log *slog.Logger) *Metrics {
 	return &Metrics{
+		log:     log,
 		started: time.Now(),
 		requests: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "archie_http_requests_total", Help: "Total number of HTTP requests handled by status class.",
 		}, []string{"status"}),
+		claimAttempts: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "archie_queue_claim_attempts_total", Help: "Claim queries, whether or not one returned an item.",
+		}, []string{"queue"}),
+		claims: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "archie_queue_claims_total", Help: "Claim queries that returned an item.",
+		}, []string{"queue"}),
+		claimWait: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name:    "archie_queue_claim_wait_seconds",
+			Help:    "Time from an item becoming claimable to its claim.",
+			Buckets: prometheus.ExponentialBuckets(0.1, 6, 6),
+		}, []string{"queue"}),
+		queueDepthDesc: prometheus.NewDesc("archie_queue_depth", "Items claimable now.", []string{"queue"}, nil),
+		queueOldestDesc: prometheus.NewDesc("archie_queue_oldest_claimable_age_seconds",
+			"Age of the oldest claimable item, zero when the queue is empty.", []string{"queue"}, nil),
 	}
 }
 

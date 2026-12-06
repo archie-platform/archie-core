@@ -328,6 +328,15 @@ func (s *Store) TurnOwner(ctx context.Context, id uuid.UUID) (string, bool, erro
 	return owner, true, nil
 }
 
+// claimableTurns is the predicate that makes a turn claimable now: queued, not
+// cancelled, its conversation has no turn running, and no earlier turn of the
+// conversation is queued. Claim and QueueDepth both read it, so the queue's
+// depth counts exactly what a claim would take.
+const claimableTurns = `t.state = 'queued' AND NOT t.cancel AND NOT EXISTS (
+				SELECT 1 FROM chat.turns r WHERE r.session_id = t.session_id AND r.state = 'running')
+			AND NOT EXISTS (
+				SELECT 1 FROM chat.turns q WHERE q.session_id = t.session_id AND q.state = 'queued' AND q.seq < t.seq)`
+
 // Claim starts the oldest queued turn of a conversation with no turn running,
 // so a conversation's turns run one at a time in the order they were sent.
 func (s *Store) Claim(ctx context.Context) (Turn, bool, error) {
@@ -336,10 +345,7 @@ func (s *Store) Claim(ctx context.Context) (Turn, bool, error) {
 		UPDATE chat.turns SET state = 'running', started_at = now()
 		WHERE id = (
 			SELECT t.id FROM chat.turns t
-			WHERE t.state = 'queued' AND NOT t.cancel AND NOT EXISTS (
-				SELECT 1 FROM chat.turns r WHERE r.session_id = t.session_id AND r.state = 'running')
-			AND NOT EXISTS (
-				SELECT 1 FROM chat.turns q WHERE q.session_id = t.session_id AND q.state = 'queued' AND q.seq < t.seq)
+			WHERE `+claimableTurns+`
 			ORDER BY t.seq LIMIT 1 FOR UPDATE SKIP LOCKED)
 		RETURNING `+turnColumns)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -349,6 +355,23 @@ func (s *Store) Claim(ctx context.Context) (Turn, bool, error) {
 		return Turn{}, false, fmt.Errorf("claim turn: %w", err)
 	}
 	return out, true, nil
+}
+
+// QueueDepth returns how many turns are claimable now and how long the oldest
+// has been claimable.
+func (s *Store) QueueDepth(ctx context.Context) (int, time.Duration, error) {
+	var d struct {
+		Claimable int     `db:"claimable"`
+		Oldest    float64 `db:"oldest"`
+	}
+	err := s.db.GetContext(ctx, &d, `
+		SELECT count(*) AS claimable, coalesce(EXTRACT(EPOCH FROM (now() - min(t.created_at))), 0)::float8 AS oldest
+		FROM chat.turns t
+		WHERE `+claimableTurns)
+	if err != nil {
+		return 0, 0, fmt.Errorf("read chat queue depth: %w", err)
+	}
+	return d.Claimable, time.Duration(d.Oldest * float64(time.Second)), nil
 }
 
 // Finish ends a running turn with its outcome.

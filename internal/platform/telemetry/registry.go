@@ -31,6 +31,7 @@ func (m *Metrics) registry() *prometheus.Registry {
 				Name: "archie_http_request_duration_seconds_count", Help: "HTTP requests whose duration was recorded.",
 			}, func() float64 { return float64(m.durationCount.Load()) }),
 		)
+		m.queues(reg)
 		if m.dbStats != nil {
 			pool(reg, m.dbStats)
 		}

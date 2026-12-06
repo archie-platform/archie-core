@@ -66,7 +66,7 @@ func TestMetricsMiddlewareAndPrometheusOutput(t *testing.T) {
 		_ = tp.Shutdown(context.Background())
 	})
 
-	m := NewMetrics()
+	m := NewMetrics(slog.New(slog.DiscardHandler))
 	var sawValidSpan bool
 	var probeHadSpan bool
 	mux := http.NewServeMux()
@@ -153,7 +153,7 @@ func TestMetricsHandlerExposesPoolStats(t *testing.T) {
 	}
 	defer func() { _ = conn.Close() }()
 
-	m := NewMetrics()
+	m := NewMetrics(slog.New(slog.DiscardHandler))
 	m.UseDatabase(db)
 	rec := httptest.NewRecorder()
 	m.MetricsHandler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/metrics", nil))
@@ -192,7 +192,7 @@ func TestSetupWithoutEndpoint(t *testing.T) {
 // preserves http.Flusher so SSE handlers type-asserting w.(http.Flusher) do
 // not fail with 500.
 func TestMetricsMiddlewarePreservesFlusher(t *testing.T) {
-	m := NewMetrics()
+	m := NewMetrics(slog.New(slog.DiscardHandler))
 	handler := m.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		flusher, ok := w.(http.Flusher)
 		if !ok {
