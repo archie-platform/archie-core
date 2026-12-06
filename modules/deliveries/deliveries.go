@@ -41,6 +41,13 @@ const (
 	// maxAttempts ends a delivery that keeps failing: with the backoff capped
 	// at maxBackoff it is about a day of trying.
 	maxAttempts = 150
+	// fallback is how long the sender waits when no message is pending. Queuing
+	// a message wakes it, so this only covers a row another instance queued or a
+	// wake that arrived while it was busy.
+	fallback = 30 * time.Second
+	// retryDelay is how soon a claim or next-due query that failed is tried
+	// again, so a short database outage doesn't delay a delivery by the fallback.
+	retryDelay = time.Second
 )
 
 // The kinds of message a channel carries.
@@ -152,7 +159,9 @@ type Module struct {
 	channels Channels
 	sender   channelSender
 	log      *slog.Logger
-	poll     time.Duration
+	// wake tells the sender a message was queued. It is buffered to one, so a
+	// wake that arrives while the sender is busy is kept.
+	wake chan struct{}
 }
 
 // inserter stores a queued or composer message row.
@@ -221,7 +230,7 @@ func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, h *hub.Hub, channels
 	st := store.New(db)
 	return &Module{
 		orgID: orgID, store: st, inserts: st, outcomes: st, hub: h,
-		channels: channels, sender: connectorSender{channels: channels}, log: log, poll: time.Second,
+		channels: channels, sender: connectorSender{channels: channels}, log: log, wake: make(chan struct{}, 1),
 	}
 }
 
@@ -319,6 +328,7 @@ func (m *Module) OpenChangeRequest(ctx context.Context, cr ChangeRequest) error 
 		}); err != nil {
 			return err
 		}
+		m.queued()
 	}
 	return nil
 }
@@ -339,6 +349,7 @@ func (m *Module) WithdrawChangeRequest(ctx context.Context, runID, requestID uui
 		}); err != nil {
 			return err
 		}
+		m.queued()
 	}
 	return nil
 }
@@ -384,6 +395,7 @@ func (m *Module) send(ctx context.Context, msg store.Message) error {
 		if _, _, err := ins.Insert(ctx, row); err != nil {
 			return err
 		}
+		m.queued()
 	}
 	return nil
 }
@@ -452,20 +464,81 @@ func (m *Module) SentBy(ctx context.Context, channel string, ids ...string) (uui
 // is tried again after a backoff that grows to maxBackoff. A connector's
 // permanent refusal, or the maxAttempts-th failure, marks the message failed
 // with its reason.
+//
+// The first iteration claims immediately, so rows a crash left due are resumed
+// at boot. With nothing due the sender sleeps until the next attempt is due or
+// the fallback, and a queued message wakes it, so an idle process claims once
+// every fallback rather than once a second.
 func (m *Module) Work(ctx context.Context) {
 	for ctx.Err() == nil {
 		msg, found, err := m.store.Claim(ctx, backoff)
-		if err != nil {
+		switch {
+		case err != nil:
 			m.log.ErrorContext(ctx, "claim delivery", "error", err)
-		}
-		if found {
+			if !m.wait(ctx, retryDelay) {
+				return
+			}
+			continue
+		case found:
 			m.deliver(ctx, msg)
 			continue
 		}
-		select {
-		case <-ctx.Done():
-		case <-time.After(m.poll):
+		due, err := m.store.NextDue(ctx)
+		if err != nil {
+			m.log.ErrorContext(ctx, "read the next delivery", "error", err)
+			if !m.wait(ctx, retryDelay) {
+				return
+			}
+			continue
 		}
+		if !m.wait(ctx, untilDue(due)) {
+			return
+		}
+	}
+}
+
+// untilDue is how long to wait for the next message: the time until it is due,
+// or the fallback when none is pending or the one pending is further off. A
+// message whose time has passed was due when the claim ran and another worker
+// held it, so the wait is the retry delay rather than none at all.
+func untilDue(due sql.NullTime) time.Duration {
+	if !due.Valid {
+		return fallback
+	}
+	switch wait := time.Until(due.Time); {
+	case wait <= 0:
+		return retryDelay
+	case wait < fallback:
+		return wait
+	default:
+		return fallback
+	}
+}
+
+// wait sleeps until a message is queued, the timer expires or ctx ends, and
+// reports whether the sender should keep going.
+func (m *Module) wait(ctx context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-m.wake:
+		return true
+	case <-timer.C:
+		return true
+	}
+}
+
+// queued tells the sender a message was written, so it claims without waiting
+// for the fallback.
+func (m *Module) queued() {
+	if m.wake == nil {
+		return
+	}
+	select {
+	case m.wake <- struct{}{}:
+	default:
 	}
 }
 
