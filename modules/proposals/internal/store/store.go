@@ -208,12 +208,18 @@ func (s *Store) List(ctx context.Context, orgID, state string) ([]Proposal, erro
 }
 
 // Unfinished returns approved proposals whose change is not yet applied, oldest
-// answer first.
+// answer first. A proposal whose actions are still running is left to
+// SettleAction, which publishes it when the last one settles: it would otherwise
+// be applied again on every sweep, and twenty of them would hold back every
+// proposal behind them.
 func (s *Store) Unfinished(ctx context.Context, orgID string, limit int) ([]Proposal, error) {
 	var out []Proposal
 	if err := s.db.SelectContext(ctx, &out, `
-		SELECT `+proposalColumns+` FROM proposals.proposals
-		WHERE org_id = $1 AND state = 'approved' ORDER BY answered_at LIMIT $2`, orgID, limit); err != nil {
+		SELECT `+proposalColumns+` FROM proposals.proposals p
+		WHERE p.org_id = $1 AND p.state = 'approved'
+		  AND (p.run_id IS NULL OR NOT EXISTS (
+			SELECT 1 FROM proposals.actions a WHERE a.proposal_id = p.id AND a.state = 'pending'))
+		ORDER BY p.answered_at LIMIT $2`, orgID, limit); err != nil {
 		return nil, fmt.Errorf("list approved proposals: %w", err)
 	}
 	return out, nil

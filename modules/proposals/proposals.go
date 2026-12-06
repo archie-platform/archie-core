@@ -80,9 +80,13 @@ var (
 	ErrReasonRequired = errors.New("a rejection needs a reason")
 )
 
-// workInterval is how often approved proposals that are not yet applied are
-// picked up again.
-const workInterval = 5 * time.Second
+// workInterval is the fallback for approved proposals that are not yet applied:
+// with nothing to retry, the sweep is what notices a proposal approved by
+// another instance or left by a restart.
+const workInterval = 30 * time.Second
+
+// retryInterval is how soon a proposal whose apply failed is tried again.
+const retryInterval = 5 * time.Second
 
 // Groups provides unmatched event groups, replay tracking and trigger storage.
 type Groups interface {
@@ -795,34 +799,44 @@ func (m *Module) publishPolicy(ctx context.Context, p store.Proposal) error {
 }
 
 // Work finishes approved proposals that were not applied, such as after a
-// restart, until ctx ends.
+// restart, until ctx ends. It sweeps once at boot, then sleeps until a failed
+// apply is worth retrying or the fallback interval is up, so an idle instance
+// reads no proposals.
 func (m *Module) Work(ctx context.Context) {
-	ticker := time.NewTicker(workInterval)
-	defer ticker.Stop()
+	delay := time.Duration(0)
 	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			m.finish(ctx)
+		if delay > 0 {
+			timer := time.NewTimer(delay)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return
+			case <-timer.C:
+			}
 		}
+		delay = m.finish(ctx)
 	}
 }
 
-func (m *Module) finish(ctx context.Context) {
+// finish applies every approved proposal not yet applied, and reports when to
+// sweep again: soon if an apply failed, else the fallback interval.
+func (m *Module) finish(ctx context.Context) time.Duration {
 	if _, err := m.DraftStarterSet(ctx, false); err != nil {
 		m.log.ErrorContext(ctx, "draft the starter set", "error", err)
 	}
 	open, err := m.store.Unfinished(ctx, m.orgID, 20)
 	if err != nil {
 		m.log.ErrorContext(ctx, "list approved proposals", "error", err)
-		return
+		return retryInterval
 	}
+	delay := workInterval
 	for _, p := range open {
 		if err := m.apply(ctx, p); err != nil {
 			m.log.ErrorContext(ctx, "apply approved proposal", "proposal", p.ID, "error", err)
+			delay = retryInterval
 		}
 	}
+	return delay
 }
 
 // ApprovedActions returns the actions of an approved proposal, each with the

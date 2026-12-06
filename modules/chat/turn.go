@@ -30,7 +30,12 @@ const (
 	turnTimeout = 10 * time.Minute
 	// flushEvery is how often streamed text is recorded while it arrives.
 	flushEvery = 150 * time.Millisecond
-	poll       = 2 * time.Second
+	// fallback is how long the loop waits when nothing is due. Everything that
+	// queues work pokes the loop, so this only covers a row another instance
+	// wrote or a wake that arrived while it was busy.
+	fallback = 30 * time.Second
+	// retryDelay is how soon a settle step that failed is tried again.
+	retryDelay = time.Second
 )
 
 // Work answers queued turns and settles held actions until ctx ends. Turns a
@@ -39,21 +44,38 @@ const (
 func (m *Module) Work(ctx context.Context) {
 	m.recover(ctx)
 	slots := make(chan struct{}, maxConcurrentTurns)
-	tick := time.NewTicker(poll)
-	defer tick.Stop()
 	for {
-		m.settleActions(ctx)
-		m.startTurns(ctx, slots)
+		wait := m.sweep(ctx, slots)
+		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			// Wait for the turns in flight to record how they ended.
 			for range maxConcurrentTurns {
 				slots <- struct{}{}
 			}
 			return
 		case <-m.wake:
-		case <-tick.C:
+			timer.Stop()
+		case <-timer.C:
 		}
+	}
+}
+
+// sweep settles held actions and starts queued turns, and reports how long to
+// wait: until the earliest step deadline, or the retry delay after a step
+// failed, or the fallback. The loop pokes itself when work arrives, so waiting
+// on a deadline costs nothing at idle.
+func (m *Module) sweep(ctx context.Context, slots chan struct{}) time.Duration {
+	due, failed := m.settleActions(ctx)
+	m.startTurns(ctx, slots)
+	switch {
+	case failed:
+		return retryDelay
+	case due > 0 && due < fallback:
+		return due
+	default:
+		return fallback
 	}
 }
 
