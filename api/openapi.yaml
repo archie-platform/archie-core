@@ -10660,6 +10660,59 @@ paths:
       summary: Accept the grants a package version may use
       tags:
         - Packages
+  /api/policies/basic:
+    get:
+      operationId: get-basic
+      parameters:
+        - description: A past version; the current one by default
+          explode: false
+          in: query
+          name: version
+          schema:
+            description: A past version; the current one by default
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgementPolicySetView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get the basic policy
+      tags:
+        - Controls
+    put:
+      operationId: put-basic
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgementPolicySetView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Replace the basic policy with a new version
+      tags:
+        - Controls
   /api/policies/change-request:
     get:
       operationId: get-change-request-rules

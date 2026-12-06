@@ -26,14 +26,17 @@ import (
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/governance"
+	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/policy"
 	"github.com/archie-platform/archie-core/modules/judgement/internal/store"
 )
 
 // Policy kinds. Hard rules are forbids that run before any guard; change
-// request rules are permits that run after the guards.
+// request rules are permits that run after the guards; the basic policy is the
+// plain-language text the policy guard's judge reads.
 const (
 	KindHardRules       = "hard_rules"
 	KindChangeRequest   = "change_request"
+	KindBasic           = "basic"
 	maxPolicyBytes      = 64 << 10
 	hardRulesUnreadable = "hard-rules-unavailable"
 	changeRuleUnread    = "change-request-rules-unavailable"
@@ -78,14 +81,19 @@ func (p *Policies) UseAudit(r audit.Recorder) { p.audit = r }
 
 var starters = map[string]string{KindHardRules: starterHardRules, KindChangeRequest: starterChangeRequest}
 
-// current returns the version of a kind in force, seeding the starter set the
-// first time.
+// current returns the version of a kind in force, seeding the shipped starter
+// the first time. A kind with no starter is written by the organisation alone,
+// so reading it never writes a version nothing authored.
 func (p *Policies) current(ctx context.Context, kind string) (store.PolicySet, error) {
 	set, err := p.store.Policy(ctx, p.orgID, kind, 0)
 	if !errors.Is(err, store.ErrNoPolicySet) {
 		return set, err
 	}
-	if _, err := p.store.AddPolicy(ctx, store.PolicySet{ID: uuid.New(), OrgID: p.orgID, Kind: kind, Body: starters[kind], CreatedBy: string(governance.SystemID)}); err != nil {
+	starter, ok := starters[kind]
+	if !ok {
+		return store.PolicySet{}, err
+	}
+	if _, err := p.store.AddPolicy(ctx, store.PolicySet{ID: uuid.New(), OrgID: p.orgID, Kind: kind, Body: starter, CreatedBy: string(governance.SystemID)}); err != nil {
 		// Another writer seeded it first.
 		if again, rerr := p.store.Policy(ctx, p.orgID, kind, 0); rerr == nil {
 			return again, nil
@@ -206,7 +214,7 @@ func (p *Policies) Check(ctx context.Context, kind, extra string) error {
 	if strings.Contains(row.Body, strings.TrimSpace(extra)) {
 		return nil
 	}
-	if _, err := parse(kind, joined(row.Body, extra)); err != nil {
+	if err := check(kind, joined(row.Body, extra)); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidPolicy, err)
 	}
 	return nil
@@ -348,9 +356,13 @@ type VersionView struct {
 }
 
 // View returns a version of a kind's policy set, or the one in force when
-// version is zero.
+// version is zero. A kind the organisation alone writes answers empty until it
+// writes one, so an editor opens on nothing rather than on a failure.
 func (p *Policies) View(ctx context.Context, kind string, version int) (PolicySetView, error) {
 	row, err := p.current(ctx, kind)
+	if errors.Is(err, store.ErrNoPolicySet) && version == 0 {
+		return PolicySetView{}, nil
+	}
 	if err == nil && version > 0 {
 		row, err = p.store.Policy(ctx, p.orgID, kind, version)
 	}
@@ -374,10 +386,10 @@ func (p *Policies) Put(ctx context.Context, kind, body, by string) (PolicySetVie
 	if len(body) > maxPolicyBytes {
 		return PolicySetView{}, fmt.Errorf("%w: at most %d bytes", ErrInvalidPolicy, maxPolicyBytes)
 	}
-	if _, err := parse(kind, body); err != nil {
+	if err := check(kind, body); err != nil {
 		return PolicySetView{}, fmt.Errorf("%w: %w", ErrInvalidPolicy, err)
 	}
-	if _, err := p.current(ctx, kind); err != nil {
+	if _, err := p.current(ctx, kind); err != nil && !errors.Is(err, store.ErrNoPolicySet) {
 		return PolicySetView{}, err
 	}
 	saved, err := p.store.AddPolicy(ctx, store.PolicySet{ID: uuid.New(), OrgID: p.orgID, Kind: kind, Body: body, CreatedBy: by})
@@ -399,12 +411,56 @@ func (p *Policies) Put(ctx context.Context, kind, body, by string) (PolicySetVie
 // ErrInvalidPolicy means a policy set didn't compile or didn't fit its kind.
 var ErrInvalidPolicy = errors.New("invalid policy set")
 
+// check validates a policy set for its kind: Cedar for the kinds a machine
+// decides with, one plain-language line per rule for the kind a model judge
+// reads.
+func check(kind, body string) error {
+	if kind == KindBasic {
+		_, err := ruleLines(body)
+		return err
+	}
+	_, err := parse(kind, body)
+	return err
+}
+
+// Rules returns the organisation's plain-language policy, one rule per line of
+// the set in force. A dry run judges the rules it overlays on that set.
+func (p *Policies) Rules(ctx context.Context) ([]string, error) {
+	row, err := p.current(ctx, KindBasic)
+	switch {
+	case errors.Is(err, store.ErrNoPolicySet):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	body := row.Body
+	if o := runFrom(ctx).Overlay; o != nil && o.Kind == KindBasic {
+		body = joined(body, o.Body)
+	}
+	return ruleLines(body)
+}
+
+// ruleLines splits a plain-language policy set into the rules a judge reads.
+func ruleLines(body string) ([]string, error) {
+	var out []string
+	for line := range strings.SplitSeq(body, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			out = append(out, line)
+		}
+	}
+	if len(out) > policy.MaxRules {
+		return nil, fmt.Errorf("%d rules, at most %d can be judged", len(out), policy.MaxRules)
+	}
+	return out, nil
+}
+
 // Register adds the policy API.
 func (p *Policies) Register(api huma.API) {
 	tags := []string{"Controls"}
 	for _, k := range []struct{ kind, path, id, noun string }{
 		{KindHardRules, "/api/policies/hard-rules", "hard-rules", "hard rules"},
 		{KindChangeRequest, "/api/policies/change-request", "change-request-rules", "change-request rules"},
+		{KindBasic, "/api/policies/basic", "basic", "basic policy"},
 	} {
 		httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindGuard), huma.Operation{
 			OperationID: "get-" + k.id, Method: http.MethodGet, Path: k.path,

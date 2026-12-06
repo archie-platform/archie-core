@@ -27,8 +27,9 @@ const (
 	// unclear.
 	minConfidence = 0.7
 	noRule        = "none"
-	// maxRules bounds the question the judge is asked.
-	maxRules = 40
+	// MaxRules bounds the question the judge is asked, and so what a policy
+	// set may hold.
+	MaxRules = 40
 )
 
 // The labels the verdict question answers with.
@@ -74,8 +75,8 @@ func (g Guard) Judge(ctx context.Context, a guard.Action) (guard.Verdict, error)
 	if len(rules) == 0 {
 		return guard.Verdict{Ceiling: guard.ActQuietly, BlindSpots: []string{"the organisation has written no policy rules, so there was nothing to check"}}, nil
 	}
-	if len(rules) > maxRules {
-		return guard.Verdict{}, fmt.Errorf("policy has %d rules, at most %d can be judged", len(rules), maxRules)
+	if len(rules) > MaxRules {
+		return guard.Verdict{}, fmt.Errorf("policy has %d rules, at most %d can be judged", len(rules), MaxRules)
 	}
 	if g.Model == nil {
 		return guard.NotJudged(), nil
