@@ -143,6 +143,11 @@ func newWake() *wake {
 	return &wake{changed: make(chan struct{}), redue: make(chan struct{}, 1)}
 }
 
+// Wake starts the pool now, for a process that learned of new work from
+// outside this one. A wake says "look now": the claim query decides what there
+// is to run.
+func (e *Engine) Wake() { e.wake.poke() }
+
 // poke wakes every parked worker.
 func (w *wake) poke() {
 	w.mu.Lock()

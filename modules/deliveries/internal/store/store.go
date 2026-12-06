@@ -11,6 +11,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+
+	"github.com/archie-platform/archie-core/internal/platform/notify"
 )
 
 // Message is one notification or approval request on one channel.
@@ -89,6 +91,11 @@ func (s *Store) Insert(ctx context.Context, m Message) (int64, bool, error) {
 	}
 	done, err := s.recordMessage(ctx, tx, "create", nil, after, nil)
 	if err != nil {
+		return 0, false, err
+	}
+	// The sender waits on a wake, and a second instance's sender is only woken
+	// by the notification this commit sends.
+	if err := notify.Notify(ctx, tx, notify.Deliveries); err != nil {
 		return 0, false, err
 	}
 	if err := tx.Commit(); err != nil {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/archie-platform/archie-core/internal/platform/health"
+	"github.com/archie-platform/archie-core/internal/platform/notify"
 	"github.com/archie-platform/archie-core/modules/approvals"
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/chat"
@@ -49,6 +50,9 @@ type operations struct {
 	endpointURL string
 	// disableCatalogueUpdates skips periodic catalogue polling in air-gapped stages.
 	disableCatalogueUpdates bool
+	// notifyURL is the runtime database URL, for the listener that wakes this
+	// process when another one commits work.
+	notifyURL string
 	// completeRecord finishes the record of a committed deletion whose entry could
 	// not be written.
 	completeRecord func(context.Context) (int, error)
@@ -121,7 +125,31 @@ func (o *operations) Start(ctx context.Context) error {
 	for _, loop := range []func(context.Context){o.engine.Work, o.hear.Work, o.tell.Work, o.proposed.Work, o.talk.Work, o.retryDeletionRecord, o.sweepAuditRetention} {
 		o.workers.Go(func() { loop(ctx) })
 	}
+	o.workers.Go(func() { o.wakeFromOtherInstances(ctx) })
 	return nil
+}
+
+// wakeFromOtherInstances listens for the notifications other processes send when
+// they commit work, and wakes the loop that owns the queue. A single instance
+// gains nothing from it: its own producers already wake its own workers. It
+// matters once a second instance serves the same database, where the work would
+// otherwise wait for the fallback sweep.
+func (o *operations) wakeFromOtherInstances(ctx context.Context) {
+	if o.notifyURL == "" {
+		return
+	}
+	wakes := map[string]notify.Waker{
+		notify.Runs:       o.engine.Wake,
+		notify.Deliveries: o.tell.Wake,
+	}
+	// Every queue wakes once on each connection, so work committed while this
+	// process was not listening is claimed at once rather than at the fallback.
+	wakeAll := func() {
+		for _, wake := range wakes {
+			wake()
+		}
+	}
+	notify.New(o.notifyURL, o.log.With("component", "notify"), wakes, wakeAll).Listen(ctx)
 }
 
 // auditSweepInterval is how often the retention sweep runs.
