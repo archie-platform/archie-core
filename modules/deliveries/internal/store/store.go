@@ -121,9 +121,9 @@ func (s *Store) Latest(ctx context.Context, orgID, channel string, limit int) ([
 	return out, nil
 }
 
-// Claim takes the oldest message its channel hasn't confirmed whose next
-// attempt is due, and first pushes that attempt out by the backoff. The push
-// is the lease, so a crash mid-delivery retries after it rather than never.
+// Claim takes the oldest unconfirmed message whose next attempt is due, across
+// every channel, and first pushes that attempt out by the backoff. The push is
+// the lease, so a crash mid-delivery retries after it rather than never.
 func (s *Store) Claim(ctx context.Context, backoff func(attempts int) time.Duration) (Message, bool, error) {
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {
@@ -152,6 +152,19 @@ func (s *Store) Claim(ctx context.Context, backoff func(attempts int) time.Durat
 		return Message{}, false, fmt.Errorf("lease message: %w", err)
 	}
 	return m, true, nil
+}
+
+// NextDue is when the next unsent message may be claimed, if any is pending.
+// The sender sleeps until then instead of polling, and the predicate matches
+// the messages_due index.
+func (s *Store) NextDue(ctx context.Context) (sql.NullTime, error) {
+	var due sql.NullTime
+	if err := s.db.GetContext(ctx, &due, `
+		SELECT min(next_attempt_at) FROM deliveries.messages
+		WHERE sent_at IS NULL AND failed_at IS NULL`); err != nil {
+		return sql.NullTime{}, fmt.Errorf("read the next delivery: %w", err)
+	}
+	return due, nil
 }
 
 // Attempt is one delivery attempt as the dashboard shows it.
