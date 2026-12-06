@@ -453,6 +453,25 @@ func (m *Module) builtins(d Deps, t store.Turn) []dashboardTool {
 				}
 				return run, nil
 			})),
+		m.builtinTool(d, governance.ActionRead, governance.KindEventIngest, typedTool("event_list",
+			"List the events that arrived, newest first, with whether a trigger matched and what each matching trigger did: the run it started, or why none started (denied by a hard rule or access, the workflow disabled, or the start failed). An event no trigger matched starts nothing and waits in a group. Use this before saying nothing happened.",
+			`{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":100},"matched":{"type":"boolean","description":"Only events a trigger matched, or only those it did not"}}}`,
+			func(ctx context.Context, in struct {
+				Limit   int   `json:"limit"`
+				Matched *bool `json:"matched"`
+			},
+			) (any, error) {
+				return d.Events.RecentEvents(ctx, in.Limit, in.Matched)
+			})),
+		m.builtinTool(d, governance.ActionRead, governance.KindEventIngest, typedTool("group_list",
+			"List the groups of events no trigger matched, with how many arrived and when the first and last did. A group is a trigger waiting to be written.",
+			`{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":100}}}`,
+			func(ctx context.Context, in struct {
+				Limit int `json:"limit"`
+			},
+			) (any, error) {
+				return d.Events.UnmatchedGroups(ctx, in.Limit)
+			})),
 		m.builtinTool(d, governance.ActionRead, governance.KindApproval, typedTool("approval_list", "List the approval requests waiting for an answer.", `{"type":"object","properties":{}}`,
 			func(ctx context.Context, _ struct{}) (any, error) {
 				pending, err := d.Approver.Pending(ctx)

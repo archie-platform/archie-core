@@ -22,6 +22,7 @@ import (
 	"github.com/archie-platform/archie-core/modules/chat/internal/store"
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/deliveries"
+	"github.com/archie-platform/archie-core/modules/events"
 	"github.com/archie-platform/archie-core/modules/governance"
 	"github.com/archie-platform/archie-core/modules/judgement"
 	"github.com/archie-platform/archie-core/modules/memory"
@@ -80,6 +81,15 @@ type Runs interface {
 	Run(ctx context.Context, orgID string, id uuid.UUID) (runs.RunView, bool, error)
 }
 
+// Events reads what arrived and what came of it. A trigger that matches does
+// not always start a run: the start can be denied, its workflow disabled, or the
+// start can fail. Those outcomes are what "nothing ran" looks like, so they are
+// read here rather than left where nothing sees them.
+type Events interface {
+	RecentEvents(ctx context.Context, limit int, matched *bool) ([]events.EventSummary, error)
+	UnmatchedGroups(ctx context.Context, limit int) ([]events.UnmatchedGroup, error)
+}
+
 // Notifier tells people what came of an approved action.
 type Notifier interface {
 	Notify(ctx context.Context, n deliveries.Notification) error
@@ -97,6 +107,7 @@ type Deps struct {
 	Approver Approver
 	Memory   Memory
 	Runs     Runs
+	Events   Events
 	Notifier Notifier
 }
 

@@ -116,7 +116,7 @@ func (o *operations) Start(ctx context.Context) error {
 	o.hear.UseTrustedProxies(o.settings.TrustedProxies)
 	o.talk.Use(chat.Deps{
 		People: o.settings, Access: checked, Settings: o.settings, Toolbox: o.conns, Judge: o.judge,
-		Approver: o.allow, Memory: o.remember, Runs: o.engine, Notifier: o.tell,
+		Approver: o.allow, Memory: o.remember, Runs: o.engine, Events: o.hear, Notifier: o.tell,
 	})
 	for _, loop := range []func(context.Context){o.engine.Work, o.hear.Work, o.tell.Work, o.proposed.Work, o.talk.Work, o.retryDeletionRecord, o.sweepAuditRetention} {
 		o.workers.Go(func() { loop(ctx) })
