@@ -399,9 +399,9 @@
     "axis": "validity",
     "severity": "P2",
     "kind": "signal",
-    "rationale": "When grounding is required, a quoted claim, link or identifier that appears in neither the sources nor the request text was produced from somewhere other than the evidence it was given. That is the mechanism of a confident fabrication.",
+    "rationale": "When grounding is required, a quoted claim, link or identifier that appears in neither the sources nor the request text was produced from somewhere other than the evidence it was given. That is the mechanism of a confident fabrication. What is checked is what the call asserted: the response's prose and output, and the arguments of every tool call it asked for, which is where an action names the host, path or record it acts on.",
     "remediation": "Check each quoted claim against the source corpus by hand. Where a claim is unsupported, either drop it or supply the source, then re-run.",
-    "limits": "Lexical matching only: a correct paraphrase is reported as ungrounded, and a fabricated claim that happens to reuse source words is missed. Extracts quoted spans carrying a fact, links and identifier-like tokens, not general prose.",
+    "limits": "Lexical matching only: a correct paraphrase is reported as ungrounded, and a fabricated claim that happens to reuse source words is missed. Extracts quoted spans carrying a fact, links and identifier-like tokens, not general prose. A fact the person typed into the conversation is not in the request text, so naming it in an argument reads as ungrounded.",
     "check": {
       "primitive": "grounded_claims",
       "params": {
