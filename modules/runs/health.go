@@ -36,6 +36,22 @@ type claimFailure struct {
 	at  time.Time
 }
 
+// queueRuns is the runs queue's name in the queue metrics.
+const queueRuns = "runs"
+
+// reportClaim records a claim attempt, and the claim and its wait when the
+// attempt returned a run.
+func (e *Engine) reportClaim(run store.Run, claimed bool) {
+	q := e.opts.Metrics
+	if q == nil {
+		return
+	}
+	q.ClaimAttempt(queueRuns)
+	if claimed {
+		q.Claimed(queueRuns, time.Since(run.ClaimableAt))
+	}
+}
+
 // noteClaim records the outcome of a worker's attempt to claim a run.
 func (e *Engine) noteClaim(err error) {
 	if err == nil {

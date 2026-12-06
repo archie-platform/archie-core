@@ -179,6 +179,8 @@ type Module struct {
 	links        Links
 	deliveries   Deliveries
 	log          *slog.Logger
+	// metrics is where the two queues are reported; nil in tests.
+	metrics QueueMetrics
 	// scheduleWake carries a signal that a schedule write may have moved the
 	// next due time. nextPrune is only touched by the Work goroutine.
 	scheduleWake chan struct{}
@@ -211,6 +213,32 @@ func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, sealer Sealer, c Con
 	m := &Module{orgID: orgID, store: st, sourceLister: st, mappingStore: st, reader: st, inserter: st, types: st, sealer: sealer, connectors: c, runs: r, answers: a, links: l, deliveries: d, log: log, scheduleWake: make(chan struct{}, 1), dispatchWake: make(chan struct{}, 1), listenerWake: make(chan struct{}, 1)}
 	m.parse = m.parseWith
 	return m
+}
+
+// QueueMetrics is where the module reports the events and schedules queues.
+type QueueMetrics interface {
+	// ClaimAttempt records a claim query on queue, whether or not it returned an item.
+	ClaimAttempt(queue string)
+	// Claimed records a claim on queue that returned an item that waited for it.
+	Claimed(queue string, waited time.Duration)
+	// UseQueueDepth makes queue's depth readable by read at scrape time.
+	UseQueueDepth(queue string, read func(ctx context.Context) (claimable int, oldest time.Duration, err error))
+}
+
+// Queue names in the queue metrics.
+const (
+	queueEvents    = "events"
+	queueSchedules = "schedules"
+)
+
+// UseQueueMetrics makes the module report its two queues, and their depths, to
+// q. Without it the module reports nothing.
+func (m *Module) UseQueueMetrics(q QueueMetrics) {
+	m.metrics = q
+	q.UseQueueDepth(queueEvents, m.store.EventDepth)
+	q.UseQueueDepth(queueSchedules, func(ctx context.Context) (int, time.Duration, error) {
+		return m.store.ScheduleDepth(ctx, m.orgID)
+	})
 }
 
 // Auditor writes an audit row inside the transaction that makes a change, and
@@ -613,8 +641,9 @@ func (m *Module) drainWakes(nextSchedule, nextCheck time.Time) (time.Time, time.
 // the error that stopped the claim.
 func (m *Module) dispatchOnce(ctx context.Context) (bool, error) {
 	dctx, cancel := context.WithTimeout(ctx, dispatchTimeout)
-	found, err := m.store.Dispatch(dctx, m.dispatch)
+	claimed, found, err := m.store.Dispatch(dctx, m.dispatch)
 	cancel()
+	m.reportClaim(claimed, found)
 	if err != nil {
 		m.log.ErrorContext(ctx, "dispatch event", "error", err)
 		m.afterCommit = nil
@@ -624,6 +653,18 @@ func (m *Module) dispatchOnce(ctx context.Context) (bool, error) {
 	}
 	m.afterCommit = nil
 	return found, err
+}
+
+// reportClaim records the events queue's claim attempt, and the claim and its
+// wait when the attempt returned an event.
+func (m *Module) reportClaim(e store.Event, claimed bool) {
+	if m.metrics == nil {
+		return
+	}
+	m.metrics.ClaimAttempt(queueEvents)
+	if claimed {
+		m.metrics.Claimed(queueEvents, time.Since(e.ReceivedAt))
+	}
 }
 
 // SourceCount reports how many event sources exist for the organisation.

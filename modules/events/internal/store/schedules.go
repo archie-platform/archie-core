@@ -172,6 +172,22 @@ func (s *Store) NextScheduleRunAt(ctx context.Context, orgID string) (sql.NullTi
 	return next, nil
 }
 
+// ScheduleDepth returns how many of orgID's schedules are due now and how long
+// the oldest has been due.
+func (s *Store) ScheduleDepth(ctx context.Context, orgID string) (int, time.Duration, error) {
+	var d struct {
+		Claimable int     `db:"claimable"`
+		Oldest    float64 `db:"oldest"`
+	}
+	err := s.db.GetContext(ctx, &d, `
+		SELECT count(*) AS claimable, coalesce(EXTRACT(EPOCH FROM (now() - min(next_run_at))), 0)::float8 AS oldest
+		FROM events.schedules WHERE org_id = $1 AND next_run_at <= now()`, orgID)
+	if err != nil {
+		return 0, 0, fmt.Errorf("read schedules queue depth: %w", err)
+	}
+	return d.Claimable, time.Duration(d.Oldest * float64(time.Second)), nil
+}
+
 // ClearScheduleNextRun stops a retired or paused schedule from queuing again.
 func (s *Store) ClearScheduleNextRun(ctx context.Context, orgID string, id uuid.UUID) error {
 	res, err := s.db.ExecContext(ctx, `

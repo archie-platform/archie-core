@@ -215,6 +215,12 @@ func (m *Module) tickOneSchedule(ctx context.Context, a artefacts.Artefact, sc s
 		nextNull = sql.NullTime{Time: nextAt, Valid: true}
 	}
 	sr, claimed, err := m.store.ClaimScheduleSlot(ctx, m.orgID, sc.ID, sc.NextRunAt.Time, nextNull, now, defaultScheduleStaleAfter)
+	if m.metrics != nil {
+		m.metrics.ClaimAttempt(queueSchedules)
+		if claimed {
+			m.metrics.Claimed(queueSchedules, now.Sub(sc.NextRunAt.Time))
+		}
+	}
 	if err != nil || !claimed {
 		return false, err
 	}

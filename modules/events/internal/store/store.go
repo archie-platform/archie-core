@@ -284,15 +284,21 @@ func (s *Store) Insert(ctx context.Context, e Event) (bool, error) {
 	return n == 1, nil
 }
 
-// Dispatch claims the oldest undispatched event that is due and hands it to fn
+// undispatched is the predicate that makes an event dispatchable now. Dispatch
+// and EventDepth both read it, so the queue's depth counts exactly what a claim
+// would take.
+const undispatched = `dispatched_at IS NULL AND (dispatch_after IS NULL OR dispatch_after <= now())`
+
+// Dispatch claims the oldest undispatched event that is due, and hands it to fn
 // inside one transaction. fn's matched result and the dispatched mark commit
-// together, so an event is dispatched once even with several workers. It
-// reports whether there was an event to dispatch. An event whose dispatch fails
-// is retried after a backoff, so it can't hold up the events behind it.
-func (s *Store) Dispatch(ctx context.Context, fn func(ctx context.Context, tx *sqlx.Tx, e Event) (matched bool, err error)) (bool, error) {
+// together, so an event is dispatched once even with several workers. It returns
+// the claimed event, which is the zero Event when there was none. An event whose
+// dispatch fails is retried after a backoff, so it can't hold up the events
+// behind it.
+func (s *Store) Dispatch(ctx context.Context, fn func(ctx context.Context, tx *sqlx.Tx, e Event) (matched bool, err error)) (Event, bool, error) {
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {
-		return false, fmt.Errorf("begin dispatch: %w", err)
+		return Event{}, false, fmt.Errorf("begin dispatch: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	var e Event
@@ -300,23 +306,39 @@ func (s *Store) Dispatch(ctx context.Context, fn func(ctx context.Context, tx *s
 		SELECT id, org_id, source_id, declared_event_type, source_event_id, link_key, linked_to, fields, body,
 		       occurred_at, received_at, matched, dispatched_at, own, origin_run_id, group_key, group_filter,
 		       subject_key, event_type_id
-		FROM events.events WHERE dispatched_at IS NULL AND (dispatch_after IS NULL OR dispatch_after <= now())
+		FROM events.events WHERE `+undispatched+`
 		ORDER BY received_at FOR UPDATE SKIP LOCKED LIMIT 1`)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return Event{}, false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("claim event: %w", err)
+		return Event{}, false, fmt.Errorf("claim event: %w", err)
 	}
 	if err := dispatchIn(ctx, tx, e, fn); err != nil {
 		_ = tx.Rollback()
 		if errors.Is(ctx.Err(), context.Canceled) {
 			// Shutting down is not the event's fault: retry it at once on restart.
-			return true, err
+			return e, true, err
 		}
-		return true, errors.Join(err, s.dispatchFailed(ctx, e.ID, err))
+		return e, true, errors.Join(err, s.dispatchFailed(ctx, e.ID, err))
 	}
-	return true, nil
+	return e, true, nil
+}
+
+// EventDepth returns how many events are dispatchable now and how long the
+// oldest has been dispatchable.
+func (s *Store) EventDepth(ctx context.Context) (int, time.Duration, error) {
+	var d struct {
+		Claimable int     `db:"claimable"`
+		Oldest    float64 `db:"oldest"`
+	}
+	err := s.db.GetContext(ctx, &d, `
+		SELECT count(*) AS claimable, coalesce(EXTRACT(EPOCH FROM (now() - min(received_at))), 0)::float8 AS oldest
+		FROM events.events WHERE `+undispatched)
+	if err != nil {
+		return 0, 0, fmt.Errorf("read events queue depth: %w", err)
+	}
+	return d.Claimable, time.Duration(d.Oldest * float64(time.Second)), nil
 }
 
 func dispatchIn(ctx context.Context, tx *sqlx.Tx, e Event, fn func(ctx context.Context, tx *sqlx.Tx, e Event) (bool, error)) error {
