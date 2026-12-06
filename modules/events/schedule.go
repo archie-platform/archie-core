@@ -84,8 +84,8 @@ func consecutiveCleanRuns(recentRuns []store.ScheduleRun) int {
 
 // tick retires schedules whose end condition is met, fires every schedule that
 // is due, prunes run history once an hour, and returns when the next pass is
-// needed. The result is never earlier than one dispatch poll, so a schedule
-// that keeps failing cannot spin the loop.
+// needed. The result is never earlier than one retry delay, so a schedule that
+// keeps failing cannot spin the loop.
 func (m *Module) tick(ctx context.Context, now time.Time) time.Time {
 	wake := now.Add(scheduleFallback)
 	if m.artefacts == nil || m.store == nil {
@@ -110,7 +110,7 @@ func (m *Module) tick(ctx context.Context, now time.Time) time.Time {
 		}
 		m.nextPrune = now.Add(schedulePruneEvery)
 	}
-	if floor := now.Add(m.poll); wake.Before(floor) {
+	if floor := now.Add(retryDelay); wake.Before(floor) {
 		return floor
 	}
 	return wake

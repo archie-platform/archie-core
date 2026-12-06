@@ -2,6 +2,7 @@ package events
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"testing"
@@ -154,32 +155,99 @@ func TestCheckListenersReconcilesOnChange(t *testing.T) {
 }
 
 // TestSaveWakesTheDispatcherOncePerNewEvent guards that storing a new event
-// signals the dispatch loop in-process, and a duplicate does not.
+// signals the dispatch loop in-process, and a duplicate does not. A batch that
+// breaks part way leaves what it stored before the failure, so it wakes too.
 func TestSaveWakesTheDispatcherOncePerNewEvent(t *testing.T) {
-	inserter := &onceInserter{stored: map[string]bool{}}
-	m := testModule(listedSources{}, fakeConnectors{})
-	m.inserter = inserter
-	m.deliveries = noEcho{}
 	src := store.Source{ID: uuid.New(), OrgID: "default", Connector: "tg"}
-	parsed := []connectors.Event{{Type: "message", SourceEventID: "evt-1"}}
+	tests := []struct {
+		name     string
+		inserter eventInserter
+		parsed   []connectors.Event
+		wantErr  bool
+		wantWake bool
+	}{
+		{
+			name:     "a new event wakes the dispatcher",
+			inserter: &onceInserter{stored: map[string]bool{}},
+			parsed:   []connectors.Event{{Type: "message", SourceEventID: "evt-1"}},
+			wantWake: true,
+		},
+		{
+			name:     "a duplicate wakes nothing",
+			inserter: &onceInserter{stored: map[string]bool{"evt-1": true}},
+			parsed:   []connectors.Event{{Type: "message", SourceEventID: "evt-1"}},
+		},
+		{
+			name:     "a batch that fails part way wakes for what it stored",
+			inserter: breakingInserter{},
+			parsed: []connectors.Event{
+				{Type: "message", SourceEventID: "evt-1"},
+				{Type: "message", SourceEventID: "evt-2"},
+			},
+			wantErr:  true,
+			wantWake: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := testModule(listedSources{}, fakeConnectors{})
+			m.inserter = tt.inserter
+			m.deliveries = noEcho{}
+			if _, _, err := m.save(t.Context(), admission{src: src}, tt.parsed, nil, arrival{}); (err != nil) != tt.wantErr {
+				t.Fatalf("save error = %v, want error %v", err, tt.wantErr)
+			}
+			select {
+			case <-m.dispatchWake:
+				if !tt.wantWake {
+					t.Fatal("woke the dispatcher")
+				}
+			case <-time.After(50 * time.Millisecond):
+				if tt.wantWake {
+					t.Fatal("no dispatch wake")
+				}
+			}
+		})
+	}
+}
 
-	if _, _, err := m.save(t.Context(), admission{src: src}, parsed, nil, arrival{}); err != nil {
-		t.Fatalf("save: %v", err)
+// breakingInserter stores one event and fails the next, as a batch that breaks
+// part way through save does.
+type breakingInserter struct{}
+
+func (breakingInserter) Insert(_ context.Context, e store.Event) (bool, error) {
+	if e.SourceEventID == "evt-2" {
+		return false, errors.New("store failed")
 	}
+	return true, nil
+}
+
+// TestStoppedListenerWakesTheCheck guards that a listener whose stream ended
+// wakes the listener check, so a cancelled listener is replaced at once instead
+// of at the fallback.
+func TestStoppedListenerWakesTheCheck(t *testing.T) {
+	src := uuid.New()
+	conn := &fakeConn{listens: true}
+	sources := listedSources{byID: map[uuid.UUID]store.Source{
+		src: {ID: src, OrgID: "default", Connector: "tg"},
+	}}
+	m := testModule(sources, fakeConnectors{byName: map[string]Connector{"tg": conn}})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var wg sync.WaitGroup
+	listening := map[uuid.UUID]*listener{}
+	m.checkListeners(ctx, &wg, listening)
+	waitFor(t, "listener start", func() bool { return conn.starts() == 1 })
+
+	listening[src].cancel()
+	waitFor(t, "listener exit", listening[src].exited)
 	select {
-	case <-m.dispatchWake:
-	default:
-		t.Fatal("no dispatch wake after a stored event")
+	case <-m.listenerWake:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no wake after the listener stopped")
 	}
-	// A duplicate stores nothing and wakes nothing.
-	if _, _, err := m.save(t.Context(), admission{src: src}, parsed, nil, arrival{}); err != nil {
-		t.Fatalf("save: %v", err)
-	}
-	select {
-	case <-m.dispatchWake:
-		t.Fatal("duplicate event woke the dispatcher")
-	default:
-	}
+	cancel()
+	wg.Wait()
 }
 
 // TestWakeSignalsDoNotBlock guards that a wake on a channel nobody drains yet
