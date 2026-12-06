@@ -102,8 +102,8 @@ func TestMetricsMiddlewareAndPrometheusOutput(t *testing.T) {
 	if metricsRec.Code != http.StatusOK {
 		t.Fatalf("/metrics status = %d, want 200", metricsRec.Code)
 	}
-	if gotCT := metricsRec.Header().Get("Content-Type"); gotCT != metricsMediaType {
-		t.Fatalf("/metrics Content-Type = %q, want %q", gotCT, metricsMediaType)
+	if gotCT := metricsRec.Header().Get("Content-Type"); !strings.HasPrefix(gotCT, "text/plain; version=0.0.4") {
+		t.Fatalf("/metrics Content-Type = %q, want Prometheus text format", gotCT)
 	}
 
 	body := metricsRec.Body.String()
@@ -117,7 +117,7 @@ func TestMetricsMiddlewareAndPrometheusOutput(t *testing.T) {
 		"archie_http_request_duration_seconds_sum ",
 		"go_goroutines ",
 		"go_memstats_alloc_bytes ",
-		"go_gc_cycles_total ",
+		"go_gc_duration_seconds_count ",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("/metrics output missing %q:\n%s", want, body)
@@ -162,12 +162,12 @@ func TestMetricsHandlerExposesPoolStats(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"archie_db_open_connections 1",
-		"archie_db_in_use_connections 1",
-		"archie_db_idle_connections 0",
-		"archie_db_max_open_connections 25",
-		"archie_db_wait_count_total ",
-		"archie_db_wait_duration_seconds_total ",
+		"archie_db_pool_open_connections 1",
+		"archie_db_pool_in_use_connections 1",
+		"archie_db_pool_idle_connections 0",
+		"archie_db_pool_max_open_connections 25",
+		"archie_db_pool_wait_total ",
+		"archie_db_pool_wait_seconds_total ",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("/metrics output missing %q:\n%s", want, body)
