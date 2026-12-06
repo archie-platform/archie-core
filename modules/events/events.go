@@ -538,12 +538,20 @@ func (m *Module) save(ctx context.Context, adm admission, parsed []connectors.Ev
 }
 
 // wakeDispatch wakes the dispatch loop in-process once a new event is stored.
-// Cross-instance wake-ups are a separate issue.
 func (m *Module) wakeDispatch() {
 	select {
 	case m.dispatchWake <- struct{}{}:
 	default:
 	}
+}
+
+// Wake wakes every loop of the module after another process committed work it
+// would claim: an event to dispatch, a source to listen to, or a schedule whose
+// next due time changed.
+func (m *Module) Wake() {
+	m.wakeDispatch()
+	m.wakeListeners()
+	m.wakeSchedules()
 }
 
 // wakeListeners makes the Work loop check its listeners now, after a source

@@ -13,6 +13,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+
+	"github.com/archie-platform/archie-core/internal/platform/notify"
 )
 
 // ErrNotFound means the named row doesn't exist.
@@ -234,7 +236,7 @@ func (s *Store) InsertSource(ctx context.Context, src Source) error {
 			        :verification, :hmac_header, :hmac_prefix, :hmac_secret_sealed)`, src); err != nil {
 			return fmt.Errorf("save source: %w", classifySource(err))
 		}
-		return nil
+		return notify.Notify(ctx, tx, notify.Events)
 	})
 }
 
@@ -258,15 +260,16 @@ func (s *Store) UpdateSource(ctx context.Context, src Source) error {
 		if n, err := res.RowsAffected(); err != nil || n == 0 {
 			return ErrNotFound
 		}
-		return nil
+		return notify.Notify(ctx, tx, notify.Events)
 	})
 }
 
 // Insert stores an event unless its source already delivered the same source
 // event id, or a schedule already stored the same slot. It reports whether the
-// event was new.
+// event was new. A new event wakes the dispatcher in every process.
 func (s *Store) Insert(ctx context.Context, e Event) (bool, error) {
-	res, err := s.db.NamedExecContext(ctx, `
+	res, err := notify.InTx(ctx, s.db, notify.Events, func(ctx context.Context, tx *sqlx.Tx) (sql.Result, error) {
+		return tx.NamedExecContext(ctx, `
 		INSERT INTO events.events (id, org_id, source_id, declared_event_type, source_event_id, link_key, fields, body,
 		                           occurred_at, own, origin_run_id, group_key, group_filter, subject_key, verification,
 		                           headers, remote_addr, event_type_id)
@@ -274,6 +277,7 @@ func (s *Store) Insert(ctx context.Context, e Event) (bool, error) {
 		        :occurred_at, :own, :origin_run_id, :group_key, :group_filter, :subject_key, :verification,
 		        :headers, :remote_addr, :event_type_id)
 		ON CONFLICT DO NOTHING`, e)
+	})
 	if err != nil {
 		return false, fmt.Errorf("store event: %w", err)
 	}
