@@ -2373,6 +2373,8 @@ components:
           type: string
         source:
           type: string
+        source_deleted:
+          type: boolean
         source_id:
           type: string
         verification:

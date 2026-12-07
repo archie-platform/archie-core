@@ -244,8 +244,7 @@ tasks:
     sources:
       - Taskfile.yml
       - "**/*.go"
-      # Files the binaries embed.
-      - config.example.toml
+      # Files the binary embeds.
       - "internal/**/*.sql"
       - "internal/**/*.yaml"
       - "internal/**/*.json"

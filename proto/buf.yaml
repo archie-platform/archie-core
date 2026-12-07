@@ -11,6 +11,11 @@ breaking:
   # (harness.v1, state.v1 HarnessSecretService, gateway.v1 TaskToolsService).
   # A package or service deletion cannot be path-ignored. Drop this once main
   # carries the deletion.
+  #
+  # The single binary deletes each service contract with the service it
+  # described: channel, gateway and messaging went with the plumbing, and state,
+  # controlplane, logging, daemon, forge and secretengine still have clients
+  # until their rows land.
   except:
     - PACKAGE_NO_DELETE
     - PACKAGE_SERVICE_NO_DELETE
