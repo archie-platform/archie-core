@@ -211,12 +211,9 @@ current path.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/runs/engine.md] link "/runs/engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The durable run engine](/runs/engine.md) for how a step's journal makes a
+- [The durable run engine](../runs/engine.md) for how a step's journal makes a
   resumed run skip a finished agent loop.
-<!-- openwiki: broken internal link [/judgement/guards.md] link "/judgement/guards.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Judgement: guards, action types and autonomy](/judgement/guards.md) for what
+- [Judgement: guards, action types and autonomy](../judgement/guards.md) for what
   happens to an action the agent proposes.
-<!-- openwiki: broken internal link [/chat/conversations.md] link "/chat/conversations.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Chat: sessions, turns and the operator agent](/chat/conversations.md) for the
+- [Chat: sessions, turns and the operator agent](../chat/conversations.md) for the
   other place an agent loop runs.

@@ -179,12 +179,9 @@ may read `KindMemory`, and the memory block is built for the turn's owner.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/runs/agent-execution.md] link "/runs/agent-execution.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Agent execution: sandboxes, containers and prompts](/runs/agent-execution.md)
+- [Agent execution: sandboxes, containers and prompts](../runs/agent-execution.md)
   for the workflow-side agent and the prompts package.
-<!-- openwiki: broken internal link [/judgement/guards.md] link "/judgement/guards.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Judgement: guards, action types and autonomy](/judgement/guards.md) for what
+- [Judgement: guards, action types and autonomy](../judgement/guards.md) for what
   `Assess` returns and what the levels mean.
-<!-- openwiki: broken internal link [/approvals-and-proposals.md] link "/approvals-and-proposals.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Approvals and proposals](/approvals-and-proposals.md) for the escalation path
+- [Approvals and proposals](../approvals-and-proposals.md) for the escalation path
   a held action follows.

@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:64aa35553d81e519879bf517af49f9e1c6854f9246f99e414fbf61f73c4845b2",
+  "pageVersion": "sha256:0a698d86664c2ce49521e759bd8d66fd479edd5ca00400defc6ec27d47dbe4f3",
   "claims": [
     {
       "id": "claim_55ae4af74d584b149de7e53b2623ab98",
       "statement": "task check runs the generated-output checks first (proto, db, openapi), then one build of the tree, then the parallel checks of proto lint, vet, golangci-lint, go test -short and go fix drift.",
       "evidence": [
         {
-          "resource": "repo://Taskfile.yml#L299-L311",
+          "resource": "repo://Taskfile.yml#L225-L237",
           "version": "repo-lines-v1:sha256:c55d2ac9216f439daa6183aece99535fcec46aa077b267187c53418d8f300395:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1YzQ4OGIyMTFlNDZhZWE4YjMyNDU1OGYwZTRiMjViMWNkZTk1MjMyMDg4NDI1MTg0NTI2OWZmYjFkNzAwOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyYWE4MjBkYzYyMzliYWZlMDZmZmY2MWE1NTU0OWFlODk4ZDczYTJiY2JiNWFjM2YzMDM0ZTllOWM5NjJhYzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1NjJiN2FmZTliYmI0MGY4MDhkNjMzZTc3YzIzOWE2YjIxYmU3NGUwN2E2MjhhMWEwYmU3NzNlOWNhZjkwMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1MDQ4YjI0YmZmODI5OGJmMDVkZTQyNjRjOGJkOWE4M2YwYWRkOWZlNzU1YTk5NWIzZDQ0MzJhNjU5OWY3N2YifQ"
         },
         {
-          "resource": "repo://Taskfile.yml#L335-L341",
+          "resource": "repo://Taskfile.yml#L261-L267",
           "version": "repo-lines-v1:sha256:250f4ef39c9a39507916c5e4ba9295581dcc0c443dbc28f6d74b8b5b87ea76f8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODIxZTdmMzcwOTc2NjhlYjZhYWZjNmY1YmE5MzBkYTkyZDM3MWVkYTNhMzE3YTg3Yzc5NTgwYjI4MmIwODNlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWRhZjBjNjVjNjk4MDk4MDNmMjRjZmQ5MTUyNjliNDY2MDczY2VhNTkwYjQ5MDk0NGVhYjNjOWRiMzI5NTAzMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmFmYjMwYzRjNjE0NGQ2OTAzM2EzOGZiZDljZTM2YTI0YjIzY2NiM2JhZDc2NTExNjAzMTdmMGRkNDYxNjUyMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTRkZDg4YzA0NWExODEyYTQ1NTg3ZTk4MTY1MmNlNDUyNzViZGUyNmZlY2U3NjM0NGNjZTU3OWQ4ZWQ4ZjgzZCJ9"
         }
       ]
@@ -51,25 +51,11 @@
       ]
     },
     {
-      "id": "claim_4a607d7ceaf840bfa974cfc05919fcea",
-      "statement": "Each linter setting carries its number or its reason: funlen 80 lines, cyclop 15, gocognit 30, interfacebloat 8, godox tracking FIXME/TODO/HACK/BUG because work lives in issues, and four gosec rules excluded with a stated reason each.",
-      "evidence": [
-        {
-          "resource": "repo://.golangci.yml#L136-L165",
-          "version": "repo-lines-v1:sha256:0dd0a4d6eeef45573e4196f1b78b6fdbdc06a3bc8c04264a837fbbf9debeac92:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwYTM4ZTczYmMxNmEwMzQ5ZmVhNWQwZmUxMWQyNTFhZWRiOWMyZjczMzRmYTI1YTU4ZDI0NDAzNjA0MWE4YmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NDVjZGM5OWU3OTllMzM2YWYzNTM1NGRlZGVmNDMwNDViYTM0Y2FiNjU3Yjg5NmViMjc1NzFiMTRhZGYzMGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliZWI1NTVmMWM0MTAzMWIyYTI5ZDJiN2ViMDQ0YjM3ZjdlM2RkNjhjMmRlMWIyODEwYjRlYjQ3Yzc5N2EwMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjNjU1ZjA4NDE5N2RhZGMwYzY3ZjhkNjM1ZTg2NWY4NmY1MGE5OWRhMWJjZjE2YWNkZmVkMDYyOTk3NjIyZGMifQ"
-        },
-        {
-          "resource": "repo://.golangci.yml#L55-L80",
-          "version": "repo-lines-v1:sha256:e580936df98d4884ed208f03e6606fe730551b589ce5aeebfd9ea49054280ef9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyOGNhNjA3YWM0YzljZmQxNmVlMmQxYmY1MmQ0NTdkMGM2MjU2MjJlYWFhNjRhYjUwOWU4MGRjMGZiMDdiNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MjYxZjRkZGEwNmNiZDRkYWM0NDVmNzhkYzA0ZDQzOGYyNjFiOTg0N2UzYTg1MWM3NmVmZGNlNDNjMDMyNzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdiZjA3ZGMxMGJhZGFlMjY1NzQ4NzYwZDU1ZWM3NzcwMjM2YzZjNjg0NTY5ZWI4MWIwZTkyZDczZWEzMDE0MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4N2ZmZTY2ODRmZDExYTUwNGUwYzgzNmY2NzU4OTVkZjRlMzc4MjMxODI4NGIwMTc4ZDdhNzdhNTIwOTM5YzgifQ"
-        }
-      ]
-    },
-    {
       "id": "claim_fcd3cac50f514006b8c7422c3d7cc58f",
       "statement": "max-issues-per-linter and max-same-issues are set to 0 because the defaults silently truncate the count into a number that cannot be tracked downward.",
       "evidence": [
         {
-          "resource": "repo://.golangci.yml#L210-L214",
+          "resource": "repo://.golangci.yml#L177-L181",
           "version": "repo-lines-v1:sha256:f3cca7d1cddc614607d59751049d8753d94f7736753f760e8e9a64660caae302:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWYyOTdkMTA1ZTE2NjU3NWMwYmY1ZDVmMjMyYzBkNWJjNmI2YTk1ZTM0MzRhNGY0ZmQwMGExNzg0YjUxZTM1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGQ3MGIzMDEzMDE0YWRiNTQ4NWEyZDFjOGZiZjg5ZjA0OTM5OTIxNTFjOWYzZjMxYzE1YmNhNTM0ZWE1MjE4MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDlkZjBmODlkNzM3YThmMTM2M2QyNTQ1YjdlZjBmNDlmM2QxOTQ5N2E1MjlkOGI4ODg0Mjg1NDU1Y2ExMTMzYyJ9"
         }
       ]
@@ -79,7 +65,7 @@
       "statement": "The complexity linters skip table-driven tests because a table is supposed to be repetitive and splitting it to satisfy a budget hurts readability, while correctness linters still apply to tests.",
       "evidence": [
         {
-          "resource": "repo://.golangci.yml#L172-L182",
+          "resource": "repo://.golangci.yml#L139-L149",
           "version": "repo-lines-v1:sha256:03b52d5371cf3c31e59a8880bbded634ada6fb4a5ef18346258d7b5f7163f359:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxNjAzZTYyMWJkZGM1OGU2ZTljMGE5ZDZlYTRiMGFlOTgyMWZiNDI3M2M3NmRiODRmYzE4YjQ5YmJmNjMxM2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjMmJhOTlkNjVmODAzN2U2M2ViNGI4Y2RlZDJmZjNlMGQzY2I4NTkwYjc5MDIyYzQ3ZDQzZmQxZjg3Njk4YTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFkN2FjZWE5NjYwNjM2NzZiMGUwYzY5MTlhZTA3NDg1OTg5NWQzODc2N2YzMDI3OTQzZWQ3ZGNjN2M1ZTc0MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiOWE1OTJmZWNhZjJkMzkzZmJiMWRlYjkyNTcwM2ExZDJlMWNkNWJiMmU5MzMyMTA4YWVlNmVjNDkxYWJiZjkifQ"
         }
       ]
@@ -89,7 +75,7 @@
       "statement": "gofumpt and gci are the formatters and goimports is deliberately absent because its formatter re-parses the module index once per file, measured at about 155ms per file and 135 seconds across this tree.",
       "evidence": [
         {
-          "resource": "repo://.golangci.yml#L184-L204",
+          "resource": "repo://.golangci.yml#L151-L171",
           "version": "repo-lines-v1:sha256:1d1ccf41c714b3e3a97a199996adf6bcfde0c2d1983e5b8a48040abb6eb1545b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MjZlNzJiMjBhMGQ5MzM2NmVmMjA5MGEyZDNlNWRiZGZlZGZkZjUxM2QzZjAyOWRkYTdkNmIyYTk2OTYyMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjMDZlM2U0OWRhYTM1NjkyY2VkYmM3ZTc3OWM3MzA1ZjM5M2NiNzI5ZTgzNjA0YjExNWUxNjc3OGQ2ODQ2YjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1NGVmZDFkNDliZTJkMTJhYTk1OTY0YmViNjlkNTI3ZjVkY2Y2NGI3OTFlM2YwOTVmNGY0YjVmZGMwZjQ4MGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4OGY1ZWU0YzhlN2Q1MTkyZGZkM2RkNmZlNDhhYjQ3YzJmNmEyY2MwMTZhODA1ZDQ5ZjcwY2E5N2U2OGMwZGIifQ"
         }
       ]
@@ -119,7 +105,7 @@
       "statement": "task test runs go test -short ./..., and the release gate passes -count=1 so a cached result cannot stand in for a real run.",
       "evidence": [
         {
-          "resource": "repo://Taskfile.yml#L287-L290",
+          "resource": "repo://Taskfile.yml#L220-L223",
           "version": "repo-lines-v1:sha256:d2f26027df999072a143d098aec93dee590ee5ff2932c2bf980ec9e1d08763f4:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjIwMDU3Nzc3NmM2NjhiNzAxZDcxNjVhOTcyY2JhYmI2ZWRlZDEyOGJiODVmYTcwYzMyNjBiNThlMGU5YjA0NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmVlYWRjMjYyMjgwYTY4OTA0MThhNTU3NWYyMmE3OGFhYzNiZTg5OWVjYmQ2YzExODY0M2Y1NTM5NTZhNmVhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTgxMjE5MDAzY2JiYzBjOTkwMmMwMzY4M2VkZjBjMmM3MzY5NjE2NzBlYTgwNjA1ZGJiNWZiMmQ1MjcwYjViMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDg3Yzc4Y2RlYTVmMTZmNDY0Mzg4OTc3NTJjYTc5ZDc4ZGZmZWYxZmM2MWRkNDU2MmJlMDYzMzBkNDcxYjMxZSJ9"
         }
       ]
@@ -191,10 +177,30 @@
           "version": "repo-lines-v1:sha256:392bc3ea93d721c122b1305032196fd8c4a3fa5bfaf08377942a1521a86e934b:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjNmNjJmN2UzNzU4MzgwOGM2OGMyMDkxZTY4MDM4ZGFhNGI1MDJhYzNjZDhiZDgzZGQ2ZjhjMmZjMmFhOWVlZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDM4NWNlZDlmNjhhZjE1OTJiZTZiMzFjNDgyZDY0NmMwYzBjN2ZkOTEzZTA1YjI3MzhiOTRkOWYzZTk1ZmQ1NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTM4NTlhNDE1YTg2YWU5NjcwZmM1NWI4NTM0OTlhMTNlZjQzMDZlMTk2NDk0MDg0NTczZGU2MjRjYzFjYWIxMCJ9"
         }
       ]
+    },
+    {
+      "id": "claim_d5aaa4b0a1a944978d31369c36ad5925",
+      "statement": "Each linter setting carries its number or its reason: funlen 80 lines and 50 statements, cyclop 15, gocognit 30, maintidx under 20, nestif 5, interfacebloat 8, godox tracking FIXME/TODO/HACK/BUG because work lives in issues, and four gosec rules excluded with a stated reason each.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L93-L130",
+          "version": "repo-lines-v1:sha256:07cb2d513158857d2e1c3d2d1938e86819682abaacdf9dd48a2424624d2d12a5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkZjJiMmUyM2NjN2M4NGVlOTNkYWViMDQ1MzE1ZDVjMjM5MDJiOGJjY2Q3ZWUyNmZkNGNjNmI5Yjk2OGFiODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhMTI2NWM0YjBiODQwMDQzZmFmZDlkNGFmOTNhNTRkZWU5MmI1ZjEzN2Q1NDg1OTY3NzA1Mjc1ZmYyNTA3YWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMDYxZTE5YzJjMGQ4MzJkNTA1OGJmNTQ3YTc3ZThhNjhlMTA3ZmFhMzgyZjQ0ODk0MjFjNTgyN2U3ZTMzMjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0879be35d7324052b86ec0cf8c566a4d",
+      "statement": "Three depguard rules remain in the gate (single-binary, compiled-guards and dashboard-service); four were deleted with the legacy packages they bound, so depguard no longer describes the six services.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L66-L92",
+          "version": "repo-lines-v1:sha256:27821699ac1a96f8f7ea70f076268fac43f5a4fb985514dda25d2b630d4bce90:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4MTU2NzRjNWM1MGU3OThmZTIzZjE0NzRmNWFmMzA3YTY2Njc2YzIzZDRhOWU3YmUwZGM5NTBiMTg4ZTQ4ZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkMDc4ZmMwNTQ1ZmQ5NGZiZWMxM2FiOTIxNzQ4NzQ5ZDBkNzQyYWU2ODdiODdlNDhjYjdkY2QzYTEwYzYxYmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5Y2Q1YzJiZWFhOWY3OGQyOWRhOWE3OTM2YjBlYmQzYTg5YWEwOTc0YjAzMmJiMjQ5MzVlNTgzMDQzNmIwYzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExNjMzZDEyYzZhOGU2YmU4YTQyZmJhZmJhMTFiYTczMjljMDY5YjVlNmY3MWJjMzc3MDE3ODhkNDVjZGU1ZDQifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T07:04:22.667Z"
+    "at": "2026-12-07T13:20:52.763Z"
   }
 }

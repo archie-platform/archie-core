@@ -224,12 +224,9 @@ reach a person-scoped credential or another organisation's credential."
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/architecture/http-api.md] link "/architecture/http-api.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The HTTP API, authentication and streaming](/architecture/http-api.md) for how
+- [The HTTP API, authentication and streaming](../architecture/http-api.md) for how
   `Authenticator` and `Authorizer` are called on each request.
-<!-- openwiki: broken internal link [/judgement/guards.md] link "/judgement/guards.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Judgement: guards, action types and autonomy](/judgement/guards.md) for how a
+- [Judgement: guards, action types and autonomy](../judgement/guards.md) for how a
   decision on a concrete action differs from an access decision on a resource.
-<!-- openwiki: broken internal link [/approvals-and-proposals.md] link "/approvals-and-proposals.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Approvals and proposals](/approvals-and-proposals.md) for the escalation path
+- [Approvals and proposals](../approvals-and-proposals.md) for the escalation path
   and the authority a policy change needs.

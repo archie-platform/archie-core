@@ -129,8 +129,7 @@ a write pokes the relevant channel.
 1. **Built-in answers first.** An event that answers an approval request is
    settled, and the run waiting on it resumes. Nothing else runs for that event.
 2. **Link.** A resolve event is matched to what it resolves.
-<!-- openwiki: broken internal link [/alerts-and-memory.md] link "/alerts-and-memory.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-3. **Observe the alert.** The [alerts module](/alerts-and-memory.md) opens or
+3. **Observe the alert.** The [alerts module](../alerts-and-memory.md) opens or
    resolves the alert in the same transaction, so an event is never dispatched
    without its alert change.
 4. **Find the triggers** for the source and declared event type, drop the ones
@@ -209,8 +208,7 @@ two disagree, the code wins.
 An event no trigger matched is not dropped. It is grouped by the source's key
 fields (defaulting to `alertname`, `name`, `labels`, `severity`, `service`,
 `host`, `instance`), and a group is what
-<!-- openwiki: broken internal link [/approvals-and-proposals.md] link "/approvals-and-proposals.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[proposals](/approvals-and-proposals.md) can turn into a draft trigger with
+[proposals](../approvals-and-proposals.md) can turn into a draft trigger with
 evidence attached. `preview-trigger`, `dry-run-trigger` and
 `preview-mapping` let an operator see what a rule would have done against stored
 events before it is armed.
@@ -223,12 +221,9 @@ while any trigger maps that source's payload.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/alerts-and-memory.md] link "/alerts-and-memory.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Alert lifecycle, incident memory and deliveries](/alerts-and-memory.md) for
+- [Alert lifecycle, incident memory and deliveries](../alerts-and-memory.md) for
   what `observeAlert` writes and how a resolved alert stops its run.
-<!-- openwiki: broken internal link [/runs/engine.md] link "/runs/engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The durable run engine](/runs/engine.md) for what `runs.Start` does with that
+- [The durable run engine](../runs/engine.md) for what `runs.Start` does with that
   key.
-<!-- openwiki: broken internal link [/connectors/extensions.md] link "/connectors/extensions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Extension packages, host functions and egress](/connectors/extensions.md) for
+- [Extension packages, host functions and egress](../connectors/extensions.md) for
   what happens inside `connector.Parse`.

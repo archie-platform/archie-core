@@ -5,7 +5,7 @@ description: How the single binary is laid out, what a module looks like, which 
 tags: [layout, modules, boundaries, depguard, imports]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T07:04:22.667Z
+    at: 2026-12-07T13:20:52.763Z
 sources:
   - id: openwiki-source-3bea3530072bb2f5acdc3c30
     resource: repo://.golangci.yml
@@ -17,6 +17,8 @@ sources:
     resource: repo://internal/platform/pg/pg.go
   - id: openwiki-source-2c11fa7bdc4eeb28c766eb71
     resource: repo://internal/platform/seal/seal.go
+  - id: openwiki-source-11c8cb2d34b9ab0dabe6346c
+    resource: repo://internal/webui/api_config.go
   - id: openwiki-source-8f09a55f792623d3b0d3eee7
     resource: repo://modules/alerts/alerts.go
   - id: openwiki-source-d442cfec1474614c0af8be4d
@@ -37,7 +39,7 @@ sources:
     resource: repo://modules/runs/runs.go
   - id: openwiki-source-8c033b05ab2bac556530c2f7
     resource: repo://modules/runs/sandbox_agent.go
-generated: { by: "pi", at: "2026-12-07T07:04:22.667Z" }
+generated: { by: "pi", at: "2026-12-07T13:20:52.763Z" }
 ---
 
 # Repository layout and module boundaries
@@ -58,11 +60,10 @@ docs/                   guides, PRDs, security and enterprise notes
 ```
 
 `internal/` also still holds the orphaned multi-service tree; see
-<!-- openwiki: broken internal link [/architecture/legacy-services.md] link "/architecture/legacy-services.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[The six services the single binary replaces](/architecture/legacy-services.md).
-By size the split is stark: about 100k lines in `modules/`, 7k in
-`internal/platform/`, and about 200k of legacy code still compiling under
-`internal/`.
+[what is left of the six services](legacy-services.md). By size the split is
+stark: about 100k lines in `modules/`, 7k in `internal/platform/`, and 191,718
+lines of legacy code still compiling under `internal/` that nothing in the
+binary reaches.
 
 ## What a module is
 
@@ -150,7 +151,7 @@ could reasonably need it and it needs nothing back.
 
 ## The boundaries as a gate
 
-`.golangci.yml` turns the architecture into something that fails a build. Four
+`.golangci.yml` turns the architecture into something that fails a build. Three
 depguard rules matter:
 
 **`single-binary`** covers `cmd/archie`, `internal/app/archie`,
@@ -175,14 +176,16 @@ comment says why: "a guard reaches no database, no other module's API and no
 network except through the lookups it is constructed with." The rule makes that
 a compile error rather than a review comment.
 
-**`shared`** covers `internal/app/servicekit` and denies it any service package,
-so the legacy services' shared helpers cannot pull a whole service in behind
-them.
+**`dashboard-service`** is the last service-shaped rule. It covers
+`internal/webui` and stops it importing the daemon's container and
+agent-execution packages, so the dashboard reaches them through the daemon's
+contract rather than by import.
 
-**The four service rules** (`gateway-service`, `state-store-service`,
-`dashboard-service`, `messaging-service`) prevent one legacy service from
-importing another, which is what made them separately deployable. They are now
-historical, but they still bind the orphaned code that remains.
+Four rules used to do this for the other services (`gateway-service`,
+`state-store-service`, `messaging-service`, and `shared` for `servicekit`). They
+went with the packages they bound: a depguard rule whose `files:` pattern matches
+nothing enforces nothing, and a gate nobody can satisfy is a gate somebody
+disables.
 
 ```mermaid
 flowchart TD
@@ -193,6 +196,7 @@ flowchart TD
   modules -. denied .-> legacy[internal/* legacy]
   cmd -. denied .-> legacy
   modules -. denied .-> nats[nats-io]
+  webui[internal/webui] -. denied .-> daemonpkgs[daemon container + agentexec]
 ```
 
 ## Schema ownership
@@ -213,12 +217,9 @@ half-working.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/quality/gate-and-tests.md] link "/quality/gate-and-tests.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The quality gate and the test strategy](/quality/gate-and-tests.md) for the
+- [The quality gate and the test strategy](../quality/gate-and-tests.md) for the
   rest of `.golangci.yml` and what `task check` runs.
-<!-- openwiki: broken internal link [/architecture/legacy-services.md] link "/architecture/legacy-services.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The six services the single binary replaces](/architecture/legacy-services.md)
+- [The six services the single binary replaces](legacy-services.md)
   for what the denied `internal/*` tree still contains.
-<!-- openwiki: broken internal link [/data/postgres.md] link "/data/postgres.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [PostgreSQL: one migration series, schema ownership and sealed secrets](/data/postgres.md)
+- [PostgreSQL: one migration series, schema ownership and sealed secrets](../data/postgres.md)
   for how those schemas are created and granted.

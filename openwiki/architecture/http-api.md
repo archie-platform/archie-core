@@ -186,13 +186,10 @@ call.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/governance/identity-and-access.md] link "/governance/identity-and-access.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Governance, accounts and access control](/governance/identity-and-access.md)
+- [Governance, accounts and access control](../governance/identity-and-access.md)
   for what `Authenticator` and `Authorizer` are implemented as, and what a policy
   decision means.
-<!-- openwiki: broken internal link [/quality/gate-and-tests.md] link "/quality/gate-and-tests.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The quality gate and the test strategy](/quality/gate-and-tests.md) for the
+- [The quality gate and the test strategy](../quality/gate-and-tests.md) for the
   `openapi:check` step in the gate.
-<!-- openwiki: broken internal link [/architecture/binary-startup.md] link "/architecture/binary-startup.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Binary startup, config and the owner-setup gate](/architecture/binary-startup.md)
+- [Binary startup, config and the owner-setup gate](../architecture/binary-startup.md)
   for what stands in front of the API until setup commits.

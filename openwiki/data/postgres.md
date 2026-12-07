@@ -200,12 +200,9 @@ credentials outright.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/architecture/binary-startup.md] link "/architecture/binary-startup.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Binary startup, config and the owner-setup gate](/architecture/binary-startup.md)
+- [Binary startup, config and the owner-setup gate](../architecture/binary-startup.md)
   for where migrate-or-verify sits in the boot sequence and how it retries.
-<!-- openwiki: broken internal link [/architecture/legacy-services.md] link "/architecture/legacy-services.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The six services the single binary replaces](/architecture/legacy-services.md)
+- [The six services the single binary replaces](../architecture/legacy-services.md)
   for the tree the legacy series belongs to.
-<!-- openwiki: broken internal link [/connectors/extensions.md] link "/connectors/extensions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Extension packages, host functions and egress](/connectors/extensions.md) for
+- [Extension packages, host functions and egress](../connectors/extensions.md) for
   what a sealed credential is used for.

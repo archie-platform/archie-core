@@ -235,12 +235,9 @@ schema is verified, the deletion record is applied, and the owner exists, so
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/data/postgres.md] link "/data/postgres.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [PostgreSQL: one migration series, schema ownership and sealed secrets](/data/postgres.md)
+- [PostgreSQL: one migration series, schema ownership and sealed secrets](../data/postgres.md)
   for what `prepareDatabase` is actually applying.
-<!-- openwiki: broken internal link [/architecture/http-api.md] link "/architecture/http-api.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The HTTP API, authentication and streaming](/architecture/http-api.md) for
+- [The HTTP API, authentication and streaming](../architecture/http-api.md) for
   what the gate is holding back.
-<!-- openwiki: broken internal link [/operations/deployment.md] link "/operations/deployment.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Deployment, releases and telemetry](/operations/deployment.md) for how the
+- [Deployment, releases and telemetry](../operations/deployment.md) for how the
   binary reaches a host and what an operator scrapes from it.
