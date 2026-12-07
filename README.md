@@ -99,9 +99,10 @@ approved. Binding changes require re-approval before they can dispatch work.
 
 ## Run it on a server
 
-You need x86_64 Linux with curl and unzip, Docker (agents and the bundled
-PostgreSQL run in containers) and a model: local [Ollama](https://ollama.com)
-or a hosted provider API key.
+You need x86_64 Linux with curl, Docker (the bundled PostgreSQL and sandboxed
+agents run in containers) and, once it is running, a model: local
+[Ollama](https://ollama.com) or a hosted provider API key, set on the
+dashboard.
 
 1. **Install.**
 
@@ -109,46 +110,49 @@ or a hosted provider API key.
    curl -fsSL https://offloaded.dev/install.sh | bash
    ```
 
-   It downloads the latest release, verifies its checksum, installs the five
-   services into `~/.local/bin` and runs `archied setup`. Setup asks for the
-   PostgreSQL URL (leave it blank for a bundled database with a generated
-   password), a model provider and key, and a forge (choose **none** for
-   event-driven automation only). Answers go to `~/.config/archie/config.toml`
-   and secrets to `~/.config/archie/env`. The installer then starts the
-   bundled PostgreSQL with Docker Compose and installs and starts systemd user
-   units. Pass options with `| bash -s -- --help`; `--from-source` builds a
-   checkout instead. Re-run `archied setup` at any time to change the answers.
+   It downloads the latest release, checks it against the published SHA-256 and
+   installs `archie` into `~/.local/bin`. It then writes
+   `~/.config/archie/config.toml` with a generated admin token and age identity,
+   starts the bundled PostgreSQL with Docker Compose, and installs and starts one
+   systemd user unit. The admin token is kept in
+   `~/.config/archie/admin-token`; you use it to create the owner account on the
+   dashboard. Pass options with `| bash -s -- --help`; `--from-source` builds a
+   checkout instead.
 
    Extensions run in an unprivileged user namespace. Ubuntu 23.10 and later
    block these by default; on such a host the installer prints an AppArmor
-   profile that allows them for the Archie binaries only, to install with
-   `sudo`.
+   profile that allows them for the archie binary, to install with `sudo`.
 
 2. **Check it is up.**
 
    ```bash
-   systemctl --user status archied archie-state-store archie-gateway archie-ui archie-messaging
-   curl -s http://127.0.0.1:8485/health/detailed
+   systemctl --user status archie
+   curl -s http://127.0.0.1:8484/readyz
    ```
 
-3. **Open the dashboard** at <http://127.0.0.1:8484>. It binds loopback by
-   default; tunnel to it (`ssh -L 8484:127.0.0.1:8484 server`) or see
-   [deployments](deployments/README.md#running-the-dashboard) to expose it
-   with a token.
+3. **Open the dashboard** at <http://127.0.0.1:8484> and create the owner
+   account with the admin token. It binds loopback by default; tunnel to it
+   (`ssh -L 8484:127.0.0.1:8484 server`) or see
+   [deployments](deployments/README.md#exposing-it) to expose it behind a proxy.
+
+   The agent model is an organisation setting, so set the provider and key
+   there before running a workflow: an organisation with no model cannot run an
+   agent.
 
 4. **Automate your first event** with
    [Your first playbook](docs/guides/first-playbook.md): send a webhook, map
    its fields, bind it to a workflow and watch the task run.
 
-To write the config by hand instead, start from
-[`deployments/standalone.toml`](deployments/standalone.toml) (no forge) or
-another [deployment template](deployments/README.md).
+To run it somewhere other than a single host, or to write the config by hand,
+see [deployments](deployments/README.md): the Compose stack and the Helm chart
+both ship a working `config.toml`.
 
 ## Develop
 
-`task dev` starts every service with Vite hot reload at
-<http://localhost:5173>, using [`deployments/dev.toml`](deployments/dev.toml).
-`task check` is the quality gate; [AGENTS.md](AGENTS.md) lists its tools.
+`task dev` runs `archie` against the development PostgreSQL with live reload on
+<http://127.0.0.1:8484>, and the dashboard runs from the archie-frontend
+checkout against it. `task check` is the quality gate; [AGENTS.md](AGENTS.md)
+lists its tools.
 
 | Project skill | Use |
 | --- | --- |
