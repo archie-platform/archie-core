@@ -80,7 +80,7 @@ func keyPaths(src store.Source) []string {
 // fixed here, once, from the source's key fields.
 func newRow(orgID string, src store.Source, e connectors.Event, body []byte, own bool, runID uuid.UUID) store.Event {
 	row := store.Event{
-		ID: uuid.New(), OrgID: orgID, SourceID: uuid.NullUUID{UUID: src.ID, Valid: true},
+		ID: uuid.New(), OrgID: orgID, SourceID: uuid.NullUUID{UUID: src.ID, Valid: true}, SourceLabel: src.Label,
 		DeclaredEventType: e.Type, SourceEventID: e.SourceEventID, Fields: e.Fields, Body: body, Own: own,
 	}
 	row.LinkKey.String, row.LinkKey.Valid = e.LinkKey, e.LinkKey != ""

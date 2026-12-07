@@ -1,6 +1,7 @@
 package events
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json/jsontext"
@@ -985,9 +986,14 @@ func (m *Module) event(ctx context.Context, in *eventInput) (*httpapi.Reply[even
 // eventView is an event as the API returns it.
 type eventView struct {
 	ID uuid.UUID `json:"id"`
-	// SourceID is empty for a schedule tick. Source is the source's label.
-	SourceID          *uuid.UUID     `json:"source_id,omitempty"`
-	Source            string         `json:"source,omitempty"`
+	// SourceID is empty for a schedule tick and for an event whose source was
+	// deleted. Source is the label the source had when the event arrived.
+	SourceID *uuid.UUID `json:"source_id,omitempty"`
+	Source   string     `json:"source,omitempty"`
+	// SourceDeleted marks an event that arrived from a source since deleted,
+	// which is what tells it apart from a schedule tick, whose Source is empty
+	// and always was.
+	SourceDeleted     bool           `json:"source_deleted,omitempty"`
 	DeclaredEventType string         `json:"declared_event_type"`
 	Fields            jsontext.Value `json:"fields"`
 	LinkedTo          *uuid.UUID     `json:"linked_to,omitempty"`
@@ -1007,7 +1013,13 @@ type eventView struct {
 func viewOf(e store.Event, labels map[uuid.UUID]string) eventView {
 	v := eventView{
 		Verification: e.Verification,
-		ID:           e.ID, Source: labels[e.SourceID.UUID], DeclaredEventType: e.DeclaredEventType, Fields: e.Fields, LinkedTo: e.LinkedTo,
+		// The snapshot outlives the source; the live label is the fallback for a
+		// row stored before an event kept one.
+		Source: cmp.Or(e.SourceLabel, labels[e.SourceID.UUID]),
+		// A label with no source means the source was deleted: a schedule tick
+		// has neither.
+		SourceDeleted: e.SourceLabel != "" && !e.SourceID.Valid,
+		ID:            e.ID, DeclaredEventType: e.DeclaredEventType, Fields: e.Fields, LinkedTo: e.LinkedTo,
 		ReceivedAt: e.ReceivedAt, Matched: e.Matched, DispatchAttempts: e.DispatchAttempts, DispatchError: e.DispatchError,
 	}
 	if e.SourceID.Valid {

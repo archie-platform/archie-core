@@ -83,7 +83,10 @@ type Event struct {
 	OrgID string    `db:"org_id"`
 	// SourceID is null for a schedule tick, and for an event whose source was
 	// deleted.
-	SourceID          uuid.NullUUID  `db:"source_id"`
+	SourceID uuid.NullUUID `db:"source_id"`
+	// SourceLabel is the source's label as it was when the event arrived, so a
+	// list can still name where it came from after the source is deleted.
+	SourceLabel       string         `db:"source_label"`
 	DeclaredEventType string         `db:"declared_event_type"`
 	SourceEventID     string         `db:"source_event_id"`
 	LinkKey           sql.NullString `db:"link_key"`
@@ -270,12 +273,12 @@ func (s *Store) UpdateSource(ctx context.Context, src Source) error {
 func (s *Store) Insert(ctx context.Context, e Event) (bool, error) {
 	res, err := notify.InTx(ctx, s.db, notify.Events, func(ctx context.Context, tx *sqlx.Tx) (sql.Result, error) {
 		return tx.NamedExecContext(ctx, `
-		INSERT INTO events.events (id, org_id, source_id, declared_event_type, source_event_id, link_key, fields, body,
-		                           occurred_at, own, origin_run_id, group_key, group_filter, subject_key, verification,
-		                           headers, remote_addr, event_type_id)
-		VALUES (:id, :org_id, :source_id, :declared_event_type, :source_event_id, :link_key, :fields, :body,
-		        :occurred_at, :own, :origin_run_id, :group_key, :group_filter, :subject_key, :verification,
-		        :headers, :remote_addr, :event_type_id)
+		INSERT INTO events.events (id, org_id, source_id, source_label, declared_event_type, source_event_id, link_key,
+		                           fields, body, occurred_at, own, origin_run_id, group_key, group_filter, subject_key,
+		                           verification, headers, remote_addr, event_type_id)
+		VALUES (:id, :org_id, :source_id, :source_label, :declared_event_type, :source_event_id, :link_key,
+		        :fields, :body, :occurred_at, :own, :origin_run_id, :group_key, :group_filter, :subject_key,
+		        :verification, :headers, :remote_addr, :event_type_id)
 		ON CONFLICT DO NOTHING`, e)
 	})
 	if err != nil {
@@ -536,7 +539,7 @@ const visibleSource = `(source_id IS NULL OR EXISTS (
 func (s *Store) Recent(ctx context.Context, orgID, person string, f EventFilter) ([]Event, error) {
 	var out []Event
 	if err := s.db.SelectContext(ctx, &out, `
-		SELECT id, org_id, source_id, declared_event_type, source_event_id, link_key, linked_to, fields,
+		SELECT id, org_id, source_id, source_label, declared_event_type, source_event_id, link_key, linked_to, fields,
 		       occurred_at, received_at, matched, dispatched_at, dispatch_attempts, dispatch_error,
 		       own, origin_run_id, group_key, group_filter
 		FROM events.events
@@ -576,8 +579,8 @@ func (s *Store) PreviewEvents(ctx context.Context, orgID, person string, sourceI
 func (s *Store) Event(ctx context.Context, orgID, person string, id uuid.UUID) (Event, error) {
 	var e Event
 	err := s.db.GetContext(ctx, &e, `
-		SELECT id, org_id, source_id, declared_event_type, source_event_id, link_key, linked_to, fields, body,
-		       occurred_at, received_at, matched, dispatched_at, dispatch_attempts, dispatch_error,
+		SELECT id, org_id, source_id, source_label, declared_event_type, source_event_id, link_key, linked_to, fields,
+		       body, occurred_at, received_at, matched, dispatched_at, dispatch_attempts, dispatch_error,
 		       own, origin_run_id, group_key, group_filter, verification, headers, remote_addr, event_type_id
 		FROM events.events WHERE org_id = $1 AND `+visibleSource+` AND id = $3`, orgID, person, id)
 	if errors.Is(err, sql.ErrNoRows) {
