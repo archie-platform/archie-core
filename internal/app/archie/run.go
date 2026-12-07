@@ -236,7 +236,6 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	linkSettings(settings, conns, cfg.StateDir)
 
 	sys := system.New(system.Bootstrap{
-		Listen: cfg.Listen, Database: DatabaseHost(cfg.Database.URL), Schemas: len(schemas),
 		Sealing: cfg.AgeIdentity != "",
 	}, cfg.AdminTokenSHA256, log.With("module", "system"))
 	// A rotated admin token is stored in the control plane and wins over the
