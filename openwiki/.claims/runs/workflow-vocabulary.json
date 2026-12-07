@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a2d9bcfd9ff17d900338cf2accad41a176155015eef943951aacdd8c1d15503d",
+  "pageVersion": "sha256:0824ae5400cbd999df0a46a355c1e28ea0edc881099c3a1afe566a7c30df903b",
   "claims": [
     {
       "id": "claim_725f1f1e5fb4419ea040b3bb54808026",
@@ -205,20 +205,6 @@
       ]
     },
     {
-      "id": "claim_7cdc7fd7d7334b5695398e341c476929",
-      "statement": "WORKFLOWS.md documents step types that do not exist in the code (command.run, repo.commit, repo.open-pr, repo.prepare, repo.tooling, gate.diff-rules, gate.repository, forge.close-issue, forge.comment, review.reply, review.start-round), so the closed vocabulary in modules/runs is the authority.",
-      "evidence": [
-        {
-          "resource": "repo://WORKFLOWS.md#L126-L150",
-          "version": "repo-lines-v1:sha256:62ab54a8de20734bc8fe13c96269d98876a46643a8f12d6f552988394f5f5b1a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkYTY5ZDNkZjQ2NTVjODJmODNlOWYyY2EwMGFiYWJjZjQ1ZThhOWZlOTg4M2QyZTI4ZjI4NDFiODI0NDljYzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyMzM1YzBmMmViNDY0NDYyYjJmMGI4OTRjMDE5Mjg4NzljZjZjNDRjZTA4OTg1MjMwNDE0ZDAxNWNjOGIwOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0YTFiMTRiMmM1ZDRiNDY4OTdmOGI2YTkyNGZmZmZjODUwOTc1NTIwZjJlMzY5Y2MxZWVlYWVlM2QxYTYwZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4NjhmN2I5YzIyMzYwMmIyOTA4YzY3ZGY0Y2QzYWU2ZDFjYTkwYjRhZjc1OTQ4NjZhOWYxNjBlOGI0YmVmZTUifQ"
-        },
-        {
-          "resource": "repo://WORKFLOWS.md#L157-L230",
-          "version": "repo-lines-v1:sha256:84518281d2eede28ebdf355b4ab961a378af2b05bda1dd7eaae7201aa7a46ff5:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjYjA2ODJiYzVlZWM2YWY3ZDEzMzBjOGQyYjlmZDNhNGE1MGE1ODkxYmM1YWNkYzMxZjhkYTA2ZTIzMDhkZWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzMGVhOTI1N2EyNmM2MWQ2ZDdiMWNmMzE2MGU0Yzc1ZDZlYWNjM2VjMzdkM2MxZDA3MTgwYTJjYTVlOTQ0OTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhYjhmOTFjNzNjYTk0MTRmNGNlMGNkZDFlYjU3MTYyYTZmMDQzY2VkYTA1NDU3YTBlZGIwMGUzZDAwNWY2MGQifQ"
-        }
-      ]
-    },
-    {
       "id": "claim_16921b73e5bb48b28eb37f9e75729cbf",
       "statement": "The investigate workflow is installed on first start and is a working example: an event object input, no repository, an agent.run step with memory, an approval.wait and a run.notify.",
       "evidence": [
@@ -227,10 +213,38 @@
           "version": "repo-lines-v1:sha256:00505038464f04f9941e1bccad038ebcec1ce340d8417b9fd088b42baa728e4c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZWE1YTE3ZTE4ZGQ2ZDBjMzRiNGUzYTVjOTcxYTliN2FlYjYzM2Q2MWE1NTZiZTU0NDU2N2E0ZDkxMmFiOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0YmRhNGUxYWU3ZThlY2E4NzE5MTQ0NzRhMzAwOGQyZDUwYWEwMzZkMTJmMTU2OTc4Mzk0MjgxZTljNmM4YTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3M2FlOGY4NWM2YjY2ZmMyMmVkY2U1NTMyNTY2OTM3MWFkN2ZlMGE2MGU2NDM5NWUxNTYxODM2MGRkMDNhMDQifQ"
         }
       ]
+    },
+    {
+      "id": "claim_c5259f6738e34a93960c3bf10ba49c77",
+      "statement": "WORKFLOWS.md and this page describe the same twelve step types and the same settings, and both defer to the schema the server serves in the workflow-definitions catalogue entry, which is generated from the code.",
+      "evidence": [
+        {
+          "resource": "repo://WORKFLOWS.md#L1-L20",
+          "version": "repo-lines-v1:sha256:cfb6695c765ad8007fc980584989cc7ccc11c0506416e3f4e6798a18c76495b7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhMTY5MjRhMTc3YjVlNzNmOTZlYTI5ZGQ3MmI2YTIwNTEyYzBmOWIwMzhiMWZmNzdiMmQ1YTVmYjFjMmZhODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4ODY4NTA3NDNiODI0MDgzMDA1NjBjNjVhY2RlMzk0Y2U5NjdkYjEyMzRiNmU5MzFjODE5YjI5MzBkNDA4ZTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVmMmRlMmIzYzQwOWRjMGRhMjljYzQ3NDc1ZjQ5M2Y3MWNjZmZhM2Q3NDhlNzE4ODI5NGM5NzRmZGVlMDVhOTIifQ"
+        },
+        {
+          "resource": "repo://modules/runs/vocabulary.go#L96-L108",
+          "version": "repo-lines-v1:sha256:b713eccdb642d986f3716a65be5c951909e8de9e6e3c6e0c8a9ca9337507b57c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMTM1ZWViZjRlY2FiOTQzMDAzMDFjYTQ1NzBkNDZjYTRjOTBmMWJhNDY5NzE3OGY1MTVkOGE0MDBiYzc3MDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwMWY2M2U2YzNmYjlmOTdkZmMwNWUyNDZiMzQ0M2QxYjdjMDViYzNkNjY0MjQ5YjdhMzcxZjI1NWE0YTE4YmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzNDRlNjE3ZmNiMGU2NDA4Y2EyZjkyZTFmMjMwNDNjMTA4MGZjOGIzMzQ2MWJjZDBiMTI2YjU3M2MwMWQ1NWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzNzViODIzOWI3M2RmNWYzMTQ3Y2FkMDVlZDRhYmI3NTU1OTQwMThjYjQxOWRhMTY2Mzg3Y2IxY2Q5NGYzYjMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c445f8601fbf480e94edc9e8ad4b9425",
+      "statement": "What is genuinely absent is named as absent in both places: no git or forge steps exist at all, parallel steps are refused at save with parallel branches not supported yet, and command.run, gate.* and review.* were not carried across from the six-service workflows.",
+      "evidence": [
+        {
+          "resource": "repo://WORKFLOWS.md#L268-L278",
+          "version": "repo-lines-v1:sha256:044dcaa31c3f6681b1f4d313077dd6f968ccaa78418483d52245d036065e85e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlZjM2YzFhMDIyYWM5NmZhYjcwNGQ1Yzc3ZDBiZjFiYzYxN2ZiMGY2MzUyZDdiNzY5YjA2MzI3MGU4YjgzMjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4N2IyYjM5Njk4ZWFlZjUwZWYwYmQ1NzNmNTFkM2FkZDA3MjQxOWZhZjY4MjhlMjY0YmY1M2JkOWE0MmYyNTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkMGYzMTkzNjc5NGM3YzY3YzVhOTBhMTRjMzQzZDRhMjkxZDBkNWI3ODE2NzZkY2U4ZjdhOTllMzlmOTJiZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1YjYxYTcyNjYzMmFhNjZiZTkwOTk4MDAxMjUzMmY0NjJhZWIxMjMyNTg3OWI3Y2ZhMTBiZjAwZjBmMzY5ZTgifQ"
+        },
+        {
+          "resource": "repo://modules/runs/checks.go#L199-L214",
+          "version": "repo-lines-v1:sha256:5440aa2c0e35c7794f00e34f20034f7fa4b865db12e9338f14760465b2ebc62c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZWZjNDk0MThkMjZkY2YxMjliMjJhNmFhMjExMDhjZWVjMzc2NzdhMzJkMDhlOWQ1ZmVlMzVkZGE2NmJiOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmYmQ3YzVmYTc2ZTZjNjhjNjZjOTM3NTdhMTc4ZGUwYzljOWYxY2ZjYjM5ZGZhMTU5NTEyMzEzNGI4ZGE1NmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T07:04:22.667Z"
+    "at": "2026-12-07T13:23:28.030Z"
   }
 }

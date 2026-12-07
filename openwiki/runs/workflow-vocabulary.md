@@ -1,11 +1,11 @@
 ---
 type: contract
 title: Workflow definitions and the step vocabulary
-description: The workflow document the engine stores and validates, the twelve step types it can run, how references and conditions resolve, the switch and decide steps, and where WORKFLOWS.md is out of date against the code.
+description: The workflow document the engine stores and validates, the twelve step types it can run, how references and conditions resolve, the switch and decide steps, and what the vocabulary does not yet cover.
 tags: [workflow, step-types, vocabulary, references, validation, contract]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T07:04:22.667Z
+    at: 2026-12-07T13:23:28.030Z
 sources:
   - id: openwiki-source-3dfdaa4068f3a658e7ce9ecd
     resource: repo://internal/platform/prompts/decider.md
@@ -29,7 +29,7 @@ sources:
     resource: repo://modules/runs/workflows/investigate.yaml
   - id: openwiki-source-d07559bf83a00f630084ec15
     resource: repo://WORKFLOWS.md
-generated: { by: "pi", at: "2026-12-07T07:04:22.667Z" }
+generated: { by: "pi", at: "2026-12-07T13:23:28.030Z" }
 ---
 
 # Workflow definitions and the step vocabulary
@@ -212,28 +212,27 @@ any prose description of it. What it refuses, beyond what is above:
 `Install` and `InstallWithMeta` validate before storing, so the store never holds a
 document the engine would refuse to run.
 
-## Where WORKFLOWS.md is out of date
+## WORKFLOWS.md and what is genuinely absent
 
-`WORKFLOWS.md` at the repository root is a long description of the workflow
-language, and it is **not** the authority. Where it disagrees with the code, the
-code wins, and it currently disagrees in several ways:
+`WORKFLOWS.md` at the repository root now describes the same twelve types, the
+same settings, the same reference and condition rules, and the same `switch` and
+`decide` shapes this page does. Both defer to the schema the server serves in the
+`workflow-definitions` catalogue entry, which is generated from the code, so
+neither can drift silently for long.
 
-- **It documents step types the code does not have**: `command.run`,
-  `repo.commit`, `repo.open-pr`, `repo.prepare`, `repo.tooling`,
-  `gate.diff-rules`, `gate.repository`, `forge.close-issue`, `forge.comment`,
-  `review.reply` and `review.start-round`. The closed vocabulary is the twelve
-  types above.
-- **It implies parallel steps work**; a `parallel` step is refused at validation.
-- **It says a run ends at the first step that sets an outcome**, listing
-  `repo.open-pr`, `repo.commit` and `review.reply` among them. In the current
-  vocabulary the ending steps are `workflow.finish`, `workflow.handoff`,
-  `workflow.approve` and any other step that sets an ending.
-- **Its schedule model** (firings captured on a reserved `schedule` source as a
-  `Schedule fired` event) is not what `modules/events` implements.
+What is absent, and named as absent in both places rather than implied:
 
-The reference semantics, the `when` conditions, the `switch`/`decide` shapes and
-the general document structure it describes are still accurate. Treat it as
-background, and the code and the served catalogue as the contract.
+- **No git and no forge steps.** Nothing in the vocabulary commits, pushes, opens
+  a pull request or comments on an issue. A sandbox clones with a read
+  credential, and that is all. Forge work is archie-core#16 and #169.
+- **No parallel steps.** `parallel` is refused at save with "parallel branches are
+  not supported yet"; `agent.sandbox` with `angles` and `workflow.call` are the
+  supported ways to do several things at once. archie-core#35.
+- **No `command.run`, `gate.*` or `review.*`.** Those belonged to the six-service
+  workflows and were not carried across.
+
+A workflow author who needs one of these today writes it as a connector action
+if a connector offers it, or waits for the step type to land.
 
 ## Where a document comes from
 

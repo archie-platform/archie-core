@@ -5,27 +5,27 @@ description: A task-routing map from a question to the page and file that answer
 tags: [quickstart, orientation, navigation, vocabulary]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T13:20:52.763Z
+    at: 2026-12-07T13:23:28.030Z
 sources:
   - id: openwiki-source-a2371d6362e5db4bc834ad03
     resource: repo://CLAUDE.md
   - id: openwiki-source-06cf4c2a29e472e38e3b264a
     resource: repo://cmd/archie/main.go
+  - id: openwiki-source-9d6a315bab3aa4a4c0c040d3
+    resource: repo://docs/security/authorization.md
   - id: openwiki-source-03ffc32a0ca502ab67c54b25
     resource: repo://install.sh
   - id: openwiki-source-264a349efa16933369acd13c
     resource: repo://internal/platform/prompts/prompts.go
   - id: openwiki-source-5d5be213a58ef88bc2a53c7b
     resource: repo://modules/governance/access.go
-  - id: openwiki-source-b037388e5af971aed9d4548e
-    resource: repo://modules/runs/vocabulary.go
   - id: openwiki-source-0855ef72525d11d38976a927
     resource: repo://release.json
   - id: openwiki-source-84bf33f849f2a7d08e3c094c
     resource: repo://Taskfile.yml
   - id: openwiki-source-d07559bf83a00f630084ec15
     resource: repo://WORKFLOWS.md
-generated: { by: "pi", at: "2026-12-07T13:20:52.763Z" }
+generated: { by: "pi", at: "2026-12-07T13:23:28.030Z" }
 ---
 
 # Quickstart: finding your way around Archie
@@ -132,14 +132,17 @@ SHA-256, writes a config and starts the bundled PostgreSQL. The six-service
 
 ## Where the docs and the code disagree
 
-Two documents predate the deletion of the six services and are useful as history
-rather than as description:
+One document predates the deletion of the six services:
 
-- `WORKFLOWS.md` describes step types the engine no longer has (`repo.*`,
-  `command.run`, `gate.*`, `forge.*`, `review.*`) and implies parallel steps work.
-  The closed vocabulary in `modules/runs/vocabulary.go` is the contract.
-- `AGENTS.md` (a symlink to `CLAUDE.md`) still lists the six services as the things
-  the binary replaces. They are gone from `cmd/`; their packages remain.
+- `AGENTS.md` (a symlink to `CLAUDE.md`) still lists the six binaries as the
+  things the binary replaces. They are gone from `cmd/`, and their plumbing is
+  gone from `internal/`. It is the maintainer's rules file, so it is theirs to
+  change.
+
+`WORKFLOWS.md` and `docs/security/authorization.md` were rewritten for the single
+binary: the first describes the twelve step types the engine runs, the second the
+two gates every request passes. Where either disagrees with the code, the code
+wins, and the step vocabulary the server serves is the contract.
 
 When sources disagree, the maintainer's instruction wins, then `AGENTS.md`, then
 the code as it is in the tree, then GitHub issues, then everything else.

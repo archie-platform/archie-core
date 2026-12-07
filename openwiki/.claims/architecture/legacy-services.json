@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:bb250a669dbc6330c81721661ec6c49a36f22c26d6c8f26832f431836ffe617d",
+  "pageVersion": "sha256:5fb9dca85f51c077ed64b16bfb3ce474a9fe89d0516f6232ceaa7a4dd636db11",
   "claims": [
     {
       "id": "claim_ccaaf097f4e24c179bcbddb63bb17d14",
@@ -51,20 +51,6 @@
         {
           "resource": "repo://deployments/helm/archie/templates/statefulset.yaml",
           "version": "repo-file-v1:sha256:dac96a04df71f40d1047c0cc8820b417576ce3ece4ef9bdcb76bae93128d5e2c"
-        }
-      ]
-    },
-    {
-      "id": "claim_4a19a95834bf44a9b7435ac65e84e223",
-      "statement": "Two documents predate the entrypoint removal and still describe the multi-service world: the authorization inventory describes the UI service calling four services over gRPC, and the repository rules list the six binaries as the services the binary replaces.",
-      "evidence": [
-        {
-          "resource": "repo://CLAUDE.md#L36-L52",
-          "version": "repo-lines-v1:sha256:6d05da79bcb06388d78ae9d2923fcee44e508960d8821cb055f4050998f28de5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2Nzk0MmUwYTcwZTAxNDZkYjRiNGU1Y2Y0YTJjNDI2NWU2N2U4NWIyNmY2OTIxYjgyNDY3Y2E1MmMxYWQ5MDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyNmY0Y2VhMDhkZDNkZjY3YTc4MTUxNmZiZjA2YmZhMjFjYjUzMWQ1MWM3NGZlYzQ0NzQ2OTMyOGE2Zjc5M2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc4NmVmNTJmMGZkMTE3MDRhZjBkZWI2YzA0OGI2OTk2MjNmNzVmMmM2OGI5YTc1NzdhODVhNGExMGY5MzMyNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmNGQyZDRjMTBmZWEyYjY2MTBiNGJiZjRhZjZjN2QzMjcyNWNlMTRkMWY4NGRjZDgyZmZiY2M4YWM4NmJlZmQifQ"
-        },
-        {
-          "resource": "repo://docs/security/authorization.md#L20-L26",
-          "version": "repo-lines-v1:sha256:6f6c520dd004682bb5d8e3c869ffbc6eb97da89f16ad5d2833274d48ac138d00:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzI0MzQ4ZDNjMDYwYTMwM2Y1OWE5ZTIyY2ZhYTBkMGJhMDAzYzNiMjc1N2RmNDllOGQ4YjNmODVhODBmNGM4ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTgwN2U4ODg1N2MzYmYxYTRhNDBhZGU0OWUxYzk4OWY1NzYxOTY0NDVhOTJhMjcxYjgxOWU4YzgwMTY1OTJmNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGEzNzFhNGJiMjJmMjUzNWQ3ZjEyMDdkZjdjMDIxMjI3Yzg5ODUzMGEzOTA3MDdjOTljZDc2OWU1YmQ4ZmE4MiJ9"
         }
       ]
     },
@@ -159,22 +145,28 @@
       ]
     },
     {
-      "id": "claim_3b691ca3315443da9981aaa4412d6f6b",
-      "statement": "Two documents predate the deletion: the authorization inventory still describes the UI service calling four services over gRPC, and the repository rules still list the six binaries as the services the binary replaces.",
+      "id": "claim_7355f6a4d8fd4e6ebbc2c2653dd3ae3b",
+      "statement": "The authorization inventory documents the single binary, not the deleted services: it names the httpapi admission order and the Cedar chain as the two gates every request passes, and states that the legacy enforcement under internal/ is out of scope because nothing in cmd/archie calls it.",
+      "evidence": [
+        {
+          "resource": "repo://docs/security/authorization.md#L1-L40",
+          "version": "repo-lines-v1:sha256:5faa2d6eed2cde4033ad7ddea989fd5a4ae823f71f7dc71005d8f1c2798d183e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3ODNkN2MwZTJmZjU0OTNiMGM3OTgxNjUzZDY5YTkxMjVjZmE3Y2FiYjE3ZTNlYmFmYmQ3ZjNlNGQ4MjYxODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4YTNlNGM3ZTVkNTI4ZTI5OTNiOTNkYjI5NzE3ODBlZTQ1OGY3NWVjODlmZTE1ZjEwZDI2MWUzYjNhMWRhMDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwZGJkMjc5ZmRiMjUzMTdhNTdmODE2YmM0ODk1NWExMjMzZGJjODFhYTdmOGYwMmM4MDI4ZDRhZjdjM2JjNzgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f84356d176a74ff5aa1f5331bacdf334",
+      "statement": "The repository rules file still lists the six binaries as the services the binary replaces, which is the one document that still describes the multi-service world.",
       "evidence": [
         {
           "resource": "repo://CLAUDE.md#L36-L52",
           "version": "repo-lines-v1:sha256:6d05da79bcb06388d78ae9d2923fcee44e508960d8821cb055f4050998f28de5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2Nzk0MmUwYTcwZTAxNDZkYjRiNGU1Y2Y0YTJjNDI2NWU2N2U4NWIyNmY2OTIxYjgyNDY3Y2E1MmMxYWQ5MDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyNmY0Y2VhMDhkZDNkZjY3YTc4MTUxNmZiZjA2YmZhMjFjYjUzMWQ1MWM3NGZlYzQ0NzQ2OTMyOGE2Zjc5M2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc4NmVmNTJmMGZkMTE3MDRhZjBkZWI2YzA0OGI2OTk2MjNmNzVmMmM2OGI5YTc1NzdhODVhNGExMGY5MzMyNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmNGQyZDRjMTBmZWEyYjY2MTBiNGJiZjRhZjZjN2QzMjcyNWNlMTRkMWY4NGRjZDgyZmZiY2M4YWM4NmJlZmQifQ"
-        },
-        {
-          "resource": "repo://docs/security/authorization.md#L20-L26",
-          "version": "repo-lines-v1:sha256:6f6c520dd004682bb5d8e3c869ffbc6eb97da89f16ad5d2833274d48ac138d00:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzI0MzQ4ZDNjMDYwYTMwM2Y1OWE5ZTIyY2ZhYTBkMGJhMDAzYzNiMjc1N2RmNDllOGQ4YjNmODVhODBmNGM4ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTgwN2U4ODg1N2MzYmYxYTRhNDBhZGU0OWUxYzk4OWY1NzYxOTY0NDVhOTJhMjcxYjgxOWU4YzgwMTY1OTJmNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGEzNzFhNGJiMjJmMjUzNWQ3ZjEyMDdkZjdjMDIxMjI3Yzg5ODUzMGEzOTA3MDdjOTljZDc2OWU1YmQ4ZmE4MiJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T13:20:52.763Z"
+    "at": "2026-12-07T13:23:28.030Z"
   }
 }
