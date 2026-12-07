@@ -86,29 +86,6 @@ tasks:
     desc: Run archie with live reload on 127.0.0.1:8484; run the dashboard from archie-frontend
     deps: [dev:archie]
 
-  dev:legacy:
-    desc: Run the legacy multi-service stack
-    deps: [dev:daemon, dev:gateway, dev:messaging, dev:state-store, dev:dashboard]
-
-  dev:tls:
-    desc: Issue the development CA and service certificates deployments/dev.toml names
-    status:
-      - test -f tmp/dev-tls/archie-ui.pem
-    cmds:
-      - |
-        # Task containers reach the State Store over the Docker bridge, which
-        # services may only do over TLS.
-        set -eu
-        d=tmp/dev-tls
-        mkdir -p "$d"
-        openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
-          -subj /CN=archie-dev-ca -keyout "$d/ca-key.pem" -out "$d/ca.pem" 2>/dev/null
-        for s in archied archie-gateway archie-messaging archie-state-store archie-ui; do
-          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
-            -subj "/CN=$s" -addext "subjectAltName=DNS:$s" -addext extendedKeyUsage=serverAuth,clientAuth \
-            -CA "$d/ca.pem" -CAkey "$d/ca-key.pem" -keyout "$d/$s-key.pem" -out "$d/$s.pem" 2>/dev/null
-        done
-
   dev:postgres:
     desc: Start PostgreSQL, wait for readiness, provision the database roles
     cmds:
@@ -157,46 +134,6 @@ tasks:
         docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U archie -d archie_dev \
           -c "GRANT CREATE, USAGE ON SCHEMA public TO archie_migrator; GRANT USAGE ON SCHEMA public TO archie_runtime;"
 
-  dev:wait-state:
-    internal: true
-    cmds:
-      - |
-        # Services read their settings from the State Store at boot and exit
-        # if it is not up yet, so wait for its port ([services.state] in
-        # deployments/dev.toml).
-        for _ in $(seq 1 120); do nc -z 127.0.0.1 9091 && exit 0; sleep 1; done
-        echo "state store did not come up on 127.0.0.1:9091 within 120s" >&2
-        exit 1
-
-  dev:daemon:
-    desc: Run legacy archied
-    cmds:
-      - task: dev:wait-state
-      - go run ./cmd/archied -config-overlay deployments/dev.toml
-
-  dev:dashboard:
-    desc: Run the legacy dashboard backend
-    cmds:
-      - go run ./cmd/archie-ui -config-overlay deployments/dev.toml
-
-  dev:state-store:
-    desc: Run the legacy State Store with development PostgreSQL
-    deps: [dev:postgres, dev:tls]
-    cmds:
-      - go run ./cmd/archie-state-store -config-overlay deployments/dev.toml
-
-  dev:gateway:
-    desc: Run the legacy development Gateway
-    cmds:
-      - task: dev:wait-state
-      - go run ./cmd/archie-gateway -config-overlay deployments/dev.toml
-
-  dev:messaging:
-    desc: Run the legacy development Messaging Service
-    cmds:
-      - task: dev:wait-state
-      - go run ./cmd/archie-messaging -config-overlay deployments/dev.toml
-
   dev:archie:
     desc: Run the single archie binary against the development PostgreSQL (admin token "dev", live reload via air if installed)
     deps: [dev:postgres]
@@ -229,7 +166,7 @@ tasks:
         exec go run ./cmd/archie -config {{.DIR}}/config.toml
 
   build:
-    desc: Build archie services and agent binaries
+    desc: Build the archie binary
     # Static, like the binaries a release ships, so `dist` reuses these
     # compiled packages and only links again.
     env:
@@ -238,7 +175,6 @@ tasks:
       GATEWAY_VERSION: '{{.GATEWAY_VERSION | default .VERSION}}'
       RUNTIME_VERSION: '{{.RUNTIME_VERSION | default .VERSION}}'
       SERVICE_LDFLAGS: >-
-        -X github.com/archie-platform/archie-core/internal/installtype.buildType=binary
         -X github.com/archie-platform/archie-core/internal/platform/buildinfo.Version={{.GATEWAY_VERSION}}
         -X github.com/archie-platform/archie-core/internal/platform/buildinfo.Runtime={{.RUNTIME_VERSION}}
     sources:
@@ -268,12 +204,10 @@ tasks:
       CGO_ENABLED: "0"
     vars:
       DIST_LDFLAGS: >-
-        -X github.com/archie-platform/archie-core/internal/installtype.buildType=binary
         -X github.com/archie-platform/archie-core/internal/platform/buildinfo.Version={{.VERSION}}
         -X github.com/archie-platform/archie-core/internal/platform/buildinfo.Runtime={{.VERSION}}
-        -X github.com/archie-platform/archie-core/internal/app/agentworker.version={{.VERSION}}
     cmds:
-      # release.json names what a release ships, so the zip and this build
+      # release.json names what a release ships, so the asset and this build
       # cannot disagree. The compiler flags match `build`, so after the gate
       # has built bin/ this only links.
       - |
@@ -287,13 +221,6 @@ tasks:
     desc: Run Go tests; the release gate passes TEST_FLAGS=-count=1
     cmds:
       - go test {{.TEST_FLAGS | default "-short"}} ./...
-
-  image:agent:
-    desc: Build the agent image stamped with this checkout's version
-    # Compose owns the image build; this only supplies the version, which a
-    # plain `docker build` has no way to learn from a context that excludes .git.
-    cmds:
-      - RUNTIME_VERSION={{.VERSION}} docker compose build agent
 
   check:
     desc: Run the full quality gate

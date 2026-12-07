@@ -132,7 +132,7 @@ send_capture() {
   [ -n "$SECRET" ] && args+=(-H "X-Hub-Signature-256: sha256=$(sign "$PAYLOAD")")
   [ -n "$PAYLOAD" ] && args+=(--data-binary "$PAYLOAD")
   code="$(curl "${args[@]}")" || {
-    echo "cannot reach ${BASE_URL} — is the daemon running? (task dev, or archied)" >&2
+    echo "cannot reach ${BASE_URL} — is the daemon running? (task dev, or the archie unit)" >&2
     return 1
   }
   if [ "$code" -eq 429 ]; then
