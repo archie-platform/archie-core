@@ -18,6 +18,12 @@ and rejects differences or untracked generated files. Both run in `task check`
 and the deployment quality gate. Normal build and test commands use committed
 Go files and do not require Buf.
 
+The single binary has one client per remaining contract, and each contract is
+deleted with the service it described. `buf breaking` cannot path-ignore a whole
+package, so the two package-scoped deletion rules stay in `except` while that is
+still happening; drop them when the last service contract goes and the baseline
+on `main` no longer carries it.
+
 Compatibility smoke verification (2026-09-05): copied the gateway schema and
 gate script into a temporary Git repository, committed it on `main`, and ran
 the lint gate from a linked worktree. The unchanged schema passed. Deleting
