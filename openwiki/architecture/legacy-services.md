@@ -4,7 +4,7 @@ title: "What is left of the six services"
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T13:20:52.763Z
+    at: 2026-12-07T13:23:28.030Z
 sources:
   - id: openwiki-source-4d1d392666be6dfdd7a91a2e
     resource: repo://.github/workflows/release.yml
@@ -44,7 +44,7 @@ sources:
     resource: repo://proto/README.md
   - id: openwiki-source-84bf33f849f2a7d08e3c094c
     resource: repo://Taskfile.yml
-generated: { by: "pi", at: "2026-12-07T13:20:52.763Z" }
+generated: { by: "pi", at: "2026-12-07T13:23:28.030Z" }
 ---
 
 
@@ -159,11 +159,14 @@ Forge, channel and secret-engine contracts are a different case from the
 service ones: forge and secret-engine remain extension boundaries, so only the
 service half of that tree is going away.
 
-## A note on the two stale documents
+## One document is still stale
 
-`docs/security/authorization.md` still describes the UI service calling State
-Store, Gateway, Messaging and the daemon over gRPC. That is history now: those
-services and their clients are gone. For what the code does, the tree wins.
+`docs/security/authorization.md` was rewritten for the single binary: it now
+documents the two gates every request passes (`httpapi`'s admission order and
+the Cedar chain), the shipped policies and the boundaries that bind personal
+data, judgement, approvals, inbound webhooks and runs. The old gRPC inventory
+went with the services it described.
 
 `CLAUDE.md` still lists the six binaries as the services the binary replaces.
-They are gone from `cmd/`, and the plumbing is gone from `internal/`.
+They are gone from `cmd/`, and the plumbing is gone from `internal/`. It is the
+maintainer's rules file, so it is theirs to change.

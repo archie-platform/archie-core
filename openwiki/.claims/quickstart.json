@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:49e6aa0e17d26a8b6c40df1e968bdc53380f4c153d152d5fd623b378216debf6",
+  "pageVersion": "sha256:4e1cdabc09e9d1d10fda23d66b3d21b507cc7aa1c99b57ab95e782f829e28818",
   "claims": [
     {
       "id": "claim_d0b1537012a24596a99da9dc3c6c9131",
@@ -47,20 +47,6 @@
         {
           "resource": "repo://Taskfile.yml#L137-L149",
           "version": "repo-lines-v1:sha256:4d83c9fcfe57b08fc41a4bd1ab354c53607b9711ccb4b7678fdc703284e03b9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNjJiOGRhYzc2ODY2ZWMyNGM4YzA2MTAzOWZkNTUxN2MxNTUyMzM4MDZkMzYzMWQwZWUwNzllNGZjZTJjMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyMTQzMDA3NzhjNDYzYzQ0MDEwZmFkMGQ3N2U5ODYxNTE4ODEyNDM3NTdhMTZmMjQzZGM5MmYzYTkyMmJkYjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg1MDQzMGU5YjgxMTMwM2M1ZDkwNDljZTA2NWU4ZTY1NDE5M2MwODE2ODQyNmJhNTAwNmJiMWZlNWYxNzkwZDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlNTNlZWMwMmQ2M2RjMjk2NDYzMzNiZWVhZWI3Yjg4YzJmYTk3ODU0MmE3NjQ4ODFjZjZiMWQ1MjgwY2MzZGMifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_e163c43fbb3f4538bddb89b0f01b9f3c",
-      "statement": "WORKFLOWS.md describes step types the engine no longer has and implies parallel steps work, while the closed vocabulary in modules/runs is the contract the engine enforces.",
-      "evidence": [
-        {
-          "resource": "repo://WORKFLOWS.md#L157-L230",
-          "version": "repo-lines-v1:sha256:84518281d2eede28ebdf355b4ab961a378af2b05bda1dd7eaae7201aa7a46ff5:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjYjA2ODJiYzVlZWM2YWY3ZDEzMzBjOGQyYjlmZDNhNGE1MGE1ODkxYmM1YWNkYzMxZjhkYTA2ZTIzMDhkZWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzMGVhOTI1N2EyNmM2MWQ2ZDdiMWNmMzE2MGU0Yzc1ZDZlYWNjM2VjMzdkM2MxZDA3MTgwYTJjYTVlOTQ0OTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhYjhmOTFjNzNjYTk0MTRmNGNlMGNkZDFlYjU3MTYyYTZmMDQzY2VkYTA1NDU3YTBlZGIwMGUzZDAwNWY2MGQifQ"
-        },
-        {
-          "resource": "repo://modules/runs/vocabulary.go#L96-L108",
-          "version": "repo-lines-v1:sha256:b713eccdb642d986f3716a65be5c951909e8de9e6e3c6e0c8a9ca9337507b57c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMTM1ZWViZjRlY2FiOTQzMDAzMDFjYTQ1NzBkNDZjYTRjOTBmMWJhNDY5NzE3OGY1MTVkOGE0MDBiYzc3MDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwMWY2M2U2YzNmYjlmOTdkZmMwNWUyNDZiMzQ0M2QxYjdjMDViYzNkNjY0MjQ5YjdhMzcxZjI1NWE0YTE4YmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzNDRlNjE3ZmNiMGU2NDA4Y2EyZjkyZTFmMjMwNDNjMTA4MGZjOGIzMzQ2MWJjZDBiMTI2YjU3M2MwMWQ1NWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzNzViODIzOWI3M2RmNWYzMTQ3Y2FkMDVlZDRhYmI3NTU1OTQwMThjYjQxOWRhMTY2Mzg3Y2IxY2Q5NGYzYjMifQ"
         }
       ]
     },
@@ -141,10 +127,34 @@
           "version": "repo-lines-v1:sha256:57e1410b7079c82d5ed998948938c633ba2cf302b89b9c6c2b5cdbe23503ac8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4ZmM2MzM2NjdkMDMwMDczMWJkZDg0NDcyZGM0MjRlMWY5YzY0MTc1ZWEyYmFkYjY2NjQ3MmQ5MWFlYjRlZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiYmM3OTczMzRiODE3YWE3NDBkNzUzZGMzYzZlMDljNWQyYmUxZjI5ZTVjMGRlNTY1MzRlZDM5ZWJhNTIzYTQifQ"
         }
       ]
+    },
+    {
+      "id": "claim_df1f8dbb44aa463f9d31c98d8d53f214",
+      "statement": "One document still predates the six-service deletion: the repository rules file lists the six binaries as the things the binary replaces, though they and their plumbing are gone.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L36-L52",
+          "version": "repo-lines-v1:sha256:6d05da79bcb06388d78ae9d2923fcee44e508960d8821cb055f4050998f28de5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2Nzk0MmUwYTcwZTAxNDZkYjRiNGU1Y2Y0YTJjNDI2NWU2N2U4NWIyNmY2OTIxYjgyNDY3Y2E1MmMxYWQ5MDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyNmY0Y2VhMDhkZDNkZjY3YTc4MTUxNmZiZjA2YmZhMjFjYjUzMWQ1MWM3NGZlYzQ0NzQ2OTMyOGE2Zjc5M2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc4NmVmNTJmMGZkMTE3MDRhZjBkZWI2YzA0OGI2OTk2MjNmNzVmMmM2OGI5YTc1NzdhODVhNGExMGY5MzMyNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmNGQyZDRjMTBmZWEyYjY2MTBiNGJiZjRhZjZjN2QzMjcyNWNlMTRkMWY4NGRjZDgyZmZiY2M4YWM4NmJlZmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_887e181f99bb48b4983c261bc1c72fe3",
+      "statement": "WORKFLOWS.md describes the twelve step types the engine runs and the authorization inventory describes the two gates every request passes, so both now match the single binary and defer to the code where they disagree.",
+      "evidence": [
+        {
+          "resource": "repo://WORKFLOWS.md#L1-L10",
+          "version": "repo-lines-v1:sha256:4e2d26163f0f135ea8e5252cb8919b787e82ffc58ce5c42c5486be199b680ecc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhMTY5MjRhMTc3YjVlNzNmOTZlYTI5ZGQ3MmI2YTIwNTEyYzBmOWIwMzhiMWZmNzdiMmQ1YTVmYjFjMmZhODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjMTJkOWQ1MTE0ZjBmMmNjOTM0ZTRiODcxZDdjZTRmZjAwMWJmNTQzM2VjYjQzOGU1NTMyYTJiMWIxNGVkYjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJjNGQ0Zjk3Mzk3ODRhNTA0NTcxOTg2NGZkZmYwMWY4NDBhOTUwMGMzNzcxMThhMjM3MGI5N2E3NWZkZGYwZDAifQ"
+        },
+        {
+          "resource": "repo://docs/security/authorization.md#L1-L20",
+          "version": "repo-lines-v1:sha256:29aa740c333bbc6e0be607a5edc425e296e4432818afa8dec3a81416a7d8762b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3ODNkN2MwZTJmZjU0OTNiMGM3OTgxNjUzZDY5YTkxMjVjZmE3Y2FiYjE3ZTNlYmFmYmQ3ZjNlNGQ4MjYxODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4OTAxODgxOWEwMmU4ZGExNTk1ZGE1NTZlMDAyNTk1YjA4ODU3YzExNWVmODllZDM5MTg1YTNkODlkZTJlNWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY0MmU1YTgxYzUyNThjYjc4NzJjYmNiYzBkMTk3MmYwNzk5Nzc4NDNiZmNjMTQ3MThmMzI1NGRjNzg5YTVjNzIifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T13:20:52.763Z"
+    "at": "2026-12-07T13:23:28.030Z"
   }
 }
