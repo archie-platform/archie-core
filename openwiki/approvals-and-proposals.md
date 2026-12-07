@@ -173,8 +173,7 @@ before approval, the same fresh-authentication rule the action path uses.
 ### Root-cause fixes
 
 The most elaborate kind, because it comes from
-<!-- openwiki: broken internal link [/alerts-and-memory.md] link "/alerts-and-memory.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[incident memory](/alerts-and-memory.md) rather than a person:
+[incident memory](alerts-and-memory.md) rather than a person:
 
 - A request for the same target and cause while one is already open does not
   create a second proposal. `refreshOpen` updates the open one with the newer
@@ -195,14 +194,11 @@ action against the binding it was handed.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/judgement/guards.md] link "/judgement/guards.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Judgement: guards, action types and autonomy](/judgement/guards.md) for what
+- [Judgement: guards, action types and autonomy](judgement/guards.md) for what
   produces a decision and the level that decides whether it can run alone.
-<!-- openwiki: broken internal link [/alerts-and-memory.md] link "/alerts-and-memory.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Alert lifecycle, incident memory and deliveries](/alerts-and-memory.md) for
+- [Alert lifecycle, incident memory and deliveries](alerts-and-memory.md) for
   the incident history that produces root-cause proposals, and the channel that
   carries the request.
-<!-- openwiki: broken internal link [/governance/identity-and-access.md] link "/governance/identity-and-access.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Governance, accounts and access control](/governance/identity-and-access.md)
+- [Governance, accounts and access control](governance/identity-and-access.md)
   for `EscalationPath`, the owner lookup and the access evaluator both modules
   call.

@@ -122,8 +122,7 @@ validates cannot diverge. Adding a step type is one `define(...)` line plus its
 settings struct and its `run` function.
 
 `agent.run` and `agent.sandbox` are described in
-<!-- openwiki: broken internal link [/runs/agent-execution.md] link "/runs/agent-execution.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[Agent execution](/runs/agent-execution.md), and `connector.action` is the step
+[Agent execution](../runs/agent-execution.md), and `connector.action` is the step
 that reaches judgement.
 
 ## References
@@ -250,9 +249,7 @@ background, and the code and the served catalogue as the contract.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/runs/engine.md] link "/runs/engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The durable run engine](/runs/engine.md) for how a document becomes a run and
+- [The durable run engine](../runs/engine.md) for how a document becomes a run and
   what a step's result is journalled as.
-<!-- openwiki: broken internal link [/runs/agent-execution.md] link "/runs/agent-execution.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Agent execution: the in-process loop and the sandboxed agent](/runs/agent-execution.md)
+- [Agent execution: the in-process loop and the sandboxed agent](../runs/agent-execution.md)
   for the two agent step types in detail.

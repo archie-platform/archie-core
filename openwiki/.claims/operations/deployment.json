@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8b0551b6d1535f5d2076272b39232a160c6405c3aeaca2421d7bb81dbeeba9e9",
+  "pageVersion": "sha256:c31804c7734f29cc8eb81a2adaa86bc3b9b1287cde5b372c7a058ae4ec7ffc20",
   "claims": [
     {
       "id": "claim_b6342343e25544669fc5c6881108b719",
@@ -185,32 +185,94 @@
       ]
     },
     {
-      "id": "claim_b12d93c1cee543099b4008821e875df3",
-      "statement": "install.sh installs whatever release.json's units and binaries name and then runs archied setup, so it refers to binaries that no longer exist and cannot complete.",
+      "id": "claim_413534695b8d4dd79aa424ea44bcf528",
+      "statement": "install.sh downloads the release asset and its published SHA-256 from the GitHub release and refuses on a mismatch, because the workflow publishes a bare linux/amd64 binary rather than the signed zip the installer used to expect.",
       "evidence": [
         {
-          "resource": "repo://install.sh#L200-L240",
-          "version": "repo-lines-v1:sha256:84010c224c41ffded918c5b2a209d863e96765ba6596246ff62c53755b8c6437:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3NGIzNjhhN2JkZTI3ZjcxNjgwZjk2N2RkY2EyNGNmNTU2MmFjNjJiNzdkZmNkOTU1YjkxMzE0MDBhOWRjZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmYWQ2ODMyZmQ0OWQ4OTJiMjYwOTg2OTVjNTJmMzFjZmZmZjliMjJiYThlZjFjYWMyNDQ1NGQ3YzIyMjdlMTEifQ"
+          "resource": "repo://.github/workflows/release.yml#L98-L107",
+          "version": "repo-lines-v1:sha256:9f43cab6c34a0b0ad31b4a4dc1c188ceb6b4d08e1b4fc73ecadfea588fec54a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhZWZhNmNmZWIwMTFjZGM5N2U1MDlhYjhjNmQ3NmZiNmRhZjI1YTVhMjczNGM3ODEyMTg3ZTdlZDY0ZDI0NTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2ZmQ4MzM3MzM2MzBhYzA4YzljZTBiNWY3MmQ5MTE5MDkyMTA3ZDRhODkzYTBhODEyOWYxNTJkNWIwNjNiNGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkxNzQxYzVjY2M5YjUxZDQ1Yjk5MWQwM2QyMDIzNDdhN2Q4NjMzN2M3NzI3NDVjMWM1MTg3YjA4ZTEzOWFjMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMxOGQ5MjFlMDVlYjFlYzJhOTM3ZTdhNTU2MGQ2ZThiMmY4Mjg2YzFiMThkMzRlYzA0Y2Q3NmJkNGU3ZmEzYmEifQ"
+        },
+        {
+          "resource": "repo://install.sh#L92-L115",
+          "version": "repo-lines-v1:sha256:e255409338dc5da52afc7481c4f40297dfbc5b7957565ae5ab0eb7efb7579b26:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2ZTA2N2I0ZTUzYzFjNDA2YWNlMzQyODk2ZDgxNDZlZmUwYWQ4MzQ0MzE2NTE0YmZiY2IxNTkzMTc5Y2Y4ZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzNWRmM2Y3MjlkZmE3ZWVlNmY5MTc2N2QwNDViOTZiNmQzYWEzYzI4M2ExODRjYzM4OWRiYTQ2OTZkZTE0ZTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5ZjdlNDE4Y2FmODRhNmE4MWY0ZWVjNzA3YWQ4NTUxMjI3NjFiMjBjODVlNzMwYWI1MzIyYThiYTE3NTI2ZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiMWNmOWM5YmU0YmJmMDM2Mzk5MGQwZTI0ZTQ3NTQwYjBjMjViMTgyODM4NTE3NmI1MDg0YmE3OTMyZGI3NGYifQ"
         }
       ]
     },
     {
-      "id": "claim_d3e4a26eb6744378a9a8b85a21e4d08d",
-      "statement": "task dist builds ./cmd/<name> for each name in release.json's topology, which fails for the five service units and the agent binary that were deleted, while task build builds only ./cmd/archie.",
+      "id": "claim_c1c4d0b9673c4da4a4f3d9fcdeb548e5",
+      "statement": "The installer writes config.toml with a generated admin token stored only as its hash and a generated age identity, starts the bundled PostgreSQL through an initdb script that creates the runtime role, and installs one systemd unit.",
       "evidence": [
         {
-          "resource": "repo://Taskfile.yml#L276-L285",
-          "version": "repo-lines-v1:sha256:883fdc86c1d5c7e3570848408f7326dd10f5891ba4eeb4cd4cea13ea848082a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmYTEzZTlmMGM2NzFkMDQzOWVmYzYwZDM5ZDExZmNjYzg1YjFmNzdmZWVmNjE5MWFhMzk3M2Y0MWFiMjA3NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5NDAzOGUzNWYxNGY1YmU0ZGZiMDJkNmU2NmJjYzdiMzUwYmM5Y2NmZmZmZWI4N2YxNzRmZDgwMGM4NTQ1MDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViZWE4OGQ3Yzg2ZGViMzUwN2ZkZWZjZTM3MjhhMTg2Y2RkNGU2OTk4MDAyNGZkZDNhOGZmN2YxZWMyNDgyMGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMjFjNTMzNGJiMTYzMjU2YzlkZGExMTcwNDFiYjQ5NGE3YzVmNDJhYTY1OGI0MjhjZTliMmE5Y2I0NWM5ZTUifQ"
+          "resource": "repo://install.sh#L167-L265",
+          "version": "repo-lines-v1:sha256:cc4c6455d3157c5ace6ef6abbaaccd0dbdea3747a4cb5cafad1d626931259e21:eyJzZWxlY3RlZExpbmVDb3VudCI6OTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllNjBhYzFhOGI2OGJjNTFlYjViZWNmYjI4MzI2NTlhMDI4NzIzM2VkMmU1ZTViYzljMDNmNTRlZWJhODU0ZTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI3MGQ1NmJjYjJlN2E5NTUzNmM3OGI4YWYxZGI4NmNkNmYxZTI2Y2ZlNWYxZTE5ODQyMjg0MTc1NTU3MzA1MzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlNWZlNWJiYTA4NTAwNDFlZmE1YWYzNzc5ZTQ4NTEzNzY3MTVlNWFmMTI3MDk2M2MwNGFlMTIwMDM4ZGYzYzkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_dfc0a266cdbd40f595b43d6ddcae32a0",
+      "statement": "The systemd unit is Type=simple because the binary sends no sd_notify, so a notify unit would wait for a readiness message that never arrives.",
+      "evidence": [
+        {
+          "resource": "repo://install.sh#L290-L320",
+          "version": "repo-lines-v1:sha256:cb3026f375e069a7c8cc394cbbbd2afe3182d9facd5b543e3411df44224dcbae:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2Y2RmYzVlMjAxMDgxNWRkZDIzMDJmOWEwYzQwMjQ4ZDU0NjdjYjhlOWQ0NGQ0YzA3NTkyYzFkMWRiNGI3YjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1MGM4ZTM4OTUyNjg3MDM1MWM0OTk1MWE3ODAxZDg4OTRiZjUwMjY3ZDc4NGFlZDJiY2QxZDRlZmZmNDNkMzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjYzMzNGRmMGE2OGU1ZmYxMDI4NTg1NzIxMWQ1NzNiZDdjMWNkZDk0YTA1NjRjNzM4OTQ5ZjJjMWJjZjVhN2MifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9545061e84cc4e0587ff8b2160039135",
+      "statement": "The bundled PostgreSQL publishes no port: archie reaches it over a Unix socket in the data directory, and an initdb script creates the runtime role while the cluster superuser owns the schema and runs migrations.",
+      "evidence": [
+        {
+          "resource": "repo://deployments/archie/initdb/01-roles.sh#L1-L9",
+          "version": "repo-lines-v1:sha256:b0c8d3371ebd817756e8dec20e428b959ccce2fd73703fdb0be298a56c709c06:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTgwNzZkM2QyOGQyMWUwMjAxMmIyMGVhZjdkYmY3NTQwOWE2Mjc3MTM0NDM5MDI1ZjI4MmUzNjhlMzMwNWFiZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTEzYTEzYzM3YWQwNzc1NWU5YjY4OWM2OGY0YzdiZjk2MjYzOTEzOTJkYmUzM2FiOTljZmRmY2JkZWI4ODk2MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         },
         {
-          "resource": "repo://release.json#L1-L7",
-          "version": "repo-lines-v1:sha256:39a0f308726877506b2cbcaceaef0dba1287992bd803725d9bac88f7b0d7eb9b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZmYjA4ZmRhMWFjYjk1N2I2MTE2YmQzNzgxMWExZmU0MWEwMTYxMWMwNjMxZWRiZjc4NmQ2ODg5YTI3YTU1YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+          "resource": "repo://install.sh#L167-L215",
+          "version": "repo-lines-v1:sha256:1ae328e505c51b0577706568f937e8a95dfb0ec28825de7e4b7111228cd4d06e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllNjBhYzFhOGI2OGJjNTFlYjViZWNmYjI4MzI2NTlhMDI4NzIzM2VkMmU1ZTViYzljMDNmNTRlZWJhODU0ZTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyN2EyNjc1NDBlYmJmMTlkNmY0NDE1YTExNzRjNDdlN2ExMjU5Y2UxNjhiMmIxMGQ3MjI0ZWM0ZTkxMGFiNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI3MGQ1NmJjYjJlN2E5NTUzNmM3OGI4YWYxZGI4NmNkNmYxZTI2Y2ZlNWYxZTE5ODQyMjg0MTc1NTU3MzA1MzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0NmUxNWE2MWZiM2IwM2NhZWQ5N2VmYThkMTkzYjRlMDQ3YzczZjIyMDU4NjU1ZDgwNmE3MzI3ZmQyYWJlNTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fbfb0af2b0c44b14a9a4b9fd16bb77be",
+      "statement": "release.json names one unit, archie, and task dist builds ./cmd/<name> from that list, so it produces the single binary.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L199-L217",
+          "version": "repo-lines-v1:sha256:f9fa6fbb9d06f172aae3f879b8ed874d2b69650e4d93c75d2999311caf96ee41:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4Y2Y3ODllY2M5ZjY5ZjQ2OTRlZDBhYmFlYzA5MzA2ZDc4N2RjOTJiZDkzZTM4ODA1OTI0OGRmNzdlZDkwN2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkODEyM2FmMjAxMmQzOTEyNzFkODAxOGI4MjA1ZWE1ZmNmZTdhMDFkMmM4NTM1OGE5MzNiOGEyZjMxMGMzZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEzNDJhYTE1ODc5NTYwYmNiNTQ4NjE1MTE4MTcwZDBjM2U0MTE3NmVlMjNjZmEzMTUxNmJlMjI4ZmZhZDdiMzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwMjJiODU3ZGI0NmRiODY3NWJiZDhmYTQ2MGMyODhkMDdjODQ4Y2MwNmJhYjIzZDIwNjExNDE2OWZiNDNmZTUifQ"
+        },
+        {
+          "resource": "repo://release.json#L1-L6",
+          "version": "repo-lines-v1:sha256:91cf24804f7c8460c913af7ab13fbc1fc71e51c99b4fc5ef9ef297f776a1061c:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZmYjA4ZmRhMWFjYjk1N2I2MTE2YmQzNzgxMWExZmU0MWEwMTYxMWMwNjMxZWRiZjc4NmQ2ODg5YTI3YTU1YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8c7f405f33514fa0811756da7381f6f7",
+      "statement": "The six-service deployment templates, the NATS callout config, the archied runbook, the dev:legacy target family and image:agent were removed with the services and commands they configured, leaving dev, dev:postgres and dev:archie.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L85-L95",
+          "version": "repo-lines-v1:sha256:346997097d82ab53c949676bb324efba3ab3b469a560f5c187e9eac5eb859d11:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiYTM5ZmRhZTc0Y2U5NGYzYmJiZTVlZmI3Nzc2NzA0OTY2ZGE3NDM2NzZlMGU4YmNmYWM3ODM5YzRjOTMyNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhZDIzNzI0ZGNkNGE2MDQ2MmRlNWZiNDVjZmU4Yzc2MzhlOWMzYTNhMjdiMGE0MWUwOTNhNTUwNTkzMmY2ZGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0Yjk2ZDA0ODFiZGI3NmE1Y2E2ODc4MWU1MWY4ZTU5YjBhMTg5M2QwN2NjZTllOTAyZWMwODJkMzBjMzVlNjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1MzAzODRhY2RiOTFhOTcxYTg3NjBjZTAzYmFmZTM0ZDk5NmYyZDczYjIwM2UxODMzNWE3MWNkZThjY2E0NTIifQ"
+        },
+        {
+          "resource": "repo://deployments/README.md#L1-L16",
+          "version": "repo-lines-v1:sha256:1df9757c90ace1b63b16f0212f473f47daeaca8e4aac2ddb14bb5439c95f1cda:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMDMzYWY3NDI3YjRjODZkZDY1NjFmOWQ5YzljZjhkYzU5YjNjOTVjYWFiNmVmMjUyMjgzNDFkMTc0NjE3ZWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2MWNlNWYzZWViODJiYTczYzNlM2RiZjQwMDYzMzViMGI5OTQ2YmRlYmMxMzNiOTUxZWY3YmZhYjA4NDg0ZTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIwMzQ4NmI2MjgyZTIzYzJmN2E4YjljMjQ4MTE0ZjM1YTBlOWIyNzNkMGZiM2M0NGM5ZjZkMmY0YzQ2ZjJhY2IifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ecb1162219d74170ae14d1120377a754",
+      "statement": "The root docker-compose.yml now defines only the development PostgreSQL that task dev uses; the NATS service and the agent images it used to build are gone with the files they built from.",
+      "evidence": [
+        {
+          "resource": "repo://docker-compose.yml#L1-L20",
+          "version": "repo-lines-v1:sha256:53309fef9e4699a026356ae81e2a4f9838f6b94f0eef5090db9bc92dd0821eea:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjMDg3YTRiYjM2MzcwODFlZTE5YWQ2YzliYjUxNzJhMzkyODdhNDcxODNmZGExNjcxMmNiNjMwODg4NzM1N2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyNzQ2MzM0ZmRiZDY1MTMyMzlmMTMyNmRiOGI2MTI3NTdiNWIzMmMwODA4YjUwODFhOTkzN2Y2NTMzYjhkYjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiNGMzMmEyNjc5YTM3ODgwZDM5NmE5NjNjNzU3ZDExMTNiNTY0OWUxZmE1MmRmMTZiMjNkNWU2YTM4ZWU2YzIifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T07:04:22.667Z"
+    "at": "2026-12-07T13:20:52.763Z"
   }
 }

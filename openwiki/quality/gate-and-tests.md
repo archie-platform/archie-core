@@ -5,7 +5,7 @@ description: What `task check` runs and in what order, why the lint configuratio
 tags: [quality, testing, lint, gate, e2e, ci]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T07:04:22.667Z
+    at: 2026-12-07T13:20:52.763Z
 sources:
   - id: openwiki-source-846e7f6440c6b75d9f0bb306
     resource: repo://.github/workflows/quality.yml
@@ -19,7 +19,7 @@ sources:
     resource: repo://Taskfile.yml
   - id: openwiki-source-9db6939f3818bc75933018bc
     resource: repo://tools/go.mod
-generated: { by: "pi", at: "2026-12-07T07:04:22.667Z" }
+generated: { by: "pi", at: "2026-12-07T13:20:52.763Z" }
 ---
 
 # The quality gate and the test strategy
@@ -78,9 +78,10 @@ each linter in it is there because it changes a decision. The groups:
 | Correctness | `bodyclose`, `containedctx`, `contextcheck`, `copyloopvar`, `durationcheck`, `errorlint`, `fatcontext`, `forcetypeassert`, `gosec`, `makezero`, `nilerr`, `nilnesserr`, `noctx`, `reassign`, `recvcheck`, `rowserrcheck`, `sqlclosecheck` |
 | Idiom and hygiene | `gocritic`, `godox`, `misspell`, `predeclared`, `sloglint`, `unconvert`, `usestdlibvars`, `usetesting` |
 
-`depguard` carries the module-boundary rules; see
-<!-- openwiki: broken internal link [/architecture/repository-layout.md] link "/architecture/repository-layout.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[Repository layout and module boundaries](/architecture/repository-layout.md).
+`depguard` carries the module-boundary rules. Three remain (`single-binary`,
+`compiled-guards`, `dashboard-service`); four were deleted with the legacy
+packages they bound. See
+[Repository layout and module boundaries](../architecture/repository-layout.md).
 
 Several settings carry a comment explaining the number rather than leaving it as
 taste:
@@ -243,9 +244,7 @@ dependencies never reach the shipped binary's `go.mod`.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/architecture/repository-layout.md] link "/architecture/repository-layout.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Repository layout and module boundaries](/architecture/repository-layout.md)
+- [Repository layout and module boundaries](../architecture/repository-layout.md)
   for the depguard rules the gate enforces.
-<!-- openwiki: broken internal link [/operations/deployment.md] link "/operations/deployment.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Deployment, releases and telemetry](/operations/deployment.md) for the
+- [Deployment, releases and telemetry](../operations/deployment.md) for the
   release workflow, which runs this gate before publishing.

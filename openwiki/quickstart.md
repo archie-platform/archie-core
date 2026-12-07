@@ -5,23 +5,27 @@ description: A task-routing map from a question to the page and file that answer
 tags: [quickstart, orientation, navigation, vocabulary]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T07:04:22.667Z
+    at: 2026-12-07T13:20:52.763Z
 sources:
   - id: openwiki-source-a2371d6362e5db4bc834ad03
     resource: repo://CLAUDE.md
   - id: openwiki-source-06cf4c2a29e472e38e3b264a
     resource: repo://cmd/archie/main.go
+  - id: openwiki-source-03ffc32a0ca502ab67c54b25
+    resource: repo://install.sh
   - id: openwiki-source-264a349efa16933369acd13c
     resource: repo://internal/platform/prompts/prompts.go
   - id: openwiki-source-5d5be213a58ef88bc2a53c7b
     resource: repo://modules/governance/access.go
   - id: openwiki-source-b037388e5af971aed9d4548e
     resource: repo://modules/runs/vocabulary.go
+  - id: openwiki-source-0855ef72525d11d38976a927
+    resource: repo://release.json
   - id: openwiki-source-84bf33f849f2a7d08e3c094c
     resource: repo://Taskfile.yml
   - id: openwiki-source-d07559bf83a00f630084ec15
     resource: repo://WORKFLOWS.md
-generated: { by: "pi", at: "2026-12-07T07:04:22.667Z" }
+generated: { by: "pi", at: "2026-12-07T13:20:52.763Z" }
 ---
 
 # Quickstart: finding your way around Archie
@@ -68,36 +72,21 @@ useful cross-check: a concept that has no resource kind cannot be governed.
 | Question | Page | Start reading |
 | --- | --- | --- |
 | How do I build, test or run it? | this page | `Taskfile.yml` |
-<!-- openwiki: broken internal link [/architecture/binary-startup.md] link "/architecture/binary-startup.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| What runs when the binary starts? | [Binary startup](/architecture/binary-startup.md) | `internal/app/archie/run.go` |
-<!-- openwiki: broken internal link [/architecture/repository-layout.md] link "/architecture/repository-layout.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Where may this package import from? | [Repository layout](/architecture/repository-layout.md) | `.golangci.yml` (`depguard`) |
-<!-- openwiki: broken internal link [/events/ingestion.md] link "/events/ingestion.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Where does an event enter? | [Events](/events/ingestion.md) | `modules/events/events.go` |
-<!-- openwiki: broken internal link [/runs/engine.md] link "/runs/engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Where does a step run? | [The run engine](/runs/engine.md) | `modules/runs/context.go` |
-<!-- openwiki: broken internal link [/runs/workflow-vocabulary.md] link "/runs/workflow-vocabulary.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Which step types exist? | [Workflow vocabulary](/runs/workflow-vocabulary.md) | `modules/runs/vocabulary.go` |
-<!-- openwiki: broken internal link [/runs/agent-execution.md] link "/runs/agent-execution.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| How does an agent reach a tool? | [Agent execution](/runs/agent-execution.md) | `modules/runs/sandbox_agent.go` |
-<!-- openwiki: broken internal link [/judgement/guards.md] link "/judgement/guards.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| How is an action judged? | [Judgement](/judgement/guards.md) | `modules/judgement/judgement.go` |
-<!-- openwiki: broken internal link [/governance/identity-and-access.md] link "/governance/identity-and-access.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| Who may call this endpoint? | [Governance](/governance/identity-and-access.md) | `modules/governance/engine.go` |
-<!-- openwiki: broken internal link [/approvals-and-proposals.md] link "/approvals-and-proposals.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| How does an approval wait? | [Approvals and proposals](/approvals-and-proposals.md) | `modules/approvals/approvals.go` |
-<!-- openwiki: broken internal link [/connectors/extensions.md] link "/connectors/extensions.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| How do I add a connector? | [Extensions](/connectors/extensions.md) | `modules/connectors/internal/pkghost` |
-<!-- openwiki: broken internal link [/chat/conversations.md] link "/chat/conversations.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| How does the operator chat to it? | [Chat](/chat/conversations.md) | `modules/chat/turn.go` |
-<!-- openwiki: broken internal link [/data/postgres.md] link "/data/postgres.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| How do I change the schema? | [PostgreSQL](/data/postgres.md) | `internal/platform/pg/migrations` |
-<!-- openwiki: broken internal link [/operations/deployment.md] link "/operations/deployment.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| How do I ship it? | [Deployment](/operations/deployment.md) | `deployments/archie/` |
-<!-- openwiki: broken internal link [/quality/gate-and-tests.md] link "/quality/gate-and-tests.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| The gate failed. What does it mean? | [The gate and tests](/quality/gate-and-tests.md) | `Taskfile.yml`, `.golangci.yml` |
-<!-- openwiki: broken internal link [/architecture/legacy-services.md] link "/architecture/legacy-services.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-| What is the old multi-service code? | [Legacy services](/architecture/legacy-services.md) | `internal/app/archied` |
+| What runs when the binary starts? | [Binary startup](architecture/binary-startup.md) | `internal/app/archie/run.go` |
+| Where may this package import from? | [Repository layout](architecture/repository-layout.md) | `.golangci.yml` (`depguard`) |
+| Where does an event enter? | [Events](events/ingestion.md) | `modules/events/events.go` |
+| Where does a step run? | [The run engine](runs/engine.md) | `modules/runs/context.go` |
+| Which step types exist? | [Workflow vocabulary](runs/workflow-vocabulary.md) | `modules/runs/vocabulary.go` |
+| How does an agent reach a tool? | [Agent execution](runs/agent-execution.md) | `modules/runs/sandbox_agent.go` |
+| How is an action judged? | [Judgement](judgement/guards.md) | `modules/judgement/judgement.go` |
+| Who may call this endpoint? | [Governance](governance/identity-and-access.md) | `modules/governance/engine.go` |
+| How does an approval wait? | [Approvals and proposals](approvals-and-proposals.md) | `modules/approvals/approvals.go` |
+| How do I add a connector? | [Extensions](connectors/extensions.md) | `modules/connectors/internal/pkghost` |
+| How does the operator chat to it? | [Chat](chat/conversations.md) | `modules/chat/turn.go` |
+| How do I change the schema? | [PostgreSQL](data/postgres.md) | `internal/platform/pg/migrations` |
+| How do I ship it? | [Deployment](operations/deployment.md) | `deployments/archie/` |
+| The gate failed. What does it mean? | [The gate and tests](quality/gate-and-tests.md) | `Taskfile.yml`, `.golangci.yml` |
+| What is the old multi-service code? | [What is left of it](architecture/legacy-services.md) | `internal/daemon`, `internal/webui` |
 
 ## Everyday commands
 
@@ -114,10 +103,11 @@ go build ./...                                  # compile everything
 go vet ./modules/judgement/...                   # vet one package
 ```
 
-`task dev:legacy`, `task dist` and `install.sh` still point at commands that no
-longer exist. Use `task dev` and `task build`; see
-<!-- openwiki: broken internal link [/architecture/legacy-services.md] link "/architecture/legacy-services.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[Legacy services](/architecture/legacy-services.md) for the full list.
+`task dist VERSION=1.2.3` builds the release binary into `dist/`, and
+`install.sh` installs one for a user: it downloads the release, checks its
+SHA-256, writes a config and starts the bundled PostgreSQL. The six-service
+`dev:legacy` family is gone; `task dev` is the only dev path. See
+[What is left of the six services](architecture/legacy-services.md).
 
 ## Six things to know before changing anything
 
@@ -156,13 +146,9 @@ the code as it is in the tree, then GitHub issues, then everything else.
 
 ## Where to go next
 
-<!-- openwiki: broken internal link [/architecture/repository-layout.md] link "/architecture/repository-layout.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Repository layout and module boundaries](/architecture/repository-layout.md) —
+- [Repository layout and module boundaries](architecture/repository-layout.md) —
   read first if you are adding anything.
-<!-- openwiki: broken internal link [/runs/engine.md] link "/runs/engine.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The run engine](/runs/engine.md) and
-<!-- openwiki: broken internal link [/runs/workflow-vocabulary.md] link "/runs/workflow-vocabulary.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-  [workflow vocabulary](/runs/workflow-vocabulary.md) — the core of what the
+- [The run engine](runs/engine.md) and
+  [workflow vocabulary](runs/workflow-vocabulary.md) — the core of what the
   product does.
-<!-- openwiki: broken internal link [/judgement/guards.md] link "/judgement/guards.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Judgement](/judgement/guards.md) — the reason to adopt it.
+- [Judgement](judgement/guards.md) — the reason to adopt it.

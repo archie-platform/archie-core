@@ -38,10 +38,8 @@ Three modules carry the operational tail of an event: `modules/alerts` tracks an
 alert's state, `modules/memory` accumulates incidents per target, and
 `modules/deliveries` moves every message Archie sends to a channel. None of them
 knows a vendor's format, and none of them decides whether an action may run;
-<!-- openwiki: broken internal link [/judgement/guards.md] link "/judgement/guards.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-that stays with [judgement](/judgement/guards.md) and
-<!-- openwiki: broken internal link [/approvals-and-proposals.md] link "/approvals-and-proposals.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[approvals](/approvals-and-proposals.md).
+that stays with [judgement](judgement/guards.md) and
+[approvals](approvals-and-proposals.md).
 
 ## Alerts: one lifecycle, no vendor format
 
@@ -197,10 +195,8 @@ retried without repeating itself.
 
 ## What to read next
 
-<!-- openwiki: broken internal link [/events/ingestion.md] link "/events/ingestion.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Events: sources, capture, mappings, bindings and schedules](/events/ingestion.md)
+- [Events: sources, capture, mappings, bindings and schedules](events/ingestion.md)
   for where `Observe` is called and how the dispatcher's transaction is built.
-<!-- openwiki: broken internal link [/approvals-and-proposals.md] link "/approvals-and-proposals.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Approvals and proposals](/approvals-and-proposals.md) for what happens when a
+- [Approvals and proposals](approvals-and-proposals.md) for what happens when a
   judged action needs a person, and how a proposal carries the actions it will
   take.

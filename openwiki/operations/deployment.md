@@ -5,7 +5,7 @@ description: The ways Archie reaches a host or a cluster, what a release publish
 tags: [deployment, releases, docker, helm, compose, telemetry, metrics, health]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T07:04:22.667Z
+    at: 2026-12-07T13:20:52.763Z
 sources:
   - id: openwiki-source-4d1d392666be6dfdd7a91a2e
     resource: repo://.github/workflows/release.yml
@@ -13,6 +13,8 @@ sources:
     resource: repo://deployments/archie/compose.yml
   - id: openwiki-source-21589ea8bad9fb6f34851037
     resource: repo://deployments/archie/deploy.sh
+  - id: openwiki-source-d5c781058b85d6b9c8325781
+    resource: repo://deployments/archie/initdb/01-roles.sh
   - id: openwiki-source-bd5c724f149c839fff1bfad2
     resource: repo://deployments/helm/archie/templates/job-bootstrap.yaml
   - id: openwiki-source-b8c553de39e2123a63413a47
@@ -21,6 +23,10 @@ sources:
     resource: repo://deployments/helm/archie/templates/statefulset.yaml
   - id: openwiki-source-f597837c057de36daa976370
     resource: repo://deployments/helm/archie/values.yaml
+  - id: openwiki-source-87fffcf3e42a5290a0bf8462
+    resource: repo://deployments/README.md
+  - id: openwiki-source-b79fbbd921df689b4bbdc82f
+    resource: repo://docker-compose.yml
   - id: openwiki-source-03ffc32a0ca502ab67c54b25
     resource: repo://install.sh
   - id: openwiki-source-7f0b7dbb8f4fcacfc20e4c57
@@ -39,7 +45,7 @@ sources:
     resource: repo://RELEASING.md
   - id: openwiki-source-84bf33f849f2a7d08e3c094c
     resource: repo://Taskfile.yml
-generated: { by: "pi", at: "2026-12-07T07:04:22.667Z" }
+generated: { by: "pi", at: "2026-12-07T13:20:52.763Z" }
 ---
 
 # Deployment, releases and telemetry
@@ -50,11 +56,12 @@ generated: { by: "pi", at: "2026-12-07T07:04:22.667Z" }
 | --- | --- |
 | `Dockerfile`, `Dockerfile.archie` | Build `./cmd/archie` into one image |
 | `deployments/archie/compose.yml` | archie + postgres + the separately released frontend + an nginx edge, on one internal network |
+| `docker-compose.yml` | the development PostgreSQL only, for `task dev` |
 | `deployments/archie/deploy.sh` | Deploy that Compose stack to a host over ssh |
 | `deployments/archie/compose.enterprise.yml` | The enterprise variant |
 | `deployments/helm/archie/` | One StatefulSet plus migrate and bootstrap jobs |
 | `.github/workflows/release.yml` | Tag-driven release: gate, image, release page |
-| `install.sh` | Download a signed release and install it for one user |
+| `install.sh` | Download the release, check its SHA-256, and install it for one user |
 
 `deploy.sh` is worth reading because it shows the intended shape of a
 first deployment: it builds the frontend image locally, builds `archie` with the
@@ -124,26 +131,51 @@ Verifying an image is a documented cosign invocation against the repository's
 workflow identity and the GitHub OIDC issuer, which is the point of keyless
 signing: no long-lived key to distribute.
 
-## Where the tooling is out of step
+## The install path
 
-Two entry points still describe the six-service layout, and both fail rather than
-degrading:
+`install.sh` is the one-command install, and it now matches what a release
+actually publishes:
 
-- **`task dist`** reads `release.json`, which still lists five `units` and the
-  `archie-agent` binary, and builds `./cmd/<name>` for each. Those commands were
-  deleted, so `dist` cannot complete. `task build` builds `./cmd/archie` only and
-  is unaffected.
-- **`install.sh`** installs what `release.json` names, then runs `archied setup`.
-  Both the loop over `./cmd/<name>` and the `archied` invocation refer to
-  binaries that no longer exist.
+```
+resolve the tag            ARCHIE_CHANNEL=latest, or --version
+download                   archie-v<tag>-linux-amd64 and its .sha256
+verify                     sha256sum -c, refusing on a mismatch
+install                    ~/.local/bin/archie
+config                     ~/.config/archie/config.toml, 0600
+bundled database           docker compose, socket only, initdb creates archie_app
+unit                       one archie.service, Type=simple
+```
 
-`deployments/README.md` and the templates it describes (`standalone.toml`,
-`single-forge-github.toml`, `docker-nats-stack.toml`, `systemd-user-service.md`)
-belong to the same period: they start the five services by hand and set
-`[services.state]`. The single-binary paths above do not use them.
+Four details in that sequence are deliberate:
 
-`Dockerfile` and `Dockerfile.archie`, `deployments/archie/*`, the Helm chart and
-the release workflow are all single-binary and current.
+- **The release comes from the GitHub release, not an OCI registry.** The
+  workflow publishes a bare `linux/amd64` binary with its SHA-256, and no signed
+  zip exists, so the OCI statement path the installer used to take could never
+  have worked.
+- **`Type=simple`, not `notify`.** The binary sends no `sd_notify`, so a notify
+  unit would wait for a readiness message that never arrives.
+- **The bundled PostgreSQL publishes no port.** `archie` reaches it through a
+  Unix socket in the data directory, so it cannot collide with another server.
+  An initdb script creates `archie_app` as the runtime role; the cluster
+  superuser owns the schema and runs migrations.
+- **The admin token is written to its own file and only its hash reaches the
+  config**, so the token is shown once and the config is not a credential.
+
+`task dist VERSION=1.2.3` builds the same single binary into `dist/`, reading the
+name from `release.json`, which now names one unit. The release workflow builds
+it directly rather than through `dist`, with the tag as the version.
+
+Everything an operator deploys is single-binary: `Dockerfile.archie`,
+`deployments/archie/`, the Helm chart and the release workflow all build
+`./cmd/archie`.
+
+### What was removed here
+
+The six-service templates (`standalone.toml`, `single-forge-github.toml`,
+`docker-nats-stack.toml`), the NATS callout config, `INSTRUCTIONS.md` and the
+`archied` runbook went with the six services they configured. The `dev:legacy`
+family and `image:agent` targets went with the commands and the Dockerfile they
+called. `deployments/README.md` now describes `archie/` and `helm/`.
 
 ## What an operator reads
 
@@ -212,18 +244,14 @@ trace.
 `archie rekey` are the one-shot commands a deployment calls separately, which is
 what lets a cluster run migrations with DDL credentials in a job and serve with a
 DML-only role, as
-<!-- openwiki: broken internal link [/architecture/binary-startup.md] link "/architecture/binary-startup.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[Binary startup, config and the owner-setup gate](/architecture/binary-startup.md)
+[Binary startup, config and the owner-setup gate](../architecture/binary-startup.md)
 describes.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/quality/gate-and-tests.md] link "/quality/gate-and-tests.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The quality gate and the test strategy](/quality/gate-and-tests.md) for the
+- [The quality gate and the test strategy](../quality/gate-and-tests.md) for the
   gate the release workflow runs before it publishes.
-<!-- openwiki: broken internal link [/data/postgres.md] link "/data/postgres.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [PostgreSQL, migrations and sealed secrets](/data/postgres.md) for what the
+- [PostgreSQL, migrations and sealed secrets](../data/postgres.md) for what the
   migrate job is doing.
-<!-- openwiki: broken internal link [/architecture/legacy-services.md] link "/architecture/legacy-services.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [The six services the single binary replaces](/architecture/legacy-services.md)
-  for the full list of stale references and what deleting them involves.
+- [What is left of the six services](../architecture/legacy-services.md) for
+  what still remains, and which open row holds each part.

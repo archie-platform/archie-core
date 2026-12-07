@@ -210,12 +210,9 @@ third-party guard can still ship as a package answering `judge`, and
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/events/ingestion.md] link "/events/ingestion.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Events: sources, capture, mappings, bindings and schedules](/events/ingestion.md)
+- [Events: sources, capture, mappings, bindings and schedules](../events/ingestion.md)
   for the intake path a connector's event typing sits in.
-<!-- openwiki: broken internal link [/judgement/guards.md] link "/judgement/guards.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Judgement: guards, action types and autonomy](/judgement/guards.md) for what
+- [Judgement: guards, action types and autonomy](../judgement/guards.md) for what
   a `judge` entry point returns and how the verdicts combine.
-<!-- openwiki: broken internal link [/architecture/repository-layout.md] link "/architecture/repository-layout.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Repository layout and module boundaries](/architecture/repository-layout.md)
+- [Repository layout and module boundaries](../architecture/repository-layout.md)
   for why `modules/connectors/sandbox` is a package the runs engine imports.

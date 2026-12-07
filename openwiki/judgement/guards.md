@@ -192,8 +192,7 @@ through a person: a denial or failure never loosens an action type, and approval
 never loosen it themselves."
 
 So approvals only ever *propose*. The proposal goes to a person as an approval
-<!-- openwiki: broken internal link [/approvals-and-proposals.md] link "/approvals-and-proposals.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-request ([approvals](/approvals-and-proposals.md)), with the approvals that
+request ([approvals](../approvals-and-proposals.md)), with the approvals that
 earned it as evidence and a deadline for the answer. An approved proposal that
 does not actually loosen the level says so in its reply rather than implying it
 worked.
@@ -219,12 +218,9 @@ to record an incident's action outcomes and what the run's decision trail shows.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/approvals-and-proposals.md] link "/approvals-and-proposals.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Approvals and proposals](/approvals-and-proposals.md) for what happens at
+- [Approvals and proposals](../approvals-and-proposals.md) for what happens at
   `ProposeAndWait` and how an autonomy proposal is answered.
-<!-- openwiki: broken internal link [/governance/identity-and-access.md] link "/governance/identity-and-access.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Governance, accounts and access control](/governance/identity-and-access.md)
+- [Governance, accounts and access control](../governance/identity-and-access.md)
   for the separate question of whether a person may call an operation at all.
-<!-- openwiki: broken internal link [/runs/agent-execution.md] link "/runs/agent-execution.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Agent execution: sandboxes, containers and prompts](/runs/agent-execution.md)
+- [Agent execution: sandboxes, containers and prompts](../runs/agent-execution.md)
   for where a workflow's actions reach `Assess`.

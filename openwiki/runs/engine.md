@@ -220,12 +220,9 @@ is what an operator sees on the runners page.
 
 ## Where to look
 
-<!-- openwiki: broken internal link [/runs/workflow-vocabulary.md] link "/runs/workflow-vocabulary.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Workflow definitions and the step vocabulary](/runs/workflow-vocabulary.md) for
+- [Workflow definitions and the step vocabulary](../runs/workflow-vocabulary.md) for
   the document a run executes.
-<!-- openwiki: broken internal link [/runs/agent-execution.md] link "/runs/agent-execution.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Agent execution: the in-process loop and the sandboxed agent](/runs/agent-execution.md)
+- [Agent execution: the in-process loop and the sandboxed agent](../runs/agent-execution.md)
   for what happens inside an agent step.
-<!-- openwiki: broken internal link [/judgement/guards.md] link "/judgement/guards.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-- [Judgement: guards, action types and autonomy](/judgement/guards.md) for the
+- [Judgement: guards, action types and autonomy](../judgement/guards.md) for the
   decision a step asks for before it acts.

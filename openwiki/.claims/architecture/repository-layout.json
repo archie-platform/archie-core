@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5547a98513734937ae86c77d5095bbc0300a733aa593ec07c792c3735a6be85c",
+  "pageVersion": "sha256:98505a49a4e872487d0febef94340fdbeaa05f3cbf43addb80312cac814cc9c9",
   "claims": [
     {
       "id": "claim_4b868c32e53449169116d792845c8b65",
@@ -101,7 +101,7 @@
       "statement": "The single-binary depguard rule allows cmd/archie, internal/app/archie, internal/platform and modules to import internal/platform and internal/app/archie, and denies every other internal/ path as legacy code.",
       "evidence": [
         {
-          "resource": "repo://.golangci.yml#L110-L117",
+          "resource": "repo://.golangci.yml#L85-L92",
           "version": "repo-lines-v1:sha256:a4a4910d9cdd7a8715694c3b34272127325e8c747992b226d32a4f70e9e02763:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGYyZGIzOGY5MDc1OTViY2Q0ZmIwY2MzM2ZkOTNjZmYxYjUyYjMzYjAyMjcxYTc5YTRiNTZhOWU2MzlmNzQ4ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQwNzhmYzA1NDVmZDk0ZmJlYzEzYWI5MjE3NDg3NDlkMGQ3NDJhZTY4N2I4N2U0OGNiN2RjZDNhMTBjNjFiYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTRjMmYzZjkzNTViOGJkNjE3ZmI0OTA1N2UzMGM3OGUxZjExZTg2NTUyYTEzN2YxYWYxMjllZTYzOWNlMTk3ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTA1M2Y2MDdjMzY1OWU5ZDhmOTk1MTQ5NGIyNGJjMTNjZTc4Yjg0NmVhMWIwY2UzZTU3YzYxMzFhMWY4YjlmYiJ9"
         }
       ]
@@ -111,7 +111,7 @@
       "statement": "The single-binary depguard rule also denies github.com/nats-io outright, because the single binary has no message bus.",
       "evidence": [
         {
-          "resource": "repo://.golangci.yml#L115-L117",
+          "resource": "repo://.golangci.yml#L90-L92",
           "version": "repo-lines-v1:sha256:8a1265c4b0b840043fafd9d4af93a54dee92b5f137d5485967705275ff2507ad:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjA5MGUzMjY4MGZiNTU4MjI0Y2YxMTg2YjIzZTkwYjY1OTFiMTdmOWRjYjViMmI5ZWI1MjhmOTJjY2VmYWRkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQwNzhmYzA1NDVmZDk0ZmJlYzEzYWI5MjE3NDg3NDlkMGQ3NDJhZTY4N2I4N2U0OGNiN2RjZDNhMTBjNjFiYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2U2MmI0OGJmZDIxM2U1YTg4OTczMDljOTk2M2ZkNWIyMWIzNjM5OTc3NGYzOWVkODc3MjMxYjM3NTU2MzQwYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTA1M2Y2MDdjMzY1OWU5ZDhmOTk1MTQ5NGIyNGJjMTNjZTc4Yjg0NmVhMWIwY2UzZTU3YzYxMzFhMWY4YjlmYiJ9"
         }
       ]
@@ -121,7 +121,7 @@
       "statement": "Compiled guards run in strict list mode and may import only the standard library, the guard package and google/uuid, which makes the guard package's promise that a guard reaches no database, other module API or network a compile error rather than a review comment.",
       "evidence": [
         {
-          "resource": "repo://.golangci.yml#L103-L109",
+          "resource": "repo://.golangci.yml#L78-L84",
           "version": "repo-lines-v1:sha256:9a21471fd8410cb7deacc05ac833d95d122a3fadcc8c361b896a2973609010c8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmMwM2VjYjg4MGRiNzAxNDFjZmJmYTQzNTlhOTUxZTVhNGY2NTMyZmJjNDJkMmU5YWQyNTJmZGNmZDI3NzQwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmFjNTI2NzQ4NWY3Yjc4ZjY3ZmU4ZTQ5NmQ4NzFmMzRkYjAyYjcwM2Q2ZTgyZTY0YjQyMWJiZDBjOTFmYjg5MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTM0NjEyZGQ3YTY1NzE3ZjI1ZmMyOTFlZmEwOTA0NTBiYmZlZWI4M2U0OWM2NTFkODFjMjA3Zjk5M2E3ODI2OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2JiYTY5ODUxYzNkMGMxNzJhNTg4ZGVjZTVmMzVmNzdkYzA1ZDYyMzhjOTY0NTNmZTE0MWZkOWJlMjA1NjFlMCJ9"
         },
         {
@@ -131,38 +131,52 @@
       ]
     },
     {
-      "id": "claim_0907bd1994744ae9a618de45ec604122",
-      "statement": "A shared depguard rule stops internal/app/servicekit importing any legacy service package.",
-      "evidence": [
-        {
-          "resource": "repo://.golangci.yml#L118-L124",
-          "version": "repo-lines-v1:sha256:6ab8f449c621317d8e895bce03497d91f73c4e82a4a16454c569cd96e91e3f1b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTc3Y2EzZDc1NDdmMDM0OGY5OTJhYzVhZjg4ZDY2YWY3NGUyYmJhNjk5NmEyODM2ZmIyYTM2MzA3N2ViNjUwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTg4MDJiYzdkOTg5ZTllZTljMjYxYWJiMmQ3ZmY5NWE5ZGU0ODE5MmE5MjlhYzc5MWEyZjcwOTBiYzIxZjBlNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGExMjY1YzRiMGI4NDAwNDNmYWZkOWQ0YWY5M2E1NGRlZTkyYjVmMTM3ZDU0ODU5Njc3MDUyNzVmZjI1MDdhZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTJmZjRhY2Y1OWIwMmNhNTM2MzA0ZjQ0NTBlMTUyYzQ0MzM0NjIyMWQ4YTYzMDE5NWZiOGNiNDYzYjI4MjQ0NiJ9"
-        }
-      ]
-    },
-    {
-      "id": "claim_d540f9fdfb554d79959d7cd0d89349e0",
-      "statement": "Four further depguard rules stop one legacy service importing another (gateway, state store, dashboard and messaging), which is what made them separately deployable.",
-      "evidence": [
-        {
-          "resource": "repo://.golangci.yml#L52-L101",
-          "version": "repo-lines-v1:sha256:403bc72be0747fa2a1974719898280e7062bb73a1e25f6639f570b61bd5896c1:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiNjRiMGMzNmU3MDA3M2M4NzhkY2IyNDlkNzcxMWNiZGNkOGJjNTk2NzBmODY3ZjIzNjJiMmEzM2RhMGRjODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2MzM0ODM5NWZiMjFkMjgxYmY5ZGQ3NjA3YzkwNmExZjljM2EyZjMwYWJjMzYzZTc2YzFhYmMzYzIzMDNmZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMzZjZTVkN2M5NjY3ODY4MjhmMDNhZTA5NTcxYzRiZTJlNDFiNzI0ZWY2NDAwZmQ0YjQzMDg2OWRhNDBhYzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3Mzk0ZWJiZjc2YTI4MzVlNzljODQ2MGFhYzNiMjliYWIxYWQ4OTIxZGI2N2Q3NmRjY2M3OGQzNDdiYmJiYjQifQ"
-        }
-      ]
-    },
-    {
       "id": "claim_3e97da94721e4be4aa40fd9c3c249630",
       "statement": "Each module owns a Postgres schema named after it, and the runtime role is granted DML on exactly the schema list the composition root declares.",
       "evidence": [
         {
-          "resource": "repo://internal/app/archie/run.go#L578-L579",
+          "resource": "repo://internal/app/archie/run.go#L577-L578",
           "version": "repo-lines-v1:sha256:a87a69c674953f4893e7b7b936e9f5058e8f3ac768f10c34c563733d247819fc:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDFkZTQ1NmFiMjc3MjlhMDJhYWQyZjBmMWJlNTU4NDU1MmIxOWNhZDllYjdhM2ZhNmQ3YTMwMWI3NTg3ODE4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBiMzk4NTU0MGIxNDhkMWU5MzRjYzg0NDIxOTgwNWZmM2ZmNThkMmIyMTJiZGEyY2FjOWVhOTY5ODI1M2VmMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmM3M2EwNDYyNmM1ZTM5ZTcxNGRiN2ZhYWMzYjFjMzcyYzk0ZTMzM2RhYjUwOTI3YWJhM2I0NjI5MTljZWMxZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2Q4Zjk3ZGQwNzNiZjU2NmZkZGZmNjBjZTg1NTFiYTg1OGEyZTFjNDQzOGZjNGEwYTNhNTA5MTZkNzg5ZGQwZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9b06d5a635ac472aaaac2741640a660d",
+      "statement": "dashboard-service is the last service-shaped depguard rule: it stops internal/webui importing the daemon's container and agent-execution packages, so the dashboard reaches them through the daemon's contract rather than by import.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L68-L74",
+          "version": "repo-lines-v1:sha256:fbb9171444987e6c37c4bbdf3ec1dbb1d3a92988a9b4a5ad1d055277b8df319f:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGJkNGFkMTAwMWVjZDkzMGJhMWMyOWIyMmMzOTFhYzY1NGRiMDdkYTQzOWExM2RiODZkMmE5ZjFlNDgyZDY4YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQ2NjBlOWJhMGYwM2E2ZTU2NWY2YzEwYzM0MDA0MGFiODAxZTBkNDE2ZTc3ZGRjMjIxYzRmN2ZmYTBiODIyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjQ5Zjk1MzBlMjA5OGVkNDZiMDk1OWRjNGJjYzI1ZTIxMzE4MTcwZGY3YjY2Mzc3Yzc3ZWQ0ZWU1MWYzMjdhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTM0NjEyZGQ3YTY1NzE3ZjI1ZmMyOTFlZmEwOTA0NTBiYmZlZWI4M2U0OWM2NTFkODFjMjA3Zjk5M2E3ODI2OCJ9"
+        },
+        {
+          "resource": "repo://internal/webui/api_config.go",
+          "version": "repo-file-v1:sha256:5f781fe095cb45d83284fb563f4eea111067f0b5079956b09d1bc3890db91ce6"
+        }
+      ]
+    },
+    {
+      "id": "claim_1d7d563ba7ab4ef6833fbd00bd76add5",
+      "statement": "Four depguard rules were deleted with the packages they bound (gateway-service, state-store-service, messaging-service and shared for servicekit), leaving three: dashboard-service, compiled-guards and single-binary.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L63-L92",
+          "version": "repo-lines-v1:sha256:b989af5768bd3ec09b1cd9aa6c67573f4560bfa469a212201c4a3729ba706876:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1ZDE0OGE4N2UxZDAxN2QwODM1MDk4ZDY5YmUyZDAxYmMwZmYyZDI5YzUxNzI2NTBjOTUxMjQ1YWI0OWJmNzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkMDc4ZmMwNTQ1ZmQ5NGZiZWMxM2FiOTIxNzQ4NzQ5ZDBkNzQyYWU2ODdiODdlNDhjYjdkY2QzYTEwYzYxYmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2MTM5YWI3MDQ3NDhlNzM3YmEwMzU1MDJjYmM0YmQxYzg1ZDRmZWM4MjU3M2FjMjdhNTY3MDZiZWY3MDVkMDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExNjMzZDEyYzZhOGU2YmU4YTQyZmJhZmJhMTFiYTczMjljMDY5YjVlNmY3MWJjMzc3MDE3ODhkNDVjZGU1ZDQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_99a83e10d9c64968a49c6ecf05a95d73",
+      "statement": "The legacy tree under internal/ is 191,718 lines that nothing in the shipped binary reaches, while modules/ holds about 100k and internal/platform about 7k.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/run.go#L578-L579",
+          "version": "repo-lines-v1:sha256:f6f610a6606a1e6717a5d06ff35a10439c3658b19049d986927f9e2e4decbaa6:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBiMzk4NTU0MGIxNDhkMWU5MzRjYzg0NDIxOTgwNWZmM2ZmNThkMmIyMTJiZGEyY2FjOWVhOTY5ODI1M2VmMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTYyODA2YWJlYmQ0NmIzOGIyMmRiYWI2NjNjYTY1MGFkNjk1ZWVhM2IzNzVmOGVlNGVkYmMwNWM5YTU0OWU2MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWRlMmIxZTZkYzFiZDUyZTExOTZjY2IyOWYwOTZhYWJiY2NjODk2NGE3YmNmMWUzY2ExNTYyNjZlYzNiOWM1OSJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T07:04:22.667Z"
+    "at": "2026-12-07T13:20:52.763Z"
   }
 }

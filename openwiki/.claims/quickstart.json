@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:cc486f744602a67b54f502db91be93f5ffb719b9b0e1c82eec45f66294b9fa7d",
+  "pageVersion": "sha256:49e6aa0e17d26a8b6c40df1e968bdc53380f4c153d152d5fd623b378216debf6",
   "claims": [
     {
       "id": "claim_d0b1537012a24596a99da9dc3c6c9131",
@@ -27,20 +27,6 @@
       ]
     },
     {
-      "id": "claim_3da94ec47b784d25922152c416d94ef0",
-      "statement": "task build compiles bin/archie, task test runs go test -short ./..., and the build's version comes from git describe with a commit fallback for a checkout with no tags.",
-      "evidence": [
-        {
-          "resource": "repo://Taskfile.yml#L231-L262",
-          "version": "repo-lines-v1:sha256:5df578a89768b4db2b18060c33f203e3708315fcfaf289dd47ed051c59641029:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlZTNjNjBkYjI1M2NiY2VhNzI0YWFkZDkxOGViOTQ2NjRmN2M2N2U3ODRmNzk2Zjc4NGNmMTAyMjA3ZDI2YmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyNzRlMGNmMTg2ZmZhYmU5YjA1NTY4NTEzMDgyZDExYTcyNzBhYzQzZGM4ZWFjYTQ4ZDU2MjFiMWJjZmJmNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3NzE3ZGQ2MjhlNDZjMDM4Mzg4YWY4Yjg3MWJiNDVkMjU5NTUxZTdjMjdmYzI1OGYyMjRjZjZhN2M0MWRjODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk0YWE3ZWY5YzNjMDNiZDVlOTQ1NjQxZWVlZjNlMjE1ZTVjZjFhNTJlYzc0OTVkYWIzZWViNWQ4ODZlNWU0MjgifQ"
-        },
-        {
-          "resource": "repo://Taskfile.yml#L287-L290",
-          "version": "repo-lines-v1:sha256:d2f26027df999072a143d098aec93dee590ee5ff2932c2bf980ec9e1d08763f4:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjIwMDU3Nzc3NmM2NjhiNzAxZDcxNjVhOTcyY2JhYmI2ZWRlZDEyOGJiODVmYTcwYzMyNjBiNThlMGU5YjA0NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmVlYWRjMjYyMjgwYTY4OTA0MThhNTU3NWYyMmE3OGFhYzNiZTg5OWVjYmQ2YzExODY0M2Y1NTM5NTZhNmVhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTgxMjE5MDAzY2JiYzBjOTkwMmMwMzY4M2VkZjBjMmM3MzY5NjE2NzBlYTgwNjA1ZGJiNWZiMmQ1MjcwYjViMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDg3Yzc4Y2RlYTVmMTZmNDY0Mzg4OTc3NTJjYTc5ZDc4ZGZmZWYxZmM2MWRkNDU2MmJlMDYzMzBkNDcxYjMxZSJ9"
-        }
-      ]
-    },
-    {
       "id": "claim_0448f56e2a17491aafbf0d136e2a378b",
       "statement": "task check is the whole gate CI runs, task fmt applies go fix and the lint fixes the gate checks for, and task wt:check applies the same fixes to only the packages changed since main.",
       "evidence": [
@@ -49,7 +35,7 @@
           "version": "repo-lines-v1:sha256:06055da6e58712ed4812466153d2cd4c9edc39b7c5e6984cf792ab7e19423842:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWZjY2MwOTQ3ZjgyNDNkMzE4Yzg3NmJkMDVmNjkwZGRhNTAyNzFiZGM1MmZkYjUyMDE3ZDA1NmY4MmMxNDIzYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODQ1MmYzYWRhODkyMzNlZTgxNzViZWQxODM5NzE5ZTU1M2Q1ODQ2ZTA4NzQzMjhmYzhhZjgwYWU2YmNmMzdmNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjg0OTdjNzcxNmFkOTFiZmM1YjAzMjFiMjNhNjQzY2U4YzVmMzQ1ZDgwMjE4NTVmMTQzMWFkNjU2Zjg2NzE2NiJ9"
         },
         {
-          "resource": "repo://Taskfile.yml#L299-L311",
+          "resource": "repo://Taskfile.yml#L225-L237",
           "version": "repo-lines-v1:sha256:c55d2ac9216f439daa6183aece99535fcec46aa077b267187c53418d8f300395:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1YzQ4OGIyMTFlNDZhZWE4YjMyNDU1OGYwZTRiMjViMWNkZTk1MjMyMDg4NDI1MTg0NTI2OWZmYjFkNzAwOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyYWE4MjBkYzYyMzliYWZlMDZmZmY2MWE1NTU0OWFlODk4ZDczYTJiY2JiNWFjM2YzMDM0ZTllOWM5NjJhYzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1NjJiN2FmZTliYmI0MGY4MDhkNjMzZTc3YzIzOWE2YjIxYmU3NGUwN2E2MjhhMWEwYmU3NzNlOWNhZjkwMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1MDQ4YjI0YmZmODI5OGJmMDVkZTQyNjRjOGJkOWE4M2YwYWRkOWZlNzU1YTk5NWIzZDQ0MzJhNjU5OWY3N2YifQ"
         }
       ]
@@ -59,7 +45,7 @@
       "statement": "task dev runs the single archie binary against the development PostgreSQL on 127.0.0.1:8484 with the admin token dev and generates a persistent age identity so the dev credentials stay sealed.",
       "evidence": [
         {
-          "resource": "repo://Taskfile.yml#L200-L212",
+          "resource": "repo://Taskfile.yml#L137-L149",
           "version": "repo-lines-v1:sha256:4d83c9fcfe57b08fc41a4bd1ab354c53607b9711ccb4b7678fdc703284e03b9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNjJiOGRhYzc2ODY2ZWMyNGM4YzA2MTAzOWZkNTUxN2MxNTUyMzM4MDZkMzYzMWQwZWUwNzllNGZjZTJjMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyMTQzMDA3NzhjNDYzYzQ0MDEwZmFkMGQ3N2U5ODYxNTE4ODEyNDM3NTdhMTZmMjQzZGM5MmYzYTkyMmJkYjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg1MDQzMGU5YjgxMTMwM2M1ZDkwNDljZTA2NWU4ZTY1NDE5M2MwODE2ODQyNmJhNTAwNmJiMWZlNWYxNzkwZDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlNTNlZWMwMmQ2M2RjMjk2NDYzMzNiZWVhZWI3Yjg4YzJmYTk3ODU0MmE3NjQ4ODFjZjZiMWQ1MjgwY2MzZGMifQ"
         }
       ]
@@ -117,10 +103,48 @@
           "version": "repo-lines-v1:sha256:a964d2af9cd7806866b143d8b6b5e39056f8a301c93b76cb873392a5cd86a6c2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1NzFhYTkxNjdlZGI1NTU5YWI1MzAwOWQ2OWQ5YWY4N2U1YTdkZTM1YTZmYWVkYWQ5YTA2MmMzMWMyOWNiODgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4OWM0OTM3YWU4NWE5NTY4YjlmMzBiNDJlNzM2YzAzZmZmNzIxMGQxOGEwZDg1YjU4YzU5ZDZmNTBjNTZlZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmZDdlODUzYTY5NzZjNDNhOTRjZGE3YmRmZjFmYzI5NDI2NjY1ZWYxNzA5NTc0ZWRmNjFkZjQzOWI3YTc4M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5ZmU1N2NhOTBiNzQ4NzE5MGQxNjNkNTNjMmMzOGJmNzlkYTU3NjIzM2E0ZTFiMWE1YmE5NzU2N2YyODBlODAifQ"
         }
       ]
+    },
+    {
+      "id": "claim_a688897641d548ae9d1c9d4224b8fd19",
+      "statement": "task build compiles bin/archie, and the version it reports comes from git describe with a commit fallback for a checkout that has no tags.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L1-L10",
+          "version": "repo-lines-v1:sha256:ca5938a0ecb72b3fdbcdf23488be0fdbd310bdd49dc130016b71ecff46f7cf72:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmYmIwNTJlNjMyOWEyY2FiYmU0ZjQ2ODJjZjI2N2YzNjg5ZjBkMmEwZTk5ZmY2NzAzYWQwYWIwNzEyN2MwNTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUxNjYwYTRjNTg4ODAwNDhmNTJhNzI2N2M3YTg5ZGI4NGFhNWE2M2Y1NTJmYjBjODFmZDQ3MDM0NzdkODAzZGIifQ"
+        },
+        {
+          "resource": "repo://Taskfile.yml#L168-L196",
+          "version": "repo-lines-v1:sha256:73b9574bc60d10f4593112b4982651c017a565f2b10320bb64f1a1f857be8ef7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlZTNjNjBkYjI1M2NiY2VhNzI0YWFkZDkxOGViOTQ2NjRmN2M2N2U3ODRmNzk2Zjc4NGNmMTAyMjA3ZDI2YmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmYTEzZTlmMGM2NzFkMDQzOWVmYzYwZDM5ZDExZmNjYzg1YjFmNzdmZWVmNjE5MWFhMzk3M2Y0MWFiMjA3NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3NzE3ZGQ2MjhlNDZjMDM4Mzg4YWY4Yjg3MWJiNDVkMjU5NTUxZTdjMjdmYzI1OGYyMjRjZjZhN2M0MWRjODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUxYmEyMzdiZTNkZjFmMzU2OTczOWU1MDQ4NTYyYjA1NWQ5ZDY0NGEyNDVjZGRkMzY4Y2EzNWI2ZTMzY2U3Y2IifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_97201dcc61454356ac761d9cb80163db",
+      "statement": "task dist VERSION=1.2.3 builds the release binary into dist/, reading the name from release.json, which now names only archie.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L199-L217",
+          "version": "repo-lines-v1:sha256:f9fa6fbb9d06f172aae3f879b8ed874d2b69650e4d93c75d2999311caf96ee41:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4Y2Y3ODllY2M5ZjY5ZjQ2OTRlZDBhYmFlYzA5MzA2ZDc4N2RjOTJiZDkzZTM4ODA1OTI0OGRmNzdlZDkwN2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkODEyM2FmMjAxMmQzOTEyNzFkODAxOGI4MjA1ZWE1ZmNmZTdhMDFkMmM4NTM1OGE5MzNiOGEyZjMxMGMzZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEzNDJhYTE1ODc5NTYwYmNiNTQ4NjE1MTE4MTcwZDBjM2U0MTE3NmVlMjNjZmEzMTUxNmJlMjI4ZmZhZDdiMzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwMjJiODU3ZGI0NmRiODY3NWJiZDhmYTQ2MGMyODhkMDdjODQ4Y2MwNmJhYjIzZDIwNjExNDE2OWZiNDNmZTUifQ"
+        },
+        {
+          "resource": "repo://release.json#L1-L6",
+          "version": "repo-lines-v1:sha256:91cf24804f7c8460c913af7ab13fbc1fc71e51c99b4fc5ef9ef297f776a1061c:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZmYjA4ZmRhMWFjYjk1N2I2MTE2YmQzNzgxMWExZmU0MWEwMTYxMWMwNjMxZWRiZjc4NmQ2ODg5YTI3YTU1YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_22ae638305a843d5a51d1c0b2887f1e1",
+      "statement": "install.sh installs one binary for the current user: it downloads the release and its checksum, writes a bootstrap config, starts the bundled PostgreSQL and installs one systemd unit.",
+      "evidence": [
+        {
+          "resource": "repo://install.sh#L1-L12",
+          "version": "repo-lines-v1:sha256:57e1410b7079c82d5ed998948938c633ba2cf302b89b9c6c2b5cdbe23503ac8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4ZmM2MzM2NjdkMDMwMDczMWJkZDg0NDcyZGM0MjRlMWY5YzY0MTc1ZWEyYmFkYjY2NjQ3MmQ5MWFlYjRlZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiYmM3OTczMzRiODE3YWE3NDBkNzUzZGMzYzZlMDljNWQyYmUxZjI5ZTVjMGRlNTY1MzRlZDM5ZWJhNTIzYTQifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T07:04:22.667Z"
+    "at": "2026-12-07T13:20:52.763Z"
   }
 }
