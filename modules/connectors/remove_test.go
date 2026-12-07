@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -58,9 +59,19 @@ func (f *fakeRegistry) SetUpdatePolicy(context.Context, uuid.UUID, string) error
 func (f *fakeRegistry) DeleteVersion(context.Context, uuid.UUID) error { return nil }
 
 func (f *fakeRegistry) DeletePackage(_ context.Context, name string) (bool, error) {
-	_, ok := f.installed[name]
-	delete(f.installed, name)
-	return ok, nil
+	found := false
+	for i, p := range f.pkgs {
+		if p.Name == name {
+			f.pkgs = slices.Delete(f.pkgs, i, i+1)
+			found = true
+			break
+		}
+	}
+	if _, ok := f.installed[name]; ok {
+		delete(f.installed, name)
+		found = true
+	}
+	return found, nil
 }
 
 func (f *fakeRegistry) DeleteInstallation(context.Context, uuid.UUID) (bool, error) {
@@ -129,11 +140,17 @@ func TestRemovingAPackage(t *testing.T) {
 		wantStatus int
 		wantBody   string
 		wantKept   bool
+		// wantPackageKept is about the accepted package a name with no
+		// installation of its own names.
+		wantPackageKept bool
 	}{
 		{name: "engine in use is refused and names its credentials", contract: store.ContractSecretEngine, target: "vault", wantStatus: 409, wantBody: "api-token, other-token", wantKept: true},
 		{name: "engine nobody uses is removed", contract: store.ContractSecretEngine, target: "idle-engine", wantStatus: 200},
 		{name: "connector is removed", contract: store.ContractConnector, target: "chat", wantStatus: 200},
 		{name: "missing package is a 404", contract: store.ContractConnector, target: "gone", wantStatus: 404},
+		{name: "accepted package with no installation is removed", contract: store.ContractConnector, target: "orphan", wantStatus: 200},
+		{name: "accepted engine with no installation is refused while a credential names it", contract: store.ContractSecretEngine, target: "orphan-engine", wantStatus: 409, wantBody: "orphan-token", wantPackageKept: true},
+		{name: "wrong route on an accepted package with no installation is a 404", contract: store.ContractMCP, target: "orphan", wantStatus: 404, wantPackageKept: true},
 		{name: "wrong route is a 404 and keeps the package", contract: store.ContractMCP, target: "chat", wantStatus: 404, wantKept: true},
 	}
 	ids := map[string]uuid.UUID{"vault": uuid.New(), "idle-engine": uuid.New(), "chat": uuid.New(), "gone": uuid.New()}
@@ -145,10 +162,15 @@ func TestRemovingAPackage(t *testing.T) {
 					"idle-engine": {ID: ids["idle-engine"], Scope: store.ScopeInstance, Name: "idle-engine", PackageName: "idle-engine", Contract: store.ContractSecretEngine},
 					"chat":        {ID: ids["chat"], Scope: store.ScopeInstance, Name: "chat", PackageName: "chat", Contract: store.ContractConnector},
 				},
+				pkgs: []store.Package{
+					{Name: "orphan", Contract: store.ContractConnector},
+					{Name: "orphan-engine", Contract: store.ContractSecretEngine},
+				},
 				creds: []store.Credential{
 					credential("api-token", map[string]Field{"token": {Engine: "vault", Key: "k"}}),
 					credential("literal", map[string]Field{"token": {Value: "x"}}),
 					credential("other-token", map[string]Field{"token": {Engine: "vault", Key: "k2"}}),
+					credential("orphan-token", map[string]Field{"token": {Engine: "orphan-engine", Key: "k"}}),
 				},
 			}
 			m.store = reg
@@ -164,8 +186,16 @@ func TestRemovingAPackage(t *testing.T) {
 			if _, kept := reg.installed[tt.target]; kept != tt.wantKept {
 				t.Errorf("package kept = %v, want %v", kept, tt.wantKept)
 			}
-			if _, stillFailed := m.failed[ids[tt.target].String()]; tt.wantStatus == http.StatusOK && stillFailed {
-				t.Error("readiness still reports the removed package")
+			// A name with no installation of its own never had a readiness entry
+			// to clear, so there is nothing to forget.
+			if id := ids[tt.target]; id != uuid.Nil {
+				if _, stillFailed := m.failed[id.String()]; tt.wantStatus == http.StatusOK && stillFailed {
+					t.Error("readiness still reports the removed package")
+				}
+			}
+			keptPackage := slices.ContainsFunc(reg.pkgs, func(p store.Package) bool { return p.Name == tt.target })
+			if keptPackage != tt.wantPackageKept {
+				t.Errorf("package kept = %v, want %v", keptPackage, tt.wantPackageKept)
 			}
 		})
 	}

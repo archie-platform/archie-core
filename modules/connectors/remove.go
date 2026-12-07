@@ -31,21 +31,11 @@ func (m *Module) remove(contract string) func(context.Context, *nameInput) (*htt
 // still resolves through, since those credentials would stop resolving.
 func (m *Module) removeAs(ctx context.Context, in *nameInput, contract string) (*httpapi.Reply[packageState], error) {
 	name := in.Name
-	installed, err := m.store.List(ctx)
+	pkgName, forgotten, err := m.removalFrom(ctx, name, contract)
 	if err != nil {
-		m.log.ErrorContext(ctx, "list installations", "error", err)
-		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the installations")
-	}
-	i := slices.IndexFunc(installed, func(a store.Installed) bool {
-		return a.Scope == store.ScopeInstance && a.Name == name && a.Contract == contract
-	})
-	if i < 0 {
-		return nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("no accepted %s named %s", contract, name))
-	}
-	if err := m.checkEngineUnused(ctx, installed[i]); err != nil {
 		return nil, err
 	}
-	found, err := m.store.DeletePackage(ctx, installed[i].PackageName)
+	found, err := m.store.DeletePackage(ctx, pkgName)
 	switch {
 	case errors.Is(err, store.ErrInstalled):
 		return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("%s is still installed by an organisation or a person", name))
@@ -55,10 +45,8 @@ func (m *Module) removeAs(ctx context.Context, in *nameInput, contract string) (
 	case !found:
 		return nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("no accepted %s named %s", contract, name))
 	}
-	for _, a := range installed {
-		if a.PackageID == installed[i].PackageID {
-			m.forget(a.ID.String())
-		}
+	for _, id := range forgotten {
+		m.forget(id.String())
 	}
 	if _, err := m.refresh(ctx); err != nil {
 		m.log.ErrorContext(ctx, "read installations", "error", err)
@@ -68,6 +56,84 @@ func (m *Module) removeAs(ctx context.Context, in *nameInput, contract string) (
 	m.log.InfoContext(ctx, "accepted package removed", "audit", true, "action", "package.remove", "contract", contract, "package", name)
 	m.emitAudit(ctx, "package.remove", "package", name, map[string]any{"contract": contract})
 	return httpapi.OK(packageState{Name: name, State: "removed"}), nil
+}
+
+// removalFrom resolves what a removal by name takes away: the package's own
+// name and the installations whose processes must stop. A name with no instance
+// installation is a package on its own, left by an install that failed part way
+// or by one whose last installation was removed, and the name given is then the
+// package's.
+func (m *Module) removalFrom(ctx context.Context, name, contract string) (string, []uuid.UUID, error) {
+	installed, err := m.store.List(ctx)
+	if err != nil {
+		m.log.ErrorContext(ctx, "list installations", "error", err)
+		return "", nil, huma.NewError(http.StatusInternalServerError, "couldn't read the installations")
+	}
+	i := slices.IndexFunc(installed, func(a store.Installed) bool {
+		return a.Scope == store.ScopeInstance && a.Name == name && a.Contract == contract
+	})
+	if i < 0 {
+		return name, nil, m.checkAcceptedPackage(ctx, name, contract)
+	}
+	if err := m.checkEngineUnused(ctx, installed[i]); err != nil {
+		return "", nil, err
+	}
+	var forgotten []uuid.UUID
+	for _, a := range installed {
+		if a.PackageID == installed[i].PackageID {
+			forgotten = append(forgotten, a.ID)
+		}
+	}
+	return installed[i].PackageName, forgotten, nil
+}
+
+// checkAcceptedPackage refuses a name that is not an accepted package of the
+// route's contract, and a secret engine among them that a credential resolves
+// through.
+func (m *Module) checkAcceptedPackage(ctx context.Context, name, contract string) error {
+	accepted, err := m.packageAccepted(ctx, name, contract)
+	if err != nil {
+		return err
+	}
+	if !accepted {
+		return huma.NewError(http.StatusNotFound, fmt.Sprintf("no accepted %s named %s", contract, name))
+	}
+	return m.checkAcceptedEngineUnused(ctx, name, contract)
+}
+
+// packageAccepted reports whether an accepted package of that name serves the
+// route's contract. It is how a name with no installation of its own is read:
+// the contract decides which route may remove it.
+func (m *Module) packageAccepted(ctx context.Context, name, contract string) (bool, error) {
+	pkgs, err := m.store.Packages(ctx)
+	if err != nil {
+		m.log.ErrorContext(ctx, "list accepted packages", "error", err)
+		return false, huma.NewError(http.StatusInternalServerError, "couldn't read the accepted packages")
+	}
+	return slices.ContainsFunc(pkgs, func(p store.Package) bool { return p.Name == name && p.Contract == contract }), nil
+}
+
+// checkAcceptedEngineUnused refuses the removal of an accepted secret engine
+// that a stored credential still resolves through. A package with no
+// installation of its own describes no scope, so every credential that names it
+// counts rather than the ones an installation reaches.
+func (m *Module) checkAcceptedEngineUnused(ctx context.Context, name, contract string) error {
+	if contract != store.ContractSecretEngine {
+		return nil
+	}
+	if _, compiled := m.engine(name); compiled {
+		return nil
+	}
+	users, err := m.credentialsUsing(ctx, name, nil)
+	if err != nil {
+		m.log.ErrorContext(ctx, "check secret engine use", "engine", name, "error", err)
+		return huma.NewError(http.StatusInternalServerError, "couldn't check the credentials that use "+name)
+	}
+	if len(users) > 0 {
+		return huma.NewError(http.StatusConflict,
+			fmt.Sprintf("secret engine %s is still used by credentials: %s", name, strings.Join(users, ", ")))
+	}
+	return nil
 }
 
 // checkEngineUnused refuses the removal of a secret engine that a stored
@@ -96,13 +162,19 @@ func (m *Module) checkEngineUnused(ctx context.Context, a store.Installed) error
 // engineUsers names, in order, the credentials with a field resolved through
 // the secret engine installation a: those its owner's scope can reach.
 func (m *Module) engineUsers(ctx context.Context, a store.Installed) ([]string, error) {
+	return m.credentialsUsing(ctx, a.Name, func(c store.Credential) bool { return uses(c.Owner(), a.Owner()) })
+}
+
+// credentialsUsing names, in order, the credentials matching keep that have a
+// field resolved through engine. A nil keep matches every credential.
+func (m *Module) credentialsUsing(ctx context.Context, engine string, keep func(store.Credential) bool) ([]string, error) {
 	creds, err := m.store.Credentials(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var users []string
 	for _, c := range creds {
-		if !uses(c.Owner(), a.Owner()) {
+		if keep != nil && !keep(c) {
 			continue
 		}
 		fields, err := m.openCredential(c)
@@ -110,7 +182,7 @@ func (m *Module) engineUsers(ctx context.Context, a store.Installed) ([]string, 
 			return nil, err
 		}
 		for _, f := range fields {
-			if f.Engine == a.Name {
+			if f.Engine == engine {
 				users = append(users, c.Name)
 				break
 			}
