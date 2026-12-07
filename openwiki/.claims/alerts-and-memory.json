@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:ddb97c8f993e86f1d829db345b8f9d168b21664605c2dd1c8eb50c9a5662de0c",
+  "claims": [
+    {
+      "id": "claim_2fd3d4534b9e4e949961afa01b35c7aa",
+      "statement": "Core has no vendor alert format: a per-source rule names the event types that open and resolve an alert and the payload paths holding its key, title, summary, severity, target and labels.",
+      "evidence": [
+        {
+          "resource": "repo://modules/alerts/alerts.go#L1-L5",
+          "version": "repo-lines-v1:sha256:b335476181e098743f1f3b373b32ba393cdd4168c48c948da75f376c5b94469a:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDAzNTA3MjMxNWRhZGJmYTExZjI3NTIxNDlhNjNlN2MyYjZjYmJmNjJiZjI3NzRmMGI5NDA1MWYxMTk5YTljMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTY0NmI4OWRlOTQ0ZWMyZTg5NTNkZDAxMjIyM2I4MDI3YmZjNzU3YmY5NDA1YjExZThkZTMzMmFjODE4ODA1ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzNmMmMyMzA1OTRmNjlkNTlhYzI1NjdmNDVjMDViNjE3Njc0NTI4MjI1OGFhNWU1NmE5MWM1OWY1ZmMzNzAxYiJ9"
+        },
+        {
+          "resource": "repo://modules/alerts/internal/store/store.go#L18-L31",
+          "version": "repo-lines-v1:sha256:a6a60579defb612df1bfa85a40a0d0e28ea3cc10260b351c0fa2f0b709a1c6d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiNzEzYTcwY2QzMTc4ZDVjZmMwY2E5NmFjMzNhOTE2MjZiYjZiOTMxNGMyNmE5ZjI2NDI4NjQ0Yjc0ODQ4ZjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdiMDkyZDlmOWYyYzQzYTNhMTAyNmY3MTRmMjFmMWZlZjNhNmJhMmM2ODVjZWVjMjVjOWQ4NjJjZjJjNmNhODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1ZjhkNTBlMzliYjE3ZWI3ZGU0ZTRhODJkYjkxYTk5MTM3ZWQyNDllNmQ4OTQ2ZTM5ZDYyZTZjMThjNjBjNWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ffafdf26684e432dac82f4600ac5edb8",
+      "statement": "Alerts.Observe runs in the transaction that dispatches the event, so an event is never dispatched without its alert change; an event from a source with no rule or of an unnamed type is ignored.",
+      "evidence": [
+        {
+          "resource": "repo://modules/alerts/alerts.go#L72-L91",
+          "version": "repo-lines-v1:sha256:641aa8bd4906b485f9d189de490d49fde457d7dde780207d85a77661bf6710ae:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4NDY3ZWI3MjUyNjE5ZmNlOGE3YzM1ZTY1ZjEwYWQxYTcyNmJiNzA5ZmQ5ODZmZGU0ZGU1M2EyNjE0MjA4ZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiZjRiZTBhMGJmNjY3YWI3YzJjYmNlMTk2ZWUyYzI5YTQxMTZkZDgzOWNlMzU0ODBjZmFlM2JiNzRmNjVhZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwNTA4MmUxNTEyMDdmZmE1MzY1NWU4ZGYyY2E4N2VmNTEyMTRlYzNiMjBhNmE1YTIyNzNjMDE0MmYxM2I4MTIifQ"
+        },
+        {
+          "resource": "repo://modules/events/events.go#L1027-L1043",
+          "version": "repo-lines-v1:sha256:010c06bbc59a69ca5740ca85638e5a96f0f189f174b7b2fbf8c1deba95cb0f8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwM2JhNGNlMGI3MTZiNmI5YjA5Y2RkZGUyOWViYzY0MGYwMjI0MmMzYmE2MjkwNTY2ZjEyZTQ5ZTJiMTVkZTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkYzcxMTU0YmQ4Y2FlMjZhZDI0MDhjYjE4ZDE3NDY1OWM3ZDk2ZGIwYTEwMjE3MGUwMTZmYmM2ZjRhY2ExOTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI4MzgxZWU0NGM5ODllYmY4MDM5NjUwNTQyZjEwMThjYmQ0M2RkMWM3ZjJkM2Y5ZWRjZTFkOTZiYjkxMWJiNjMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_72cb5edcfa1b4e8eb2c4999258d9cc15",
+      "statement": "An alert has four states (open, acknowledged, resolved, suppressed) and a state change the current state forbids returns ErrTransition rather than silently doing nothing; the transition reads the row FOR UPDATE and treats a missing result row as a refused transition.",
+      "evidence": [
+        {
+          "resource": "repo://modules/alerts/alerts.go#L25-L31",
+          "version": "repo-lines-v1:sha256:e6ecd619266a3548c7d862f9850888554a802b266379c0ff9131c932cb38c483:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTQ2MmYyZGVmZjkwMzRhN2ZhMDhmY2VkYTIxZTQ1NGZlYjg3NjgwNDIzOWJjNjA4OGU5MzlhNzZmOTRmZDQ3MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTczOGQ5MDk2ZmE0MWE3MmE2OWY2YTdhZTAxMGIyNzZkZTA2ODQ2ODExODI1OGRlYjU3YTVhOTk5NTY2NWU3NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzE0Yjg0M2IxM2JlOTdiYWZkNzUwYWZmMDQ4YzQ1NDM2ZDg3YmI4Y2E2ODYyZTNiMzMzYWM5NzQwOTVkNzQxZiJ9"
+        },
+        {
+          "resource": "repo://modules/alerts/internal/store/store.go#L232-L260",
+          "version": "repo-lines-v1:sha256:6855024f40bb5fbcbe7dc6926128cf586ebd1ed76a2d069e6e2235ea40d1590e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyODY5NWYwNWZiNmQxNjAzMjQ4ODBkNTZiZGJlNTgwMWRlMTI5ZDczMzhiNjJlNjViMWJjZGFhOTc4MGVjMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhmMTI2NDZmMDMzYWMwMjhlNTFkODY2MjExYzdmMDFjMzBkNGRhNWFmNWQ2ODI2MzFjNjhiZWMwZWIxZWJkZjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a932a349150941549efc0f873dc8a044",
+      "statement": "An alert keeps the first run attached to it: AttachRun writes run_id in the dispatch transaction and does not overwrite an existing value.",
+      "evidence": [
+        {
+          "resource": "repo://modules/alerts/alerts.go#L95-L100",
+          "version": "repo-lines-v1:sha256:a5bbdaf8401ac09a3076de7760570c24f4d880fd54b9e9cb6b0f2932d9b314f2:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDhkNjU1MDZhMmVkOTcyNDE1YzNmMTI0YjU2OWM4YzU5ODEwNWY2Y2QyNmNlMzk5MzM4ZWM4OWJmMWM2NDFmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjA1MDgyZTE1MTIwN2ZmYTUzNjU1ZThkZjJjYTg3ZWY1MTIxNGVjM2IyMGE2YTVhMjI3M2MwMTQyZjEzYjgxMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNThhNGE1NzZlMjY2NDdmYzU5NzFhZjQ0YWMyOGZhYjYwNDUyMmJjYmFiN2MwYTkxZjZiNTA1M2Y5YmUwY2VhNiJ9"
+        },
+        {
+          "resource": "repo://modules/alerts/internal/store/store.go#L223-L230",
+          "version": "repo-lines-v1:sha256:e284f6955f10ec4f79dd6cd1066825ecad53446ccd0764edb69639cacd531db2:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDM4OTIyOTIyMmYxY2Q2M2Y4NWFiZjMxZTM0NDQxYjhkYTQ2MGRhZjc2YTJjNjcxYjg4MDY0OWYwNzQwZGRlNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTJiMDU3ZDY1ZmYyY2JhZTQ1ZjIyMDM1YWY5NWI4NDNjM2Y1YzIxZmQwNmJiMDdmNTQ0NzY2ODZlZDk4ZDk1MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjAyMzczZWZkMTllMDJiNmRhOGU2NmEzNmRmMDhjYzJhYTNkMzExNWNhZjUxZTJmMzA1OTQ5NGJlNTBiNzJhZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ff617019a3a843849c05864b067c77df",
+      "statement": "When a resolve event arrives for an alert with an attached run, the dispatcher cancels that run after the dispatch commits, logging a failure instead of rolling back the recorded resolution.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/events.go#L1044-L1056",
+          "version": "repo-lines-v1:sha256:edffb964294c64177b8030155633dd605e3fa1f7eaef6a4283d301f93e8e4250:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NWJmMGI2YjBlYzdjNWMzOWQ0N2IwYjczN2I0ZTI1NzAzZDJmNWM1NTdiMGUyMTY0NzU1MjY2OTcyN2EzZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViZDhlMzM4MTY5ZTBhZjBhZWI2M2ZkOWQ1OWIxMmQ4YzlmNjUzMDk1Y2E3NGU3OGI2YTQ3ZTg0N2RiODk4MDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg2NjVhOWRmMWI2MjYyNzRiMmM0MzFiZThlODdhNzY0NDFjNzNjMDNhOTdjODg3Zjk4ODY4MTgwMzk1MTQ2MzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVlY2E3ZmQ4ZDZlYmJkM2NmYTJmMjk2NDhmMjVkODNlOWQzZjI3MTFhMmU3NzRmMmJlNjZkYTAxMzU5Njg4YTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d83c9e4610974892a288af902b0e71e1",
+      "statement": "Alerts are served through list/get/acknowledge/suppress/reopen plus alert-rule list/put/delete endpoints, and suppression carries an until timestamp rather than being indefinite.",
+      "evidence": [
+        {
+          "resource": "repo://modules/alerts/api.go#L20-L54",
+          "version": "repo-lines-v1:sha256:6a4656f3d701424627030d00ecabdf37dd90bd38057ad87af687661e7c1f2f3d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZWI0NDE1ODQyOWMwM2Q0OTc2OWRhZDc0NzBkNWVhYzU3MjU1ODEwMjY3NTVkZjBkOTRiMDY5YmRlNTNlM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0YjVjMjUzNDE0NTMzNzFjZjE5ZDQwZDcxOTY1OGE1YjAyM2VlN2Q5NGQ2YjAwOTk4NGE2YmZlZjY2MGQwYTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5MTQ1YmJkYWQ3MTAzYTAxMWIyMzFhNmRjZjJmMDM0YmFmNWFmYzExZDhjZmFmZTU0MWM4NTEyMzgzODdhYmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk0M2UxNTJkNDZhYmEzYTViNjhmOTAzYzgzNWUwYTcxMjc5ODA0MjdjZGYxMmFjMGQwN2RiYmI0ZGQ0ZmVhNWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6847a19bb34245169fb4d820237b456a",
+      "statement": "A memory incident is identified by a target (kind plus id) and a normalised cause, so 'Disk pressure' and 'disk-pressure' count as the same cause when detecting recurrence.",
+      "evidence": [
+        {
+          "resource": "repo://modules/memory/memory.go#L159-L163",
+          "version": "repo-lines-v1:sha256:4dca65cc266fc82f10e2fe378328859e9496827fc33f1d6814b112c58ae3972c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjUwYmQ5ZTdlMjZlYjQwYjk4YzllMjYwOWMwYmIwZTA1NTlkNjIwYjVmYWY3Zjc0Mjc3MTQwMGIwYWE0MzBjOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWMyM2FhNWZmMjlkM2FmN2JhYzM4N2NhYjljYzYwZmFjOGZkODc0Y2JkOWFkY2Q1ZmIwYjAwMjBhZWQzZTdhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODZlYzkxOTQ1M2IyZjkyOTlhMTdlZGQ5ZThkYTFlZTViNzIwZjgyNTUwM2Y0MmJjNmI3MDlkNjA4ZjI4YjEwZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWUyODhiMjVhMTg4MjM2ODU2MWE3ZDk1Nzc4YjVmZjM0ODU4NTI0ZTNmYjYyMzcxYWEwNDgxODdkZWViYWU4NSJ9"
+        },
+        {
+          "resource": "repo://modules/memory/memory.go#L29-L38",
+          "version": "repo-lines-v1:sha256:c9a22e416e73de1ea924b075f4e0ef22afdfb166442185d46fe9e4409e6cae1e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyZjUwMTQ0YjIxOWUyMzQxZGNjYjE3NWFhYzU2MDE0OTc3ODAyMmU0ZjE5ODkyOGVhZTA3NTkzNTIwZDBjNDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1MGE5OTMyY2I2YmZmZDFjYjM1NThiZDYzOTlmZGRmMjhhY2JmNmQxODJmMTNjNjhjZTFhZDA4N2E1NDQxNWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3503a13d16e3455b98e9b3d6b9373d39",
+      "statement": "Record rejects an incident without a target kind, target id, cause or summary, and upserting the same run updates target, cause and summary without replacing the original event.",
+      "evidence": [
+        {
+          "resource": "repo://modules/memory/memory.go#L163-L180",
+          "version": "repo-lines-v1:sha256:cbfb92ca4e7200993193c083dcc0cb69f7c6952b70e4585e244203af7479540a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjMjNhYTVmZjI5ZDNhZjdiYWMzODdjYWI5Y2M2MGZhYzhmZDg3NGNiZDlhZGNkNWZiMGIwMDIwYWVkM2U3YTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlZTgxNGU1Mjc2YzViMmYxMGI3NmVmODUzYzI1ZjAzZGYwZjMwN2MyZDI4NWU3Y2ZlMTY3OGQyNGE3MmUxMzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRlNDM4ZTMxYmM1YTRjYWU2ZmE1OGUzMTViMGRmNjFhNzFhM2I2MmUxNTllYzU1Yjc4ZDlkODI4MWNjODFlN2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRhMmUyZjhiMjQ2YWNjYTNmYzE4OTk0ZmRiZjVjNTY3Zjg2NmRhZWYxYjk0MmY4NTI1MWZhMWVlZDkyZTcyYWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_965e0b4250c0430c85539471c66df859",
+      "statement": "Past returns a target's recent incidents newest first excluding the current run, bounded by maxHistory of 200, and MaxRecurrence caps the confirmable threshold at 100.",
+      "evidence": [
+        {
+          "resource": "repo://modules/memory/memory.go#L181-L200",
+          "version": "repo-lines-v1:sha256:a846f6cc16418c480e964f460039576f428194bd4ae2130b85d06fb133df10c0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhMThiOGE4ZDMwZjkwYjNjOTc3NWE2ZTUwNzYzZmUyNmQ0OThmNTg2Mjg5ODRlNmRmZTdhY2RlNzNjNzAxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5NWE1YTljYjJmZGEzZmMwNGE0NzRjNjRhZmM4NDNlYTU5ZDJjY2UyOWRjZDhjNmE3OTRjMTA0M2M1Mjk2ODUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0Yzk2MWViYjM1NzI0MDhkM2MxZDU4ZTFlODE0MDJlZjc4NzEwMTg4NDE4YWFiNjc3YjVmODc2ODFjNjhjOTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYyNGI3MzgwMzExZTBmNzMyZmU4OWRiNGNmYjA3OThmZmUxMDExMTJiMDdkNTljNzkzNWM1YWZmMjE4YmNhZDQifQ"
+        },
+        {
+          "resource": "repo://modules/memory/memory.go#L26-L31",
+          "version": "repo-lines-v1:sha256:8e2ed2871230fbe09896f3d5084b75e44f7123e996766fc115422f56e3f4a9ad:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmYxNDM5YWEyYTA0MDBiMDY5NDIxZjMzZDcyMDA4ZmQ1YjQ4NTgyMGVlMjE2ZjUyNjdkYWM0MTk4MDJhM2U0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzY1OTgyMzUwNTEwZTU1NmVlYzM4YjcyYmFhMDdjODA5MTBmYTg0Y2FhMzg3MGE3NTc3YjA5MGZiODA4ZWRiZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2JkZjA2OWJhYjM4N2FkYTJlZWQ4ZmY3ZmMxOGNhMzYxZWY5YmIzYmQxYzMxMzRhZTliZTdiYzRjMmNiODk1NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzEwYWU2MzZkZGZhODhlZmMyZjMwMmY1YTgwYTBkZGZmNTI1ZjYyNzEwNTIzMTkyYjBiNzAxNjU4NDg5OTVmNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9d93655fff3d4518ad24661035531f87",
+      "statement": "Memory.Finish stores the incident's action outcomes and requests a root-cause fix once the count of same-cause incidents on the target reaches the threshold, regardless of those outcomes; a run with no recorded incident is ignored.",
+      "evidence": [
+        {
+          "resource": "repo://modules/memory/memory.go#L200-L243",
+          "version": "repo-lines-v1:sha256:3383857be8f3225c8882f4731fdd1d3150e6c3e98e2de24965d616af7ee4b3f2:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5NWE1YTljYjJmZGEzZmMwNGE0NzRjNjRhZmM4NDNlYTU5ZDJjY2UyOWRjZDhjNmE3OTRjMTA0M2M1Mjk2ODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxZTU0M2YyNzczOGMzYzUyOWVlYjljMDkwMWEwNjI3OTdlMzg3N2MzMWZhNDhlYjg5MmU3ZjBhZDZiMzcyMjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3Y2M5NzkxMTA3MWZmNTAyNjdkM2NmMGIxNDc0MjkyODJhN2Q5NjU2ZTAzMjI5N2I0ZThmNzE0YzU0NTQ1MDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhZjU0ZjQxYmQ2MGQ3NjI2M2M0NDY5OTk0MmEzNjY2MjczODRlNmM5MGQyMTU2MTQyYWY5MjM0YmJmMzA3MmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_78327037592146298fe6f5db6895f961",
+      "statement": "The recurrence threshold is an organisation setting defaulting to 5 and bounded to 2 through 100, because one incident is not a pattern and the history per target cannot confirm more than a hundred.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/governance.go#L76-L84",
+          "version": "repo-lines-v1:sha256:5c58245c97b81d113a5e13b797bdfe96b135ab427237dd0867c8dc6cc0dd754a:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGIzMDAwNjM2NmYwZWFmZGQ0Zjg0N2ZkNTYyNTQ5ZDFjMmI4NmNjNzE2MzMwYWQwYTVhMTRiZWM0MmU3YjQ5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmZTQxMTE2Y2RmZDVmM2Y2N2Y2YTJhMTMxMmYyMGNmMjYxNTQzYjdhZWQ3MDliYTliMzFlMzEwNTAyYzI0MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTJlZWQyYzBjMDdmMDU0Y2Y0ZTgyYmQzM2E0YzYyODIwM2RlMGFkOWQ2ZDgxMzhlMzVlMGVmNmI4MDMxOGZmNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjg0MTlkYTRjMDE3OTNkZWMzMzFhYjI4YWUyZDg4ZjY0OGQyZTAwYWJjMzQ5YjAyNzQ5Zjk2MzIyZmMzZGNkYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ed80828f5b6846d4b87ede8fe6ceefdc",
+      "statement": "The runs engine's remember step maps the run's judged decisions to incident actions and calls memory.Finish with the organisation's threshold.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/memory.go#L155-L167",
+          "version": "repo-lines-v1:sha256:38a6bd37e94c00eb05f1dd517089ab219fb6e609157b2a7cb9e14ba8ec3a226e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE1NmRjMzEzMjc1ODc5Njc5MWViMTkyZmI4NDNiNWUyNzA2MTA1NzFmMmRlZDBjMWU5YzQzYTVlMzAyYTc0ZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjYjVjZDk2YzcxZGM3YTNmZGNjNjhkNmE1NThhNzRmNTFiZmE4ZjYzMTA1Njc4NDhhOWYzODhiYmJjMmNlNWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ce6911807d164228ba3edec43ed07fdd",
+      "statement": "Root-cause proposals are created by proposals.ProposeRootCause, which keeps at most one open proposal per target and cause and attaches an hourly verification schedule with an end condition and review date.",
+      "evidence": [
+        {
+          "resource": "repo://modules/proposals/proposals.go#L456-L470",
+          "version": "repo-lines-v1:sha256:80e8cf4c5208a11066c633aadfb34bcb2e731e185854699c55ae9c501003673a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiMGRkOTg0YjljNTg2YzI5ZjgzMTRmNTY5NmY4MmZhNDNkYzE3MjA0MDFmMmU0ODQ4YzJkZWI4ZmZiNDhiMjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3YTliNWU5MDE5YzhkYjg3ODNlYzljM2ZlYmIwYTJjOTg2MmY2MWEwNWMzMDhmZTg5NWU0YTliZWQwM2VkYjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmMzYxNTU0YmJkYmNjYTM3OTIyNzdkMmJkODE3NTNkM2VkYjJiOWQ1NmJkN2Q3ZmQwMWM4ODE1MGZlNDJlYWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_89b523551e5a4fe7b0e06dcf3b725cd2",
+      "statement": "Notes carry four classes (working context, episodic history, enterprise retrieval, durable fact), a conversation is given at most 200 notes, and note writes cap length at 2000 characters and replace credential-shaped values with [redacted].",
+      "evidence": [
+        {
+          "resource": "repo://modules/memory/minimise.go#L12-L17",
+          "version": "repo-lines-v1:sha256:6a17858abad66afa5225b53213d3e93ae0b6eb4cf62dad3ca8f3c5ac3400b092:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWRlZWRmNjZmMDAzODBkMTI0NWM0NWE5NmI0YzA0ZmY2ZDViZDBkOTFjNDM2NzFjOTEyZmI2MzgwZTZjNjMyZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDBkNWI5OGZjNDM1NjAwYTU1Mzk3NDM1ZDE2MTdkMTdiNjg0YWE0YTIzM2E3NzFlMGFlNzg3N2MzNmZjODRmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzI5ZWViYjgwZThiNGU5YTcwZjc5M2FiY2JmMGY3N2MwYTIzYWMwMTYwZGRkOTg1MTJlZjc2Y2Y4ZjViYWI1OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2M2MWYxMGMyMmEyMDMyZmMxNDc0YjQ3Njg1MjE3YWViMzFhM2RkM2ZhOTFiOGQ0ZTFjNzJhMGFhNzIwNTM4ZiJ9"
+        },
+        {
+          "resource": "repo://modules/memory/notes.go#L20-L24",
+          "version": "repo-lines-v1:sha256:ceae3aa0e8639403078201c101c12701895831790b45c14b63b1427144608c4d:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzFlYTUwNWQ5ZjVmN2VjMDA1ZDgzMmJiZmYwNDY2N2RkMzhlZWU5ZDQzZDE2NzExNzQ2N2VkOWUwZDllODFmYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjkzYzhlZTdkN2RhYjZhMTFhMjFmNTI4YWM4NzU2NWI0YTlmNzgyMTk2MWJkY2VjZWM1ZWQ0Mzk0ZTMwNWQxYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjQ5MmQyZDMxODA1ODA5YmM2YWJhMGViNjcwZTVkYjc4YWZjOWU2NTM3ZTc1MTk1NTY4MTU5ZmZjNGJmZWZhZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjczZTc1YjMyOTA4NzQ0ODUxZjkxMzA5N2VlZTFkMGM2ZTg5Njg5YzY3OTEzZDUwZTMzZjJiYzhlZDA5ZjU1NyJ9"
+        },
+        {
+          "resource": "repo://modules/memory/notes.go#L36-L50",
+          "version": "repo-lines-v1:sha256:1ff53823f0fa8f9d5b3ebd823980755039525f1a6daf3153b21c9c1c5df0908c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzZDZhZjVkZjU2ZjYzNTE5OGQyOTkyNmUwZmM5MDUzNjdiNmEwZjYyZDE5NmI1MjkzMzM3YzcwM2I2NmY5YTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxMzRjMTYxYzk5NTkxM2QxYjU0NWUxMzJiZDMwODhjMzc1MWM0ZDk3ZTBmODI4NzRjNTcyZGEyNzBjMGFhM2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyZTRjYTA2Y2E5MGFjOWJhYmJmYzU5MWE4ODEzOWRjYmJkMDgwOGE0NjkxYjhiNzU5ZTY3ODIyZTY0MzM0N2UifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_17a2c536dfd6485284e72e07939b37ba",
+      "statement": "Deliveries holds no approval state; approvals own the request and answer and use deliveries to carry them. The composer is the first channel and every accepted message-delivering connector is another, each getting its own row.",
+      "evidence": [
+        {
+          "resource": "repo://modules/deliveries/deliveries.go#L1-L8",
+          "version": "repo-lines-v1:sha256:baf0a246105a0ba8df64e3d246601b894871dbd74739e8360cf2835ac9d44ded:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGM4NDRiYjk3ZDYyODVkYjM0YWFlMzAwZTkyODNmODBiNzY5NzIxZThjMGU4NWZiNjBjM2MzNDZjYzIyMDM5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTlmOWYxNjQ4MWFkYmRmZTY0NjI2NmVlMGEzMWM2YjQwZmI3Mzk0Yjc2MTA5NDFjMTdmMjQ1MjQzOGMzYzE2OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzhlZTFhNTcyYTFlYjZlNjc1ZjVlNWZkYmJmNTU3MzkzODQzNDgyZWJmZDVlYjBjMGExZmI5YzFiMTNjNmM4OSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b9edec9370e34c02ae6e6ce91310c6fb",
+      "statement": "Notify refuses a notification with no idempotency key, and Send hands text to a connector's DeliverTo with that key so a replayed step does not send twice.",
+      "evidence": [
+        {
+          "resource": "repo://modules/deliveries/deliveries.go#L273-L299",
+          "version": "repo-lines-v1:sha256:3036e97df8cce568eb82084f7f947f6d1b2c37fd4830c70ad4fe898ca9e41c0f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0NjYzOTE2YmZlNmU5N2Q3NmQyNWRhNzhjMWIyMTkxNDcxYmU3ZmNhZGNlNGZmMDgwOGEyYzdiYTZjODU1ZTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1YTI2YzYzMTIxMWFiZjdmYTk4NWZlYzFmZTVhNDlkODI0NjQzYjM2NjQ3OWZlNDY0ZDhhNWQ3YzNlN2Y1MjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxMmI1NWY2ZDJlNzhlZGYxZGRmZWZkODRiNDM4MmMzM2U4YzEyYWFkMTBjMDhkZDA3YjM4OWEzNjFlZGFkM2YifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ef7c951abd4c4334bee7b5e09824d6a5",
+      "statement": "The delivery sender wakes on a queued message with a 30-second fallback, backs off to at most 10 minutes, gives up at 150 attempts, and ends a permanently rejected message immediately instead of retrying it.",
+      "evidence": [
+        {
+          "resource": "repo://modules/deliveries/deliveries.go#L35-L51",
+          "version": "repo-lines-v1:sha256:c7af1e19c9c81240b7d197e070c87e3e2894a87ff655d2122c5f485406bc5a15:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwZDk4NmIwZGY3ZTljNDdhYTc4MmIwNjYwOTQ2OWJjOGVlY2E0NzYxMmI4MzhjZjgyOWRkYTRiY2RkZDMzMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjZGZkOWQ1ZGYzMDJmMjA0MDBhMTQzZTk3N2Q3Yjg1MDNhYjJiM2VjZTRmZTc1MDNmNWNhNjIyNDI0ODRmNTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxMjYwNTFlY2VlN2E1YzBmMDIzNTRiYjViNjBiZGFlMThiNDRmYWNhYWQ1YTU1NzM1ODk2NmZmMDg0NzEzNDkifQ"
+        },
+        {
+          "resource": "repo://modules/deliveries/deliveries.go#L614-L631",
+          "version": "repo-lines-v1:sha256:fb5eae403dcde77da31926fbc5f980ee95cb314c1d1a6692ee827fe7cf4a6542:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5ZGM2N2FjOTk1YjM5NDUwMThjNjdlYjEwNjk5NmVmYmY4ZTBjYjBmNDE2ZGU1ODA4ZGFkYmJhNGUzODZjMWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxZGEzNTdjZDk5M2IzMDNjOWY4MDNjYWY2OWMzZjUzYzk0MjRmNTI1MDQxNzM4ZDhiZTc5YWY4NTc0MGQ1OGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExYTI1NWYwZmFmNDM3NmRhMTI2MDIwZmU5MDA4ODkzN2NkYTVhY2E2YWIwZDNlOGU0ZjQxNGQ2MzVlMWJjOTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_70850067938e449d98ffdbb856327cf8",
+      "statement": "The composer is read by cursor with list-composer-messages plus a server-sent event stream (stream-composer) that only signals when to read, on a 25-second heartbeat.",
+      "evidence": [
+        {
+          "resource": "repo://modules/deliveries/deliveries.go#L684-L696",
+          "version": "repo-lines-v1:sha256:511956da3aa046fdac10dfccf02b808edca410659dea0b52575b9ba0fa78dd32:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1NDU2MjczZGQ5ODljYjBmZmIyMjBlNTZiM2IzNzczNzA1MzNlNWMyYWQ1OGY5MzQ3YjU1MGI2OTRmZDEwNTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2M2Y1OGNkY2IxNGRjNzhmNmU2YTkyNDk2MjQwZGJiMDNlMDk1MTQyYjU5NWNlMzdhZjM4N2ZkNzM0NjBjNDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiN2E5NmU4N2ViNGMzNDQyYzc3MGExNjI5NjdkNmNkOGJlN2EwN2UxNWQ0OGNmOTdkNzIxZDc4ZTJiMjMyODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxZmY1MDlmYWFlM2IyMTIyNjM3MjBjZjNmNWZhNzI3ZGUwY2VlNWE0MDI3NWQ0Y2YxMTA3MDM1MmY0NGM0NGQifQ"
+        },
+        {
+          "resource": "repo://modules/deliveries/deliveries.go#L758-L776",
+          "version": "repo-lines-v1:sha256:43bc63d1a6768d3c93aba5b98c6a067feeffb5697c2a2a77dafb8591fe576a57:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzYTc3MTkxMjE4OTM2ZDNkOTk5YmU3MDc2NWE0MTE2OTgzYWRhODM5NGI1MDhhNzRkODQ4Mzc5NjMzNWNjYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwZDM5N2Q5ODBmOWFhODk2Mzk1YjQyMjhiYjgzZDgyYjkwMDU2OTljNzBlZTcwMWI4NzVhYWEyMGU1MTg1MTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZDA2MzdjMTQ3OWZhZDhjYWJmYmI4OTJmZjYxNjIzYzU0YWMzMzFhZDQzNmRkMTA4N2JlYmRkMDc0OWQwOTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE2NDRhZDEwZDIwYjUzNDg3YjcwZmJiODhiNjJkODNhMjkxMTZjZWI0NGYyMGEzYTE3YTVhYjQ1ZmNmMTExN2IifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2efc299f98214506b3cc86ac469b028a",
+      "statement": "Delivery messages are typed as notification, approval_request, approval_answer, change_request or change_request_withdraw, and an empty recipient broadcasts to every active channel.",
+      "evidence": [
+        {
+          "resource": "repo://modules/deliveries/deliveries.go#L53-L65",
+          "version": "repo-lines-v1:sha256:04982c10083718264ea423c6995c67a087a0e7ef871c8142cd23573d9007cdb1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYjVjMWYxODM3MTcwY2Y0ZDA2OWY3YzA5ZjlmOGRkNjlhMzkwNjg0ZTY2ODVmNmE5OTJlNGFjZDY0NTNjNDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllMDBmZjJiNTJkMmI3ODkxZWNiYWMwOGZjMGU1MGY1OGY5NjEwYzI3YWMyMjRjNGI4YTEzNmRjZDBlNTRhNjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjZTJhMmRkYTM2MzM5MDg4NzYwM2FlYTRlOGI1MzNhNjMxZThjMjk2ZjU2MTdiNGNmNWZkODY4MjkxNTYzZjgifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:429d264900df17a8f54a2c6f79d5bb6dda22e7fee7c6a5e0abeb2e65e05574ed",
+  "claims": [
+    {
+      "id": "claim_63308edc9dc046a29ee198cc82ab1dd8",
+      "statement": "A source delivers a payload, a connector turns the verified payload into typed events, every event is stored before it is acknowledged, and a dispatcher then settles any approval the event answers, links a resolve, and starts a run for every trigger it matches.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/events.go#L1-L8",
+          "version": "repo-lines-v1:sha256:dbd8f6bab2266b3dc0ac814cdd844008f4a291a88def4e7d0013b64f68df4ae5:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA4Zjg1NGVjZTZlY2ZkMmE3M2IyMTZlYTNhMGViMTIyMTYyNDUxMDQwZGVjOGU2OTIxNjNmMjAxYTgwNjg4ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWU4NGEzNGZmMDYwNWNiNmNjZmQ2NGQyOGJmMGZkZTg2NDQzNjM2ODczNTNhOTMzNTI5MmRlZDI1YmUyMjUwMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzJjOTRkNmVjOTQ2NjFjNjY2NTY5ZmJmMzJjMTE3YmQxZWUwNjU1MTRiZjUyN2JmNGM3OWZlOWM2N2I2OGRmNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_550b07dad7c64bde95d902aa9023283f",
+      "statement": "Webhook intake is mounted at POST /hooks/{sourceID} and POST /hooks/{path}, so issued URLs keep working without an alias shadowing a UUID route.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/events.go#L280-L284",
+          "version": "repo-lines-v1:sha256:357787f160def02d0ea08c66288bb511402d8078680187440eb75b15a5c0692c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWZhOGU4YzgxZDU4MzdlY2M3OWM0YTAyYTk1MjVkNzE4ZDdmMjhiNDljOTg4ZDg1OTc0NGY5ZjJkODUzYmNmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjBiNjMzODVjODM2YmE2YjFkNjIyM2RhZDA2ZDZjZTE2YWJkZTdlYWY3MDhlMDYxZGNjZDY1OWJhMWE2NTI5NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTdkMGI5MGZhZDlmOTZhODk3YzI5YjQzODA2YzA4NmUzNTg2OWQ5OGI4NmEwMmY5OTE4Mjk4OTBmMWJlNjYyMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_38982527fb79461c8e7e9903e33c806d",
+      "statement": "A delivery is verified before the connector sees its body, and an unknown source returns the same 401 as a failed verification so a caller cannot discover which webhook paths exist.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/events.go#L324-L360",
+          "version": "repo-lines-v1:sha256:92d92d685a7042b187a41e7cfae92ea272c002d3065490d1d596e57d62337c96:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMWI0OWRjNzJmNjMyNjNkYzRmODFkZDIxZGYzZWRiZmU2NWU5NjVlN2FmMjhjNDM4OGFmMjc0NThlZTYwY2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhNTUyZDliYjI4ZmU0MDYxZTg1NjhkZGNmODczNTI2MzRjYTg4ZDQ2YmQ5MTMzOTA5YTFhNDA0ZjYyNGMxMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiYTIxMjdiYzQ1NTMyY2M1ZDU3MzI1NmI2NjYxZGNmNTk2ODVlODFmOGNhODc2MjMwNTMwMDViNDM0MmQ2OTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9fa754d85fb5468aafd4b56833a29089",
+      "statement": "HMAC verification opens the source's sealed signing secret, requires the configured signature header and prefix, decodes hex, and compares the HMAC-SHA256 of the raw body in constant time; the refusal text names the scheme and never a secret or a signature.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/verify.go#L50-L72",
+          "version": "repo-lines-v1:sha256:c0ffcd7a6a50553bd555ca6d9f3b8888964f304ca91d6590b420468a170086f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkZGFiOTFlNmMyZjA2MmNjODhiZmVmNzNmY2NhMDE0MGUyNWQ4NjU4MTI3YjI5MjczMTQ3NjE2Y2Y4YzI1YmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5MTRkZGRjNDNjNjI1OGMzNWUzYjFlZTVmYzIxMTY3YzFhZWYxNTI4MWIyYWFlZjY2NTRjYWYzMjkwODJkZTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyOGZiMjk0MzAwOTFlNDZhZDdiYzM4ODk1YmNmZGVhNjlmYzI5NmY5ZTc1MjlmZjJlOWNmYTRiNTRjYjFmZGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1654ad6eecb440a69645e17201500009",
+      "statement": "A token source is checked before its body is read, comparing a SHA-256 of the bearer token rather than the token itself.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/verify.go#L27-L40",
+          "version": "repo-lines-v1:sha256:5732d3ac58459fd912f470dac27d9608e5dbc9080a39d71e581d6f292a094f81:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyOWQ1N2ZlY2MwM2U0ZjRjNGE5ZGU1YjMyYjgwMDVmZGE3MDYyNzEyNjljZTA5M2U3N2M5NDZmOWFmZGIzNDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYTFkNzkxNDgwOWUzNDk5ZDQ1NzNlOGJmZTU4MjZhZTA4MmVhMmUyYTE0ZGI3Y2MxNDE3MjU3N2M2YTczNWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3YmFmNWM0MTMzYWI4NDY1N2E3NjgyNDYxNWVlYmNjMTU1ZGJhMjc2YjEwZGFhY2Y4ZjhhMzFlNWVhMzVmYjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUxYTg2NDBkNzk4YWZmNzdhODQ1MTU2NjhmMDFlOGZmYjM5OGFmOGMyYWQyZDQ1NWFiMmU4NzMyODcxY2IzMDMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_537d9ff68cd9495fa81b1b701c99863a",
+      "statement": "A kept capture drops the source's own signature header and any header whose name suggests a credential or a signature, so a capture is evidence rather than a credential store.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/capture.go#L32-L50",
+          "version": "repo-lines-v1:sha256:f8a6899f037ce2a2bdf2913ffd5de1b51d03850ae67c6ebca8acd44dc999318a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5YTIxODRhNDRhOWUwZTQyM2ZiNmRkODYxYTBkOTlhNmUxNGM4NzA5NTljMjAyNTIyN2Q2ZWZhMWI1NDc1YjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiMWM4ODU5NzU1YzNjODI0OWM5YWQwNjE3NjkyYzQ0ZmNkNjZmYzIzYmY4M2IyMzdmYTFjZjJmODFmMGEzNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMGEwZDE1NjFmMzIzN2E3Zjg4NWFlMmQwYjE1NTkzYzU1OWMzODExYzgzNzk2MTdmZDFjNzcxMzE4Nzc3MDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c5c61abb6d334fefb5742b2b57421344",
+      "statement": "Intake stores every event from a delivery and answers 202 with stored and duplicate counts; a redelivered event violates a uniqueness constraint, is counted as a duplicate, and is not dispatched again.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/events.go#L300-L315",
+          "version": "repo-lines-v1:sha256:a78db8f906b79e0d3f1f0979d89badc225a4f15a62abe11a421365f9a7ee9348:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwYWJhOGNiYTQwOWQxMzY2YzJmYzU4YjUyMWYxNTk4YWE0NmE4MGMzNjRiYjQyMWE3N2JlNDhmOGE2M2U4ZDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwYTY5ZjhlZWQ0ZTM2NGZmYmNlYzNjNmI1OGZhMmE3OWYwZTcyM2EzYzY3MTA2MDE3MjUyMjk2ZGY1MTA3NGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmNjcwNWY5N2I5Njc2YzI4MmVkZTI1ZDM1MDMyN2UyZjliNDcwMTNhZmIxYzg5OWRlYjAyZGUzMjY1MzY5NjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmZGEwZTM5OTRlZDBlY2YyMmNiZGMxYmM4NjgzYjZmYzEwYTM5YzFkMWUwMTMyNTJhM2UxMTg5MzI2MzhhOWUifQ"
+        },
+        {
+          "resource": "repo://modules/events/events.go#L509-L520",
+          "version": "repo-lines-v1:sha256:0d1932fd6f39c6d77b9e6655f10bfa545f374bb9408b4fc65e99e09ab472102d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwZWNmNGM2ZmI5MjRiYmE4YjhjY2I4MmIyMTBhZDY3MWNlNGViMTA5MTk0MDc0YjcyNjk2N2JjOWYyNzMzOWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjMTU0Y2RhZWY4MmJhMzM4NjZhZjgzYTBmYjQ2Mjc3MDlmZGUwYWRmNmIzNWVjZTE2MzU1ZjQ1N2Y1NWVkNzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljMzcwNzM2ZGRhNzkzNjRiNTA3MWQ1MWRkN2UxNDVlMTM0ZDk4OGJjMjAwYWZhOTI2OTVlNmNkM2RhNTEwZTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0ZmNmNDRhMmRkNWM4MTM1NjdkYjdkZmJjMzVmMzZmZGFlZTA1NTRkODM3MTZiNWUyZjZmNGFkMDVhODQ1YjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4777e3511edf4f81a1876bfbeae09821",
+      "statement": "The events module needs only Parse, Listens and Listen from a connector, so a listening connector streams its own events with a stored cursor while a webhook connector is parsed per delivery.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/events.go#L68-L80",
+          "version": "repo-lines-v1:sha256:8411f5f235b2b9faff74d9b5150faea9db00b7df0916eecbe1b02f720a557110:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjYTA1YmI5NmFkYTI4YjY4N2Y3OGZlZGFlMzkyOTMxNzcxNDUzODU2NzFjMGRkYTYxMGM0MjQ0OTRlYThlOWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwOGE5NzNjZjJiMjZhMzYwZTg5OGFlYTE4MDVlMzU0YTc1NzRkOTk1YTA2ZjI0MGE5NWZlOGJhNjYyMjVhZDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNmZWVjNTRjY2ZjYTU1YWYxNGJkNjhlZDNkMGYwZGZkYjI1YTA5ZjQxOTdiYzBmODQxZjE4NmU4MDFkMWNmMGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQyNDFiYzc1NGYwNGI0MTY3ZTg3M2EzYzNhZTJmOThlZjU5YjM2NmRmMGMxY2ZmMzBmOTIyOTU1ODEzMGEwZDQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_59fcb954731b439ea2a8c0c48d907c66",
+      "statement": "Dispatch runs in one transaction: a built-in answer to an approval settles it and nothing else runs, a resolve is linked, the alert is observed, and then each armed matching trigger fires.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/events.go#L975-L1010",
+          "version": "repo-lines-v1:sha256:29c597d44f2a7040755aa4dffc56f7dd939048ae7df68a5e7ac7226652b98ee1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4N2QzMTE2NjE5MzRiNTU4NWE5MDI3MDI0OGMxYWQyNzNhMmQ2MTI2MjQyMDYxMTBjYzc5MWY5MDc2YWZjZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM1YTgzYTg1ZGQxMjQ0MTJkNzNiODJmMDlkODllMWVhODU4OTRlNTg3MTRlNmUyZmEzOTliMDcyMTg0NGYyYTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3ZWNmMTQzMjA2MGUxYzhjNDYwZjcyY2M0ZjcwNzRmNzA4ZTQ1ZTEyY2Y2OGQwNGM0MjgzYjgzNTBiZDNlODIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2776b71ae1ee45b0aa71c0f2e53f6aaa",
+      "statement": "A run started by a trigger is keyed by the event ID and trigger ID together, so the same event cannot start the same trigger's run twice and a retry after a crash is harmless.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/events.go#L1385-L1401",
+          "version": "repo-lines-v1:sha256:db6b61b43280f4391eb79cc6bd8274da8aba25a2252d668983f40e6e8b312fcc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3MTRkYmRkNjczZDlhNzhiMzEzYjYzMDRmYTViOWU4ODA5ODYyYzQ0OGM3NTEyMjkyMDQ3MGY4OTIwZWRmM2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3YTliNWU5MDE5YzhkYjg3ODNlYzljM2ZlYmIwYTJjOTg2MmY2MWEwNWMzMDhmZTg5NWU0YTliZWQwM2VkYjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcwYjU3OTExYzM3M2Q3OTRlNzY2MTI4YzlhODc1MzU0YTA5NDFhMTdiZGQ1YjBkZDljNjQ0YWQwMmNiMWI4YTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk5MDk4NWFlNmY0ODM0MWQzY2U1YWE5MmFjYTRmYzgxOTgyZDJiOTdjY2ZmMTgyNGFmOTY1OWJlMTgzNjIzNDMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2719c17f4d0a4d999bf1821458a2b068",
+      "statement": "A trigger that matched but could not start a run records the outcome, code, workflow and detail, so the dashboard shows why no run happened instead of an event that appears to have vanished.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/events.go#L1131-L1165",
+          "version": "repo-lines-v1:sha256:40efeb46ccc745ae360d127e13d4d47988b10803d055d6faa117b8f0a513c154:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyY2I2NDJiODI3ZTgzZGRiNGEwNzNmZThhMzRiMDc2YzNjOTRjYzYxNTExNmM3NTViMWJjYTU5OTE0YzEzYzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMzYzZjNWU1OGE4YTkyNWVmMjNkMWQyZjlhYzEyODFkNTdiMjdjZTUxZjJlMmUxMjkzOTBkODQ2MDBlMDVlMGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJlYTcwZTQwN2NjMWI5NWZkNWI5NDQ5ZGU3NDFiZTNkMTY3NjU1NDI0MWU2ZDBhMDYyMGVjODUxZTZmNDIyODQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_946e30e3e0b14259aba1254b5a4ee213",
+      "statement": "A trigger filter compares every entry to the event field at its dotted path and an empty filter matches every event.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/internal/match/match.go#L1-L20",
+          "version": "repo-lines-v1:sha256:10d75fa671a56569d43fb6e74985e31cd3b3cffcd859106a6153785eb394fd33:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmOGEyNGMzNTRhOGRiMDNiMTRlZTkzZDFjYTZjOGJhMzUwOTc5OWQ1MzNkMzhjZjBlZTYxYTBmYTBiOWZlMDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3YjNmY2YyMmJlY2Y4MjE1ODEwYmVkMzU1MGU5NmNiMGM5Yjc0YjZmZDU1OWQyOTU3ODk0NzRkNTNkYjIzYjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_364ff8a6d24348e58b145314626a63af",
+      "statement": "CEL conditions and workflow input expressions are compiled by the expr package, which can also report the event fields an expression reads for dependency tracking.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/internal/expr/expr.go#L1-L3",
+          "version": "repo-lines-v1:sha256:3fad4c08ecf2721e5b5707470912d0892bedb1c522ce399ea86fa74f5355c97a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTBlYjQwYmMzN2U4Y2EyNGE5M2Y3MmMxNGNmZDQ0MmExMTlhOTVmZTJlMzYyYWFhZGJlYzAzZjllMGJjMjgxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzNiYmU2OTk4ZGQxN2EwZTBiY2U1ZWU3YzlmOTZmYTU0M2UyZGE2YmQwZjM1MjM3YmMzYjk3MTEyMGM4Yzk5ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTRjOTY1MGRjMDM4MWU3OWRjM2M0ZmI3OWY5YjM0MTY1MjcwOWZiMzljZTlhYjdjZTdiYjM3OWQwNWYyMWQ3MCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3dba18bb0b204c3fad482688699bc05d",
+      "statement": "The alert.state filter key matches the state of the alert the event opened or resolved rather than a field of the event.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/events.go#L1013-L1029",
+          "version": "repo-lines-v1:sha256:29541953d07f2f9d5251739e11954b87c2f2a27bd468d5c2dcf77305435781a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzMzQyOGU1NjVkNTY5ZDg5ZjMyZDg1M2UxOGIwNzc2NTkxNmQwYzU1YTgyY2QyNjRiY2RhNWY0NTA3OTYzOGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiOGY2ZGY1ZTU5MDdkODhiNDI5Njc5ZDMyZDk4YmVmMmUxMDA4NmJjYmJlOGUxNTQzZjY4YzEyNzZmZjhiYWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzNGM4YjdhNGI3NmUyNjgyZDJiNDZmNGVlNGQ5ZGY5ODUyZjQ3NGQ1MTMzNmE1OWE4ODJjYjM0NmUwZWI2MmUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9ad2b93f883c4b1f9c261ce803040958",
+      "statement": "A schedule slot is claimed conditionally so two instances cannot both fire it, and a claim older than the stale interval is treated as abandoned and claimable again, so a crash between claim and completion loses no slot.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/schedule.go#L197-L240",
+          "version": "repo-lines-v1:sha256:618536d9f3fb564c6120e5dbf27b38df3f2a19e1544d0b7ad665a3f7146372d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNkNmFmNjYwOTIyNzU1OWQ2MjU0YzFiZmZkMGIyY2E0MWUxYjMwZDFmZTFjYzJiN2QwNzAxMzZlZTYwNDdiYjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3Nzk4ZTRiYTVkMzc2ZmQzZDBiNDNlYTZlNWFiZjM5YzJkMzBiYzYzZDA3MWIwMjNlNDdhNDg5OTA3ZWVkZDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhZTBjY2JiOWIwYTUzMGQ3OGQyMTFhNDY0Mzg3NjAwZGM1NjE3Y2MxMWM3YzViMGRhNWE5ODQ2YzAwZDdjNGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7199390cda9045cb8537a7d97b225ece",
+      "statement": "Each schedule firing records a schedule.tick event with schedule_id, slot and schedule fields available to the workflow, and starts the run with a key naming the schedule and its slot.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/schedule.go#L244-L270",
+          "version": "repo-lines-v1:sha256:6ea5dd61977e3184929d88bb571eda3ad03a84a2f0aa79eb489e323919d58af3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlYTIwNzliZTY2MTQ1MjJkZWM3NmNmYWUwZDU3ZDFiOGRmZDliNjFjNjBjN2VmMGMzNGFjYzVkNWI1ODU4OTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzNDJiNWQwOGE3YmQ4MTIzZjg0ZTA1NDdmNGViZmRlYmU5ODliMzYxMjYwZmU5MTgyYTQzYzliOTY2ODhmZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYyOWFiMGU4MDExNGIxYjJmYzExNDFmZmQzODI2MTYzY2M2YjYzNWNmMzlmYzViODhlN2I1MWZhMzZlM2IzNTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_46b24c2e50a4424c8976709bb8b71dc6",
+      "statement": "A schedule can retire itself through an end condition of until, max_runs, clean_runs_consecutive or done, with max_runs depending only on the durable executed count while clean_runs_consecutive reads the pruned run history.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/schedule.go#L32-L47",
+          "version": "repo-lines-v1:sha256:88ee408eef8f79b067a8cd147783eeee5123a9fc5b649e992f036c81e1882c29:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiMzFjYWE4NDczOTg0YzQ0YzY2NDI5YjIxMjg3YWQzYzM2NmU0Y2I0NTU3MjRjYWQxYzFmNDhjN2NiYzRlYzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3NWNlYzBhNjZjMmMzMTkwNDA5MzIwYjE5MjNhNjUwMWVjOTkwY2UwOGFjNDdhMDhmODFlN2EyYTI3OTM2ODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4NjE0ZTIzYWU0ZGIxNzAwMjAxMDU4M2E1ZTQ1Yjc5MjU0MWQ0NmYyZTdmY2YyZmFlMTdlZTVjYTFjOTdlY2MifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_efd48125214f47c1920d5c1bba1f4f62",
+      "statement": "An event no trigger matched is grouped by the source's key fields, defaulting to alertname, name, labels, severity, service, host and instance, and a group is what a proposal can turn into a draft trigger.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/grouping.go#L18-L22",
+          "version": "repo-lines-v1:sha256:b8b068cefd3321de78ad5a3055cf9cd4206ad3fef3af2af852462ba1edf2c133:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTgyZTEyOWQ1NjkzODM1ODYyYjZkM2RhZWZkNWIwNmY1NTIyZmM1YjY5MWYzYTc1YTc1ZjdjMmQwYjM2M2E3MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzk5MzFjNGY5MmM0ODdjYzMxZmNmMGM5N2YwMDIyNDVmNGFkMWY5NzMwYmM2ZDc4M2YwYWVjZTY2NjcwYjk5NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGU4NWJlYjgzOTJiYjYzODcwOTJhNTUwNjJjNzhhMWQzYTg2ZTUzYTU3ZDlkZmRmOGQ1Mjk3MzI3ZjkwNzFlYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3c25d9a94c3040b5b7510783847ee203",
+      "statement": "Turning a source's capture off is refused while any of its triggers reads the payload through a mapping, because the mapping needs the stored payload.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/api_sources.go#L191-L210",
+          "version": "repo-lines-v1:sha256:64c364a7565427c0dab2297e5b66d976b8b96f82656bd5919106eb623eea3350:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2Mzc5YzYzOTk1MGE3MjMxMzhhMzU5N2E1MWE5NGQ5NzExMDAxNmUyNDc1Njc3MjJjNjUxM2I3M2VkNDBhOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkYmM4ZDA3MWNkYWYwNzZjYThjOTY5YjVhOWRiMjQxNmY0NDM4ZWVlNjIwYWVmNWFjYWIwYjZiZDQzYzFmMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ2ODg5YjZiMTA4NTYzNWMyMzE2ODJkNzlkYjVlZWFjOWRhMDgxMWNlOTY4MzU0NWJjYWY4MWYxN2JhNjRlNjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_33ea2980595d4256879e4b9b683af883",
+      "statement": "A source's signing state is signed, token, unsigned or unsigned_pending_approval, and an unsigned source takes deliveries only after a person approves it.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/api_sources.go#L70-L88",
+          "version": "repo-lines-v1:sha256:d82be5c604b55bf9208cd604c04f725104dd8469338be122e7683ee47ef0cc8b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwNmVhMTA4ZTRhMmI1M2YwZDliZmFlMmE1ODdmMDc4NjhiNDJlYjBjMDkwYWM2ZjVlYTE1ZGQ2MGVlOWRjOGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3ODljMTYxZGJkODMwODg3NWU2NWI3MzgwMmM0NTAzMTgxYWY4ZTc2MWJhZjRhZDc3N2IwMGM3NzQxMWRiMzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIyNDcwMzViMzY5MDMyYmQ2YzhhYTE3M2ZjZmVkY2Q4YzA3NTUyOWEyYTU4OTk1NzQwNmMyNjQxODU3YWFlZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5NGZlNmM5NjMyZDYxNzViNTdjNGYxMzJkNGEwYzhlMjE5NWRhY2I0YjA4OTM2NzU1NWVmOGFmMzQ4ZjU4NTkifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

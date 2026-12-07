@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:9c73672735eabff5f48831f6f388e6bb20ce80cd7229a5bfbdc4e06fa2ff982a",
+  "claims": [
+    {
+      "id": "claim_e2def458f77340b1a186d5d90b740929",
+      "statement": "cmd/archie only parses flags and hands over to the composition root; running with no subcommand boots the server, while migrate, bootstrap, rekey, bundle, catalogue, openapi, runner and agent are separate one-shot commands.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/archie/main.go#L34-L97",
+          "version": "repo-lines-v1:sha256:347f36de7a732527e3954daa94477e80a5865d908211109696254d759e21fc3d:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5OTQ1NzAxNTIwOTI1YmIxZTc0NzMyODE3OWY0MTBiYjIwM2M3NmI1OGRkMWU1OGEzZjIwOWI3MzI0Y2VhYjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlOGFjYzI0ZTEwY2U2OGYzZmZjOWZmZWI2NGNmZjNjNDA0Zjc0OTk0NjYxNmRmMzMxN2RhYzUzNGU0MDA3ZDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhmYmU3MWJjYzVmMzNlMTJkNzUxZjMzNjQyYzQzYTBjMjY0YWEwNzU2ZDdjMTFhYjA0ZWNjMGM0ZGRiNDhmOWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0ZWUyZjc3NWNlMDc0Y2NhYTVmZTU1YmEzZjYzOWQwNTJmNjk2M2E2YWJkOTJkNTA1NDIzZDYyYjA0MGM3YmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_dab5e1b47fab4e7eae4272cc7adfaf97",
+      "statement": "`archie openapi` prints the API document built from the same route registrations the server uses, on modules with nothing behind them, so the published document cannot drift from the served routes.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/archie/main.go#L86-L92",
+          "version": "repo-lines-v1:sha256:2cd747882e5e8130acf383f89c3a7d15cdccd88e6b489b409f1bfd1c3c415a81:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWU4YWNjMjRlMTBjZTY4ZjNmZmM5ZmZlYjY0Y2ZmM2M0MDRmNzQ5OTQ2NjE2ZGYzMzE3ZGFjNTM0ZTQwMDdkOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDY2MTcwODYxZjc2MjJkZTUyNmYzMmI5Y2JlYTI0YThlMTk0M2UwZTRmY2QxZTZlYzdjZGYxZDdhYmFkOGVjZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjc2NzhmYjUzYjhhOTEwZGZkNzMwZTFlYTg3OGIzNTdjODk0MTgwNGZlOTBiNzY3Mzc1YjBmNzI3ODkwN2EzNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjdlMTQ0NmRjODJiMWM4YWZlMmNkMDU4M2E1YmMzZWRiY2YzZTkyMWU3OTNkOTkyZjBlMDVjYWJmODgyNmZhZSJ9"
+        },
+        {
+          "resource": "repo://internal/app/archie/api.go#L84-L96",
+          "version": "repo-lines-v1:sha256:85e57684ab9370a9a8b58af6fb87d77027862332bcfe04cb1648f2deff677ee3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzMzhiNDYxMTlkYzk3NTMwNDliYjhiODVlMDFjNGI4MWQ1OTY3NzcxNTIzZTEzNmNmMmFmNjc2ZDFiNGIwYjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiYmVlZjk3ZjRlZDUxYmQ1MzFjMTJjNTIwOWEwNDM5YmU5NmEzMzMzOTM5ODI1YjhhODAxNWExZTViOWI5M2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwMWI4ZThiNGViZmUyMTBmZmYzNzU0MGFlODYxOGYzNTRjMjgxMjliYzExOWEyNTJjYjg4ZjZlMDVhMzBlNjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE0NWFmNzhiYjQ1YjQyMzg4NDYyMTRmZWUxN2M5ZWZiYmQ3NDY1ODY4ZWU2Y2EyOWJlY2NlYjdlOGI0YjUxMTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c03c94ba24874b3488f767fea15ad59e",
+      "statement": "The config file holds only what the binary needs before it can reach its database; every other setting belongs to a module in the control plane.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/config.go#L24-L32",
+          "version": "repo-lines-v1:sha256:060f9014af52b6d8ca969c8704e0831be1151731e75cc29ac59d7f777ee79ba5:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjQ4YzJlZTc5YmEyOGE1NTQxNzU3MTY0ZmQ4NzRhZDI5ZTk1ZjMwMGNkNjkzOWEyY2M0ODg4NDI0MjhiYTUwYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Y4Zjc5MTlmYWNkZTdhNjc4NWQ4MTExMzdkOTVlYzdiOGNhNzAwN2IzMjllNmNkZjA5OGUyNTNkZDU1NTliMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGQ1MWM1MTkyMDgyNGE3OTMwYWJhNzI1ZjgwN2QzZGQ3ZjdmMGEzZGMxOGZiMTU2OGE3MDMyOTA0MGUwYjIwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjQ2OGFhZmM0NzUyZDQwYzA0NDI3ZTc4ZjdmOGNjMzU0MmI4ZDUzZDMwY2FjNDNhMWQwZTRhZDkyNWQwMzM2MiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1a73ae1c63b846938515763237ad56a7",
+      "statement": "LoadConfig decodes TOML, layers environment overrides, then validates; validation joins every problem so one run reports all of a bad config's faults, and it refuses a database.url equal to database.owner_url, a non-hex admin token hash and half-configured paired fields.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/config.go#L214-L248",
+          "version": "repo-lines-v1:sha256:b47a5a1276b238526405505a8764b9ceff0ae03a339697145512ed5a118ead4d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5YmJiZGFkOTc5Y2E5N2UyZGRmODE4YmQ4YzM3OGI2M2Q1MWYxNzdhMzBjM2IyMjFiNTg1YWUwMDgxMjkwNWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhMzAyNTAyZDNkZmU2Njg0ZDZhMzU5ODk1MWY5NjcyMDhmNzBkNzE5MjIwZjExOGEzZjgxM2U0ZDJiMzIzMjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2YmU5ODRjYTYzMTM0NGM0OTA3MzAwNzhhZjJiZTdjMTViMjc1MGRiOTRiOGJjYjY4ODUxYzdmMTM3OTFjNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZmNDE4OWQ0NTc1NGQ5ODQ3NmU1MmJhZDk5NjU3YjRlZTBmMjUzZWI4NTMxYWY5YWZmNTY4ZjU2M2FjNjM2ZTQifQ"
+        },
+        {
+          "resource": "repo://internal/app/archie/config.go#L377-L409",
+          "version": "repo-lines-v1:sha256:7e1fdb5e81664d0536851992196fe0a204183df39640edc0fe9a6377ac3243c9:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiZjJmMzRhYjYxZjRhNmY4ZDU5YTA5ZTM2MWVjMjA4NTEwYTViZDFhMTcxNzYzMjUyMGFmODZkYjMxMDBhYTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ3OTg3NDk2N2QwNjdlZjRmNTBmMGFlMWM3YTlhNTRkZTdmYWMzMGM5NzI2MGRjZWMwOTIwNDgzYjM5NmRkMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYTA4NWQ4YWJlY2I4NTY3ZTUxNmQzZTkxODEzMDdhN2U1NTg2YTRjZTUyNzUzOTQ5NDM1OTk1ZWNhNzI5NzEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5404375dfad3463caf02860ee826cf2f",
+      "statement": "prepareDatabase migrates as the owner role when database.owner_url is set and otherwise verifies the existing schema, and either way retries with a delay doubling from 100ms to a 5-second ceiling so a brief database outage delays boot instead of ending the process.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/gate.go#L20-L27",
+          "version": "repo-lines-v1:sha256:fc173efcdaeca7cbe451a837677a361023a160813ee5259fa6a29f33b6164178:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTQ4MTU1MjAyOTY1ODlhNWQzZjRhM2JmZmUxMWE4NzZmNmZjNjg3OWYyY2M5YjgxMmZhMDRjMjcxOTdjOTUzZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGE5ZTc1NzljMDg4NDIzYmM0ZWRjNmJlNWU4MTYwMjlmOTk1ZjE5YjE2MWFkMWM3YmZlNDA3ZmQzYjI1YmZlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDYzNjY0YmQ0ZWYzYTkzMzFkMjNhYTZkNjBmMGQwNjBmNDVlOTkwMWNiMDE2MTljODdlODE3OWY3NDY4OTljYiJ9"
+        },
+        {
+          "resource": "repo://internal/app/archie/run.go#L141-L170",
+          "version": "repo-lines-v1:sha256:c09c5d16f1676023f611ffa922a28dbbc808ee57cc31763420ae7127e700714d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjZDg3YmMwOGZiMWRkYTNkYmMyZGY3NmY0ODFkNzMwMGQ2NWZiNzFiNWRlM2M3MTIxMTI0M2Y3YTFiMmYzODgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyODk4ZWQwNDkwNmFjNDdjNjg5MTJkZDljYjRiZjhjNjE1MjA4NzM5ZTAzZTFlNmM2M2M1YmExMzgwNDljYWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3YjBjODdlNWJlOThkNGViNmExNGJiMTk0MmIyNzE4ZWEzMTBjYjJlNGQ3MjU3YTMwMDJiNzIxYjc4MWY2YjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyOThjM2JiNWYxZWRlZGJhODQzOTFjYjA5YzExOTQyOTM5ZTcyNjFlMmVjNDY5ZjNkMzQ4NGZkNmNkN2ZjNWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ed7599d59a894803a016542303d295db",
+      "statement": "Before anything serves, a deletion whose record did not land is completed and then the record is re-applied to whatever database is present, so a restore cannot leave previously deleted notes behind.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/run.go#L155-L176",
+          "version": "repo-lines-v1:sha256:4cb876ae29e885e09f581ff3b5917e9e6e0bf5d194836d55dea76f7865c60557:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4M2Y2Zjc3MzlkMjE3MTJhOTY2MjFmNTgyNjUyNmQzM2JmNTBjNDJhYzEzMGU0MjRmZjAwZDg3NmIxN2ZlNTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhOTU2NGJkNGQxM2M5YjYyOGM1ZTRkMWEzYzAxYzk1ZjFmNzBjMGZjOTk2OWE2NDE1ODYzNGMwOWM2ZjVhZTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhZjdhNzY2NTA0MGMzNmM0NzI5ZTA1MmEwODQ1MGQ2OGFkMGI2YmMwZjZiNDRkNmNkNGExNGU5ZDY2NGM5ZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYwZDU0Njc4NDMzZmU2MTMzZjNjM2M0MmJiOTk0YWRmN2IwMjA3ZGIwZDIxZWVhN2I3NTJmZDAxMzYyY2Q0ZDMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_df4d9a1b85e845d2b9e96963f2148b14",
+      "statement": "While the owner-setup gate is closed only GET/HEAD /api/auth/status and POST /api/auth/setup reach a handler; every other route gets 404 before the handler runs, whatever credential the request carries.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/gate.go#L112-L136",
+          "version": "repo-lines-v1:sha256:3744643c5a6803436cb2b79ebcbd25022e2b91c7aa132fed42c2a4f0af8e8723:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2ZTc4NzA3MTAyZDQ4OWU3MWNiZjNmOThlMDM1MTk3Yjk5MTA3ODMwY2EwM2NiMmIxYjc0NWM3ZThkYmYxZjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzZWQxOWRmZGYwNmQzNGY5MTczN2FiODQ2MTc5YzdlYjI0YTBmOTcxMDVjNjBmMWVkOGFjNTU0ZGU0NDY2YWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEwYmI0MDc1NGNiZTMzYzk3Yjk0YTgxOTA5NDNiNzljZGY1NGM1OTJmMDA1NzE1ZWVmYTNhZmUzY2QxNzk4OTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3MDVmZGZhMDBlMDZiNjU5MWFhNzczMzZkMDFlZGJmZTc5NzNkYzU2ZTY0ODgxNGMyMGM5ZTg2ZDFhMmY0NDQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7f832ecdae5e4cf58aca3a0cfb0f308e",
+      "statement": "Whether setup is required is read from durable state only, and a failed read is retried rather than trusted; a setup committing in this process during failed reads is enough to proceed.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/gate.go#L137-L167",
+          "version": "repo-lines-v1:sha256:d34d73e8681954fd1b1869e12918071396ba7a79a8a21d6c7645bc210025152a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4YjhkZGQ3MGFhOTM2M2Q3MDcwODQ4MGJjMmIxNmM4MDAwY2ZkZDkyMzVkZjIzYjM0NGU5MDg0ZGM5MDE0YjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ4YzgyZDUwOWM3ZTg3Y2ZjYjIxOTU5M2M2MmQ3NzExN2VkMjlmZTIyZDNhYzdkOWM1OTBjZWE5NzhjMTAzYzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlNzU0NzE4NjRkY2E3NmZmOTVkYWViN2JjM2FhYmQyZWI2YTFmMGQ0OTI2NmUxZjU3MTgxMDAxODBlYmMxYzkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_24bfb9ca3ea04aa2b410db24d5a12bb8",
+      "statement": "activate waits for owner setup, starts operations under the retrying boot step, and only then opens the gate once, so a half-wired API is never served.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/gate.go#L148-L167",
+          "version": "repo-lines-v1:sha256:b67c5fed2bca362adcece629f05351dcb2d0b6bd7746203bcc541f7120d3e556:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyYzE4OTMxZThlM2Q5YjAwYzU2ODNlOTQ1MTJmNmQ2YmM3NzZhNjkzOGQyOGVmN2NhNmRkZDJkNDQ3ZDVhNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzYmEzMmZmM2FmMTZkNDhlYWI2ZTQxMDQ3ZjM4YjVkNTgyM2JmY2Y0YjRhNjFlNDUxZWQ2OGI0ZWU3ZWNiYTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlNzU0NzE4NjRkY2E3NmZmOTVkYWViN2JjM2FhYmQyZWI2YTFmMGQ0OTI2NmUxZjU3MTgxMDAxODBlYmMxYzkifQ"
+        },
+        {
+          "resource": "repo://internal/app/archie/gate.go#L60-L66",
+          "version": "repo-lines-v1:sha256:68e6490294e77240cc68e4abc1a61942031245b16ffce27ffb61fa230ca7ac4a:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDkxZjAyNzQzYWJhN2I5NDFiMWZhMmNhYjAyYjAwMTkyZDllMTMyMDhlMTU1MDMxYTMzZjk1M2M4YzMxZjhjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjFkY2EzMjgzMTRjZWI1NDg3YjA2ZDMwZDY0YTI3MDY0NmUwOWY1NzVlMTk0ZjI0ZTBmOTQwMGRmYjkxNDBjYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjA2MjVkYmQ3M2MyODg0ZGE1MzlkNTI5ZWQ3ODNmOWE4ZDMxZTIzNjEyMzY1MjU4NGI5OTc4N2U4NWM0MmU2NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6c85fdb8cee24598af6b4dfab75b769b",
+      "statement": "The gate registers itself as a readiness check named setup, so an instance waiting for its owner reports not ready with the blocking stage named; probes are /healthz, /startupz and /readyz.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/gate.go#L89-L101",
+          "version": "repo-lines-v1:sha256:1ec68eb988ae9be9f17588498d9dcddb2ea1eb89272a03189fd3d572a302e957:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmNzIyYzRmYmM0Y2U5Nzc3OWM2YzBiODhiZTNiNmUzMjhkMWFhNjY2MzA3MGViZGMwYmJkYjY2NDg5OTMyZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3NjM3NmZkNWYxMDdjZjExMWU3N2FiODViYzAyYjhjZDNlN2UzYmU0Mjg0NjY0MjA3Y2U5MDdmM2ZjNjE2YzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxNDYyNzcyNTEyNmEwZjJiMTI0Y2Y4YjY3MGEzOWI4ZDA3ZDE3ZDM0ZGNkYjQ0YzRkZTVmMzMyNjA3NWVhMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ2YWQwM2RmNmM1NTg0YjZkZWQ0NzAxZjAzZDk0NGZhMGFmNjg5NmIyOWRmYWVjZTZkODdjMmVjODUwNDdkMWMifQ"
+        },
+        {
+          "resource": "repo://internal/platform/health/health.go#L48-L61",
+          "version": "repo-lines-v1:sha256:57e0d9e0f215ff0a04c74fcc5041d8194d9903e2316cffec713b528ab1c993da:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiNjhmZTc3YTg3MGZjYmMxNGNjZjkyYWM0NWI1NWM1ZTBhNzliMGViYjViYzlmNmJjODFiMDc1Yjc2OGRkYTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyM2NiYWZlZjJlMTk0ZTFiMDA5NTRlYzA0Njk0ZWY3OWE5MjNkYjhkZmE1YTc2NzMyY2JkYjQ2NDRkODRlMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0ODFiYTE1NzA0M2M0MjdiNjQzMzVjYmEwYzUzOWMzNTg3YTI4ZTY5MTA1MWQ5NjI1YzYwNDQ5MWZhMzEyMmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bf7b3db29dfe4bb69bd0803868e8d216",
+      "statement": "operations.Start brings up the access chain, the shipped workflows, the connectors and then the work loops, ordering every fallible step before any connector launches so an error leaves nothing running and a retry cannot launch a connector or loop twice.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/operations.go#L63-L128",
+          "version": "repo-lines-v1:sha256:e64b99ae0c5dad1d9daf4756367c1697fef0af6eb4edea2d555bad7b30f47a9a:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjZDkzNjk3MDE2YmUyZmQ0MmFkY2RmZDQ4MjNjODI1ZjYxOTI2NDcwOTIyYTZjYTA3ZDg3NDI0NzZiYTRlYmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzOTk3MzM0YTFkMzM0NmUzNzI3MTgwY2RhNzY2YzM3NzE1MzI1ZDE5YTRiZWIwODlkN2MzYjI3NGI2NDc0MDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFhMTE1MDdlOWRjNDUwYjkxM2JhNjRmMWRiZjg1NGRhOTEzMTFlOWMxY2UwMGQ5NzNiZWM0N2VhOTZhMTgxNWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f94a371e6de74ca08df5aefbef7431bf",
+      "statement": "A listener on Postgres notifications wakes the queues when another instance commits work, which matters only once a second instance serves the same database.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/operations.go#L137-L150",
+          "version": "repo-lines-v1:sha256:a4a9f33ef08816b923dc22a02e2faaabaa3684b604e14f7463815994063982ce:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4MGU1NzhhMzA4MmNmY2ZlNzM0MjI0MDVlZDgyMTg0MzYwZjdiYTE0NTRiYTBiZWE1MGQ5NjNkYjUwNzUzNzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViYzgwZTYzOTA4OGRmYjhjODM4OTcyNzNmZWVhZTM4ZTYyNWIwNDlhNjczMmM4NTZiNmYxNTgyNDc2OWZlYTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3NjNjOWVlMTFmN2UwMzkzMjZiOTI4ZjA4NWExYWQ5MzU1Njg1ZDk4OTI5NTk3M2E5OWFhMjg1MTI2ZmExMjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiOTc1MWMxM2ZmZmJkODhiMmUzYjYxNmY4NWRiNWYxNTMwZDBmYWQ2YzAwYWIzOGExZGIyOGVmZmM2MjJhMjgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e319c5509d4f4c5cb44e4cce61ac6669",
+      "statement": "The shipped workflow is installed into the organisation, which is why installation has to wait for setup to have created one.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/operations.go#L108-L112",
+          "version": "repo-lines-v1:sha256:ad0473704fc1c22a62d2bedc1ba33937453bf7375055adaee9508ed8cd4214e5:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmY5YmMxN2VjNjZlYjIwYzE4MWU0YWYyNDIzYjQ3NzUwOGIzOTU1ODcxMDU3YjQ5OWY1YzZhNTNlOGIwM2Y2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzg5ODc0MDIzOWJlMTZkOWIyMGJkYzNkNmZjZTgyNDNmMmZkZTExMDNjMzU5NzUyOWRhZjEzMDVhODFkMzQ2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWUyZDlhNDE2OWJmNjRmOGMzNGMxZDQ3N2NiYTkxOTgyZDUxYTU2ZWJlZmI2ZDZhZDY4NTVmOGExNGM2OWM4YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDdhMzllZWU4ODk4NGJmZDI3NWFmZTY3M2I0YjBkMTQ5NzQ4Y2ZmMmRlMjM2ZjJlZGU3OWU5ZjE4ZDIxODk5ZSJ9"
+        },
+        {
+          "resource": "repo://internal/app/archie/operations.go#L218-L228",
+          "version": "repo-lines-v1:sha256:6901dc21bf1d6a348541070245563c0f05304248ed206910f71ba1d07354a81a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkYmM5Yzg3ODdlN2YzZmQ0MmMwYTYxMjI2OGM4NGVkZjgyODhiN2E4ZWZiN2FiNzI5YjMyYTZhMzAxNjAyOTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlNGFlN2FhY2FkYWI2MDgzYTBlYWUwNTViN2M5YjNiYjQyYzRhN2RiNjdlMjM1MDNiODNhOGNkN2I0ODY2MWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiZjIzMjNlODUzNTU2YTgzMzNhMThmNWVlN2Q1ZmE0YzUyNmMzMWNmYWEzNTMwMDg0NDljYzZlNjA4Y2NlM2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyOThjM2JiNWYxZWRlZGJhODQzOTFjYjA5YzExOTQyOTM5ZTcyNjFlMmVjNDY5ZjNkMzQ4NGZkNmNkN2ZjNWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_eb8f0f018fef4c0b8343921ab37f6fb7",
+      "statement": "The server listens with a 10-second header timeout and a BaseContext derived from the process context, and on shutdown sets the draining flag and calls Shutdown under a context that does not inherit the cancelled process context, bounded by shutdown_grace.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/run.go#L589-L620",
+          "version": "repo-lines-v1:sha256:b16616f78e5e732c923278403941435f23c67d3f62dc514ff644a8de5fa3aad1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlZWI4ZDZkNTZmMTMyODA2ZjkzZWU5MTFkNDk5NDBhZjY0ZWUwMjdhN2MwNmJiMWViZmI0YjczZTI0NmI0YzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0NmQ0OWE1MDY0MDVhY2E5N2JlMzZhNmMwYjljNTA4ZjVlODVkOTc0YzlkYjk4Y2JkNGJjZTdlODY2MjZiMzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI1ZWVhYzU3ZjVkYzE4ZTIwY2E3M2ZhMmQ3YjczOGM3YjBhYzc5ODUwMTdlNDFiNTVkYjhmZmFhN2M5ODE1NGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f7c2c05ac3a0491b831fa71eb8df7b96",
+      "statement": "Shutdown closes in reverse dependency order: tool endpoints, the sandbox host, connectors, then the database.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/run.go#L434-L442",
+          "version": "repo-lines-v1:sha256:3c0159bb759a8704f4431b811a4a658beb659c86f190f0028140561824208711:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmZmYzQ3Y2VkOGZhM2VjMDkwMTNiYTdjZmQ5ZGZlZDg4Mjk0OGEyYTQ5YzNiNjJiMzVlNjUyMzY5MTI3NmMyZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmFiYjc5MDI2MWRmMGI3OTk3OGI3NGNhNTY5ZTlkNjM1MGM0NTM1NWU5MTM5ZTMzMDVlNmQ3OTQ5Y2QzYmZmOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjY2NTA5NzA5NDQ0MTFiOTIzYjY0MDFjMjI1N2FkNGUyZGUyMzU0NWE5YWZjNjc2ZjE1MjhjYTQ0ZWE2MjQxOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_91462486388040a29761a40de06c59b8",
+      "statement": "Metrics are served by a separate listener on metrics_listen that exposes only GET /metrics, so an internal scrape port can be open without exposing the API.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/run.go#L177-L200",
+          "version": "repo-lines-v1:sha256:3ac2b725965c9ce541d357d278307a374fa26358656009ea5ec923d45e942c50:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3YTkxNTUyZGE2MzJhODQxNzk0NzE4YzhhMjAxYWU0Njk0ZjVhMjE5NzE2YTM1NWU5YWM3NDY3NjhhN2Y5NTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiYzZiZDU4MzQyODAyNzRlNzVlOTVmYWRkN2VjMjdmZGNmZjRhMzI0N2U1NzdhMDQxNjU1NmJmZWJiZTFlYWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0ZTcyYWRkZjJjZDM2OGM4MTI1MTMwMDM0MjJlOTVlN2MxNDRiYzY0MGE4MzM1YWRmYzBhZjY4OWU5MjhiMjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ebfe2fce889d4ec08d5d15aca480180a",
+      "statement": "The bootstrap view answers an instance administrator with only three facts - whether an admin token is in force, whether its hash comes from the config file or a control-plane rotation, and whether credentials can be sealed - because the bind address, database host and token hash prefix are the process's own business and not the response's to give.",
+      "evidence": [
+        {
+          "resource": "repo://modules/system/system.go#L24-L36",
+          "version": "repo-lines-v1:sha256:b8747a01a6b47d8353f377c7ab1c411a5981ffa51e981546d9166df2cc90c164:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlNzcyZmJmNzIzZTFiMTkyNGRhY2I0MTFjN2U1NWQ1OGIyNGViOTA4MjQ0NTYyYzMwMDIxZjRlZDgwODdlYWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlODBjYTNiMjk5NWIzZmIzZjI2ZTNhMTgxYjU2ZjVhNjY3Yzc5N2NhNjY0Y2UwMTgzZmRmZmYwZTgzMWEzMzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3MDdiNTA1NDZlMzhlMzFhYzM2ZGU5YzJkMjUzODQ2NjViZmI1MjQxZjJiNjBiNjE3MjJhMTkxMGRkNGQ5ODEifQ"
+        },
+        {
+          "resource": "repo://modules/system/system.go#L74-L84",
+          "version": "repo-lines-v1:sha256:54742c9a01e1e0bcc527b91fbf485a4dc03a12e2de05d049cf3a147d671cb18b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZWI0NDE1ODQyOWMwM2Q0OTc2OWRhZDc0NzBkNWVhYzU3MjU1ODEwMjY3NTVkZjBkOTRiMDY5YmRlNTNlM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxZjQwNDhiYzgxMWY2ZTVhODc0MDAzZmUwZmUyNWU4ZDAzN2JlYTJlNmRmNDNlMjY5ODZkMTE5YzA3MDQyNWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIyMDZiZGIwYjhiYTI3OTZkMWQyMjA5ZmMyN2ViMWFhZDhlYTM4YjVkZDkwODE2Njc1YmQ4ZTVjNGI5YTNmNDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1NzgwYmQ5MTM2MGMxMmEwZDU2NGY2MWNiYTU0NmI0YWJkNTA0MzUwZjkxNmEyZGMyNzBjZTk4ODA5ZTk2NTQifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:22:33.826Z"
+  }
+}

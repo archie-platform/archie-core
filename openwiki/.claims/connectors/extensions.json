@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:f0665153624e4bd043c2360b8b5bdb492d0f1df97349c35734c979589ae0aed2",
+  "claims": [
+    {
+      "id": "claim_3a82106d2891408eac8d8fd8299c5318",
+      "statement": "Connectors runs accepted extension packages in-process behind host functions (connectors, guards, secret engines and MCP servers), and other modules reach a connector only through the Connector it returns, which validates payloads against the declared schemas and checks that only the judged action runs.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/connectors.go#L1-L5",
+          "version": "repo-lines-v1:sha256:47649b54d963de785a90de48a746c3c6ce5b2dfdf0d2fc37fd09ffc7cb490c19:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDNlN2RiNTFkN2IwZGE2MDgwNGFiMTI3NjkzMzcwMzBhM2NkY2YyOGQ0ODhlMDdlZmZmMTc1OGMzZTAyNjg5MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGE2NDA3NTIyYjcyNTY0MGJmNzQxZmUzMTJmZmMxNTlkMTA3MDlmNDI0ZDVkM2I1YWIzNDY2MjExZjYxZTM0YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjgxN2JiZWJkNTNhMzg0OGU5ODA0OWM1ZDExOTYwMDgyYWJiMWZjZWNlYmI2YjdhNzQ1Y2ZkNzZjN2Y4MGFhZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_936c86bfc4124c04a90b367a0e5693fd",
+      "statement": "A package is a manifest and a script, and may answer five entry points: intake, resolve, run, tick and judge, with Capabilities declaring which it defines.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/internal/pkghost/manifest.go#L1-L5",
+          "version": "repo-lines-v1:sha256:a965054454ac4e3f2e82f7e667c9da94cbb12f6f239c5bfd896e5d82767b4866:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzA5ZGVmNDkyMzE1OGU2YzM5MDU4YWEwZDVjMzgxNTA2NmUxNTJhYjhiMmQ1MWMwNjc1NjI4ZjE3NzE5ZWZkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjk5MjZmZWJhYWI1MzY5NzAxMjhlNTg4MjBjM2Y5N2M1MzNlMmFhN2EyMGQ1MWE2MDU5MGU5YzBiYTU5OWQ0ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDRjOGIxYzQ1ZmQ0ZGQ1NzVlZTk1NGM1NmUwZTk0Njk3MWUxODc0YTM0NmI3NmY5NzFjYzBlYTYxMzAwMTI2NyJ9"
+        },
+        {
+          "resource": "repo://modules/connectors/internal/pkghost/manifest.go#L175-L187",
+          "version": "repo-lines-v1:sha256:ab13f536cd13eaa8acffa36105920c2306760ca23f1e1ebbbd89106998323499:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxNDczZGRjZTY4YTNlNGFhYTY0OTJlMTAzNTE5MjdmMTBkZTcxYWRkMWU4OGYzOGRkOTg5ZjVkZTRiNjE2MzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxYmM2MDRmMDQ0YTQ0OGZkZTk1YWFhMWNlMzg2MjEyMzdkNDMzMTAwZDA1NjNhNzMxOTk4MzNjYzlkMDA3OTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyNmMwODIzN2ViYzkxYjBlNmU2ZjgzMjBjNDMxOWVkZmY5ZDM3ZTA4MTA5YzdkOGQ5NjE4MzNhMzk1MDIwNTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmNGEyZDk0N2VlNTc4N2VhZTkwMTc4ZWFhYmNjMGY3YmM0MTVkMDk3NDMxNmU4OThmYWY1Yjc5YTM3YTg5NjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7479530fa432457e929731038f61774d",
+      "statement": "The manifest validator keeps entry-point combinations honest: intake needs a webhook descriptor and a webhook descriptor needs intake because core verifies the payload first, and a guard package answers judge and nothing else.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/internal/pkghost/manifest.go#L460-L495",
+          "version": "repo-lines-v1:sha256:fdb3475658392679c37a988d3e3f0fdb940c50174d9b19077ef78c77d7fe165d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYTFkNzkxNDgwOWUzNDk5ZDQ1NzNlOGJmZTU4MjZhZTA4MmVhMmUyYTE0ZGI3Y2MxNDE3MjU3N2M2YTczNWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYTFkNzkxNDgwOWUzNDk5ZDQ1NzNlOGJmZTU4MjZhZTA4MmVhMmUyYTE0ZGI3Y2MxNDE3MjU3N2M2YTczNWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlMDE2NDVmODAxNmE3MDQ3YzM3MDM5ODVmMDE1YTUwMTc3NzVlODBiMTAwODAzYWQ2YTA0Y2QzMzliNWQzYWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQwNDEwNWI5Nzg2ZDcyNzIyYTliZWY1YTQ2OWQ3YzkzMzdiMDljYjBkY2QwNDZkMjEyOGM2MzgzOWI4ZTUxNGUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7c3d2c12aa69440b973627f043762958",
+      "statement": "Grants is everything a package may reach (hosts, environment variables and credential slots) and an empty grant allows nothing.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/internal/pkghost/manifest.go#L113-L120",
+          "version": "repo-lines-v1:sha256:8fd00b8457e069e55593d3e1484487f1f08a2bfc6d6d25fa28f92ac79fdcc7df:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGE0OTc5MjNjYmM2NjQzM2Y4N2JiMGExYmFjMGFjNDY0MjFiNTYyNWEwZjhlYTA2MmI4YjM4MzU0YjJjMmEwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWE1OTY4YjgyMjRmNmMyMGNjNzczZDZlMjNkOTViYzcwOTY2MTFlYzRlZTljNGIwNzkzMzI4ZDQ3MjgwZjRiOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTQwODAzYzgyZWJiYzhiODdhNDNhNzA4ZWZlYmQ1ZjYzMzgyNzZmMjJjYzZmZTQwOWY2MjdlNWFkMDgzNTE2ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTlkMjMyNTAzZmQ1ZDU2NDc4NmE2MGZlNTZjNjNkYTY4NDYzMmU3ZmU0MWY5MzA1NmM0OTg1NzkzZTdjMDdhNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4b1dfc91df1f4c48911da16841d168cd",
+      "statement": "Every outside call goes through a host function that checks it against the manifest first, so fetch and dial refuse a host the manifest does not cover.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/internal/pkghost/hostfuncs.go#L394-L425",
+          "version": "repo-lines-v1:sha256:30341d277844471f9ecd8ba6873061dd8f2869eb3e5d68fa27052211411cfbc6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkOTU1NTdjZjQ2OGM2NTEyYzllMjE0ZTZjYTQzOTJlOGMzOTk2NjhmM2UxZmI5MGI5ZTQ5MTI3NWY3ZmZkN2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxOTIzMDFhMjI4YTg3M2Q3YzUxNGQ4NjdhYTkzYmJkZTUxMTYwZjI0Yzg3NWYwNjJmZTk1ZTg3Yzg0MTU2OTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjYzdlOTdiZmY2YjExNDFiZTcyNTk2ZTZlYWZmZjVjYmI1ZWJkY2EzYzBjYTBmZjhhMTk4OWFhNDhhMzdlZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg2ZmNkZGJjNWFhMDM4MTUyMGE2MTUzMTBjOTdiYmM0YTc0ZmUwN2RiYzY0ZjRmM2RiN2UzYmNhNmVlYzZmYTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e3aa56a578334ced93827671daf896fd",
+      "statement": "Refusals are distinct so the failure is legible: undeclared by the manifest, input not matching the operation schema, the call not being the judged action, and an action with no idempotency key.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/internal/pkghost/host.go#L15-L30",
+          "version": "repo-lines-v1:sha256:092c5dcc9dc3cfc9c834197accb3b9cfdc6b637420c881951d19120056da74d2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0OTZiMDY4NjExNWFjOTU0Yjg1NWQ4ZjQxZDdmNDQ2ZjA1OWIxMGM4ZTg3ZWMyMTNmNDllY2Q1YzY3YjMyMGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4OTM3M2YzYTc0ZTExNjcwMzY2NDNmMzdkZWMxMzFkZDU4MmYyMjg2MzQ1N2Y3NzcxODlmYTNjNDE0Y2I5ZmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc5ZWRkNzJiYTZiNDAwODNjZTk1MjY5ZmE1NmZjZjNhYzFiZDk4MjIxYWE2NjIxYTY4M2Y3ZDU2MzJiYjIxZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxYjY2YWE4Y2E0MGI2Yzc5ZGUyN2Y5YjhlODcwOGQ2NzRjYWJjNzA3ZDkxNjY4YzI3ZmRlOWZmOTY1N2E1NjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a375c01b79f94076bdb00e34118f8ee6",
+      "statement": "Egress treats an exactly named host as a specific grant (it may resolve to a private address), a wildcard match as broad (it may not), and refuses loopback and unspecified addresses always.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/internal/egress/dialer.go#L1-L30",
+          "version": "repo-lines-v1:sha256:4eace7c91ea36f4cf6767de4099b76503ae7dba5fede80b7baf4f213b030413c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwNzExNTU5MzM5OTJhN2YyNGY4MzkwMmVhYTMzNDllOGUwZDljMDFhZmY4M2FkNzc3ZTkxZDA1MTUzMGFkZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZjA5MzQ3MTE4OGJkMzg5NGFlMGNjYjc3YjNjNjg1ZDAwNmI3MTUzNmY1NGU1Zjc3ZmM0MzBiYTJmYjA0ZjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3MzI4NTA1YTVjMDQ1YmFkMjJhNDlmMTk0NzAzZTFkYjM4MjViNGU1MjQ3NmJjMjBjOGVjOGM1NjE2ODBlYTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d4f9a309dc4a471cac2ce0aac46b3d13",
+      "statement": "A sandbox is reached by dialling an OpenShell gateway with a token from core's sealed store, which is never exposed to packages or sandboxes, and TLS from the configured CA and client certificate files.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/internal/sandbox/dial.go#L1-L20",
+          "version": "repo-lines-v1:sha256:68fb758c742035a64393429674fa3db6d3e90497ddd70b21a544091e5a37069c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmNjFkNjY5YzRlY2Q1OWVjM2NlYzIwNWQwMjUxOTRiZTRhODNkNjVkNWU1MzUzYjdiOGExOTc4ZGFmZDhiOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5YzRhMTNiNWJmMjg3ZDE5ZjMxZjBkNDhmMjdiMmVlZjhhYmFiZGIzMTVmZWI2Mjc5ZGZhZGIwMTEzYjU5MGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f2b2db7c4ea44ddaa15326d71a1c7d2c",
+      "statement": "Core's own sandbox host is judged and invoked under the reserved tool name sandbox with start as its action, so starting a sandbox gets a decision like any other action.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/sandbox_host.go#L26-L31",
+          "version": "repo-lines-v1:sha256:8a614b93ada65808fff0b5a14be5c7dc7eac392db741339f12c3e1243f50e407:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmYwMzhhOTllYWQ2N2Y1NmZmMzRlMjU5NzU0NmUzZTQwMTY0MThhNGY4YWZhMWY1NmViYTcyMzM0ZmQ0MDY4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQ5ZmJiNTdhYWU3YjNkNmZkNDZkMzQyZDE3MGQyZWEzMzcwYTRiNTdjYmRlMDM4ODkyMTQ2OWFkMDdhNTc3NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2Y2YjAyZmMxYmFlNTM3ZWM5YjZjZDkwZjY3NmM1NDUwMzFlMTJjZGQxNjllMjkzNjdhOWZkNDNiY2FkMDMyOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWE5MGM0MzIxMDE4OWYzY2ExNDE4NzNkODVmMWFhZTZmNTdlNzQxMjY2OWM2MzU2YWJjZGM1ZjcwZjJkMDI3NyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3a84f1d08f8e487e80adfe14cb80752b",
+      "statement": "A credential field is either a value kept sealed or a key a secret engine resolves; sealed values are encrypted with age and bound to a label naming where they are stored, so a value copied into another row does not open there.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/seal/seal.go#L1-L4",
+          "version": "repo-lines-v1:sha256:3f779be224bf70466a54ac21cc4f3d06b5b79ab53a05534c47c96afb62605b71:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDdiMThkNTI1NTMyMGQyMzdjMTFhZDY0NzRmZGZlZWQyZWI5OWM5NTg0YWVlY2ZlZTYxYzM4Y2ZkYzIwNDQ0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDFhNTg5MjAwNjE0N2QyYmRjNGVkZGMyYTJkZTgwMjBjMDYxMDY2MWM3MGJhNDA5OWM3MDIyYjBmODA2OThiZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjU1ODBlOTE2ZTI5NzZmOWQxYWEzZDg3NTFmZWJkMzlkMGQ3MDkwYmRjOWJmOTExN2ZkYzQxNDExNzRjYmFhNyJ9"
+        },
+        {
+          "resource": "repo://modules/connectors/credentials.go#L22-L27",
+          "version": "repo-lines-v1:sha256:44a68f4b5b75d0cf93f915102aa1679e6b9c50008f5d518e6ffe02e39ea7ebf5:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjkyZGFhZmU3MTE2ZDA4OGEwYjM4NjkxNDY0YmE2ZDM5ZWMwZTZhZjAxNWEwNzM2Y2IzZjQzMTZmMTNhYmVhOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDAxM2ViODVlOTBhMjczMzllNTc1NTQxMzMyYmE5OTUwYmNjZGM5NDMzNGZiNTk3OTZkOTA1MmNlNjlkN2M3ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTczYTZhYTVmOGJkM2Y4ZWY0ZWZhMDFhZTFhMzJhMjgxNTY5MzBmNzM2ZDFlMWUxNmFjZjkzNTRjYWQ0YWZmNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTcxYzkzMWY3YmQ4MjE5ZjBjMWNkOTg3YzhlODA1NzI2ZWNkMWVlODQwMTM4OTY0MGM2OWI1YzE2Mjc1NWQ2MiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3ea20abf061d4df484d9325abdfe2917",
+      "statement": "Backup recipients can also open every sealed value, so losing the primary identity does not lose the credentials.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/seal/seal.go#L20-L28",
+          "version": "repo-lines-v1:sha256:a5bb0656b29eb7e3c5997c42bde4ecbfdbb724672fa35099fdc67f279386597f:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQ2NmRjOGFkZmQ0MjBmOWU4NjkzNDkwNGZmNDUwNmUxYmY4MTU3ODdhNWYzMDJlMWZlNzdlZjQ2OGFhMzE1YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTQ3ODRmODM3MzFiMzgyNjdjMWZlNGI4YmEwNjBiMmI1ZTc0ZDVmYzA5ZGM3NWI3ZTFkN2ExNzM4NjE1OGJjMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWYwMTllNzI5NTcxNThkMjdkNzYxN2ZjY2YzMTMwZjk0YjZkMzM5ZGExYmRjOGY1NWY5ODRlN2VlZmQwNWMxMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2Y1ZDZlMzY0MzI0YWExMmYxZDFjODhlZjAyNGYwNmY0ODE1NjY3OTYxMTY2MWM0YTYzMTg3YTZmOTQ5YWU3MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9c4e7c5345f648dba909f80e01060f90",
+      "statement": "An action's digest is sha256 of the operation name, a separator and the RFC 8785 canonical form of the input, so two spellings of the same JSON are the same action and a number's exact digits survive.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/internal/pkghost/host.go#L357-L375",
+          "version": "repo-lines-v1:sha256:618c6fab56fb2c5bbc0d85450731ae954a65e9b4b5c5e6f86308ca1d979712c3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1MmE3MzNmNWEwMDQ3NmQ2ZGNmMDE3NGQ5NDE2YzQ3NDdmNWIwZjFjODViYWIxYTRjN2I1NTA5Nzk3YzFmODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4ZTM2NmE4NmZmMWMyZTllMzhjYzk1YzhlNTYwOGY5YjM0NDk4MTAxMmZmZjE3OTQ3ZGQ1MDBkYTZmZGQ3ZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxMjkzNjAwNWUxMGU2ZjAyMTRiMDEyMjdiNzg2MTM0YjQ4MjcyOGVlODNkNWQ4OWNhMjYxMjcyOWU0M2E0ZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0OGU1NjdhMTZmYzY3ODdhZTZiZjZkNGM3MjM5OWNlYmVkMjIxOTMyMTMyMzhlYWQ1ZTllMTFiNmM3YzY2NjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_37fde223885840d999dc065b5f887c1c",
+      "statement": "Extensions install from a signed OCI catalogue with a compiled-in Ed25519 trust root; a catalogue entry declares the grants an operator accepts, and an update is checked for staying within what was accepted.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/catalogue.go#L24-L26",
+          "version": "repo-lines-v1:sha256:fee11c5a43958bb22466d480d879973f96d8df2461871182d4d824dbf8dc1cbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTE5ZWIwNDliNDQ3ZWQyYTYxYTVjMTYxNTE5OThiYjM4NDlkZjU5NjdiMWIxZWMzY2ZlZDNmOWM0YWUzYzcyNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDRkMTM1NGQxOWNmOTJhMjU1OTYyMjQzZjQwOGNmNzU2NTYxZmFhZmQwNGJlODI0OTczMzc4YmZjNTk0NWYzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzE1YjdkMDVjNmM0YTA5NDY4ZDQ4MTEwZDM2OTMzYjAyYzk0YzJhOTE1ODc3OTNiZjM1NzBhYTYxMGQ2NDJlYyJ9"
+        },
+        {
+          "resource": "repo://modules/connectors/internal/catalogue/grants.go#L1-L20",
+          "version": "repo-lines-v1:sha256:dbb75208c8efd7697e05446c7a4f6d755cc793ad3a8e7f824510da5f69916685:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViMWFmMzUzNTc2MzE3MzdmYzllNjY4Y2M0OTUxN2I1ODMwNTc2YzRjZTAzOTI0MGU0MzE1MmU0NjI3NGNlYzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczMDA1YmE0N2ZjNmE2ZWZhYTNkNTY2YWIzZTdlMmM1NjkyMzg1ODZiMzY1MTVlMzNlMjllNThiMDExZTNiYTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkZWJiNmVmNWVhYjZkMTFlYTc2MDliOGNjYjk2NTViZjk4NjljNDY5MTE3OTFlN2E4MTQxNWEyMjkwNjkzZGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5aa79482ef2e44eca5b4082d046455ca",
+      "statement": "A signed offline catalogue can be mirrored for an air-gapped install, and the hourly update watch is what notices a new accepted version unless auto-updates are disabled.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/operations.go#L104-L110",
+          "version": "repo-lines-v1:sha256:9823ca34b0e98df6de5a6a8806fa3732e30155ce97b5fe2ccaf794ad3d486d19:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjdiNjFmNzJlMDIxN2IwOThlNTYzY2M5ZmU4YmVkZDg3MTM0MjczNDU5ODRiMGVmOGRmNGQyNzBlMzllYjA1MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjg1YzhhOWZmZjExMzJkNGRkMzU3ZWRlYjdkNDJkNGM5Yzk3ZDBjNzQ1YTU1NDQ1NzI0ZmVkZTQwNDY4ZGY5OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjcyODgzMTQwYjg0MmJjMmVlMmZhMDQyYjFiZTJiMmVlZmVjYjA0MTRhN2NjYjcxYzczYmE2NmZkNjljZDM4MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGYzNTliZjk4NGUwZjRlY2RhNTNmYWM4OTU4YjYxZGZkZTc5ZjhjMTQ0N2Q4YjU5YjVlODU1YzMwMzhmNzkwZSJ9"
+        },
+        {
+          "resource": "repo://modules/connectors/internal/catalogue/mirror.go#L18-L25",
+          "version": "repo-lines-v1:sha256:95c7ec5b267440ae83e776902a3f5b1b8f774a65134c361fa1e017cbbcdae551:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGNlODdiNjgxOGEyODg0ZTgzZDMxYzczOTgwZjQ4MjQ2OTk4NzFiZDBkMWIwYjJjZDliN2MzZjViMTViMTE2ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmNlZTA2MzVhZjJkZTI3NDI1ZmI3Njg0OTBlODc0Y2YwMzBiZmNkOTEzYzMxMjZlOTgzYTQ4ZWMzOWEyMzQ4ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjUxMDgxMDgwYmI2ZjA3MzIyNTQ4ODgzZGY1MTE5MDY1ZDQxYjFiOTgwZGI0NmE0NDEwMmMzZWRkZDcyMDZjOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWQwZWRmZDEzZTY3MTNkMmFjMWFkZDUyNDlmNDRhYzc1YjRmOTM3ZGIzMjI1OTYxZTFjNmNkNDViNGE5NmMwOCJ9"
+        },
+        {
+          "resource": "repo://modules/connectors/packages.go#L679-L679",
+          "version": "repo-lines-v1:sha256:7b86eb8e398eea5cbbaeecd80a6822a56b5a2191a688909722b876a6807f8e2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2I4NmViOGUzOThlZWE1Y2JiYWVlY2Q4MGE2ODIyYTU2YjVhMjE5MWE2ODg5MDk3MjJiODc2YTY4MDdmOGUyYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2I4NmViOGUzOThlZWE1Y2JiYWVlY2Q4MGE2ODIyYTU2YjVhMjE5MWE2ODg5MDk3MjJiODc2YTY4MDdmOGUyYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODdkOTM4MWFmMjgwNDhlZjg3OGUwNzUxZWE3ZGIxMTM3ZmJjZThlYzI1MTUyYWRlYTE0NmMxZjI4OTY4MjM2YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTZkZWU3MWU3Y2Y3NzU4MGIwYzVmOGI5MWVkZmRkYWEwZWNiMzNkYjdmNGZiZDMwMWE5YTE0Y2FjNjlmZjBiZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_94460829de3a454db4eb1ef3a91bcea2",
+      "statement": "A remote runner connects outbound only, leases judged actions for its label, runs them with credentials held on its own side, and judgement stays in the core process; jobs live in Postgres with lease-fenced writes so an expired lease makes the job claimable again.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runners/runners.go#L1-L10",
+          "version": "repo-lines-v1:sha256:e18ba84239c3f08284965c1141015b3e1efeec8ceeef06c044833efd6f635d2f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjYTUwZGE0NmViOGQ4NGVlMTU1Yjg1NjlhMTliYTllYjU1NDYyM2FjZmVkNGNkNjExMTNhZmVjN2YwYjA4ZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwZDQzOGU3MDBjNDcwOGUwZjlhNTZlMWQ3YzBjNTdmMzFhZjYyYTg5ZTE0ODgyMmJhZTI1NDFhY2I4ZmZmMjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1MzM5MmRiNDUwYTg3NmIzNmNkOTE1ZmVjNGU5MDA5NTUxMDM3NTJjZmU2NjQwNjZiMzg3YjU1YmM4MzFlOGUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

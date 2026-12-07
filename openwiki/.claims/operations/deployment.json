@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:8b0551b6d1535f5d2076272b39232a160c6405c3aeaca2421d7bb81dbeeba9e9",
+  "claims": [
+    {
+      "id": "claim_b6342343e25544669fc5c6881108b719",
+      "statement": "deploy.sh builds the frontend image locally and the archie binary with the version stamped from git describe, copies the Compose file, edge config, initdb role script and binary to the host, and moves the new binary into place.",
+      "evidence": [
+        {
+          "resource": "repo://deployments/archie/deploy.sh#L1-L25",
+          "version": "repo-lines-v1:sha256:ba9631e4ad7cbc7e41999fcab3e3ad39964336ce1599658ef0202c5d10726dc6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzYjY2NDUzYmFkZDFmZDdkMjkyMWQ0NWExZGUwYmM3YTMzYzM5NTNjNjhiM2VhNjA4NGFkMTkzZmMzMDEwZmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3N2YxZTYzNzBmODlkZTk3NGJjNzg4NmIyMjFmNDMwMTc0M2JlYjA2Njc4NWI0ZGY3YTdhYWI1YmI5NzYxYjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a4a9cdb5a4bc4c6392dcbd4e6252de17",
+      "statement": "A first deployment generates the database passwords into a 077-perm .env, writes config.toml with a runtime URL and a separate owner URL, and keeps only the SHA-256 of the admin token in the config while the token itself stays in a file on the host.",
+      "evidence": [
+        {
+          "resource": "repo://deployments/archie/deploy.sh#L30-L58",
+          "version": "repo-lines-v1:sha256:bbbbb9715179a1e94f265f19f6050822ed2104e54a9aa1a576b15306cc84075e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2MTM4NzUzMTZjMDM4Yzc4YjMwZTYzYzY0NGVmODkyZjUzZTUxZDNkZjAyNTIzODJlOGI0N2JlMjYxMjFlMzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3OTgxNTYwOTIwY2FmYjRhYWNlYzg5OGI0YWIzYzc4ZDAwMmM2ZTYxYzg1M2E3ODM0MmUwMGFiMTQ5YjNjMTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNGMyNGFlZjc0NzE5MWYyMWVmN2NiYzUyMGQzZjAyZjRmM2RhNzEyN2NkODgzYmY5ZWVjYzRjZjM3ZjIxNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJlMTE1YmU4NzFkNjE2MjBiNjQwMGYzYzNjMWY4ZmEwMTAwZGI0ZjZlNTIwN2ZhZTllZWIwZDhjZDk0ZmJjZDgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9f5a305011b84f2a8a9db82251458a57",
+      "statement": "The Compose stack runs archie from distroless as non-root with the binary, config, state and catalogue mounted read-only where possible, and takes the age identity from a file in the state mount rather than from the Compose file.",
+      "evidence": [
+        {
+          "resource": "repo://deployments/archie/compose.yml#L20-L45",
+          "version": "repo-lines-v1:sha256:11d458b6a2a462715a6e90975d903cc1c44d54c57b9cafd7b814f81d61079310:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxZTNmYTE2Nzg4Zjg2ZWQ0Nzk3MWEwMGUxNDExMGQyZjcyZmI3ZWUxM2Y3M2Q4NDI4YjdkZTc5OTBkMjRiOWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4M2RlMjYxYzFkNTVmOGNmNTc2Y2ZkNDBkOTViZTM5NmY2NjgwNDlkY2M1YzQ5NDFkYzRlZWUyOGNhNzdiOTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkxODEyNzAxYmM5ZWYyYmQ4MGU3OGFhZGZmMThkZTYxY2ViZmY0NjhkYzg5ZGE0YjY2OGYwYzAzNTczMjg3MjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmMWRjMDc0MTNiZWEyYjU5MDRiMGNjMjAyZmY3YjQ3YzU5ZDhlMzlmYmFiNTBjZWRhMWM5NWU5NmQ0ZDU1ZTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d8dc7c7beba4436ca68f085ffd6abc7d",
+      "statement": "The frontend image is pinned separately from the backend, and both the frontend and the nginx edge drop all capabilities, set no-new-privileges, and run read-only with a tmpfs /tmp.",
+      "evidence": [
+        {
+          "resource": "repo://deployments/archie/compose.yml#L43-L60",
+          "version": "repo-lines-v1:sha256:76bf10b4a960b014295b6cca57cc04ec2e9aaa18fd5199e048994a66f68483fe:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3YzM4MTFmYjNjZjFiOTFlYjUwMTk5MTdlNzc3YTE5NmI0NzgyYjg4YWUxZGI4YTA5OWM1NWU5ZGEyZjk1YWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzNjEwZTA0YjZkZGRlNzAyNmQ5NzAwYjVkZjQ4YmVjYWYyMjAzMmMyZTE5MWZhOWJjYjMxOGY2YjAwZWFkYjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAxMTQwYzU3YTA4YzYxMDFlZjFjNmY2NGFjYzBhOTI5ZjE5NzUyYTAwNzJjMjAzZjBiYmIxMmIyNTBkZTc1NmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ3NjhlZDEwMDg4MTAzNGI3MGUyZDFiYWM4ZDdlYzRhODk5OGU4NTg3MzA3YTY5NTg2YTcyYmEyOWM2ZjA4YWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4f3a9be997a040449376e01c4f5e759a",
+      "statement": "The Helm chart omits fixed runAsUser, runAsGroup and fsGroup so OpenShift can allocate namespace IDs while vanilla Kubernetes uses the image's non-root UID, and it sets a read-only root filesystem, no privilege escalation, all capabilities dropped and a RuntimeDefault seccomp profile.",
+      "evidence": [
+        {
+          "resource": "repo://deployments/helm/archie/values.yaml#L24-L40",
+          "version": "repo-lines-v1:sha256:2c682fc409085a058b3ff542a981af5422cbdb39cfe2029f63ce598d24099761:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwZjhmMGNkMmIwNDI4MWU5NmY3OWRkMTBlNjIxNTI0ZWJhN2Q4NjJlNTNlMjdiN2Q5OWY3MTQ2NDZjNjZlMGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhYTNlMDU2ZDZmMjE5ZTk5ZTI0YWI1NGM0YWU3YjgwNjk2YjQyNGRlYTQ0NzBhZTIwNTQzN2MwMDA4N2E0ZTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmMjZiYmY3ZjgxYjZjYzJjNThkMzIxMTVhODU0MGVlYWNhNzg5ZDgwMjVlOTljMjRlZGUwNjJhNDA0MGI3NjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjliZTYwMGYzMjIzYzBkMTgxZjAwN2RlZjA1MmRmOWE0ZDJhZmEyNjBjMGQyZjQ2NGRhNmNmMDBkZTkwNWFmMGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_355729f034034ea38f4dff2028fe5535",
+      "statement": "The chart's terminationGracePeriodSeconds is 45, longer than the binary's 30-second shutdownGrace, so active requests and run checkpoints drain on SIGTERM.",
+      "evidence": [
+        {
+          "resource": "repo://deployments/helm/archie/values.yaml#L3-L24",
+          "version": "repo-lines-v1:sha256:c09a0c8808e9f1e2dc5197fd33f1079e4b06a4921cff77757c07f967bbd466e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwZjhmMGNkMmIwNDI4MWU5NmY3OWRkMTBlNjIxNTI0ZWJhN2Q4NjJlNTNlMjdiN2Q5OWY3MTQ2NDZjNjZlMGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhYmI3NDVmOTgxMmYwZjJiMTRjNjczYmZkMWM2MTVhYjI5NTZhMTMxMDc0YWViNzQ2NDFmYzQzZjZhNjQ5YzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIzZjhkMGU0ODFiYTIwYzNmODc4NDg3ZjM2ZTNkNjQ2MTUxNDkxYTdiZmZkNmY1M2QzODEyYThiYzg1OGZlNDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_39f933d398bc45cf857049e5de52987d",
+      "statement": "The chart's probes map onto the binary's own endpoints: startupProbe on /startupz, livenessProbe on /healthz and readinessProbe on /readyz.",
+      "evidence": [
+        {
+          "resource": "repo://deployments/helm/archie/templates/statefulset.yaml#L98-L124",
+          "version": "repo-lines-v1:sha256:d09c99a86e0263dc40296a65d8c792311dbc9a7b882725ac326c4a33b2b1ca2c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmMjYwOWI0MzkyYjU5MjczNDM1MjUzZmNlYjYwOGYyNmQ3NWRjY2E4NTFiOTM4NzI5NzExNWU5YWRjOGI2MTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4ODM5NzQ4ZDc5NmExYTIxOGUwNjk3OTUxZWZhZDUzOWFiYjI3MmNlNTBjNDI2NTE4NjU4Njc5ZTY5ZTMyNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwNmMzODA2OTIzYTIwZmFhMTY5NWUxODg4MzkyNGFiYmZkZGM2MDAzN2NjMDQ1NWZjOTk5ZTE5MTI4YjVlMWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZjNDY3YTVhNGQ0NGVjZDM2YzNmYTdjMWVjY2M2YWRkMzY2Mzg4OTM5MDA4ODQ1OTY5ZGY0NDc5NjlmZDIzYmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_17cada5ad76d499b82780f9d415fd1af",
+      "statement": "A cluster deployment separates DDL from serving by running migrate and bootstrap as their own jobs.",
+      "evidence": [
+        {
+          "resource": "repo://deployments/helm/archie/templates/job-bootstrap.yaml",
+          "version": "repo-file-v1:sha256:566a4866c097b29e06904f047c2b07b33291c494672053e611342de8501ed746"
+        },
+        {
+          "resource": "repo://deployments/helm/archie/templates/job-migrate.yaml",
+          "version": "repo-file-v1:sha256:5d049233e12645d36b4a7755555639f34887edb1ef72c196a9818d6c4a80d69b"
+        }
+      ]
+    },
+    {
+      "id": "claim_37472b20ff7641499a369c3de55a4f82",
+      "statement": "task release refuses a dirty tree, a non-main branch and an existing tag, and only the new tag is pushed because the local clone holds tags from earlier history the repository never carries.",
+      "evidence": [
+        {
+          "resource": "repo://RELEASING.md#L1-L15",
+          "version": "repo-lines-v1:sha256:37f7bf9799e06f56362f70e1162ef48950751a4e67d29fcb3908de261acb30fd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhN2QzOTk5ZDlmNjJiNTVlN2ZjNWNlYzlmMjg1YWI5ODc3NjI2MTQ1ZmQxMjE5ZDJmNTQ0ZTRiMjM1MDRmNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0NTM4ODA2YzI2M2NmZWRmZjhiZTcyOTk0YTMwNjk0YzM0OGNjMzQ4Yzg3YTIzOWQ2OGJkN2UwNzViMjVkZjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY3YTI5ZTRlODJhZDM2OWVhZjRhOTFjMjE5ZDJhNjE5ZjEzMGRlYjhmOWYwN2M0YWI0MThkZjYxMWM1NzZhYjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cd63c1c4ba384f77b5820274f8fdf55d",
+      "statement": "The release workflow builds one linux/amd64 binary from ./cmd/archie with its SHA-256, and publishes a release page whose notes are the commit subjects since the previous tag.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/release.yml#L98-L118",
+          "version": "repo-lines-v1:sha256:ea759edf1b21631352897acf4b976a12fcfb4788d66198b70ccee2eab3cf66c3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhZWZhNmNmZWIwMTFjZGM5N2U1MDlhYjhjNmQ3NmZiNmRhZjI1YTVhMjczNGM3ODEyMTg3ZTdlZDY0ZDI0NTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmYTE3NjY4Y2VhYzJmZDRhM2FlNjI3MzQ5MzFmNDgzMTQ2OGVlZDY5YzllY2Y2NjQxNDFlYzQ1NDM3MGNiMjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkxNzQxYzVjY2M5YjUxZDQ1Yjk5MWQwM2QyMDIzNDdhN2Q4NjMzN2M3NzI3NDVjMWM1MTg3YjA4ZTEzOWFjMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_55b3d1b196ef4d85aa2525f2c421499c",
+      "statement": "A release publishes an image signed with cosign keyless signing, and verifying it names the repository's workflow identity and the GitHub OIDC issuer rather than a long-lived key.",
+      "evidence": [
+        {
+          "resource": "repo://RELEASING.md#L17-L38",
+          "version": "repo-lines-v1:sha256:296b72a62c60a616e791548db668c6140c78bfe6b52380572aa7a0aaeca2cf3b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5ODQ2Mzc3ZDliNzg2NGI0NWVlNWI2ZmY0OGRjY2NhOGQxYTcyOWRiN2YzM2QwM2U5M2EyZmMxNTU1MjEzMTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_638c823a2ce94de7aec3f8077b8885d8",
+      "statement": "The health registry serves liveness at /healthz, startup checks at /startupz and operational readiness at /readyz, keeping startup checks separate from readiness such as owner setup.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/health/health.go#L17-L45",
+          "version": "repo-lines-v1:sha256:b21c220d72534b04a7fdf84bed42e69d1dc928d8c99a3a0968d82107ec1f37d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzNDc2MDcwODgwYTNjOTIzYTUzNjY5YzA1MDllODNjOWFlNjVjM2VhZjJmMzE4ODRkYmNlNmViNTQ3OGMwMTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhM2EzMDg2ODBjNDc2YTBmOTIzYzY0ZmM1OTgyNWZlYzczMWUxYTI4ODFiMjE0ODAzODVkNzUzNmMwYmFjNjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmNzZjMzhhOTgyNDMzOTJiY2I3NmE0NDBkYWViZDUyNWZmODA4MzFhNWQ5YmVjMGQzYTJhOTljMDEyMmE3ZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVlZjMwOWFhYjdlYmE2N2YxYjEwZmVlYmY0Yjc3ZDZjZTYwODk3YzA1MTY3YjAxZmZiOGRmMzUxYmY1ZjcwMDYifQ"
+        },
+        {
+          "resource": "repo://internal/platform/health/health.go#L48-L61",
+          "version": "repo-lines-v1:sha256:57e0d9e0f215ff0a04c74fcc5041d8194d9903e2316cffec713b528ab1c993da:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiNjhmZTc3YTg3MGZjYmMxNGNjZjkyYWM0NWI1NWM1ZTBhNzliMGViYjViYzlmNmJjODFiMDc1Yjc2OGRkYTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyM2NiYWZlZjJlMTk0ZTFiMDA5NTRlYzA0Njk0ZWY3OWE5MjNkYjhkZmE1YTc2NzMyY2JkYjQ2NDRkODRlMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0ODFiYTE1NzA0M2M0MjdiNjQzMzVjYmEwYzUzOWMzNTg3YTI4ZTY5MTA1MWQ5NjI1YzYwNDQ5MWZhMzEyMmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2b37ba2fef754f289dbdc7b1ee78307f",
+      "statement": "Tracing is installed only when OTEL_EXPORTER_OTLP_ENDPOINT is set, using an OTLP/gRPC exporter with a batch processor and W3C TraceContext and Baggage propagators, and the returned shutdown flushes pending spans.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/telemetry/telemetry.go#L40-L68",
+          "version": "repo-lines-v1:sha256:66445096e47e9500afff5b96cec20b7821abf4728508a1bf1c09a74c6e751d25:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4ZDQ0NDBlNzc2OWMwNzEyYjhmZmJmNTlmZWMxNTk4MjkzMTk1NWY0ZDYzNTYyNTFjNmU2NGI0OTY5MWY5MzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5YTE1Y2I4Y2U0YzI4NDIxYmJmOTEyMGNlNmExODQ3ZjZhMDM1YTRjNTcwNmRjNDc5ODRlMGY1NDg3YjVlYzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA0YTc2NTE2MTgyODk4ZjVhZGM2ZWQ5Y2NjYTBkMzg5MmY2YjE5OGViNDIyZjY1NDMzNzBhNTY1MzRhZDYyYjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwYzNjNGVlYzE5ODdkNTViMGFjMmJhMGZlZTZjNDkwYWI5MTc4NjVmZDM4ZTBiMmJhMWQ0N2U3NTQ1NGYwNjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f142c825836645568cabe1bcb2d7e54b",
+      "statement": "Logs are JSON whose handler adds trace_id and span_id when a record is emitted with an active span, with a guard so nested handlers do not emit the same attributes twice.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/telemetry/telemetry.go#L85-L100",
+          "version": "repo-lines-v1:sha256:45a6ea973f94fa74af80fd91c4009a5abeca986a3372e6e7cd915cba2ad7848b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2ZmNlMzJlOTc2MjhlMDE1NTQxOGVhYWU4Y2VhMDg5MjdiMzU4YTg2NWQyYTc4OTlhZDM1NGFlODA3OGZjNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhODVkOTllMTVkYjk0N2NkMmE3NWZkMDM0NTMxMjYzODVjNDIwYjA2ZTBjYjI5OTE1MTFhYzZhMjAyNjViZTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA4OTYwNzY0NmU3YWM1Njc4YzQ4ZDVlODUwNDZiN2M1MmU0MWE1ODkzYWJkNWEyYjZkZmI1NjI0MWFhNWMwMjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQxNDU3ZGI2ZDA2Njk1MThmYmE0OTJiNzBmODQ4ODFhN2UwMjBhODZkMmUzNDg5MzI2NjYwY2U3ZTRkNDBlNmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d999bc0057834b9797bfcd5494b1ea6d",
+      "statement": "Metrics are a client_golang registry holding this process's families plus the Go runtime and process collectors, with the request counters kept as atomics read at scrape time so recording a request takes no lock.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/telemetry/registry.go#L1-L35",
+          "version": "repo-lines-v1:sha256:85d41eb075d37bb6ce6050fd00c6e958b270ba6cdcb3a8b7799a25eccabd2f75:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4NTMyODI1ZTgxZTYxNDI2ZDEzMDI2NjM0ZmUwNzMxMmEwYzI0ODRkZDcwYzJjNzc5ZjFhOWQzYzBiYzE5MTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1ZDhkYzlhMjhmNDBkMTUzMTdmYmEwNjNjNWJlNDMyZjQzODkzNzIzZWY1N2I0OTAzMzgwZDZmN2MxN2ViYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNmNjhlZDYzNDk0ZWE2OTU1YWEzN2MzZGYxZTUyZTllMjE2NjNmNTEwMTljN2FjM2M0Mzc2NTNjYWVmN2M0NjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6b107d3673174e7da1bb4fd4c5c5d60a",
+      "statement": "A queue depth reading is cached for 10 seconds and bounded at 5 seconds per pass, and a queue whose read fails is reported as unavailable for that scrape rather than as a zero.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/telemetry/queue.go#L100-L115",
+          "version": "repo-lines-v1:sha256:af7a0256cb33b925c1f78812a151ee2ee08c9674d7e018216d874112d30960ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMTA0ZTMxNWRkMzcwNDZiNTQyY2MzMzRhMWMzZmI4ZTIyMTI4OTk4M2I0N2ViOTAyOTIwMTMyNGY4MWQzYzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYTU3MDgxMDUxZjQ2ODJhN2RiM2U1OTBiNGRkNTQxM2Q1M2RjOWEwMTU1MTI3NmRhY2I1MjFhN2UxZGI5YTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFlNWZlYmQ1NWQzMmM0YTFhMmM0YmNlNzQzZTNmZDZhZGU0ZTFjM2I5NTQwNGQwZmJmYzY4ZDI3MWRiYzA0NGMifQ"
+        },
+        {
+          "resource": "repo://internal/platform/telemetry/queue.go#L11-L20",
+          "version": "repo-lines-v1:sha256:c63efae9adb53d54b17991832ab79ade946d6d0e097aeca00abb1de460c48149:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwZWI1Y2E0NWUyZmFjZGNhN2NkNmRjN2IwMjViMjVjNDI2YzczMzZhMTg5M2QyN2JkNzUwNGEwMWU1ZmEzNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1YTE5OWI2OGNlNDY2MGRmNTI3Y2NmYmNjZjU4OGI2ZTBjMGFlNTk0MzZhYjg2ODcxMzJhNTcyNWIwODA3MjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmNmIwMmZjMWJhZTUzN2VjOWI2Y2Q5MGY2NzZjNTQ1MDMxZTEyY2RkMTY5ZTI5MzY3YTlmZDQzYmNhZDAzMjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1YTlmM2JkYWJkMzZiMTMxM2Q3YmM3MjY4NjVlMmYxNGMyNTljMmZlZjJlMjEzZGQ0OTA3MTM2YzkxMTc4MWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0411a2dda9524626a6c25bd671242287",
+      "statement": "Metrics are served by a separate listener from a separate mux that exposes only GET /metrics, so an internal scrape port can be exposed without the API.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/run.go#L177-L188",
+          "version": "repo-lines-v1:sha256:bf2e22a80523106b769ba6ef50689a82d9c2605fd1a86ca00cb7f2b8ef88cce2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3YTkxNTUyZGE2MzJhODQxNzk0NzE4YzhhMjAxYWU0Njk0ZjVhMjE5NzE2YTM1NWU5YWM3NDY3NjhhN2Y5NTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiYzZiZDU4MzQyODAyNzRlNzVlOTVmYWRkN2VjMjdmZGNmZjRhMzI0N2U1NzdhMDQxNjU1NmJmZWJiZTFlYWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmMjE5ODFkZGQ5MTlhZmQ1NWI4MjVjNTRlYTU4MzNiMDBiOWZlYjdlNGRhYzQ5MmJjOTA5ZjllMTAwZDc5NzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b12d93c1cee543099b4008821e875df3",
+      "statement": "install.sh installs whatever release.json's units and binaries name and then runs archied setup, so it refers to binaries that no longer exist and cannot complete.",
+      "evidence": [
+        {
+          "resource": "repo://install.sh#L200-L240",
+          "version": "repo-lines-v1:sha256:84010c224c41ffded918c5b2a209d863e96765ba6596246ff62c53755b8c6437:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3NGIzNjhhN2JkZTI3ZjcxNjgwZjk2N2RkY2EyNGNmNTU2MmFjNjJiNzdkZmNkOTU1YjkxMzE0MDBhOWRjZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmYWQ2ODMyZmQ0OWQ4OTJiMjYwOTg2OTVjNTJmMzFjZmZmZjliMjJiYThlZjFjYWMyNDQ1NGQ3YzIyMjdlMTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d3e4a26eb6744378a9a8b85a21e4d08d",
+      "statement": "task dist builds ./cmd/<name> for each name in release.json's topology, which fails for the five service units and the agent binary that were deleted, while task build builds only ./cmd/archie.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L276-L285",
+          "version": "repo-lines-v1:sha256:883fdc86c1d5c7e3570848408f7326dd10f5891ba4eeb4cd4cea13ea848082a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmYTEzZTlmMGM2NzFkMDQzOWVmYzYwZDM5ZDExZmNjYzg1YjFmNzdmZWVmNjE5MWFhMzk3M2Y0MWFiMjA3NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5NDAzOGUzNWYxNGY1YmU0ZGZiMDJkNmU2NmJjYzdiMzUwYmM5Y2NmZmZmZWI4N2YxNzRmZDgwMGM4NTQ1MDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViZWE4OGQ3Yzg2ZGViMzUwN2ZkZWZjZTM3MjhhMTg2Y2RkNGU2OTk4MDAyNGZkZDNhOGZmN2YxZWMyNDgyMGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMjFjNTMzNGJiMTYzMjU2YzlkZGExMTcwNDFiYjQ5NGE3YzVmNDJhYTY1OGI0MjhjZTliMmE5Y2I0NWM5ZTUifQ"
+        },
+        {
+          "resource": "repo://release.json#L1-L7",
+          "version": "repo-lines-v1:sha256:39a0f308726877506b2cbcaceaef0dba1287992bd803725d9bac88f7b0d7eb9b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZmYjA4ZmRhMWFjYjk1N2I2MTE2YmQzNzgxMWExZmU0MWEwMTYxMWMwNjMxZWRiZjc4NmQ2ODg5YTI3YTU1YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

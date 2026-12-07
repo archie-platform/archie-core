@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:3c0c7d92b516fba94c186638b08380a7636e91faa56d9e01d6f2998faf1bbda2",
+  "claims": [
+    {
+      "id": "claim_042bc1e7142c4028bac7e6b4ca7a835e",
+      "statement": "Judgement decides whether a concrete action runs and runs only the action it judged: hard rules refuse first, every guard sets a ceiling, the action runs at the lowest ceiling, and each decision is recorded with every verdict.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/judgement.go#L1-L5",
+          "version": "repo-lines-v1:sha256:258748fa554d9d3a3a2d5e1c9a23ab9102a296839391db5ead3f53ab5dbb9f5b:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIzNmYwMDMxNzkyN2FhNWFhYjE0YmQwM2ZhYzZmZjE2YjhlNTlhZmRiYzlkYTNkZmExNzQxMDhlZGZiZjE5NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmYxM2FlMmIxNTIwZmUyYWUxOTA2OWRlMTA2ZDFhYmU0ZTEzYzIyYmRkMDc1ZDkwZGQ0YmMxNmVhOWVlZDkxMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzJjOTRkNmVjOTQ2NjFjNjY2NTY5ZmJmMzJjMTE3YmQxZWUwNjU1MTRiZjUyN2JmNGM3OWZlOWM2N2I2OGRmNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8252d33763e74e3a984a57a266d629d1",
+      "statement": "There are five levels in decreasing autonomy (act_quietly, act_and_tell, propose_and_wait, escalate, never); Runs is true only for the first two, and the ordering makes the effective level a plain minimum.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/internal/guards/guard/guard.go#L158-L210",
+          "version": "repo-lines-v1:sha256:cffd2a0032238fc196800b340c362c958440424c497453cbeac7db2b22acd850:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkZTkzMjA4MWIwYmM4ZmIwNDY5MTU5MzFkMmI4NWIzNmQ3YTkzODI1Zjc4ZDgxY2Y5YzBmYTgyZjRkNzRjMWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiMzc1OWRlNzBjNzdiYTkzNGU2NzUzYWUyZTgzYWJlMzNlNjFlNDkwOTkwZDkyNmMxMWUyNTU5ODcyODg2YjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0OGU1NjdhMTZmYzY3ODdhZTZiZjZkNGM3MjM5OWNlYmVkMjIxOTMyMTMyMzhlYWQ1ZTllMTFiNmM3YzY2NjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_27d1c3aaec444c35ae2a6ce8af10cf0f",
+      "statement": "Assess resolves the target through the connector first and judges the concrete action that came back, recording the connector calls made while resolving, and judging the same key again returns the recorded decision rather than judging twice.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/judgement.go#L266-L290",
+          "version": "repo-lines-v1:sha256:77587c7d3a396d4960baa0720429cd0a23c7aba6701b8bd5ad20e8c196ce8fb0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlOWRlNzIxZTBiYWY1MDk1ZWY5NTk3NGQ1ZjcwNDczODUyNGU3MjViOTFjNjA2OWNkMjc2MmIwNGJjNjgzNzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkNGQ4ZmFlYTQzZDMwZTcwYzE0MDI0YmIxOGFhYjA4NGQwM2M0Njg1MDFkYTUxZjdiMzhkNWY4YWE2YmEyYWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwOWYzOTczYjAzYzAxYTI3NTY5YTBlZTkxYjMzMzMwNmE3MzJlNTU1Y2RkZDYwZGFjOWIxOTNlZDNjMjQ3YzYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7b7a85161bc84769b74563677d856f5d",
+      "statement": "Decide refuses on a chat prohibition, then on any hard rule with a Never decision carrying no verdicts, then runs every guard in parallel under a per-guard timeout and takes the lowest non-advisory ceiling, defaulting to propose-and-wait when no guard sets one.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/judgement.go#L328-L368",
+          "version": "repo-lines-v1:sha256:df002e46ad40deea773ffd6e88ad7f91d182824b2470a37b1b2c7c8d807a114d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhYjkwNTRhNzFhM2I4YTYwYjNmNDBkZmI4ZDFiMmZjN2UxMzJhNTc3ODg0MTM2NDQwNTgxYzE1OGE2Y2RhZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmNGZkOGYyYjQ3NTUwZWY2YzdjODFhNmFmMjU2ZGI5ZDRiMTQ4OWJkMzJmOWRjMDgzZTdlNWM1ZjNjN2JkYjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdlN2M4NGIzZWQxNzY3N2Q4MjhjMDE1MzY4NDdkM2NkYjVlMGJhYmUzOTI2MWYwZjNkNTYxMWQ4N2FlYTkyOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0ZGRkNDU5MmVlNTUxOTg5OTIwOWRmZTdiYTBlNWRmYWNkMWM1YTM0ZTZlZjVjMDc3ZGJjOWQ2NzJmMjY2NjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fb91f9841dd945f28884229d4b77c955",
+      "statement": "Ten guards are compiled into core in a fixed order - impact, reversibility, precedent, provenance, timing, cost, freeze, integrity, policy and confidence - each wrapped with the build's version and digest so a verdict names the code that produced it.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/compiled.go#L150-L168",
+          "version": "repo-lines-v1:sha256:7e1b6e972d4bd214d3305d7981a441a6d727e7d3046d712c11453600872c705a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkZTk2NTMxZmNjZTRiYjQ1NzQxYTkxNmExNjNmYTU3Mzg2MzAxZGE3MmE3Yjg4NGIxZjI0NjM2NmRlZDFhNzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwOThhZWEyNjMwZDc4ZWJmMTQyNmRhNmZlNGQ4NzMxNWQ1ODcwZGFiMDg3Mjg5ZDQ3ZGIwZDI0ZWRkYmY2MTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2Mjk0MGE1MWUzYjMxM2I2YTQ3MjNiZDk5YTdjNTk4YTRhOWNlMGRlYjQ4NDQ4NmZlYjc4OTNjN2Q4Njk4YWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyNjllYTdlMGViYTJhZWM1YTA4M2Q1ODQxMjE0ZGYxM2VhMGMyNDE2ZWFiMTUyZTljYjE5ZjVmYmE0MTJmYTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8e63f010f1b646d29ebbfcbd895f91cc",
+      "statement": "A guard that calls a model ships an evaluation result and stays advisory, recording verdicts without setting a ceiling, until that result shows the judge model passing its threshold.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/internal/guards/policy/policy.go#L1-L6",
+          "version": "repo-lines-v1:sha256:56b76e0a752bfe6313b0e564b6993e848da6a7abb8b80bd8f48031820b4961fd:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmIyMDk3MDdhMzYxOTk0NDQ1OGU0ZGJhMDU2OGZjMGQxNmFlZTA1YjM0Y2Q3ODhhMjcyM2IxYzQyNWU5ZGFiNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODlkMDljYjVjMmY1NzlhZmE3MzNhMWY2OGFlMGRkNWZmMTNlNTllZmE3NWI4NzBjNjRjYTlmZDYyZTllYzEzOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzJjOTRkNmVjOTQ2NjFjNjY2NTY5ZmJmMzJjMTE3YmQxZWUwNjU1MTRiZjUyN2JmNGM3OWZlOWM2N2I2OGRmNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5a17198db58544ce82f2d9f4df88200d",
+      "statement": "The owner an action's approval is routed to comes only from the built-in impact guard's verdict or the facts it observed, so an extension guard cannot name who is asked.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/judgement.go#L126-L140",
+          "version": "repo-lines-v1:sha256:5c1607133fe81b6e805e02ca7ec5e209963a87afb8acc2494b77a76ad6af01fe:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiYzU5Y2RmNzRkZmI2ZWExZDc5OWFlMTdjYmYzNmE5ZWZiMjlkNWQ1YTE1MWRiYmM3ZDEwZjg3OTllMzJmZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM1YjAwZjU4YWYyYjBiYjU2NTMxZjRlMTQ2NTdhZjE3ZWVkOTNiNDhiNWU2ZmM3ZjIxZDY5MDhhMDIyZGEzMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0ZmY2YWMzNGRiOTgwNDVlMzdlZmY2MTNmMTIzODcwZWUyMDg0ZDg3M2RiYmJhNDE3MWVlNDVhM2YyYTUyNzgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b9ab0271e15c4012ba25f6d0bed46ebe",
+      "statement": "Execute refuses in a fixed order with distinct errors: chat prohibition, a Never level, a level that does not run, an input whose digest no longer matches the judged action, and a dry run of an action that changes something non-disposable.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/judgement.go#L413-L428",
+          "version": "repo-lines-v1:sha256:9a2b75534e77fce595ba565aafc23b5a185abd72628189b2b7dec3c01448e88c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNDhhYWVjYzhmNzQ2NjcxZTU4ZGRkZGNkZTA2ZWI2Nzc4MDE0NzdjNDkyOTE2YTFhODMyMmI2OWU2M2Y2NWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzYTVhZTkzM2I5ODYyMjhkZjZlNDdhYzBmYjE2MDhjZmNmYTBmMGEyNDAxYTQxMzExMTNhN2I1NDllZTU0MGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2NjAwN2FlMDc4N2QyODFkMjE1NmE2YmNjNTM3Mjk0NmRiMmM3NDZiNWRmNjg2N2UzZWRkZDllMDg1YzBlMDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_08540d4183be465dbf4a3aa68681cdb6",
+      "statement": "ExecuteApproved additionally requires that the approval covers the decision, so a refusal still refuses and an approval naming another decision or action runs nothing, and the chat prohibition is re-checked whatever approval exists.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/judgement.go#L503-L520",
+          "version": "repo-lines-v1:sha256:7606ad85c02413fa10b29800b567f59304f1aa869a6e2a6f6692e8207decb0b5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4OTc4MDQwMGM0MDhjNzA1YzQwNTNkMzY1ZjRjZGIxMTgwZDNmNTM3ZDU2NGQzOTQ4ZTEyNGU1OTliZTAxMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiZWE5Y2Q5NzAzOTA0NDk5ODUyY2MwNzU2MDY1YmMxOGE4ZDkyODI1MzA4MjA1NWEzOGI1ZDIxZjliMzQ3ZmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3ODBhZTg3OTBjZjI2ZjE1YjViZGM5MWM2YmMyZDI5OTZiYTViOTQxZDgzMjAxMmU4NDNmMzExNDAyYzExYWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0ODg1N2NhNDJhYzU4MTA0NTI5MzA4OTE4NThlMzk2ZWZjOTc4MmEzNzllOTkwYjgwNDEwZGEzOGZhZDg1MzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_eba807724a654188b06a7810dddab03b",
+      "statement": "A failed action or an unconfirmable outcome drops its action type to propose-and-wait at once whatever level it ran at, except for a shutdown cancellation or a dry run, which are not evidence about the action type.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/judgement.go#L430-L449",
+          "version": "repo-lines-v1:sha256:27e9e9f2d7c6d1d32fd2efffe324b27edd7a04f63ed7ded2915e9f82c135d22a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2NTE2MDMxZGZhNTVjN2EwZDRiMzJjNjAzYjdjNmI4ZGY4NDYwZmFjZWEzYjRhZTdjYjU3NGNhZDk1MWU2YTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJlN2I5M2M2OTQyNGQwNmNhZGM2ZWM5NTk0ZjZiOTJkYmYyZTQ0M2JhMzQ1ODdmYWRiZWViNDlmZThiZjIxOTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiOWRiNDk1NGQ1OGE5NTFhM2ZkZmI1MGY2Zjc4MTNlYjRhYjRmNmY3ZWYwZDlkYzI0NjVlNzFiMDBhMWUxM2UifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ed43898432e240fe960c1fa530c72197",
+      "statement": "Autonomy is lost at once and earned only through a person: an approval counts toward a proposal one level up, while a denial or failure drops the type to at least propose-and-wait and resets the count, and approvals never loosen a type by themselves.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/autonomy.go#L36-L66",
+          "version": "repo-lines-v1:sha256:d29842ea27ab6f5945560f8c0b7a9e5fcd81b690c2a96219b4f326fe885f355b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxODQwNzEyYmFlZjcwNzJiYjFlNjBiZjFjYTQ1ZTcxYWQxMGM3NTAzODQ4NmE0ODQ2MDEzMmEzYmU4MGNhZTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjMzQ4ZTY5YWE4MDgwMGRjMDU5NWQ1YzczZDQyOTU4YzhhYjhmYmNhNzk0NjBlMjYyNDYzNWJhNWRkN2UyNTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZjMzRkOGU5ZTZiYzZhZDhhYTFmZjcxNTRmYTA5Njg2ZDMwNTE4ODMzMzRkNTBmYTM5ZmQ3ZWIzOTZkNTM2M2UifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_96fc61b3459542128e31a36d16b7a33e",
+      "statement": "A proposal is only raised when none is already pending and the type is neither already act-quietly nor never.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/autonomy.go#L36-L50",
+          "version": "repo-lines-v1:sha256:1d5532353b0f53875ab62d07a3d61d5ac3ec539b4587e68ef9c6d6de763c456c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxODQwNzEyYmFlZjcwNzJiYjFlNjBiZjFjYTQ1ZTcxYWQxMGM3NTAzODQ4NmE0ODQ2MDEzMmEzYmU4MGNhZTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhMWMzMWI4YjI0YzI3ODU3YjkyYzNkYjE0N2I4NTBmYmNiMWI4ZjVkMTI5NGQ4ODQ0ZGExOTRmYzY5M2I4MzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjMzQ4ZTY5YWE4MDgwMGRjMDU5NWQ1YzczZDQyOTU4YzhhYjhmYmNhNzk0NjBlMjYyNDYzNWJhNWRkN2UyNTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlODQwNTkzYzNiZDE3ZTE3N2MxY2NmZGIwNzdlNWFmNzI5YzllM2NhZTQwMTA4MjMyYWY0ODA3ZDgwYzJmMzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1f88061677594eefb41f0bc8401e548b",
+      "statement": "An approved autonomy proposal only takes effect if the action type has not moved since it was proposed, so a stale proposal cannot lift a type that was tightened while the question was open.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/autonomy.go#L56-L62",
+          "version": "repo-lines-v1:sha256:59ef34e787d4a64923bc93c607d468cd09516c462d261c5aab7210deaa5aa362:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQ4NjU2NDRiZmQ1OGRkNmM4ZjIxNDZiM2NkZGRmZGVjMDVmOWQxNjZjMzY5NTJhZTI5M2UzMjE3MzE5NmUyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjRlZmM0OTQxOGQyNmRjZjEyOWIyMmE2YWEyMTEwOGNlZWMzNzY3N2EzMmQwOGU5ZDVmZWUzNWRkYTY2YmI5ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWNmNTY4OTFmZjQyOThmNThiOTRjNGZiNGY3ZWY1ZWY4MmY4Zjg1Y2Q2YWY1NzA4YmI4NTczN2Q4NmI1NzhmZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTE3MWY0ZmU5ZmEyOTkwNjkyYzQxZTkwNmFlYjI5OGVmYzdiYThjZDU4NzFiZmYzMTZmMjZkMGY3ZWNlYzFkNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f934b58c48494bef95fd7c71d71af24b",
+      "statement": "A decision records the action, level, every verdict, the observed facts, the refusing rule, whether a change request applies, the connector calls made with credentials removed, and whether it was a dry run.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/judgement.go#L92-L126",
+          "version": "repo-lines-v1:sha256:044e78116e5072afb1c75bd77f29341deafdec63cf579808b1de11ee32cbb90f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiYzU5Y2RmNzRkZmI2ZWExZDc5OWFlMTdjYmYzNmE5ZWZiMjlkNWQ1YTE1MWRiYmM3ZDEwZjg3OTllMzJmZmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVlNWUwMTlkYWI3Nzg1YjZiMGNkNmQyNjlmYjY3ZTcxZGQzNmVkN2Q1ODAzM2E4NTVlNWI5ZWVmODJlNmE5MDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUxMGQ3NDE5MDA0NzliNTU1YWIxYjExNDgxMjllOTVlZThjNGIwN2FkNTg5Y2MyYWIzZGU4ODRiNjM0YzM4MTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_df75b75c1d2f48e782bbf8bff99b67a0",
+      "statement": "A dry-run decision counts toward nothing - not spend, not an action type's history - so a preview can ask for a judgement without spending autonomy.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/judgement.go#L115-L120",
+          "version": "repo-lines-v1:sha256:0864544e5f72522d5a59a9c5b00e2df694b8e6402f68c653173ac91d8836cbf9:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTkzNWNjNzZiMjc2NmFkNGM3NDUyMmIxYWE1NGUwOTQ4MWM2YjMxM2UzYjFhNjIwZDE5ZDQ4YWQzOTU1YmI0YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGE5NGYzNjA3NjYzODVlN2Q4OWViOTQxZWFiNjU5MjBmYzUwYjZmZDBiZDY5MThmOWZlNzM5MDYwYmNlYjg0OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2U3ZWQwYTJhYWM5YTlkZmM2OGY1ZmI3NWFkZDRkMzQxZDM1MDA0OTZiMWNjNjA5N2I5NzYzNDYzYzg5YTZmNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjc1ZDVmYmNjYTM1MjNjOTVhY2EzNzcyZmUwMDQ1M2UwZDU2N2ZkM2E0YTNlNzQyNTVkNjIzZDFlNzAyZDg1ZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5b2119f5c9b34549854f2e780d631f79",
+      "statement": "Each verdict from an extension guard is recorded as its own audit event naming the package digest that answered and whether the outcome was allowed, held or failed.",
+      "evidence": [
+        {
+          "resource": "repo://modules/judgement/judgement.go#L291-L323",
+          "version": "repo-lines-v1:sha256:714c28161764a8ae49d60e0b8f6fd5c1eee98ebc264839b8868e17c8c449b13d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIyNTM4YzBhNTk3YTFjY2RkNTJlODY1N2FjYTVhY2YyMjY0MmZmNWIwODg3Y2I5N2EzYWY2MTc0ZmRjYjVjYTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyMjM0MGE5ODMxNzAzMzEyM2U3Mjk5ODY4ZTdjMjhiZTMyMTYxMzIxMGYwMzU1YjE0ODI3YTA1YzQwMjEwMDkifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}
