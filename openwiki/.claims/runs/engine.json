@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:de59d0041f8f4b5ceeaa070ad907a2b424c9310886bc3d5ab6a7a6e1fccd454f",
+  "claims": [
+    {
+      "id": "claim_46339def628b4821886215e4e1e4b207",
+      "statement": "A run executes a stored workflow document step by step, each step's result is saved before the next starts, and every write is fenced by the worker's lease, so a crash replays from saved results without repeating a finished step.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/runs.go#L1-L4",
+          "version": "repo-lines-v1:sha256:a507ac5175357b5dc96e1cee1feb9dd4e7ee56f0dadb0b8d36f3830ab3090299:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmIyZGFlMDRiNDE3YTkwMGI4YWU0ZmJmODhmZjQ4YWRkYzg5MTUzMDUyN2M3MjU2ZTMxNTY5Y2JlYmFlYTgxMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTFjMTlhOWYyZTZiN2Y0Y2VjMmQzZWY0ODFhYzQwOWQyMzg5NWJiZTQxM2Q1NzdhZTk0NTc1NjBjYWFlZDA1NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzhmNjBmNDFiZjE0OTBiZDM4MDBmNGMzYzZjMjU4ZGI2MTgxMWY0M2NkYTVkNGI2M2M1MmJiMmNiOWQyY2M2NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_62ccde260d96406aa727fff67476f238",
+      "statement": "A run is claimable when it is queued, waiting with a passed wake time, or running under an expired lease, and when no other running run holds its repository; claiming writes a lease token and expiry in the same statement as the state change.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/internal/store/store.go#L263-L300",
+          "version": "repo-lines-v1:sha256:516d2c7d0ecf67fe56e6afcc5b4e1f5c4da75ddebf5bd950c029f11580d4fb7a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MjM5Y2E0YzZhNTkzYWQ0MWNiNWNiZjU5YWVhZDUwNjc0OGFlNzY1ZTAyNGRlMmJlZDY1MzAzOGU2MmJhZWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0N2IyMjkzOWI0MTljNGMxMTI0ZTA3YjQwMWJhMWM3Njc0NWQxZmQzN2E4MTQzNWM5ODdhMDA3ZWJmYmVlYTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkODExNGZkOTZmNGMyZjE0ZGU3NDc0ZjQzMTM2ODMzMzljMjhiOGRiZmJhYWViMWMwZDE2ZWYxMzhmMzE0NWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_737ba4b369194764a20498debf79eec2",
+      "statement": "SKIP LOCKED only stops claimers waiting on each other; correctness rests on the lease token, and a write under a lost lease returns ErrLeaseLost.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/internal/store/store.go#L274-L278",
+          "version": "repo-lines-v1:sha256:37393495c33acd3dd726479ee744aace2a5d1006f7f0d0a6fff95afdbc91ee94:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODI0NjA2NmU0YmMxMGM4MTQzZmRhOWVkODY3NDFhODk3NmU0Zjg4MzgzYTA5YjkxMjk4ZWI3ZGQzNGNmY2I2NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjAyMzRmYzRhM2NmZDEyZDlkZDFhYmY4NGI2NGE2Yjg1ZDE1ODdiNTk2YTU5YjNkMTk1NGQ0YzhiNWQ1ZmNlMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjA5NDcyYWVkYTVlYjkwODRlMjY0ZDk4Y2ExYzhhM2Y2NmY1NzRlMDAwZDVjZjljNWUzOWRkMWI1OGNhNTBlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODY5ZjMwZWU2YTRhNzNjNWJhY2MxMDU1ODRmOTJjZWZlODdmNzQzNTZkOTkyMzVkNjQxYTNlMTI3NTI4ZmU0NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8b4bd88287ca4a54b0b1e6bf5a4867bd",
+      "statement": "A second claim on a repository already held by a running run returns no run, so a run needing a checkout is never half-shared, and the same predicate backs the queue depth metric.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/internal/store/store.go#L300-L312",
+          "version": "repo-lines-v1:sha256:b61088fb493e530bc0df476aceb767350216e190999cbb42fbe7fe14506656fc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliNjBkNzIxOWE3M2MyNWZiMzc0MWJlMGM3ZTAyODA0YTI5NjY3OTE0MzdiZDlmMDViMDU2MmMwNTliNzYzNTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiNmIyZjgyYTg2ZjIzNGVmMTg3MWM5OWE4OWNkZDYyYjM5OWM3N2M0Y2NhMTIyYmU4NDc4YzgwMTY2OWMxZDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a4420b81ddc6469ea698e7266af2b65f",
+      "statement": "The next-due time is computed from the database clock rather than the host's, so a host clock running ahead cannot fire a run early.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/internal/store/store.go#L318-L330",
+          "version": "repo-lines-v1:sha256:e8ecafcbc584e6286b3e1b15db13873136ce70fb2127ec82ff788b18690c1d39:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0MzA4ZDJkYTU5OGM3ZDYyNzM3ZjFiYjc3ODNmMjgzNmI2ZDhjODkxOGZhOTcyYWI0NzlhMWY3OGU4NjNkNzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhYjhjZTkxYWU0ZmU0OGFkNjFkMWZmY2MzZjBhMDdiOTNlN2ZkNTM3YzQyYTE3ZjUzZjE4NTQwYjZmOTkxMDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwZmRiYjY0NmQxOGM5MGUxYTBlZTVmYjQ2YmI5NjkyMjk4MDg5MDY1N2I4ZjJhMDEzY2Y0MGEzYTZhMGI5ZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2ZjEzYzkxYTYwNmU5MTNhNGEzYzZiNjllYWVhNTExMjI2YjQ5MDkzMDM3MTRlMDliMTJhMmEzNmFhZGYxZjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f04ddcdb5a16486d9a37d00f1cb6676e",
+      "statement": "A lease keeper renews at a third of the TTL and cancels the run's context when renewal fails or returns false, so a run stops rather than carrying on without a fenced writer.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/runs.go#L712-L726",
+          "version": "repo-lines-v1:sha256:dd89837766f71f7bf9cc9937e784c33a689ab6e83e089d28f1465df7b312e401:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3MGY5Y2I4ZGEyZjIzZThmMzIzZDM3MzI0MTIwN2Y3OGUxMzBjZDU1Y2VmZTcxMTFhMmY4MmRhODU3ZDBhZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZWZjNDk0MThkMjZkY2YxMjliMjJhNmFhMjExMDhjZWVjMzc2NzdhMzJkMDhlOWQ1ZmVlMzVkZGE2NmJiOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwNWNjMDhlYmRlMmZmYzRlYzcxOWIyYzg5Njc0NjRhZjc5NTQyYTkzNDFlOTZmNmQyYzcwNzYzODI3ZjYyMDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwMzk5NDVmNzEzY2VjY2MyYTJiZTk4MWFiNWM1ZWVhMzdmOTVmOTc2OWU1NzVjZDhlZDlhOWZjYmFmZGYwNmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_dace0dc3be57464a84a4ab015fe45ac4",
+      "statement": "A step is identified by its sequence position rather than its id; a saved result for that position is replayed without calling the step, and the recorded value is returned rather than what the function produced, because encoding can rewrite it.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/context.go#L190-L216",
+          "version": "repo-lines-v1:sha256:8097d2cf1ab5e503afa4fb26e735e786186153a4e256a6f5ca12f18655bf2224:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkYzhkYWViNzczMzM2YTNjNTBhYzU3ZGJiNDI1NWI4MTg0MTFmMWQ3NzZiNzkwMzQwODI1MTFkOGVmM2NjMzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0ZjgzYjExMWJiOGEwMjY0YWI2MmZmYjczNzczNGFkNWZjM2YxODliOTY3NzA5NDMzZjRmMDIyNDE2NWEzMDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiZWY1ZTQyZDQwODQ1NTJhMjQ2MWZjNmFhYzBkYTcwMmNiYWJkMjc1Njg4OWM5ODY3MmM3YzdkZTE0MzI1M2IifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_81331cf3937a46fe9b4582af23247507",
+      "statement": "A step that suspends, loses its lease or is cancelled records nothing, so the next claim retries it rather than treating it as finished.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/context.go#L279-L290",
+          "version": "repo-lines-v1:sha256:9a51f14ca933d58b866b38d9a6e922381298619c2f0eaf6973c956534d95601a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4ZjFjMzQyN2E0NmE0ZWNlOTYyNWJiOTk1M2JlYTI0YmFkNmNkN2ZiODAyMjZlYjU4NzZhNzk1ZGM3NzQ3YWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2YTVlNTY5MjgzMWViZTdjNjIxN2IzMmFkZGUyZGVjNWJhNDFmMzZlNmE2ZDY2YzM3NzE5YmI5MDZjYmJmZDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ4MTFkOGFiYmQ4ZDkyZDY0MWVhYzVhNDNhZjE0ODhmYmU4M2Y3OWY1M2I5MDIwYjUzZGZlZWE4NDExYTUwZjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0ZDcxMjc1MDgxNGNiMzYxZGQwMDZkYzY5ZjUzYzI2Nzc0YWNjOGQxY2ExYmM0YjY0OGZjNDUyNDE1YTljYWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4c6d142b6fa9438f88105b667c441c8f",
+      "statement": "The engine always runs 64 workers and a gate decides how many may claim, so an operator raises or lowers the concurrency limit without the pool changing size and in-flight runs finish.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/concurrency.go#L10-L40",
+          "version": "repo-lines-v1:sha256:c26501f8792bb381212a2dba7f7ea19b47728b481168d460cdbb1265f6c0b7c2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3YWM5ZjZkZTQxZDZlYjU3YTIyYjBjZjljODBiYmY4MjY3MDc5NzQ2YWI5MTBhZWQ0ZWI4Y2RlYjEyMmIxMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwN2U3ZTc0NzUwZjhhNGVhOTI0MWVjNDNkZGVkNjc2MjJjODZiNzBiMWRlNjViMDI2OWZmMWM4ZDc4ZjM4NmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzY2Q3NTZjN2EzN2VjY2FhY2I4MTBlZDJjZjZmMjA3NmFhMmUwNGJkZmNkMWU5YWZlMDQ1MzBhYTY1NTlmNGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYwMzRlODhkODZhYjdiNzM2ODBmNDQzYzk2Nzk2ZWE2ZjkxNDE1ODQxOTNhMmVmZDA3NDMyZGI1ODk5MmRlZGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f29e78468c7447e9bc19b27c2ab518c6",
+      "statement": "A worker that finds nothing to claim parks on the store's wake, which the store sends after a commit that makes work claimable, so an idle pool claims nothing.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/runs.go#L540-L563",
+          "version": "repo-lines-v1:sha256:4af4864b2a9158486acbfd04198ec59dcc224975fce5e8b0de93ce06dc094051:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1OTUyZjc1MjNmODIyNzczMzY0ZGNlYTUyZDQwMTM1OWQ3MWY0ZWIxNDY1ODM4NTgzMDY3ZDNlNmRlN2E1YmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZWZjNDk0MThkMjZkY2YxMjliMjJhNmFhMjExMDhjZWVjMzc2NzdhMzJkMDhlOWQ1ZmVlMzVkZGE2NmJiOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMzMDk2ZWRiZDIxY2I0MTU2NmM4MDExMGFmMjA4YzI2Y2RmNjRjNjc1ZmFkYzUzODM1NjkwNzg2OWVlOGY3MjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ed4bbb60921b4e9a8457134dc76eff47",
+      "statement": "The sweep waits until a parked run's wake time or a lapsed lease is due, with a 30-second fallback for a run that became claimable without an in-process poke and a 1-second retry when a run is due but nothing claimed it.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/concurrency.go#L12-L23",
+          "version": "repo-lines-v1:sha256:8a860086992404996cd463e03a8d96e38c2f77f1b9d51dd1c1ddd02496569a91:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjZGVlMmU4NjdmNjc0YWE2MWEzNDIyYmJlMGMwMDliOTE0ZmVmYjViOWNlNjM2NzUzODU5NTk4ZTRhN2VmZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4ZDE4ZDIwNzUzMjMzZjE2ZDcwZTYyNjQzNDliM2Y2YjhhMTY2MGEzODg3NWMwODY2N2Q5NDU0ZDdkMTNlNDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmM2I0OGIwOTkwMjRmZGQ5YjM0Y2I3OGFhOTkxNGQyNTZiYmU1NzAzNmMwNGIyMTU3ZmE5ODNmMWNkZTI5NTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIwMzE3NTc1NzliYzhlNzFjOWE5MTU5N2Y4NWVmYWMwMzJmZmM3ZDg5MGJkZmFjZWUyYTAzNzNiMmU1MmQyYjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6c272a0dc7284ffc8573244d0e5b1ea9",
+      "statement": "Each claim re-checks that the workload principal may still run the workflow, so a new run, a retry and a resume after a crash or wake-up all pass the same access check.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/runs.go#L593-L604",
+          "version": "repo-lines-v1:sha256:d0e57ca45c913fcdd4d1a28cb622e7e65a8516eb22b6ab72f2a2d439c6841faa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4ZjEwNjk3NjAxZTk3ZmQ4YmEyYTNjYjEwZTViNmU3OTQzOWQyZGE2NzA4MGVmOTI3NDc2NmNmZmJjODgxNzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmN2I0ZTczZjZlZWJkN2UxNGY2YWY0MTExMTY1YzMzYWNjZmRlODA4NzQzMDlmY2FhYzhiYThhZWRlZmIxNDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ODI5ZjUxODBiNDM4ZGRhNDVmY2UyZTc3OWU2NmNmMjUxM2NmNzNiNTRmYWUzNGE1ZTcwNjU5YTYzYjk2YjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI2ZGY2MGUzNTg3YTAzNjEyMGQzNGYyNzE5ZWU5MmZjNzZhYmI3YjJmNmJkNjZjOGEyYzcyYjE3OGFkOGZjZWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_da483e3578854427b8878a48cd76fb2f",
+      "statement": "A run ends as cancelled, failed, a step's own ending, or succeeded, and a park is reported as an error on the span so the trace shows the run did not finish cleanly.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/runs.go#L620-L662",
+          "version": "repo-lines-v1:sha256:8958d61b9a4416b065491e2581dbdcb2f1d9e019090d05f2f44e530595766d26:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZDIwYjkyNTk5NWZmMDY0ZTQ5ODFkZmIwOTcyNmQ3ZmEyNjE1MzdiOTczMDY5OTVlMzU5NGY2YTg3MTM2M2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwNjk1NjhhYmNlNDVmNTI1YWI1YmU4ZDhkY2Q3ZDE0NGU2MWNmZTk2YzY0MDAwZmFmZTI4YzAwMzNhOGI2YmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlkMTExM2FhNDA3MzMwMDFlZDQ2MTJhOTc3MDhkNWE5OGIzMzE5Y2VhNmY1YmExOWNiY2YzMDdhZDdlZmQ2NDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgwNDgyZmEwMGZmMDBmZTAxODkxMjQzMTc2OTE5NTAyNWZjOGIxYzQ4N2I1OWNiOTg2ZjI4ZWE4NDcxZDVmYWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cd834b581cb54bb68188168c30af2d5c",
+      "statement": "A panic in workflow or step code is recovered and becomes a failure of that run rather than of the process.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/runs.go#L663-L672",
+          "version": "repo-lines-v1:sha256:6842a63a8e5f3ee30606fe5585dedfc1fe3d196d6c46ebc9a0d2c3858efe82bc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3NWVhOWM1NzVhMzY1NTZjYzhmN2Q2ZDQwYjc5ZjI1YjM1MjExYmVhYTI1MjYwMjE3NmJmNjNjOTJmMDUxOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0YTMyZmFmMTljNDRhOTk4YTg2MTYxM2ZhMGQwNjVjMzRhNDA0ZjJmOTMwZWRmYzY5MGNjNDQzODI0NTdiYTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE1M2E5YjFmOTkyN2I5YWY2NmVjNTk4N2VkMzJhZjhhZjE0ZGQzZjYxNzhkMWI0MTY5MDU4MGJkMjQwYTVmMTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a290c70c20f34dbaa8c7e3cf478f0267",
+      "statement": "Sleep suspends a run durably until the duration passes from the step's first run, and Wait suspends on a signal, re-queuing at once when a signal with that key already arrived.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/context.go#L218-L250",
+          "version": "repo-lines-v1:sha256:7666788482b09eddf08edc728e306e2afa5b5a7ba6a8e795c65ab384d0c3a223:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwMDAxZjhiNDg5OTc3NGU2ZjZjMTgxYmI5YjE4YTk1YzM4NjI3Yjc2NWJhMmViOWFmM2ZkYzZhN2M1NTIyNDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1OTgxNDA1NjkyMzAzM2EzMjM2ODA4Y2EyMzU5NThmZTkwOTljNTAyYjdiYzUzMmRkZmEwYWU1OGI4MGU5NTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA4NzQ3ZWIzZjAwM2UwZmEyMWVkMmJkYWE1N2Q0ZGQ3ODE1MDdiYjEwYjA4ODk4NTA1MjIwNDc5OTQ3NTYwMWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0M2I2ZWFhMjVlZjU3NjhlYTE3NWMzMjMxMzY3NTcxYmIyMGE0ZTYzY2IwZGUzMGNlNGEzNDYzZTg2ZTI3M2IifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1a71a6e381214809b686ced88d3d2f4c",
+      "statement": "Cancel stops a run and every run it started, records who asked, and refuses an already-ended run; Retry queues a parked run from a top-level step keeping the earlier steps' results, refusing a run that is not parked or never reached that step.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/runs.go#L499-L528",
+          "version": "repo-lines-v1:sha256:2bf9dc3787318cf1e1373bceb7a049f58a9aee2d1b89109b40a2a7563b885064:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3MWY4NTQxZGRjOTBiMWZlNzczYWNiODUxNThjYmEyZGQ2MjAwMjZjMjY4NzE2MjAyNzc0OTM0NGY2YTQ5YTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NWY5NzdkNmZhMzllYjI1YzA2YmNjMTViY2JmNTkyYWFlOGY2ZTUyN2ZhYzdlZDM1NTkyOTU3ZWQwODJmNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVlYTA3ZTRlZTY1MmNhNjlkNjBlYzc2MTk4Njg0YmU0YTU3NTJiNTI2ZDk3NjEwN2ZhZGQ0YmZhZTU5ODYzYjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzNGQwMWI5N2IyYWQ5M2MwYmY5ZTE2ZTI0MTdkMDA1ZDI1YjhlNDhhMGJlODQ5ZjU4Njg3OGQ1NmVhOTA0YjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b413766dda31434997e8798f00564c7b",
+      "statement": "Step retry attempts are bounded at 10 including the first, the backoff time is fixed when the retry entry is first recorded so a restart resumes the same wait, and an unknown outcome never retries because the effect may already have happened.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/retry.go#L1-L35",
+          "version": "repo-lines-v1:sha256:969330fe9318be8589229a22bafc6bc582f867b599601812e5657eb75697dc14:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyZGU1M2Y4ZmU3ZThhZWEwMGZiNDM4OTNiNDNhNzRlYTI2ODBkMjNjMzdiMzIxNjAyYzdjZmQ5NjhiYzlhMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZmYTVkMWZkYjZmMTcxZmMwZGIxYzlmYzE1OGRkMTlhMWZkZTQyNzRjYjkyNjY5NGM5Y2MwNDg5ZDVlNWM1MDQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1e236f8da75f4d1295f0602b6a0bf735",
+      "statement": "A child run is started against a parent with the start recorded as the parent's own action, its ending signals the parent under the call site's key, and call_depth records how many workflow.call steps separate it from the root.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/internal/store/store.go#L216-L232",
+          "version": "repo-lines-v1:sha256:24fa2bf84bae8616f8e2d5f0a9558a04a7aac6cc0d7c6ea8c173176b635e004e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiM2ZjMDc5MmI5MTIzMzFjMzJiYmFiZGE5MjdjZmNiNTkxMGY5M2MxMjBmOTViMjdkNDU0MzY3ZWY2NGU3ZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlMWIyNDRkNDljZTRmOTFhMWQ5NDlmOTIwMWY2YmM0NzU0MDlkZTk5YmNiNThkYWY2OTllZTdhODU2Yzk1NWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1MTFlZmRhN2RjNTg0M2JhNDIzY2VlOTJkYTMxZTI5MWZhZTNiOTliM2ViNmNjYzU1ZGM4ZmZiYWY2YTk5YjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljOGYxNjgwM2Q4Y2E0MDVjY2M5MTU5YjEwMDdiOWEzNjc5MTExYzg3NDNmNzBlZWVkOTBmYjg5ODQxNDBmMDMifQ"
+        },
+        {
+          "resource": "repo://modules/runs/internal/store/store.go#L85-L90",
+          "version": "repo-lines-v1:sha256:c046c5bd7239c63980dab05e0e2410a55b8c0bae585602c6c79046ebf55f4aad:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmZmZGM5Mzg5N2UxOGNhNjgxNDkxZDMwZjgwZTAxY2RlZTc1YTBhMjVkNjc3NzdkOTRjMzFmYjBjNmM2ZjA5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDUwMzZjYTcyZDRjOTUxNjQ5YTUzNDY1OWQ3MzkyMTFjOWQ1ODljMmUxYTdmMWJlYjMwMDFiNDJhY2JkMjU1ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDEzOWRhMWI2ZGVkNDYxOWY0YjBkNzU3NTY5N2E0M2IyOTQwYjk5M2Y5NjM3NmNjOWIyN2ZlZjc0ZGJmM2VkMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjVhN2RlNmVlYTlmNDYwMTY4ZGY2NzRhYTYwNjc3NWMwYWY1OWIwYjMwZTdjZmVmZDk1YTgxNjFmNTM0MTNmZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ea84c3036d5849baac70827bf84fadb2",
+      "statement": "The engine reports each top-level step's stage (pending, running, waiting, succeeded, failed, skipped, cancelled) and counts runs by state, along with the current worker limit and the last claim failure.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/health.go#L10-L31",
+          "version": "repo-lines-v1:sha256:441fb0e220c5c6043829478979bf510d04f309d2bba99293f2cbead50294be62:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljZTAzNmMwMjlkMTYyOTEyOWQxN2U5NzFjYTMyNTdjMzRmNzhmNjNmY2Y0OTQxZTk5YjQzNjc3ZjAxYzVlNDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkZGU3M2NiZDZmNjI4NDk3MDRiNzlhZGVhZTM5YTA3NDQxNjk1Y2JkMDQ0MmMwYjExNmM0NDQ4NzIxYWQ1ZjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1MDRmMjY3YjgzZjU5MzI2NmI4ODIzNmE2NjQ4NDY4MzMyZTlkYzI4MjhlYjA4YWM4Mzc2OTgzYTgzMzI0YjQifQ"
+        },
+        {
+          "resource": "repo://modules/runs/stages.go#L10-L30",
+          "version": "repo-lines-v1:sha256:4053d8c2d1e4449ddae270e73a941277ddda833ef34da8b678ae69a103f4d24f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxM2UwZDQ1ZTc1NjEwMDg0NmQyOTljM2VhNzVhZTk0YThmZjMwN2JlMjExYzg3MDAyNmZiMDU3NjQxOTdhYWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyZjExMGUyYzQ3OGFhYTIwMWE4NWI5M2FhODJlOTMxODRjYTdkZjVlNzE1MDg5ODExMmUxMTkxMDBjODE5OTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhY2Y1M2Y0YzAyMzA5OTkxMWQzMzE1MDJmZDUyZTdkNmViNGNhOGQ0N2YxYmViMGI3M2Q2ZDU3NDc1N2IyZjkifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

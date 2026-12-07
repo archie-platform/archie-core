@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:5547a98513734937ae86c77d5095bbc0300a733aa593ec07c792c3735a6be85c",
+  "claims": [
+    {
+      "id": "claim_4b868c32e53449169116d792845c8b65",
+      "statement": "The binary is laid out as cmd/archie calling internal/app/archie, with each module in modules/<name> holding an API package and an internal directory no other module can import, and internal/platform holding the few leaf packages every module may use.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L14-L35",
+          "version": "repo-lines-v1:sha256:01c845ace97733bde42e728e1449e711b9a36ae192f629b88a8306d0894ae443:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmY2I0MTI3Zjg2NWMyYTlhODRhZjY5NGFlMDA0NjI4ODllNjc2OTA1Nzg3YWYzMTE1OGUzZTllNGU0ZGJlYTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhMjI2NGUxNTllYTI0M2QxNmM5NGQxOGNhYjk5NDc4M2E2NTc2YTU1YWJjOGI2NGIxMGZlOWYxMzk3N2EwODcifQ"
+        },
+        {
+          "resource": "repo://CLAUDE.md#L55-L64",
+          "version": "repo-lines-v1:sha256:90729355ce559c4d9050b71b62b544e8c106c293834981121bd5f2a1945150fe:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwYWJkZTI0ZDU1Yzk0NGYxYmY4OWEzMWFkMTA4NDQ1MWJmZmZjMDA4MzhmODMzY2M5NDU1M2Y1YTIyM2M5NzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3OTUwZDA2OTliNDE0MDlhNWNjY2E3MmI3NGM3ZmU5YWMyOTFhZGFmNWQ4ZTcxOGQ3NDIyZDlkYWQxNmQ4NDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiYTY2OTUzODc5NTljOTg4MzZmNWM4Y2ZkYWQwOGZjZGUwOTUzMjg3NTFhZjczYmFiMmViYTA4OWY2MThhOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ3MDRmMjhjZTNjNTEzYzVhYzllMjNiNGIyZmM1YmZkMjFjYmJjZmEwMjFkZmZiNzdhYThlMDAyMGVlZTk4YjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_09c1d8e292344c0f9db58957dbca61fd",
+      "statement": "A module follows one shape: a package doc and Module type with NewModule(db, log, orgID) in <name>.go, a Register(api huma.API) method in api.go, and an internal/store holding the SQL.",
+      "evidence": [
+        {
+          "resource": "repo://modules/alerts/alerts.go#L55-L68",
+          "version": "repo-lines-v1:sha256:b5b71532cfe76dd5bc835f22843beeb778f41a02c3db15471724a49846308f6e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMxYzM2ZGM0YmM5NTI5ZjFiY2U3OTgxNzI2NWUxZGMwYjQ2NDE3NDk2ZmNlNzY1YWU1NGJmYzA0MTI3YzViMmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZiZjRiZTBhMGJmNjY3YWI3YzJjYmNlMTk2ZWUyYzI5YTQxMTZkZDgzOWNlMzU0ODBjZmFlM2JiNzRmNjVhZTkifQ"
+        },
+        {
+          "resource": "repo://modules/alerts/api.go#L18-L24",
+          "version": "repo-lines-v1:sha256:1d964f164959ef3f447aee836e2b92b1105b102ef893ee2ae88f24c1e52ebcc7:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTU1MzFiMjk5ZjA0MTg3ZTRlMDBhNjM2MmE3NmE2NGYzZGEyODRjYzhjMjlmMDJlNTAzYzUzMzg5OTk2OGM2MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjdkNDBhMzBhYjU4ODU1YzQ0MWZjMDc2YThkOTJmY2Y1M2Q1NDVlODliYjkwNzhmNTRhMmRmMWE5MWYxYzMxYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTZjOGU3YTRmMTQxNzVmNWUwZDE0ZWQxNjhlMjUwMzY2NDk3NzE3MDlhZjVlYjIxZGE5MjIzMWMwNzQ2MzEwNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b975c856fef54a1685f2a83dff9e7731",
+      "statement": "A module's package doc states its behaviour rather than listing files, which is what lets a reader decide whether a change belongs in that module.",
+      "evidence": [
+        {
+          "resource": "repo://modules/deliveries/deliveries.go#L1-L8",
+          "version": "repo-lines-v1:sha256:baf0a246105a0ba8df64e3d246601b894871dbd74739e8360cf2835ac9d44ded:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGM4NDRiYjk3ZDYyODVkYjM0YWFlMzAwZTkyODNmODBiNzY5NzIxZThjMGU4NWZiNjBjM2MzNDZjYzIyMDM5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTlmOWYxNjQ4MWFkYmRmZTY0NjI2NmVlMGEzMWM2YjQwZmI3Mzk0Yjc2MTA5NDFjMTdmMjQ1MjQzOGMzYzE2OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzhlZTFhNTcyYTFlYjZlNjc1ZjVlNWZkYmJmNTU3MzkzODQzNDgyZWJmZDVlYjBjMGExZmI5YzFiMTNjNmM4OSJ9"
+        },
+        {
+          "resource": "repo://modules/runs/runs.go#L1-L4",
+          "version": "repo-lines-v1:sha256:a507ac5175357b5dc96e1cee1feb9dd4e7ee56f0dadb0b8d36f3830ab3090299:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmIyZGFlMDRiNDE3YTkwMGI4YWU0ZmJmODhmZjQ4YWRkYzg5MTUzMDUyN2M3MjU2ZTMxNTY5Y2JlYmFlYTgxMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTFjMTlhOWYyZTZiN2Y0Y2VjMmQzZWY0ODFhYzQwOWQyMzg5NWJiZTQxM2Q1NzdhZTk0NTc1NjBjYWFlZDA1NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzhmNjBmNDFiZjE0OTBiZDM4MDBmNGMzYzZjMjU4ZGI2MTgxMWY0M2NkYTVkNGI2M2M1MmJiMmNiOWQyY2M2NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6f75bdd677404ccd9e172e8642b8e6fb",
+      "statement": "Some shared surfaces are their own package rather than a module root: modules/proposals/artefacts is the shared artefact store, and modules/runs and modules/events both import it, which is what keeps the module graph acyclic.",
+      "evidence": [
+        {
+          "resource": "repo://modules/proposals/artefacts/artefacts.go#L1-L7",
+          "version": "repo-lines-v1:sha256:6d55a9d57e688b18d0a6198c1d4d996eccdd1389d3f78d8777be1e1fc59ab351:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzUyNjhjYzAxOTUyYjM3ZTAzYWExZGJmOGE1YTcxMzdhZTg4YzYwM2JjNjcwM2I2OTFkZDc0NTU1ODVlZmM2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2UzMWYyYTI2NjllNjgxYzEwODRmZmIzMjEwMjE0OGZhN2U5NjNmYzhlNGNkNjI0ZDNmNzRhMDQ2YTQ4MWNjZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzJjOTRkNmVjOTQ2NjFjNjY2NTY5ZmJmMzJjMTE3YmQxZWUwNjU1MTRiZjUyN2JmNGM3OWZlOWM2N2I2OGRmNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7ec0846ab3c743eba3a1e8e4324834a9",
+      "statement": "modules/connectors/sandbox is another standalone shared package, imported by the runs engine.",
+      "evidence": [
+        {
+          "resource": "repo://modules/connectors/sandbox/policy.go#L1-L3",
+          "version": "repo-lines-v1:sha256:1bfa99e20c14c6572b0e35fcc64fb35fcb7d1e8898c981d0e1786f7326c91ae5:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGY2MWQ2NjljNGVjZDU5ZWMzY2VjMjA1ZDAyNTE5NGJlNGE4M2Q2NWQ1ZTUzNTNiN2I4YTE5NzhkYWZkOGI5OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzFlMzdiNmNkNDhhZDQ3N2NiYjEyNjI0Yjc1N2VlMWRjNDk3NTcxMWI3ODIzN2E4NWY1MDhiZmRkNzIzYWY3NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjMyMzNkODA1NmZkYmVjNDcyY2M1N2Q2ZGFlYWI3MWM0MTE3ZmU5NDI1MTdkM2Y4ZTU3ODE1YzE2MzRlYTM2NyJ9"
+        },
+        {
+          "resource": "repo://modules/runs/sandbox_agent.go#L1-L20",
+          "version": "repo-lines-v1:sha256:aed7ed9ef4c0a906525a21d32d89e4330568aecadbb87bf856ea1c346f8aa96e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyZGU1M2Y4ZmU3ZThhZWEwMGZiNDM4OTNiNDNhNzRlYTI2ODBkMjNjMzdiMzIxNjAyYzdjZmQ5NjhiYzlhMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyMGYzOTcxYWFmNjNhNDlmMjQ1MDhjOGFiMmUzNDVmMTU3ZTQ5ZGExZjhkYjE2YjkwMGNiYWIxZDU5M2VkYmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlN2YzZTk3ZGNkNzFkYzI3MjM3NGIwZDdjZDlkNDM5OTMxMzlhY2Q2NmRjNWE5YjlmY2I0ZjFjMjhkMTljZjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8ea5b8def39a48dab3eba7b788029d9f",
+      "statement": "Governance and audit sit at the bottom of the module graph and chat at the top: chat imports the most peers, while alerting, memory, audit and connectors depend only on governance and audit.",
+      "evidence": [
+        {
+          "resource": "repo://modules/events/events.go#L1-L10",
+          "version": "repo-lines-v1:sha256:6fce348afe0d8aa58c87c260e2db9638c5a27cfd41fc6fa98908e4180523f6fc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwOGY4NTRlY2U2ZWNmZDJhNzNiMjE2ZWEzYTBlYjEyMjE2MjQ1MTA0MGRlYzhlNjkyMTYzZjIwMWE4MDY4OGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxZTM3YjZjZDQ4YWQ0NzdjYmIxMjYyNGI3NTdlZTFkYzQ5NzU3MTFiNzgyMzdhODVmNTA4YmZkZDcyM2FmNzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxODcyMzQ4ZjA1MmJhZGE4MTFhNjY3N2I0NzQ5ZTJjODlhYzc0ZmE5NmU3ZjVmNDdjMzk0MWQzNjNmN2I0MmUifQ"
+        },
+        {
+          "resource": "repo://modules/proposals/proposals.go#L1-L8",
+          "version": "repo-lines-v1:sha256:3a3aa7ceff524217cdfa7527ce2b7db4cedc170150688ed38d731cdf1229b1e9:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWMxMjZmYjE0YjNkYjQ2MGFlZDAxYWI5MDVlNjIzZDdmNWNlZDg0MDk3MjUyMTQzOTJhYzE5OTEyZTBlNzgwZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDRiMjQxMzljODI1MGY3MDA2NmIyMjRjNDZmNzRhZWE4ZTQ1YzU1MDkwMWM1YTA0MzgwZGY2YjkzMmMyNmM1ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWZjOGZjZmMzMDQ5MGFmZTgyN2VkZjY3MjBlZGNiOTZkYmRmOGQ2YjMzMTQ5Y2I5YTI4MWM4YzkxYWYzNjBkNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_523bdf60fbd44fd49fefdf70a591f0a5",
+      "statement": "internal/platform holds sixteen leaf packages (auditjson, buildinfo, deletions, health, httpapi, httpjson, hub, modelexchange, notify, pg, prompts, redact, sandboxagent, seal, stableid, telemetry), none of which imports a module.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/pg/pg.go#L1-L2",
+          "version": "repo-lines-v1:sha256:234e9fbec24a60accb45c74337b35800585f1d7ce5ed82408d2f8441d8fc1136:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjRhMzA4YmRjYzE4ZTRjMDE3YzkwZjM1OTI1NjgwOGU1YWZlNGVhYWNjZmY5NGZhMWE1ZWUzMzhkZTVmMTU4MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjQyZDIxZGQ4ODJiYjNhNmNlNWZkMmViMGU0OTc3NTk2MmU4MmY5ZGQ4YjU2MTVjNmZjZDgxZjcyODY4MjZhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGIwMjI2NDhhMzEwNGEwNzhiZTQwODA5NDk3NmMxMDQ2MWM4OTI5ZjNlMWZhYTBkYWE3YjJmZmYwM2I5NTM1NiJ9"
+        },
+        {
+          "resource": "repo://internal/platform/seal/seal.go#L1-L3",
+          "version": "repo-lines-v1:sha256:4a986701bad80eb786f3207691f4ebf3739d9eecd89439697695eecffacd0bad:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDdiMThkNTI1NTMyMGQyMzdjMTFhZDY0NzRmZGZlZWQyZWI5OWM5NTg0YWVlY2ZlZTYxYzM4Y2ZkYzIwNDQ0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJlNzhmYjQ0MzMyZDQ1Njg2MjFiMmE5ZGQ2NzcyMmYwZWQ1MDQ2MmEzOGRmNmJiZWRiZDk4OTg5NzQ5YTZiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzBlODViNjA0NmIwNDc5OTQzNmQwMmZkODJkZDAwNjY0ZTc5NTNkN2MyY2RhYjYxMDkzNWM1YTgxZDFjYTcyZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_58d80c4f2b07461784823c1bbee58f51",
+      "statement": "The single-binary depguard rule allows cmd/archie, internal/app/archie, internal/platform and modules to import internal/platform and internal/app/archie, and denies every other internal/ path as legacy code.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L110-L117",
+          "version": "repo-lines-v1:sha256:a4a4910d9cdd7a8715694c3b34272127325e8c747992b226d32a4f70e9e02763:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGYyZGIzOGY5MDc1OTViY2Q0ZmIwY2MzM2ZkOTNjZmYxYjUyYjMzYjAyMjcxYTc5YTRiNTZhOWU2MzlmNzQ4ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQwNzhmYzA1NDVmZDk0ZmJlYzEzYWI5MjE3NDg3NDlkMGQ3NDJhZTY4N2I4N2U0OGNiN2RjZDNhMTBjNjFiYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTRjMmYzZjkzNTViOGJkNjE3ZmI0OTA1N2UzMGM3OGUxZjExZTg2NTUyYTEzN2YxYWYxMjllZTYzOWNlMTk3ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTA1M2Y2MDdjMzY1OWU5ZDhmOTk1MTQ5NGIyNGJjMTNjZTc4Yjg0NmVhMWIwY2UzZTU3YzYxMzFhMWY4YjlmYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e69c8da3ec8040439e94f6db76dadb40",
+      "statement": "The single-binary depguard rule also denies github.com/nats-io outright, because the single binary has no message bus.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L115-L117",
+          "version": "repo-lines-v1:sha256:8a1265c4b0b840043fafd9d4af93a54dee92b5f137d5485967705275ff2507ad:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjA5MGUzMjY4MGZiNTU4MjI0Y2YxMTg2YjIzZTkwYjY1OTFiMTdmOWRjYjViMmI5ZWI1MjhmOTJjY2VmYWRkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQwNzhmYzA1NDVmZDk0ZmJlYzEzYWI5MjE3NDg3NDlkMGQ3NDJhZTY4N2I4N2U0OGNiN2RjZDNhMTBjNjFiYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2U2MmI0OGJmZDIxM2U1YTg4OTczMDljOTk2M2ZkNWIyMWIzNjM5OTc3NGYzOWVkODc3MjMxYjM3NTU2MzQwYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTA1M2Y2MDdjMzY1OWU5ZDhmOTk1MTQ5NGIyNGJjMTNjZTc4Yjg0NmVhMWIwY2UzZTU3YzYxMzFhMWY4YjlmYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1bf2eac2938441b8af683148fe4d3b9a",
+      "statement": "Compiled guards run in strict list mode and may import only the standard library, the guard package and google/uuid, which makes the guard package's promise that a guard reaches no database, other module API or network a compile error rather than a review comment.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L103-L109",
+          "version": "repo-lines-v1:sha256:9a21471fd8410cb7deacc05ac833d95d122a3fadcc8c361b896a2973609010c8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmMwM2VjYjg4MGRiNzAxNDFjZmJmYTQzNTlhOTUxZTVhNGY2NTMyZmJjNDJkMmU5YWQyNTJmZGNmZDI3NzQwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmFjNTI2NzQ4NWY3Yjc4ZjY3ZmU4ZTQ5NmQ4NzFmMzRkYjAyYjcwM2Q2ZTgyZTY0YjQyMWJiZDBjOTFmYjg5MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTM0NjEyZGQ3YTY1NzE3ZjI1ZmMyOTFlZmEwOTA0NTBiYmZlZWI4M2U0OWM2NTFkODFjMjA3Zjk5M2E3ODI2OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2JiYTY5ODUxYzNkMGMxNzJhNTg4ZGVjZTVmMzVmNzdkYzA1ZDYyMzhjOTY0NTNmZTE0MWZkOWJlMjA1NjFlMCJ9"
+        },
+        {
+          "resource": "repo://modules/judgement/internal/guards/guard/guard.go#L1-L6",
+          "version": "repo-lines-v1:sha256:a98195948d780b9b7bdbf2f2b741b1aeb12432f5b039e80eb76dc5b20fb2b9af:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWU4ZTVhNTE3MmY0NDZlZjRkN2NjNDNlMzYwM2Y1ODJlYzVjNGFkMzY3MzdlNGJlMWRmYzY5NTIwMTRiNWZlZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2UyYzNkNjQ0YzI4OGUzNGM4Y2NmNzEyODU2NzY5YjNjZjA0NGE0NTc1MTc3NWI4MzRkNjdhZTNhMWExZTNlZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzJjOTRkNmVjOTQ2NjFjNjY2NTY5ZmJmMzJjMTE3YmQxZWUwNjU1MTRiZjUyN2JmNGM3OWZlOWM2N2I2OGRmNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0907bd1994744ae9a618de45ec604122",
+      "statement": "A shared depguard rule stops internal/app/servicekit importing any legacy service package.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L118-L124",
+          "version": "repo-lines-v1:sha256:6ab8f449c621317d8e895bce03497d91f73c4e82a4a16454c569cd96e91e3f1b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTc3Y2EzZDc1NDdmMDM0OGY5OTJhYzVhZjg4ZDY2YWY3NGUyYmJhNjk5NmEyODM2ZmIyYTM2MzA3N2ViNjUwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTg4MDJiYzdkOTg5ZTllZTljMjYxYWJiMmQ3ZmY5NWE5ZGU0ODE5MmE5MjlhYzc5MWEyZjcwOTBiYzIxZjBlNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGExMjY1YzRiMGI4NDAwNDNmYWZkOWQ0YWY5M2E1NGRlZTkyYjVmMTM3ZDU0ODU5Njc3MDUyNzVmZjI1MDdhZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTJmZjRhY2Y1OWIwMmNhNTM2MzA0ZjQ0NTBlMTUyYzQ0MzM0NjIyMWQ4YTYzMDE5NWZiOGNiNDYzYjI4MjQ0NiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d540f9fdfb554d79959d7cd0d89349e0",
+      "statement": "Four further depguard rules stop one legacy service importing another (gateway, state store, dashboard and messaging), which is what made them separately deployable.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L52-L101",
+          "version": "repo-lines-v1:sha256:403bc72be0747fa2a1974719898280e7062bb73a1e25f6639f570b61bd5896c1:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiNjRiMGMzNmU3MDA3M2M4NzhkY2IyNDlkNzcxMWNiZGNkOGJjNTk2NzBmODY3ZjIzNjJiMmEzM2RhMGRjODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2MzM0ODM5NWZiMjFkMjgxYmY5ZGQ3NjA3YzkwNmExZjljM2EyZjMwYWJjMzYzZTc2YzFhYmMzYzIzMDNmZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMzZjZTVkN2M5NjY3ODY4MjhmMDNhZTA5NTcxYzRiZTJlNDFiNzI0ZWY2NDAwZmQ0YjQzMDg2OWRhNDBhYzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3Mzk0ZWJiZjc2YTI4MzVlNzljODQ2MGFhYzNiMjliYWIxYWQ4OTIxZGI2N2Q3NmRjY2M3OGQzNDdiYmJiYjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3e97da94721e4be4aa40fd9c3c249630",
+      "statement": "Each module owns a Postgres schema named after it, and the runtime role is granted DML on exactly the schema list the composition root declares.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/run.go#L578-L579",
+          "version": "repo-lines-v1:sha256:a87a69c674953f4893e7b7b936e9f5058e8f3ac768f10c34c563733d247819fc:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDFkZTQ1NmFiMjc3MjlhMDJhYWQyZjBmMWJlNTU4NDU1MmIxOWNhZDllYjdhM2ZhNmQ3YTMwMWI3NTg3ODE4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBiMzk4NTU0MGIxNDhkMWU5MzRjYzg0NDIxOTgwNWZmM2ZmNThkMmIyMTJiZGEyY2FjOWVhOTY5ODI1M2VmMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmM3M2EwNDYyNmM1ZTM5ZTcxNGRiN2ZhYWMzYjFjMzcyYzk0ZTMzM2RhYjUwOTI3YWJhM2I0NjI5MTljZWMxZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2Q4Zjk3ZGQwNzNiZjU2NmZkZGZmNjBjZTg1NTFiYTg1OGEyZTFjNDQzOGZjNGEwYTNhNTA5MTZkNzg5ZGQwZiJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

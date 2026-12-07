@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:81e8a17d75991c827606cc7f8e8a2c3125527a824c2d147a2e9020b10b7d09a5",
+  "claims": [
+    {
+      "id": "claim_269d529877e044c7ae3c481e12f49e97",
+      "statement": "Governance owns the organisation's settings, starting with the agent model, so that nothing an event or tool result says can change where a model request goes because the client is built only from those settings.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/governance.go#L1-L5",
+          "version": "repo-lines-v1:sha256:c14656856084a0946d7dbf47ec39160a0156dfbbdf7a7a1880749275f3f84d2d:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjkzNjcwOGUwODlkZGRjOWQwMzg2YmEzODU5ZmI5YzUxNTBhODQwYjU4NmY5NmUxMjMyZDg2ODMwYTI3ZjdmMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTBmODhmZTI0NWU5M2ZmMDc4ZTkzYjI3YjEwMjM1OGIwNWVkYzA2NmUyNjI2ODI2ZjhiZTZhMTdmZmRkZWRjNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzJjOTRkNmVjOTQ2NjFjNjY2NTY5ZmJmMzJjMTE3YmQxZWUwNjU1MTRiZjUyN2JmNGM3OWZlOWM2N2I2OGRmNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3753f19c52864f5e93be607e13457146",
+      "statement": "An identity has a kind (system, bot, service account, user) and a lifecycle; CanAct is true only for an active identity, and validation refuses a system identity that is not the fixed system ID and refuses that ID on any other kind.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/identity.go#L152-L176",
+          "version": "repo-lines-v1:sha256:f9c6783f46af5061efaf988d3dae99566ae3336e0a8c12eef21ea589e2fdb760:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNkZWZiMzUxNTQwMWI5ZTRiMDM0MTJjOTExYjAzMGY1MmI3NjM5OTM4ZDMyNWI5ZmYxZjQ4NjU0MjFlNzBjNDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzNDg4ZDk3ZGVmYjFmYTNlNTcyZjZiY2QyY2RkMTA2Y2JhMWFlNDJhNGQ3ZWUwZjhkM2JiMjE0NzEwYjE3NWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxMTk3MmExZGJhMjA5ZjgwNDJmNDNjYWY5NGM5M2U2MGFiYjEzMjAyZTJlYzg4MzhiY2MxNzcyMDM0NzEyN2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVmNmMyNGVkNzk3YWU5YTA2MjVjNzliODVmNzYwMTNkYjRkNGJlYzQ0ODZkNzE5ZmFhNmQ2MGFjZDdkMmIwYTAifQ"
+        },
+        {
+          "resource": "repo://modules/governance/identity.go#L26-L34",
+          "version": "repo-lines-v1:sha256:4ded860e724688d4de7846a166580e273b4c664a23261760b0408ae74ab2d57f:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2UwMjI4YmJmMzg3ZjUxZTc2YTFmYjk5N2NmMWU1NGU3YmY1OGVkMDQ4Nzk2Y2NiYTMyYjk3ZjZhMTU2YzZlMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTNkODBmNzExZDZhM2VhYzExY2RiMTMyY2JhN2IxOGFmYmE4MGViZTE5YzU4OTY5MmNkYTY2YjI5YzhkMDZlMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2Y2YjAyZmMxYmFlNTM3ZWM5YjZjZDkwZjY3NmM1NDUwMzFlMTJjZGQxNjllMjkzNjdhOWZkNDNiY2FkMDMyOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDc3M2ZiMGEzZWEzZTU0ODBlYjk2ZDc3MDRjMDU2ZmE0NDFiNjcxYzFjYjE4M2JjMjQ3OTIzMzc0MGNhZTRlMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0d2c79898f714ff29e452c90e72d4d1e",
+      "statement": "Authentication admits a session cookie, then a personal API token, then the admin token compared against a hash, and the admin token resolves as the shared token owner flagged as instance admin.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/auth.go#L20-L70",
+          "version": "repo-lines-v1:sha256:43f67aed1811cd892fce022e16cf300df2adbf5004d78ef149e62a32e561f2e6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyNGJlYTE4MzlmNGJmNGQwMzVjNTA0NjE4NWU1NjgzNTVkY2YxMTc4M2NmMGUyZGE0NGRlMmM2MjBhNmM2NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzMTc4MGQ4NjMzODZlNmJhZjRhYzdhYTNmNjVjOTBhNzg4YzI5MTk3Mjc2MTNhNDA0MTdmZTRmMmU4MzgzZDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2ODM5ZDNiZDI4MDQ1NmQzOGQ1NTZjYTgyMjcxZTlkNWFmMGRhNTc4ODQwNGEzNDQzZjk4MmNiODk5OWU2NTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzZGQ1MTVkN2QxYTU3NmVhYjEwN2U1NThhOTgwMGZiYzU0OGJlOTBkYTgyNTMwMDZhOWU2NDdiZjk4Yjk4ZjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1d93fa4462bf467d91fa7c3e3b3cad3a",
+      "statement": "A session cookie puts a session key in the context, which is what a security-administration activation is tied to.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/auth.go#L44-L51",
+          "version": "repo-lines-v1:sha256:1677a96b550e0d049d26dce7bec34a6f486b2722ddd8a8689f41c4ce0e9d5576:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWVlNDg5Y2U4NmZjZjVjYzFkOTc5ZmQyZjRkYWJhYTU4OWQyYTUyMDIyNjNjNjg0OTYyZTc2ZjU4YjQxNWE0NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWU3YzRlNDY4OWRlOTJiMDkwODQyMmU0ZGQxYzVmN2JlYTIzOTU0YWI1MjBiMjA2Mjk2YWJkNDE5MGM3ZGJhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmFlOGIyOTk4ZDUyMmYyNDNmMjI2Y2RmZTU4OWRmNDQ1ZDE1NjVmNDY4YTFkNzU3YTc4MDFlZDFhNDFkODY3MSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f142068c0fd34373b6d5d22f049091ec",
+      "statement": "Security administration is a capability that expires after 15 minutes of activation, is bound to a session and to the security_admin subject so a passkey ceremony for an approval cannot stand in for it, and a revocation that would leave nobody able to administer access policies is refused.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/security_admin.go#L12-L23",
+          "version": "repo-lines-v1:sha256:fdbb185a9c287516f361fff3dcf4f469521e49631fece2381390ce8ae1d2b1e9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4YTA2MWRhZjU4OTI5NzkwYzI4OTcxNTcwMTk0ZmNiYTM0OGM2ZjRiZDk2NTdmMTYxYzllYmJhMTRmMjY0YjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1NDU1MjdjZWE4MGI2NDhjZTBmYTlhZTlhNTk2MmJiNzAxOGZkYTc3ZmQyODI2NzY0OThlZTZjOTNhNTYzYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0YTcxMTM4NThiNjM0ZTQ0ZGM2ZDQyMjJmN2E3ZTcyNzhkZWMyMTU2OTA2MjU1YzAyOTNiNWFkY2E2NzZiYjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwMDViODE3MWM5YTk1OGMzZjY0NDE4ZjI2NmMwYmZkZjZmNjg4Y2RhODBiOTczMGI4YTMxY2E2YzhlNjE4ZWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e37a6eb7dfc64a6e86232ba130105bdf",
+      "statement": "OIDC sign-in returns the browser to /oauth2/callback and receives back-channel logout notifications at /oauth2/backchannel-logout per OIDC Back-Channel Logout 1.0.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/oidc.go#L13-L23",
+          "version": "repo-lines-v1:sha256:e98d04f93229d5c7ccc390ca5da017f39d0f1c13688740952a4b6bec7bb96bfc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmYzBhYTg3NmM3YWIzMGY3ZjU3YWFiZjJjMDY3MTlkMDQ1OTYyOTFmOWZlMjg1ODI4YjBmM2Y3NjNlNWNjOTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1NjA1NzgyMTE1NTAyZTgzYzc0NTgyMTU1NTVhM2FiNmIyOGVjN2VmMjAxZGY3NTNiYmUzYjEwNWE2NmQwYTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyOTVmYTE0YzZkZDY4YjZmNTU0OWNkZmU4MzljMDIyZjI3MzNkZDE5OGE5YTBmOTc2ZDUxYmJkOThhZjdjMmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e8b8a5d850f84430adf1c0c3dae48057",
+      "statement": "Access is evaluated over four levels (instance, org, workspace, object), and a lower level narrows rather than widens what the levels above permit.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/access.go#L8-L26",
+          "version": "repo-lines-v1:sha256:bf67fc8294b55f0070325018c265c934531b0c8ea97963e990433066718b8583:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwNWI0ODA1NWI3OGRiOWU5ZTg5OTM4NDhkNDcxNjlkN2FiZDMxMmRmMzU4ODZhYTgzZDQwMTRkMzdlYjQwMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEwNWNkNjg1ZDlhNDFlNjA0ZTViNWIzN2FkYjkwYzQzYzM3NjkxMTFkM2ZhZDk0ODhlODk0NWNkMTQ2ZTkzZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlNzU4YmY5NWZkNjI4MmVhNGY5YjQ0OTQ2MWUwYmNlYzdmZDJhMDViOTVhYTQ1OWQ4NTM3MjkwMDUyNGU5Y2MifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_722b934e80d64ee99fd720e185499f84",
+      "statement": "The engine refuses while the stored policies are still loading, denies a cross-org request at the instance level before any policy set runs, and denies an org that has no org-level policies because skipping empty levels would otherwise allow everything.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/engine.go#L172-L190",
+          "version": "repo-lines-v1:sha256:81e57d977f73b6b1f61600821eba534bd436456f92ce7d7e0d4c92da43201011:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxM2YwZjc4MzVmMWIzOWE4YzY2MTQ1ZmI2MTY4YWJhZjY2M2U3Y2YwOWQxYzcxMTdhZDEzYWM1YmRhZGQ2MGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczZDZmZTU0NzlmZWFjZTRhODA0ZmI2MDQ1NjcxYTRjM2VlNDE0MGYzODA0OTUzYjQwMjU1ZWZlOTA2OTgzZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5MjEwMTE5OGU4N2E4ZWNmNDA2OTE3N2FiZjQyMjJlNzM0ZmJmOThiMTQwYjJiMWI4NDJmMzViODE5ZjJjYWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2691a97b960e484d8049e1e93a425ca1",
+      "statement": "Evaluation requires a permit at every applicable level, an explicit forbid at any level wins, an unparsable stored policy denies its whole level and carries the parse error, and the decision names the policies that permitted it.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/engine.go#L206-L232",
+          "version": "repo-lines-v1:sha256:c4af79356003f340817d048857b9511d32bc4ddaa5913e81948de23a1333ce22:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkYWExYjYxZTg5YmQ5NWRiNjJhMmYyMzU1OGFkOWI1YjZmMzE2NzNhNjFhNjRlN2VhYzUxMDBlZWZiMzdhNTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4OWVlM2M2MTkyNWEwNTA5YzNlM2YzNjk2Y2FlYjRlOGFjMGEwZTcyNjY1ZjZjMTUzYzM0YzlhMmM5NDNlZGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFmNTA5M2UyYTdmMjQ1YjRiY2U4ZjBiOTE0YWZkYzU1OGUxMDFlODNmYzMxZjZiOWM1ZTA4YWYwNzQyYTQ1YzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyM2I0MTVjZjhiNjFhNGFkOTNiZGVkNGFmYzc5NDk2MDY4NjBkNzJkMjg0YTc5ZDM4ZDkxZmRjMjZiNjllYmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fd716554ed074be5b64ea15481a8d6c5",
+      "statement": "The action and resource-kind vocabulary is a closed set, and the Cedar schema declares entities, their parents and the context attributes an action sees (signature, addr, time, run, step) so a policy reading an undeclared attribute fails validation.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/engine.go#L13-L30",
+          "version": "repo-lines-v1:sha256:0a2b77cc4cf5c28607657ab50695fa91c9fb215d86dd7511954957c81e6aa5cc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyYzk5ZGYyNWVjZDEzOGZmMjJjYTk0NjU2MTUwNjVjNzBjZDhjZDk3ZWQxNWZlOTk1ODllZTFkZGQ0MGUzNjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5OTBjNDdiZWJmN2YzZmMyYWZkNmUwODE2Y2UyYTc2ODFmNjA1NDM0OGRjYzIzOTMzOTc1YzUzM2Q4ZWE5NGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3OWRiYjU0MWVhNjg5YjI1Y2E4YzVjNjg0NmMzNDI1NDQ2NTUzYWRkYmM0ODY3MjQ4ZWUzYjIxOWEyNjI4Y2UifQ"
+        },
+        {
+          "resource": "repo://modules/governance/governance.go#L442-L445",
+          "version": "repo-lines-v1:sha256:8acc0269f9a5c16b567a30b9b61b03280fba95fc94f28de4cea556b73b14d5d9:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTVhNTg3YmMxNmFiN2RlZDM1OTc1ZGE4MWY1ODE2Mjk4OTg3M2I5ZDg2ZWIyMzM0M2RhNDU1ZGY4NzJlZDA1NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzVhNzU3ODk3YmVjZmZlZjllZDk0MTVlZjRjZjgwNDI1ZGFkOTA1MWY2ZTEyOWNmZGVkMDAxNmQ0NDhmZDY5YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWIwN2FiODI4ZTkzMmI1Y2JhODU0MGIyNmE5YzZhYzkyMWMxNTBkMjRkZjE1MTgyMmExNDA4ODM2YjM1NTcxOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a984af3becf0418b8e6403ee8f223506",
+      "statement": "Five org policies ship with fixed reserved IDs, so seeding and an org policy reset overwrite them: read for every role, edit for developer and above, admin, owner, plus a workload policy and a self-service policy.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/roles.go#L12-L52",
+          "version": "repo-lines-v1:sha256:f611797f593305fff9e786543a3674744d06c82afac5e15e5c0877d06c985410:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0OTdhZDYxMjE3NzNhMTc1YmJjNWZiZjg2OTczOWFlN2FiN2FmNGMyYzg4ZmUzN2MxZDc4OGQ1MWJjYjNkZTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2MmJhMGY1YTQ3ODc0ZWVmZDAzMjIwZjVlODliYTAyNmQwMzIzZjFlMjgxYjliY2YzOGJjYWFiMjRmOGI4ZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1NjJhYzMwMDdiYjE1Yzk2MmNjMTQ2M2U0ZjIxNTdhNzIxODM4Njc0MDBhYjNkNGMzOGMzN2UwODc4NzczMjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1d97ac6f7d964f2ca684c55e63170ef2",
+      "statement": "Reading a secret's value is a separate action (read_secret), so the read policy lets a viewer see that a credential exists without seeing it.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/roles.go#L18-L24",
+          "version": "repo-lines-v1:sha256:fe0978ded33d78ebd9c875c0138a864f1164da2ee48b96f90b8bf96afb15cb99:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTZhZjg1YjJjM2UwNGE3ODk2NWYyN2QzYTMwMjQ4NmM4YTgyN2I3ZDVjNDIxYmQwZDRiY2Y1ZWJiMTc1MjJmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWEzNzk3OWMxZmUyMjkxM2NjMmY5MGYzYjY1ODhmYWYzNTI3MjMwYzg2MjIyYzgzYTgyYjMyODU1OWJlMGRhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2E5NjQ0MTg3YjY1ODBiNzg1NzZlOGNjOTU4ZTAyN2ZlNWRkNDlhNDYxMjUwZTRlZTIwZjMyODNlNzk0NjFjNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDgwZjBjYjJiNjhkNTFmYWEzYmI1OGVlNzkyODFhYTM2NWM5OTQ1MjRmNWM3NDM2ZWY1M2E0OGQxMGQ0OGFhMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c9649e20c8634b73a58ee83f7f0f0330",
+      "statement": "The live policy chain rebuilds when the stored revision moves, and refuses a check it cannot complete rather than serving a stale engine.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/live.go#L1-L16",
+          "version": "repo-lines-v1:sha256:cda36d9da02c5e1c4471b88026bd9dee9ce7bfa066594950e8d82b2c0bfb4967:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwZjg4ZmUyNDVlOTNmZjA3OGU5M2IyN2IxMDIzNThiMDVlZGMwNjZlMjYyNjgyNmY4YmU2YTE3ZmZkZGVkYzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4ZGI3OWU0MDhjZjkxNWY4ZjA2MzU0NTEyZGExZGY1ZWM3YmM0MzMwNTM0ZTE5YjdhNzcwZDU4MDFhMDM0NGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNWE3ZWY0MmFhYjM2NDM5NmRkOTNkMTIyMGNlYjRlMTU0ZjJlMmY3NzIzNzZhMDlkMGNmM2RkMDMyODlhOGEifQ"
+        },
+        {
+          "resource": "repo://modules/governance/live.go#L45-L56",
+          "version": "repo-lines-v1:sha256:329a5a4d0886b4509a21260c52094c8b5df48e537d130e9c54fe4cedf8673f8f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmOTAyYTdiY2VjNTUzODUxNjdmMmU2OTAzZWRiYTY4N2M0MzliYWJjY2Y1NGMyZGYxZTc0MzQ5NGFjMTA1YWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwMDI1Y2IyY2M2YzA3MjMzYmM0Y2EwMDM5ZDU4OTA2YmNmZmNlMDE3ZmJhMGE1NDM0ZWNiMzUwMDFhY2IxMDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhNzA1MjRjMWI5MDM4NWNjOTQyMWI4M2NmZjNhOThjOTJiOWNjYmExYjhmNWY5N2Y5ODU1MWRhM2Q2YmFjZGUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6405d064fa0045908a9998d5e6af4954",
+      "statement": "Recording wraps an authorizer so every decision, allowed or refused, is stored with the principal, org, action, resource kind and ID, and the same is done for inbound delivery.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/enforce.go#L140-L151",
+          "version": "repo-lines-v1:sha256:e658b7fa2cf83e19d9be32f7fbf510f46379627b969439c035cf97519b9af0b5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwYzdmOTQ0NWM3NTk0YzQ5NDNlMTdjMGNjMTliMWIyNzZkMDU1NWFjZGQzMGI1NjIxNmEyODQyMmM0NWM1MTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwYmQ5YWJlYzU1YjMyMzUzYmUxZWFiMTAyMmQ0MzhhZmE4OTZmOGVkZjUxNDEwZTliNDc5M2Y5ZGRlMzhjYzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://modules/governance/enforce.go#L68-L90",
+          "version": "repo-lines-v1:sha256:39d378dc6c91ebeddb308a28ce634fbe3e3fa541609ae3b475ae422ffaa7a4fc:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4ZjBhMTg5NDU3MTBjMmYzZjliMDdlNzBiNTAwMmUyNmU5MWJmMzdiOGE5ZTAxNmVjNjRmOWRjNjkxNmM0NTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhNjVjYzg2NmQ2ZTYzYjczODM0NjAwN2JiZmIxMDJjZDJkODc3OTRiYWIzNTRlOTE0YjExNWY3NjlmNzEyM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyOTEyMjdkZDk4ZmRkY2ZkYWU3ZTgwYzQ4N2Q2MTJlM2RkZTlhMTZhMzI2YjJiZWQ3ZjU4YzlkYTNmYzg2NGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjNjFhNDQyMmVjOTAwMDhmMjM3YTEwODE1NDJlNGQ0MjU5NTJiZmJhZGQ2MTkwY2VlZTZiNmUxMmUyZTVjYjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fb348b192138462783241923312cd443",
+      "statement": "An inbound event's sender is evaluated as its own principal for the deliver action on the source, with its address in the context, which is how a source's delivery policy refuses an address.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/engine.go#L192-L204",
+          "version": "repo-lines-v1:sha256:a497578f9acf44c6e0378ef9818113b8ee9d85be85ea97b158092489cc36a636:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2NTVjNWI1ZTVkZDNhODBmYjc1MWE3YmRjYTdkOGRhNGIwZjA1MWYzYWU5M2NjYjA3OWFmMmNlZmRjNzgyZmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjMTg4YWQyMGIyNWYxOWI5NjEzNGMxODBiMTdiZGI4OTRiYzY1NDk3YThlYjUzZWI3MDI0ZTYwOThlMGI3NWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAzYzg4YTUzYTkyZmYxMDFlZGY1MzJiMzE0NDI4YWM0YzA2Njk5Y2E3MjNmNDhmYTI3MGExMjlkNjdmYjQxNTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_232d107abe454eefaa445229a30876a8",
+      "statement": "Standing instructions are bounded at 8KiB because they join every agent's system prompt and an unbounded text would crowd out the task.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/instructions.go#L13-L28",
+          "version": "repo-lines-v1:sha256:18e0d1fe249f8be85424ae6de9f04d08a7c73ec96a3d613440d803bb6ce23371:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiZDQyZGY5ZmJjMjQ2Yzg2ODQ2MzY3MDg5YTM4OGUzOTBkOWJiZDlkNzNlMjBhMzllNGY0Njg3ZDI3OTA3MzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjM2JmN2Q3YmJmN2U3YzY4ZDMzZmVhYWEwNmM5NzE2NDhjMWM5NjE1YzMwNWIyOWUxZDM0N2I2ZWZjNjIyZmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4NTEyZjA4ZjQ3N2ViZjYzNGYzNzI2YzhiNDFkNDhkZTgyN2UwNjA4YmVjZTY3MDJjMDkzNmU3NTk5NTUzNzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmZTBiMmI0ZjU3NDk5YjM2NjlhYThkYmFlYTZiODRiNjUzZmRiNDA0NjUyZDE0YTNjMTM5MzYxOWQxNWQxMDYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d655e1fc9f5943a4a3d9045a2ce20bd9",
+      "statement": "An organisation with no agent model cannot run an agent (there is no built-in default), and an alias the organisation's model policy does not allow is refused.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/governance.go#L34-L36",
+          "version": "repo-lines-v1:sha256:b13f2bd409b1fa86520e14730be2b39c564c15c5aec196dd693e78a23feb4d17:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzIwYzdlZDI4ZDQ2NjdkYzEwMDM4NDE2NGE0N2NkMjA5YjNmYjRkNWZjNGUzNzY2MzcxMGJkMmYzMWYzNDliNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTFlNTkwMGZjN2EzMzc4ZDY4ZDYxN2VkZmY3ZjI0YTkyZmZjMmM4YTgzMGFhMmU3ODU5ZmYzZDgzZTU3NjU0ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTQ4ZTdiZWFiNDQ0NmJiYjMwYWMwZWQ0NDA1NjNkMGMzYjYxYjEzNDY0ZTJkNjZiMGYzYmY2NzQyMmM0MDk0MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDk1MDQ1ZWM5OWZjOTEwZDI4ZjhhODZhNDQ2MzYxNmQyNWI2NmQ1OTk1YTM4NGEyNWYxZDgyMzE3N2U2ZjU5ZCJ9"
+        },
+        {
+          "resource": "repo://modules/governance/models_api.go#L20-L22",
+          "version": "repo-lines-v1:sha256:6a87468fcd9f7ccb7437a14a542cbd658143d40f51ac6faa6cf3c4eb2bcc20a9:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGUyOWMzOGJmN2Q0MGJiNGUxNGExYmM1ZThhZjRiMTIzMDc0NzNlMDRmNmFmMzZlMjA3M2I0NjFhZTg0OTAzZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWZlNjE0N2RlMjY1ZmZlMWNjN2RkODY0MzE2ZjY3NGQ5ZmM0OGEwMWNiMDc5YWJlN2I0ODMzMzg0Y2EyNGUxZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTQ4ZTdiZWFiNDQ0NmJiYjMwYWMwZWQ0NDA1NjNkMGMzYjYxYjEzNDY0ZTJkNjZiMGYzYmY2NzQyMmM0MDk0MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmJhMzZhODQxYzk1MzliNDhlZWU4NGVlYTk2MzQ4ZDNiMWI4ZWY5OTUyYzk4NmRkYWU5MjhhN2ZhODVkYjM3YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2c8a163bc0514b0489389d7ccf1213e8",
+      "statement": "A model's credential is resolved through a scope with no person attached and confined to the organisation, so a provider can never reach a person-scoped or another organisation's credential.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/governance.go#L270-L296",
+          "version": "repo-lines-v1:sha256:22a4f83683eb69afd6ec27401d25103a6e4be20c33425989590a15a8cbd1e52a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNhNDIzZjM4ZmI3NmQ3MzhhZWJmNTFkZTQyNDk4Y2RjZWNjYjYxYmJmMjhjMmUwNGQ5NGM5ZmNmMTIwNzJjMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwNjM2NzIwYzY2MDJmNzY2YzJkOWVkODlhOTJlM2IzNTZkOWU1NjIxOWE2YWRmMDY3Y2Y3YjBkOWY0Yjg3ZTYifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

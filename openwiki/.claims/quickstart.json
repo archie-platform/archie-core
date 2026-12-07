@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:cc486f744602a67b54f502db91be93f5ffb719b9b0e1c82eec45f66294b9fa7d",
+  "claims": [
+    {
+      "id": "claim_d0b1537012a24596a99da9dc3c6c9131",
+      "statement": "The product vocabulary is also the access vocabulary: source, event_type, mapping, trigger, workflow, run, approval, proposal, connector, delivery, alert and note are all resource kinds, so a concept with no resource kind cannot be governed.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/access.go#L78-L114",
+          "version": "repo-lines-v1:sha256:26b6e07fd33a7ca1db70233639ede137802a906c57455eb4d5d203d182e3f5c9:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2YzgyNzVmOGI3OWVhYzNhY2I4M2RmMjM1YTQ0NjMzODAzNWU4MjNlYWM3NTk3Yjc5MzNlY2QxODc5ODc4MTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNmY2QzMDY4NjllZTUyZjVlYTI5ODQ3NjAzYTA4MWIxYjYwYWI0OGJjOWQ0YmE1MDQxMWIxYzQ3NmYwZWY0YWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiMGRmN2I0NjY4MzlkNWFlMjA4NjZlYzI2OWFiYTM2NTE0NTdmM2RiYmU5ZTJjM2ExZDljOTM1MzM5ZWMwN2IifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_48d0dc4f9117494c8fbdc3758891c9b2",
+      "statement": "There is one binary: cmd/archie parses flags and hands over to internal/app/archie, and a new command is a subcommand of archie rather than a new binary.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/archie/main.go#L1-L3",
+          "version": "repo-lines-v1:sha256:d61b44af5362af35b85b465d89e965799cde6f26acb97f97f3d33eca26a16ed8:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGE3NzhmMmEwOWU3ZWIyMmMwNTA1Nzg1NDdiNDg5NjY4NTFkMTNkYmVjNWZkODJhMGQ3ZTVjOTYyZjJhZTI1NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGYxZDAzNmNiYmYzZGY0NmUyMDQ1MDcxZTA4MjI0NWVjZTIwNGM3ZjUzZWNmMGE0ZTAyMmJmZjliYjIyOGY0NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzJjOTRkNmVjOTQ2NjFjNjY2NTY5ZmJmMzJjMTE3YmQxZWUwNjU1MTRiZjUyN2JmNGM3OWZlOWM2N2I2OGRmNiJ9"
+        },
+        {
+          "resource": "repo://cmd/archie/main.go#L38-L40",
+          "version": "repo-lines-v1:sha256:6e51226dfae54ca0052a5a2f646fab24e53b1e02313ac63847e1da41101f0990:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDc2YjFmODUwNGFmODg5NjAzMmZhOTU5ZmRlZGY0MTA0YTRiZjQzNTJkY2UyMzc4NGVmNDFhNjE4MjM5NGRlZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQzYjhmOTJmMzY3NzE2NmZmYmZjZWM5MWRiN2JkODA1OTcyMWU2NTFlZmE1MTdhY2Q2MTFmZGRlYWUyMzEwYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjJhOTc5YjY3MTJjMTQ2ZWU2ZDY5MjM5ODgxZThjZmQ2YjgwYzRjMmIwYWJjM2Y3OGI0OWM4M2QzNjcyNTVmNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzQxYTg0NDA4MThkYzdkYWM2ZmU5NWE3ZjBhN2EzMzA4NjhjODQ3YTQxNmQxZjUwMzJlYjAxZmVlNmU2MWNkYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3da94ec47b784d25922152c416d94ef0",
+      "statement": "task build compiles bin/archie, task test runs go test -short ./..., and the build's version comes from git describe with a commit fallback for a checkout with no tags.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L231-L262",
+          "version": "repo-lines-v1:sha256:5df578a89768b4db2b18060c33f203e3708315fcfaf289dd47ed051c59641029:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlZTNjNjBkYjI1M2NiY2VhNzI0YWFkZDkxOGViOTQ2NjRmN2M2N2U3ODRmNzk2Zjc4NGNmMTAyMjA3ZDI2YmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyNzRlMGNmMTg2ZmZhYmU5YjA1NTY4NTEzMDgyZDExYTcyNzBhYzQzZGM4ZWFjYTQ4ZDU2MjFiMWJjZmJmNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3NzE3ZGQ2MjhlNDZjMDM4Mzg4YWY4Yjg3MWJiNDVkMjU5NTUxZTdjMjdmYzI1OGYyMjRjZjZhN2M0MWRjODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk0YWE3ZWY5YzNjMDNiZDVlOTQ1NjQxZWVlZjNlMjE1ZTVjZjFhNTJlYzc0OTVkYWIzZWViNWQ4ODZlNWU0MjgifQ"
+        },
+        {
+          "resource": "repo://Taskfile.yml#L287-L290",
+          "version": "repo-lines-v1:sha256:d2f26027df999072a143d098aec93dee590ee5ff2932c2bf980ec9e1d08763f4:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjIwMDU3Nzc3NmM2NjhiNzAxZDcxNjVhOTcyY2JhYmI2ZWRlZDEyOGJiODVmYTcwYzMyNjBiNThlMGU5YjA0NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmVlYWRjMjYyMjgwYTY4OTA0MThhNTU3NWYyMmE3OGFhYzNiZTg5OWVjYmQ2YzExODY0M2Y1NTM5NTZhNmVhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTgxMjE5MDAzY2JiYzBjOTkwMmMwMzY4M2VkZjBjMmM3MzY5NjE2NzBlYTgwNjA1ZGJiNWZiMmQ1MjcwYjViMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDg3Yzc4Y2RlYTVmMTZmNDY0Mzg4OTc3NTJjYTc5ZDc4ZGZmZWYxZmM2MWRkNDU2MmJlMDYzMzBkNDcxYjMxZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0448f56e2a17491aafbf0d136e2a378b",
+      "statement": "task check is the whole gate CI runs, task fmt applies go fix and the lint fixes the gate checks for, and task wt:check applies the same fixes to only the packages changed since main.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L12-L19",
+          "version": "repo-lines-v1:sha256:06055da6e58712ed4812466153d2cd4c9edc39b7c5e6984cf792ab7e19423842:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWZjY2MwOTQ3ZjgyNDNkMzE4Yzg3NmJkMDVmNjkwZGRhNTAyNzFiZGM1MmZkYjUyMDE3ZDA1NmY4MmMxNDIzYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODQ1MmYzYWRhODkyMzNlZTgxNzViZWQxODM5NzE5ZTU1M2Q1ODQ2ZTA4NzQzMjhmYzhhZjgwYWU2YmNmMzdmNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjg0OTdjNzcxNmFkOTFiZmM1YjAzMjFiMjNhNjQzY2U4YzVmMzQ1ZDgwMjE4NTVmMTQzMWFkNjU2Zjg2NzE2NiJ9"
+        },
+        {
+          "resource": "repo://Taskfile.yml#L299-L311",
+          "version": "repo-lines-v1:sha256:c55d2ac9216f439daa6183aece99535fcec46aa077b267187c53418d8f300395:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1YzQ4OGIyMTFlNDZhZWE4YjMyNDU1OGYwZTRiMjViMWNkZTk1MjMyMDg4NDI1MTg0NTI2OWZmYjFkNzAwOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyYWE4MjBkYzYyMzliYWZlMDZmZmY2MWE1NTU0OWFlODk4ZDczYTJiY2JiNWFjM2YzMDM0ZTllOWM5NjJhYzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1NjJiN2FmZTliYmI0MGY4MDhkNjMzZTc3YzIzOWE2YjIxYmU3NGUwN2E2MjhhMWEwYmU3NzNlOWNhZjkwMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1MDQ4YjI0YmZmODI5OGJmMDVkZTQyNjRjOGJkOWE4M2YwYWRkOWZlNzU1YTk5NWIzZDQ0MzJhNjU5OWY3N2YifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2df8ef62d1604cfdad07be7e97d2cf36",
+      "statement": "task dev runs the single archie binary against the development PostgreSQL on 127.0.0.1:8484 with the admin token dev and generates a persistent age identity so the dev credentials stay sealed.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L200-L212",
+          "version": "repo-lines-v1:sha256:4d83c9fcfe57b08fc41a4bd1ab354c53607b9711ccb4b7678fdc703284e03b9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNjJiOGRhYzc2ODY2ZWMyNGM4YzA2MTAzOWZkNTUxN2MxNTUyMzM4MDZkMzYzMWQwZWUwNzllNGZjZTJjMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyMTQzMDA3NzhjNDYzYzQ0MDEwZmFkMGQ3N2U5ODYxNTE4ODEyNDM3NTdhMTZmMjQzZGM5MmYzYTkyMmJkYjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg1MDQzMGU5YjgxMTMwM2M1ZDkwNDljZTA2NWU4ZTY1NDE5M2MwODE2ODQyNmJhNTAwNmJiMWZlNWYxNzkwZDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlNTNlZWMwMmQ2M2RjMjk2NDYzMzNiZWVhZWI3Yjg4YzJmYTk3ODU0MmE3NjQ4ODFjZjZiMWQ1MjgwY2MzZGMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e163c43fbb3f4538bddb89b0f01b9f3c",
+      "statement": "WORKFLOWS.md describes step types the engine no longer has and implies parallel steps work, while the closed vocabulary in modules/runs is the contract the engine enforces.",
+      "evidence": [
+        {
+          "resource": "repo://WORKFLOWS.md#L157-L230",
+          "version": "repo-lines-v1:sha256:84518281d2eede28ebdf355b4ab961a378af2b05bda1dd7eaae7201aa7a46ff5:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjYjA2ODJiYzVlZWM2YWY3ZDEzMzBjOGQyYjlmZDNhNGE1MGE1ODkxYmM1YWNkYzMxZjhkYTA2ZTIzMDhkZWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzMGVhOTI1N2EyNmM2MWQ2ZDdiMWNmMzE2MGU0Yzc1ZDZlYWNjM2VjMzdkM2MxZDA3MTgwYTJjYTVlOTQ0OTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhYjhmOTFjNzNjYTk0MTRmNGNlMGNkZDFlYjU3MTYyYTZmMDQzY2VkYTA1NDU3YTBlZGIwMGUzZDAwNWY2MGQifQ"
+        },
+        {
+          "resource": "repo://modules/runs/vocabulary.go#L96-L108",
+          "version": "repo-lines-v1:sha256:b713eccdb642d986f3716a65be5c951909e8de9e6e3c6e0c8a9ca9337507b57c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMTM1ZWViZjRlY2FiOTQzMDAzMDFjYTQ1NzBkNDZjYTRjOTBmMWJhNDY5NzE3OGY1MTVkOGE0MDBiYzc3MDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwMWY2M2U2YzNmYjlmOTdkZmMwNWUyNDZiMzQ0M2QxYjdjMDViYzNkNjY0MjQ5YjdhMzcxZjI1NWE0YTE4YmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzNDRlNjE3ZmNiMGU2NDA4Y2EyZjkyZTFmMjMwNDNjMTA4MGZjOGIzMzQ2MWJjZDBiMTI2YjU3M2MwMWQ1NWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzNzViODIzOWI3M2RmNWYzMTQ3Y2FkMDVlZDRhYmI3NTU1OTQwMThjYjQxOWRhMTY2Mzg3Y2IxY2Q5NGYzYjMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_38c5b347c7824e8189ffdcb063671859",
+      "statement": "Modules reach each other only through their API packages, own their schema and tables, and the new code never imports the old services' packages because depguard enforces it.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L14-L35",
+          "version": "repo-lines-v1:sha256:01c845ace97733bde42e728e1449e711b9a36ae192f629b88a8306d0894ae443:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmY2I0MTI3Zjg2NWMyYTlhODRhZjY5NGFlMDA0NjI4ODllNjc2OTA1Nzg3YWYzMTE1OGUzZTllNGU0ZGJlYTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhMjI2NGUxNTllYTI0M2QxNmM5NGQxOGNhYjk5NDc4M2E2NTc2YTU1YWJjOGI2NGIxMGZlOWYxMzk3N2EwODcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f596ec27ecaf460c96ff3b86ca50f101",
+      "statement": "A crash loses no accepted work and a restart resumes every run: the service that accepts work acknowledges it only once it is durable, and a missing dependency is reported as unhealthy rather than a reason to exit.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L277-L290",
+          "version": "repo-lines-v1:sha256:9bf8272c745bcac0410e58c54ab13d98f0af5d56d27fa64793561ebdf349c225:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFlOTI1YzE5M2I2NmZlZmM4NjA4MGRmYTk3YTk2NjQ3YjFiYzk4OThmYzdiZTkyMzdiZDJiZmYxN2JkMDkwYWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5Zjc4NzE0ODkzYWE3Nzk0MmNlYTFjNGEyZTAyMzFkYmI3ZmEyYTQxYTcwYzgxNDYwYTNjNjc1NjJkYTNhYWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cb09b609b3f3443aa5c0c97ac89c9045",
+      "statement": "Every instruction the binary sends to a model is a file in the prompts package, so a prompt is reviewed as text rather than read out of code.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/prompts/prompts.go#L1-L2",
+          "version": "repo-lines-v1:sha256:094472188a6e5c86c04599a35774e46710bf235491cd6276404478430b954528:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzk5NTFiYTQwZDRjMDE1YzcyOWQ0NjgzOGZlYzhjMjdiNmRmZjJlMzExZTI5YTY1MjY1NDZkOTVmNWI1YzU5YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDg5NzI5YWNjOWQ3ZTJhZGI0MmZhNDkxZDVmZDYyZDM2N2M0YjU5NWM4YzQ0MWQ0YTBkZWMwYmE5ZGVmZDlmNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWM2NzZmYWQ5ZmM1ZTBiYjY1ZmJmODk4NjBlMTM5NWNiZjYyNThiYjVlMDE0NjYyMmUxNWI5YWQ4NGNiZDlkZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ac449e52b09a4accae4d1daf2386685c",
+      "statement": "When sources disagree the order of authority is the maintainer's instruction, then the repository rules file, then the code as it is in the tree, then GitHub issues, then everything else as a hint.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L115-L125",
+          "version": "repo-lines-v1:sha256:a964d2af9cd7806866b143d8b6b5e39056f8a301c93b76cb873392a5cd86a6c2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1NzFhYTkxNjdlZGI1NTU5YWI1MzAwOWQ2OWQ5YWY4N2U1YTdkZTM1YTZmYWVkYWQ5YTA2MmMzMWMyOWNiODgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4OWM0OTM3YWU4NWE5NTY4YjlmMzBiNDJlNzM2YzAzZmZmNzIxMGQxOGEwZDg1YjU4YzU5ZDZmNTBjNTZlZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmZDdlODUzYTY5NzZjNDNhOTRjZGE3YmRmZjFmYzI5NDI2NjY1ZWYxNzA5NTc0ZWRmNjFkZjQzOWI3YTc4M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5ZmU1N2NhOTBiNzQ4NzE5MGQxNjNkNTNjMmMzOGJmNzlkYTU3NjIzM2E0ZTFiMWE1YmE5NzU2N2YyODBlODAifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

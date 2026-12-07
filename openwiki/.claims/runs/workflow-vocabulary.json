@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:a2d9bcfd9ff17d900338cf2accad41a176155015eef943951aacdd8c1d15503d",
+  "claims": [
+    {
+      "id": "claim_725f1f1e5fb4419ea040b3bb54808026",
+      "statement": "The engine stores, compares and validates a workflow definition as text, and a Document is an interface plus an ordered list of steps.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/definition.go#L22-L30",
+          "version": "repo-lines-v1:sha256:66df3e071df9d4a66edceb482e3f55fa9e5f54e806a9fe54c089b0f524a10289:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmJmMzliZTMyODNhZDhjMTE0YzgwZTc5ODZkMDU2NDcwOTk2NjVjMzY0NjgxZmE3M2Y5MzRmMWNhNzQ2NGFjMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGZiMmY4MjMxNDkyNTgxZjA5MjM3NTJmMjc5ZTMxNzRlMjVhNjdlMWJmNGVmMzVkMjFjNzIyMjFkMWRkMTg0OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzRlZmI4N2QzM2E1NjYzYWJkOGYyMTY3YTViNTljMjI0MjJiNWIxMjJiZTEwNmI4YWYyMjk3ZGRiMWI1ZTc1OCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_12c29fd6f318419a88701668fc09f65b",
+      "statement": "A workflow's interface carries typed inputs and outputs (string, number, bool, object, array, any), a repository mode of required, optional or none, a profile, an identity every run acts as, and a workflow-level instructions layer.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/interface.go#L39-L56",
+          "version": "repo-lines-v1:sha256:3c9ca8846b4e7a6aa1de907c2df9d7862915aa1cc991e20dfc4672a02fbe7c58:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2YThhNDVlZWJkZjQ0ZjkxMzY5NjgwNWZmZTE3YTU1ODgyYmRiOWQ4NGZiMDk2YjhkYjJlOGE0NTlkZGFlZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyZjA0ZDMxNWY5M2JlODY1ZGY5MDMwOGQzZmM2ODE3MTJhMjgyNzAxODk0ZjhkOGIzNWZhMTRjMTJkZTIxNDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2NDNmNDU3M2JmMDhjNDczZTI0MzM5NmJmNTA5NGE4NzU5NDNjNjUzNzU5OTUxOGZmZjc0OTFkZWEzNGQ5MTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_df209478bc0a4f5d8cee5e8a5c0c64ec",
+      "statement": "Every step carries an id, type, settings, when, on_failure, retry, and one of switch or decide in place of a type; a step id is narrower than a general identifier because it is read inside a dotted reference.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/definition.go#L31-L61",
+          "version": "repo-lines-v1:sha256:272c78b8bd8c2d0da16d6d400b53685c0177ffdff26d60f711c304802c1afe2f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0ZmJkN2FhNjlhMzFkYmZhYzNjZmQ3Yzk1MTI1NjczMjQwMzhjZmVlNmZhOTY2ZTViZmM5MTg0OTAwMTlhNTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3OWFkM2EyYzYyNTFjYzdjNzkwNDYwMGUwNGQ3MjU2OTE1ZmU3Nzk3NTEyNzYwOTQ3YmRhZTM4OWJjODY0M2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3MDEyZTA0NTE3NWIxMTA4ODQ2MDgwNGM5ZWM1OTI3YTExMzIzYzA4NTllZTkzMTIzZjNjOTA4YTY0ZTYzYWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b8299efe048a4477864f99b41fa72629",
+      "statement": "The step vocabulary is a closed set built once and never changed: agent.run, agent.sandbox, connector.action, approval.wait, run.notify, workflow.sleep, workflow.finish, workflow.call, workflow.handoff, workflow.approve, message.send and proposal.actions.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/vocabulary.go#L96-L108",
+          "version": "repo-lines-v1:sha256:b713eccdb642d986f3716a65be5c951909e8de9e6e3c6e0c8a9ca9337507b57c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMTM1ZWViZjRlY2FiOTQzMDAzMDFjYTQ1NzBkNDZjYTRjOTBmMWJhNDY5NzE3OGY1MTVkOGE0MDBiYzc3MDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwMWY2M2U2YzNmYjlmOTdkZmMwNWUyNDZiMzQ0M2QxYjdjMDViYzNkNjY0MjQ5YjdhMzcxZjI1NWE0YTE4YmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzNDRlNjE3ZmNiMGU2NDA4Y2EyZjkyZTFmMjMwNDNjMTA4MGZjOGIzMzQ2MWJjZDBiMTI2YjU3M2MwMWQ1NWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzNzViODIzOWI3M2RmNWYzMTQ3Y2FkMDVlZDRhYmI3NTU1OTQwMThjYjQxOWRhMTY2Mzg3Y2IxY2Q5NGYzYjMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_767ea28271e04b168be5ca812c24d870",
+      "statement": "Each step type's settings schema is generated from its Go struct, so what an editor shows and what the engine validates cannot diverge, and adding a type is one define call plus its settings and run function.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/vocabulary.go#L52-L90",
+          "version": "repo-lines-v1:sha256:9e55085656df76e8d05ff1248dcd1f902adf48d40cf0142bfd4b5a3d1a4e3ff6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4ZDkyMjdiMWE5NzkzYWVmYjk5NTYwZWNmZTM3OGQwOTc2YTUzNDU0NTFjN2RmNzlmMTEwMzE3ODNlOTg2YmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1YWQ3NzIxMWUyOGNiNjZmNDE4ZGEyMTlhZWU0MDcyYTJiZjBhYjEyYjFiNDNlNGFiYjZmNTAyZDdkOGNlZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcxOGYwMWU5MGE2NzBhNjQ2OTY4YjllNDA4M2JlMWE1MDczMWM3N2RmYTQ2ZDllNWQyMTYzMTcyNDNkOGIyODkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d1160d2492ee42189138e3c92e8d69a7",
+      "statement": "A reference is written {{ path }} and resolves from task fields, declared inputs, or an earlier step's summary and declared result fields; a sole reference preserves the referenced value's type.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/references.go#L31-L60",
+          "version": "repo-lines-v1:sha256:cb15fb4438b08996f0a9d485d1e69f48b43ce89d4400965c50d25f8f069b96e5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmNDk3YzZmNGM2MjRiY2I5ZGExNGJlYjU5NjU0ZmExZDAxNzJkOTkwYmFmNzE4MGY3MDMxYjRiNGQzMmMxYjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmM2RlMTU5ODU3N2Y1MmFjNjcxOGJjZjYwODMwYzAyODk5ZmUzYWEzMTQyNWQ2ZjBjNWI1OTkyMDc5OThjNWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjNDEyODYzYTQ5MjZmNmZmZjU4OWZjNDg1Yjk5Y2JjNmFhMDRlZTU4NjAzOWYyMTYwMTVkZWU2MDM2OGM4OGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU2ZDg5M2NjZmJlMTRjNmQ0ZWE0YTgxNWExYmE2OGRmODQ2NzIwMzM4NTA0YmYxMjMzOTkyYjU4MTMwNzY0YzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_68920379c7c2476e97fba27a7ed6f86e",
+      "statement": "The checker walks every string setting including nested objects and lists, and refuses an unknown root, an undeclared input, an unknown step, a reference to a later step, and a result field the step's type does not declare.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/references.go#L88-L135",
+          "version": "repo-lines-v1:sha256:c15558a81d8fbc49f572bc85202f50964e1c13e9d148edc590ffb1226a98dba3:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0MzlmYzk1NDhiOWVmOTllNzhkZWM3MzQxNjc4YTAzYWY4ZjJlMzZjYTc1MDA0N2FlNWJlZTFiMGJmMTMxNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhZGQ1OTkwZGNiNzhmNmZhM2M1NzY4ZWE2YmNiNjZlNTI3YTZhNjc2Y2U3ZGZjYWYxYjQwZWMwYmU3YjE2ZTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1YjNhMDZiNmZlYWE4ZmU0Mjg4MDZlZjQxNDIzM2YxNWZlYTRhMWRiMmM5ZDdjZGE2YzM1ODY0NzJlMzkzZmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e1fcb6e18e4645ef92eb85f4b915c918",
+      "statement": "The task fields are accepted in any workflow so a task-oriented document still saves, and resolve empty where no task started the run.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/references.go#L35-L38",
+          "version": "repo-lines-v1:sha256:65964ec6ffa9a608b9ee5b6fc91bece98127bd1581cb18a01c441e31030c3d10:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmI2MzZlNGE3NGZjYjg4YmJmYWIwODE2ODIxNzRlM2FlNTgzNWViNGJjZjdhNzI0NTlhZmFkYTBhNTMxZDlkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWMxYzg1MjE1NjdiOWRiZjI4NTY3NjQ0ZjYyN2EwZmYwMTdjNWZkYjA4ODZhYWExN2I1Y2Y2OWNkNmU2Mjc1NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2Q1YTA3ZmQ2Yjc5MDY2ZGQwMmM5YWNkYjhlYTY4MmViZDU0MzhkMjgwNGQ2MWEyOTYyMGY2ODdhNjRiMDk1MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGZjY2VkYzgwZDEwYjU1ZjQyMmMwODliNmIzZTk4MTkwNDQyZjEwYTU1MWNmOGY5OWZlOWM4YTQwNjY1MGU4MSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d21c5fc092e641e6b60447e4e92cb30e",
+      "statement": "A when condition is a reference that must be truthy, negated with !, or compared with == or != to a literal, and a value is truthy as true, a non-empty string other than \"false\", or a non-zero number.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/condition.go#L8-L42",
+          "version": "repo-lines-v1:sha256:d4ce46c94ad180a28c09d4a785a3f6f493b450edfd07f9c663c790474c6c91a1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1YTJjZjZmYTY1MmFhZDBlYjhiMDJlZjg1NzQzMzU3ZmNlNDRmMTU2MDNkYmMzNGI1NTczMmZhYTJjZjQ0NmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMmM5NjJjYThiMzQ2MDU0MjA2MDNhNjhjZDU3NzhiNDZmYTAzMDA3YmNiZWU5NDQyOTlhNzFmOGM1NDI1OWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkNWRlNjczOTBjZTMyYmZmZWYwZGU5NjRjMWM3MjAwOTk1ZDY4Y2EzZWVjYWRlYjNkZDA5Yjg3MmE1NGViNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3ZDk3Y2IwMThhZmQ4ZmQyMjQ3ZDBiNGUwMGM3ZTE0YTNjNDdlY2E4NTI4YWRmYzZiOWFmZjg0ZmNmOGJhZjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7f90bc94a9a1454c80ac585f98104448",
+      "statement": "A switch step runs the case whose key equals the value on references, else the default case, else nothing, and needs neither a type nor settings.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/definition.go#L56-L64",
+          "version": "repo-lines-v1:sha256:dcae57e64f60b3c7bc946ad5095a2774078f4a83ccfd96f81ef27776f8ee443e:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODBhYTJhYjczNzQ0MTQwZTY0NjYwMDc2ZGE2NDY4ZTE1OTA5NGM5NTllNTY5YmI3YjdhM2NlMWU4NzNiOTUxMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjE5ZWNlOTQ0ZTU5NDVhNjgxYmI1NWNlNjU3MmZjZGM4ODM0ZDg5NGY3NzJjOWVlY2Y0NDNlYTkzNTVlZmIxZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTk2MzA3ZTk4NDhmZWFkYTFmOTMzMDkzNDNjYmVkMGZmZDQ4OGJlNzNkNjNlMjU2NWZhMjVmYWQ3MGE0OTRmMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8d634063368648a4bbba662ee4a23d87",
+      "statement": "A decide step asks the organisation's decision model to choose among the routes the document declares, and the decider prompt tells the model it cannot invent a route, must treat evidence as data, and that its choice approves and executes nothing.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/prompts/decider.md#L1-L6",
+          "version": "repo-lines-v1:sha256:2b9514ae74839cd6729b4c512764bdfbf090fb32737b4c11ac96052016d9f2a4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmFmNjNjZTViMmY5ODg1ZDgwMGZlMGIxNDQ5YjExNjExMmE5ZDc3NzVjZDMxNzZhM2I5MmU3YjM2ZmUxMDQ0ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDMyZDkyMzljN2UwYzU2YzlkYzMyZGRkYjFiOGM4ODBjZTAzZjA0OWNjMDE3OTU0MWRjZTdjYWI4YmFlNTEwYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://modules/runs/definition.go#L65-L75",
+          "version": "repo-lines-v1:sha256:5da5a43a986dd17601e3acd73959fa32ee6935615bf888f4e970ee537d44d021:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzMjQzMDM0NjUzN2E1OTFlOWMxYzJkZjViMTg3NTY3NjQ5ODhhNzIxM2VkZjI4MDQ2OWM0OTI3ZDNmMDE0YmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3MDEyZTA0NTE3NWIxMTA4ODQ2MDgwNGM5ZWM1OTI3YTExMzIzYzA4NTllZTkzMTIzZjNjOTA4YTY0ZTYzYWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwZWI3MTNiYzc5ZTBhYWM3ZmNiM2YyNDQxNzVmNGQ4YWY4MzVhYzE3ZDcyOWI4MjQ3NjQ5NjFlMzAzODY1Y2QifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5e022a95e6f34f8db8847cdaa3dd712f",
+      "statement": "Validation refuses a step that mixes shapes, such as a switch with a type or settings, and a decide step with settings or parallel branches.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/checks.go#L99-L125",
+          "version": "repo-lines-v1:sha256:f85cf5a0448359309e9d947aaf3e1935c4431263ef2cfcb2c89fabdee22cc020:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjZWY3NGE5ZTU4NmUyZGNjYmZkYWJlOTkxYzJiODA3Nzg5NDNlZTJiYTlkNzc1ZjE5MjdiYjllNWM4YWZhOWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzNzUwNGFjZTdiYzc5YjM1NzYzZmI0MzNmMmQ0ZTFjOWEzMDkzNmI5OWI0YTNkZGFiNTgzNzk1NmEzYTk4YjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3OWMwZGFmYWM2MmNlMGQwMTdlNzA0NGJiYTJiMzVkNzA1ZmEzYWM3ZGVmYjVhYzg2ZmI3NTMxMDlhMTM4N2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4ZWViYmRmYmRhODAyY2NlNGE0MDA0ZWYyMjAxOGJjYTYxOWFiM2FiMjZhOGJjZjI2MjkwZjJlNTA3ZDU2YzYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f886acd80b6d41dc96d5df264d6874b3",
+      "statement": "Parallel steps are refused as not supported yet, along with the back, parallel, fan_out and plan routes, each naming the reason and an alternative.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/checks.go#L199-L214",
+          "version": "repo-lines-v1:sha256:5440aa2c0e35c7794f00e34f20034f7fa4b865db12e9338f14760465b2ebc62c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZWZjNDk0MThkMjZkY2YxMjliMjJhNmFhMjExMDhjZWVjMzc2NzdhMzJkMDhlOWQ1ZmVlMzVkZGE2NmJiOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmYmQ3YzVmYTc2ZTZjNjhjNjZjOTM3NTdhMTc4ZGUwYzljOWYxY2ZjYjM5ZGZhMTU5NTEyMzEzNGI4ZGE1NmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ce318e6d5b214b9aa15d33fbac4a5a9a",
+      "statement": "A decide step needs a question and at least two routes, and each route is either forward or a list of steps, never both.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/checks.go#L162-L181",
+          "version": "repo-lines-v1:sha256:78817848cc743aa3e3bb4cd0ae090c97ab120adb57535269bcf6001e7b1433ee:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1YWQ5NWU4NTY1MzFlY2MzNzNkMzY4OTQyMjY2YWJhM2M5N2M5ZmIwYmVjNmZkOTM5NWJjYWNkNjY0ZjJjOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0NzFjMzhhYzllOWNmMGRmNjI2MzYxNzNlZWRmMTlkNzM5NzhhNGE2MWQ0NzhhNWI3ZjhmZDBkZWM3ZTAwNTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyNWFlOTk4MjBkYjI3NDc4OWViYmQxNWY2NTFkMGJmOWZiOWJmNmUwMzBmNTk5YTNkNzRkZjZjODE4NGQ3MDYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_eb5086c74d524351b2b415a23d470af3",
+      "statement": "A workflow.call step names the workflow, scalar or inputs-reference inputs, an optional wait, and outputs only when it waits, because outputs on a call that does not wait could never be read.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/handover.go#L33-L70",
+          "version": "repo-lines-v1:sha256:44afcb1521336e95e60079f53a89e21ea2e7311ea47f1d903abc2e20bcbc0a20:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1ODI3ZWU2MWZiMjA2ODMwYWY2NDc1YmYwMGE4NTAzYTkxNzc3ZDc1NjFhNDlmMjI5MjRkMjU4NGNmMzliZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjZWM1MTA1YzcxZWQ5OWI2NzM1N2Y4MTE1M2NkMWQ2MzNlMTJlNjVkNTI1ZGUzNjVlZjg5M2QwNmNkYTIzNzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlYmMyOWI2ZDEyY2Y4NTk0NDEwNjU4Yzc4MGQxNTY1OGRmNmRkMmJkNmZmYmI0OWIzZWM2Yjk1NzllOGY2MGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d195a323840f44c5881f1966399da7bc",
+      "statement": "A workflow.approve step carries a plan or a structured document and the workflow the task runs once approved, and requires both the plan and the target.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/handover.go#L253-L262",
+          "version": "repo-lines-v1:sha256:3eaad344ab7f24d25056cb9bf85e914dfd6189883312c6f4079e6f9e8030aba5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3NzFmZmZmOTA1NjAxMTM4ZDBmZWQyYzQ2NjQ1ZmNhODVjYzRlNTIxMmY1NGFiNzgzMTkxMzkyODYwMmIxZjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUyOTIwMTA4ZWU1NjVkZDgyMTE4YmY0NjY4NjRmOTcxM2I0NTk4ODAwMWE0N2IwMGQ5ZDlhOWY4Y2NlOGVlOTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_20bcae99839c4baab463a17c6dd948f3",
+      "statement": "A workflow.finish step sets how the run ends (completed, parked, waiting_approval or declined) and its detail, while a workflow.handoff ends the run and starts another workflow with the same input.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/handover.go#L214-L230",
+          "version": "repo-lines-v1:sha256:515090601030006446199c3ec82051bed3a935e28d8dc618489626fc8765791b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiN2MzZWM0OTdjN2UzYjUxMjk5OGRjN2EyY2RhMDNmOTQ1N2M4MzE4ZjU3ZDliMTY3N2ZlODA5NWM4ZjJiNDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0N2IyMjkzOWI0MTljNGMxMTI0ZTA3YjQwMWJhMWM3Njc0NWQxZmQzN2E4MTQzNWM5ODdhMDA3ZWJmYmVlYTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmMzIyNzQzMDg5ZmRjNDBlMDIyOWE1YjdmMDdlZDBkNjk3YWRmOGRlNGYxYTVjMDVmNjllMzYzNTM4ZDA2MWEifQ"
+        },
+        {
+          "resource": "repo://modules/runs/vocabulary.go#L377-L390",
+          "version": "repo-lines-v1:sha256:e9a0c6f26aaff1a886f19c144f5b90b7ded08597359d141b95f844cc03e86dad:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyMGU2YjI2Yzc3MmIzYWI4NDkyNjBlYzc3YzY5OTM3YTBiZTYzZDFlMWQ4OGQwNTAwNGQ4ODYxZTVjNTE1YjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZhMjIxYThkYTc2NjQzOWY5NDhmNTgxNDJjYmIyM2UwY2NiMzFjZTRjYjdkYzIxZGY4ZTdmNjFiZTY5OGMwZTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmYWNlNjk5NDc2NjVhNTAxMjYyOGZkMWEzYWY5NDI1NDkyMGU2YzMyMWFiMDY0ZTU2NzQwY2Y0NzYxNzA3ZTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_345d56a7def34f5ebb392e8cfe1811a4",
+      "statement": "A sleep step's duration must be between 1s and 24h, and an approval.wait step names the ids of the steps it covers, refusing an empty or repeated id.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/vocabulary.go#L184-L205",
+          "version": "repo-lines-v1:sha256:e12c2db374428cfc91e2a4f71f49d7f2b8e55ad126644106f983f645440e0ab3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwN2QxOGIxYzVmYTAyNzFkMjU1ZTA3NTU3MTRkOTVlNmE5YWE4ZDViNzBhNmIyMGY1NDE1MWRiMWIyYzgwNDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ4OWU4ZGU2ZDdmOGZkNDMxZWJjMmM5ZDI5M2M3MDI0NjRmMDU3MDI2NmYxMThjODk1Mzk1MjAwYTBkNDZlMTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiNzZjYzE2OTc2OGMwNGRlYWVjNTc1NTM4ZDlmNGNiZTc5NjBkMmZkMGU0YjA2YWFiMzI2ZDEwYWJhMjg3MzAifQ"
+        },
+        {
+          "resource": "repo://modules/runs/vocabulary.go#L220-L238",
+          "version": "repo-lines-v1:sha256:2d8597c936a262213be3369757dfb492cbf0f66ffe3b38ba42910490b6916c1c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmOWRiOTEyYjA5YzQxY2JmZjgzNTJkMjY1OTM2ZTM3YTc3MTIzYWUyNjUzZDA0MmI0YTIxNmNmMDc5ZDNjMzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmMGMwMjM0MmE0MjI1MzIxNTM4ZWNlNjFlYTJlN2FlMWNjMzEzMDNkMDU3MDljNmY5ZDg3ZGI0YzRiZGM2OWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRiM2JlYzVmMDk2ZDNmNzM4MWZjZmFjMTM4MzRkNzUyMWFhM2JkNDAzN2IyZDA0YjU3OWFiZjEwMWRiZTA2ZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5MDBkZDgzYjM2MTUzMzI2NDVmNTNiNmEzZDJjYjBmOTc2MWU4YmUwMGRjMjNiNjM3ZjJiODZjMzM1ZjBjNzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5311a5d089b546c384f9f8ecb8e00a19",
+      "statement": "A proposal.actions step runs an approved proposal's actions in order, judging each again first and stopping at the first that does not run so the rest settle as skipped.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/proposal.go#L60-L72",
+          "version": "repo-lines-v1:sha256:413e8a22f797156bddf52601ebdf9261ca18f4b68d3d62986474d8272fe7ddb6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3ODg4NzBkN2M4ZGMyMWEzMDRkNWJjZTAzYTQwYjVmMDk4NGM0OWQ1YmEzMzEwYjVlYmI5ZTViYjkyODljYjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2ZTJhMTQyMTY5MzAyM2I2MDIwNjEwMWJhZWYwOWQxYTMwMjA0Y2ZjNGU5YTI3MjVlMDcyOWEzYzY5NThmOGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjODAwM2VkMDIyOWE4NGE2OWU0MzBiYjFlOTUwM2RiZDQwZWU5OTI5NDNiMzI2OTNjZjMwNDFlMWJhZDBhZmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwMjVlYzA2OGM4YzU1NDhkNTYxZDc5MGIyNjIxNjU2NTVhNjY3NGFmNDcyZGJmZjdhODUyZWU3NmQzNGM5MjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7cdc7fd7d7334b5695398e341c476929",
+      "statement": "WORKFLOWS.md documents step types that do not exist in the code (command.run, repo.commit, repo.open-pr, repo.prepare, repo.tooling, gate.diff-rules, gate.repository, forge.close-issue, forge.comment, review.reply, review.start-round), so the closed vocabulary in modules/runs is the authority.",
+      "evidence": [
+        {
+          "resource": "repo://WORKFLOWS.md#L126-L150",
+          "version": "repo-lines-v1:sha256:62ab54a8de20734bc8fe13c96269d98876a46643a8f12d6f552988394f5f5b1a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkYTY5ZDNkZjQ2NTVjODJmODNlOWYyY2EwMGFiYWJjZjQ1ZThhOWZlOTg4M2QyZTI4ZjI4NDFiODI0NDljYzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyMzM1YzBmMmViNDY0NDYyYjJmMGI4OTRjMDE5Mjg4NzljZjZjNDRjZTA4OTg1MjMwNDE0ZDAxNWNjOGIwOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0YTFiMTRiMmM1ZDRiNDY4OTdmOGI2YTkyNGZmZmZjODUwOTc1NTIwZjJlMzY5Y2MxZWVlYWVlM2QxYTYwZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4NjhmN2I5YzIyMzYwMmIyOTA4YzY3ZGY0Y2QzYWU2ZDFjYTkwYjRhZjc1OTQ4NjZhOWYxNjBlOGI0YmVmZTUifQ"
+        },
+        {
+          "resource": "repo://WORKFLOWS.md#L157-L230",
+          "version": "repo-lines-v1:sha256:84518281d2eede28ebdf355b4ab961a378af2b05bda1dd7eaae7201aa7a46ff5:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjYjA2ODJiYzVlZWM2YWY3ZDEzMzBjOGQyYjlmZDNhNGE1MGE1ODkxYmM1YWNkYzMxZjhkYTA2ZTIzMDhkZWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzMGVhOTI1N2EyNmM2MWQ2ZDdiMWNmMzE2MGU0Yzc1ZDZlYWNjM2VjMzdkM2MxZDA3MTgwYTJjYTVlOTQ0OTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhYjhmOTFjNzNjYTk0MTRmNGNlMGNkZDFlYjU3MTYyYTZmMDQzY2VkYTA1NDU3YTBlZGIwMGUzZDAwNWY2MGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_16921b73e5bb48b28eb37f9e75729cbf",
+      "statement": "The investigate workflow is installed on first start and is a working example: an event object input, no repository, an agent.run step with memory, an approval.wait and a run.notify.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/workflows/investigate.yaml#L1-L12",
+          "version": "repo-lines-v1:sha256:00505038464f04f9941e1bccad038ebcec1ce340d8417b9fd088b42baa728e4c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZWE1YTE3ZTE4ZGQ2ZDBjMzRiNGUzYTVjOTcxYTliN2FlYjYzM2Q2MWE1NTZiZTU0NDU2N2E0ZDkxMmFiOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0YmRhNGUxYWU3ZThlY2E4NzE5MTQ0NzRhMzAwOGQyZDUwYWEwMzZkMTJmMTU2OTc4Mzk0MjgxZTljNmM4YTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3M2FlOGY4NWM2YjY2ZmMyMmVkY2U1NTMyNTY2OTM3MWFkN2ZlMGE2MGU2NDM5NWUxNTYxODM2MGRkMDNhMDQifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

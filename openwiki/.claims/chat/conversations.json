@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:16ded974e3044296a9e341e5a3516107a2c671c6b66ee9f0e17021d81d874226",
+  "claims": [
+    {
+      "id": "claim_6f897aff7e394cab9aeb383d4dcc15c4",
+      "statement": "A chat turn is stored before it is acknowledged and everything it streams is recorded, so a reconnecting reader replays it and a restart loses nothing it reported.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/chat.go#L1-L6",
+          "version": "repo-lines-v1:sha256:299de55019c032d98ae59887c5af9ef1dc853a54b085c33f751a22110a9ce901:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTlhYjVhMGQwODE1YmI1NDE2ZjI0MDFmNzg5OTQ4MzYxZDMxMGEyOWE0YjFkMTRjNGU1NTBmNjJhZWE0OTA3NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjMwOTEzNjJhM2E0YjE0MDQ3YTVkMGYwZWNjMmEyMmUyZjM1ODQ5NGE4NzJkOTU2MjA1ZWFhMTQ2MjQwZGI0NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzJjOTRkNmVjOTQ2NjFjNjY2NTY5ZmJmMzJjMTE3YmQxZWUwNjU1MTRiZjUyN2JmNGM3OWZlOWM2N2I2OGRmNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5dab7985eb46497797437ee9c6c67aef",
+      "statement": "The chat agent runs under the same judgement interface as a workflow run: Assess, Execute and ExecuteApproved on the judgement module.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/chat.go#L46-L54",
+          "version": "repo-lines-v1:sha256:a304cec5487c1818a221048227dbdba4fdacef4689022e2fa8f5a8f2f83ab0e0:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTBhYjkxMGY3NjUyY2I3ZWYyYmI5YTQ2ZTkyZmExYzc3NDFlNmVhNWQ5MWFjZTJmMzgyZjA2NzkzMzYxNzllOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTZhMzUxZGJlZDc5MzJmZWY5NDExNzY3MzNhNGExNTQ2NTgxMzYwZWQzNzc0MzBjYWRiZTIwMzA4NjFjOWE1YSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_fd3ffd43a1514dc49f2e5f1654892d0b",
+      "statement": "send-chat-turn answers 202 Accepted because the message is stored first and answered afterwards by the work loop, so no request path waits on a model.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/api.go#L28-L72",
+          "version": "repo-lines-v1:sha256:bacfafd648f832de92222205a368b504e25975417cdd49fecf862d62ffe5f08a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhOWVjNTA3MTI0NGU0YWMwN2MwMjk2ZjNlMTE3MTYxOGZhODA5MTk3YTFkOWQ2YTQ0MDk0NDNjYTgxOWFlYjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlNzkwZGViZjFhZGE2ODA4YjhkMzJhYzhlZTgyODhhZWNkMDI0ZjhhMjM3YTcwNTJiMWZiM2RkZWM2ZmY5MjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJiZmI1MGFmY2M2YzQzM2I5N2EzNjUzZTE2ZDRlZDhiNTRiYjdiNmRhZjYwZmE5NmY4MTcwNDhlNzA4MmFhMzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyYjViZmI4NGJjYzQ0ZDdmZGY4ZTQzZGEzNjc3NmVkYmE0NWQ2NmMwY2QwNzQ1ZTBiNDIyNzdmNzMzN2UyMzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f18db3cc04e942749471ac87b8f6786b",
+      "statement": "Chat bounds work at four concurrent turns, 16 model steps and ten minutes per turn, claims turns from the store rather than holding them in memory, and waits on the next deadline with a 30-second fallback instead of polling.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/turn.go#L24-L42",
+          "version": "repo-lines-v1:sha256:a6894f818c2f0b60bb308b82225ed873cee0e8189cf0945aed69c2f24c3f3d79:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwZDk4NmIwZGY3ZTljNDdhYTc4MmIwNjYwOTQ2OWJjOGVlY2E0NzYxMmI4MzhjZjgyOWRkYTRiY2RkZDMzMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhZGU3YmNmNmJlNzQ2Yzg5Y2Y5ZjM3MzI5NTQ1NDVhYmI3NGMxNzliYjg3NjFhMTI3MmVlMDhjMTFkMjhkNTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5MTdkZjQ1YmIzNDRkNGYzYzA2NThkZjcyNTNlNTM1YzU0NDMwNmNhZTNjYWJhM2NjNzI3MTA1M2ViNTFiYWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkMWQzOGJiNjZmYjcyMWVkZGVlMzliNjU2NjZmM2JjMzkzYjk0MDJmYWYyYmU4NWQ5OTViNWY0YzM4ZGViYzEifQ"
+        },
+        {
+          "resource": "repo://modules/chat/turn.go#L42-L81",
+          "version": "repo-lines-v1:sha256:786436c8a03e475dcd312959a64860a12af4cb51a4efd492663235d4e634a9da:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhZGU3YmNmNmJlNzQ2Yzg5Y2Y5ZjM3MzI5NTQ1NDVhYmI3NGMxNzliYjg3NjFhMTI3MmVlMDhjMTFkMjhkNTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkNjNmOWM3OGU4YmM3NjVmNzRlYmZkZmNhNDNmZmUzYTI5MDBhZDA0MDJlMjIwOWRiZWY2ZDE3NTNmZjE4NDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBjZDc4NWM3MTAxYzQ3M2EwYjNhODUzYTM3ODE4N2QzNmNhMzFmNGZjZjhmZDEzNzZmMmVjMGEzMDAzZTNkODgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a2fe4379058a4452a8799ec26f938e2e",
+      "statement": "A restart fails every turn the stopped process left running, with a visible reason rather than a silent disappearance.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/turn.go#L122-L133",
+          "version": "repo-lines-v1:sha256:f9ea25b664a48dd3819754565d0b02b5dda74d5c2f137123720f3ba1b7094c26:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyMzA4NDBmN2E5YjgzMDQzZjA2MGVjZjQxZmVhNzE4YWFhNGEyY2UwNzMwYTEyN2U5Nzc1ZGFjMWY4NmJkN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE0OGVhZGMwOWI0OWY3YTA1NjFjYjU5YTgxMWNhOWQ5Y2Q4NWEyYWFkZmQ5YmU4ZDQyMGNjZjk5YmQwMWEwMTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_79359a5086b94119957f5279bd6fef3c",
+      "statement": "A turn acts as its owner's current memberships, read fresh, so a conversation never acts with access its owner has since lost.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/tools.go#L30-L46",
+          "version": "repo-lines-v1:sha256:0ff685c1b16d0a46e30b01429d721408294d1ba6006697c5394c25d8c333fd4a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhOTgzOTkwYzA5NzcwNmE3M2RkNDQwZjI2MzQ5N2FiNWIxMDMwODZhNGY3YmU3YmMxZDIwODQ1YzBlM2ViNDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2ZTgwZjhkMjRjYzdlNzgzNDE0MTFiYTA3NmQ3ZTgwMDBlYzdhNTgxZDg2MTFiOWNmMjQzOWU4YmUyNDA1M2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJlODdkNDAyNTQzZDhiY2JiY2Y2NDVkYjA4YWQ1YTNkMjg5ZDBmNjllMzg0N2RhZGJlMjIyNWEzZGNhMTQ2N2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjliMTY5NDc5YzRmODJhZmJkMmIzMGFjNTlmOWI5MjJiYWE1YzczNzY3NjFiYWFmYzEwMzljOWRkZDkwODMzMDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_db34251cccfa41e0be5bc46099baf370",
+      "statement": "Tool discovery makes the same per-tool decision as invocation, so a tool the person may not use is never described to the model, and a name that two declarations collapse to is withheld from both.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/tools.go#L82-L96",
+          "version": "repo-lines-v1:sha256:fda40811b2ff00a2620f438e446ac7dad831bc6b08b9370e43e5df369a220d9b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyY2Y3MjZkODFmZTJmMmNiNTBlMDBiYzBjYWU5NzIwMTk2ZDRiNTczMTc5Njk4ZmY2NzdiNzZhZDBjY2RmNjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlMWMzMzM1ZjhiZGIxYzgzYmM1YjhhOWVkYWI3MjllZDZiZjAxM2ZlMzcyMTEyNmRmMDQzMzAzYzFjZjFlODAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmNmJmMmNjMjFiOWEyOTA3ZjMzNTM3NGI3ZGNmNmMxMmJkNjI4NzM3M2RjNDA4NTEwYjlmNTgxZGJmNjYyZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwZWIyM2VlZWEzYTQ0NTE5ZGY2OTUwMjY3ZjczMjUwZWU5ZmMxNTAwYjcyYWJlNTg4NTYyZmQ3NWU0YmNlMjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f33bdd0212ef4ec0982fede98a4e0bde",
+      "statement": "The offered tool set is re-checked before every model request, and a tool that is no longer permitted ends the turn rather than being silently omitted, because the stream client builds the wire schemas once.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/guard.go#L12-L59",
+          "version": "repo-lines-v1:sha256:b115d9ac736f81df1defd8e85dcaeb03af91f5a1b75f53d09ce3c551f72c9a34:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYTgxNTU1Mzk2M2UzOTllODEzMjZhYjc1YWQwMDM3ZTUyYzNhYTUyYjJkMjVhYWUwMjU5OWQ1MmUyMzAxNTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM1Nzc0MDYwNjEwMDIwOTVhNGIxNjFhNDJmMzc5ZDQ0MmJhYTBmMjNmMGZjNjQ0MWVlNmExZGM5ZTQxNDYwMWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_de00e593b855468784da0684b73c4716",
+      "statement": "Chat refuses any tool that changes privileges, accesses secrets or does not declare its effects, checked at both discovery and invocation and applied even to the organisation owner.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/prohibited_test.go#L28-L32",
+          "version": "repo-lines-v1:sha256:ea040a4ad8c5f3fd7ad930fb72918da2584ba191430a2d80d55bcadc347f6000:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGQ4NTJlYzQ5YmQzZDliYjdmMWRjNTk4YWIyMmUzNzE5NWZlOWFjZWExZGJkYWJkNGUyMGVhZTM4YTQxMGUyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTE1ODQzZTMzYTc1ZmVlZjI3NGMwZDQ3Y2Q5ZmM3YTllNDkzMGU3MDE5ZDgyZDI5ODY1YjAwYjU4YThiM2FjYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDc1YTk1YWM5NTEzNmMyNjdhMDQ2OWJmYzJhYTUwYWUzY2UxNjYxYjEwNzM1Y2UxMmUwYWVhMjMwYjgxMTgxZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTdkNzAyY2UyYzVjYjEwODk3ZjY2ZTBjMGNhOWM5MWQzMTFjNDJlNzkxYjBhNzI4Yjg3YjM0YzQyMzhkNmI4YyJ9"
+        },
+        {
+          "resource": "repo://modules/chat/tools.go#L152-L186",
+          "version": "repo-lines-v1:sha256:aa8f60be75f6636bab989ae17f3f0d94840594d83bd9d037f7b207e10e32051f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3MGNlY2FjZjhkZjhlMGM3M2JiY2QyZTk5N2QxZTIzNGE0NzZhYTU3MTAxMDM4MGYyMjQ4MDIyZWRlNTM2MTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViY2U1ZTQ3ZjJjYjBmNjM3OWExOGZmYzRhYTIxOWI4ODQzNzJjYzhmZmYwZGM2YjI0M2JkNTU0YTY3YWMwYWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhNjkwZGRiM2Y5YjgxODhmOTFhMDYyZWYzYjdlMjdlMTI1ODIwNWIzNjJmOWUyMWRiY2RkN2FiOGNhYzg0ZGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_06689d84a7d94133b2434d365cba14a8",
+      "statement": "Reading content whose declaration is not trusted taints the session before the output reaches the model; a tainted conversation cannot write memory, and an unreadable taint state fails closed as tainted.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/tools.go#L242-L284",
+          "version": "repo-lines-v1:sha256:3712d6cc2bd364c0470cf3454c5992ae0c1236e64128567fdacb1f156abd1b53:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0ZTZlNjk5MTc1ZjQ1YjY5ZTUzYmM0MWI1MDU5MGFjZGEzM2E1YWZjOTQ5M2Q2NzViMmRjMWUyYjZmMjFmY2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYTFkNzkxNDgwOWUzNDk5ZDQ1NzNlOGJmZTU4MjZhZTA4MmVhMmUyYTE0ZGI3Y2MxNDE3MjU3N2M2YTczNWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4NjE5ODBlZmZjYWM3NzgxNTZlNThiNzYyMTE0YTQ5Y2MwYzI2MjJhZjljOGQ0YTk5NTdlYzg2MzRkMjIwM2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5Yjc4MTNiZGQ1ZTc3YjJjYWYzZDI2NzQwMGNmNjA1ZTllNDY1NDA5ODBhNzE2NDZhOWY0ZDljZjk0MTI2MjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_28fd18114e554acd92cfd1bb0b137d25",
+      "statement": "Taint raises a runnable decision to propose-and-wait with a taint verdict, while a refusal is left alone because a confirmation never converts a refusal into a permit.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/tools.go#L258-L272",
+          "version": "repo-lines-v1:sha256:81f4bd4ff789c226e1281cba5e04667ca74a3694052e7537d7f36576e05f7726:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkODlhMzUzMmVmZWVmZTJlNjkwZTBjY2QxNzc5ZTBhODkyYzBlYTgwODRkZThiODkxNDU3ZDJlNTc0ZTg2MDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRjMTg2NTBkYTFlZGM2MTU3ZWRhYzFmODg1ZmNhYmI1ZjRkOTUyZjdhY2JmYzMxZTg4NzRjM2EzZDA1ZmFlMDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxMTdlOTZhODcwMTQ5NDc2ZDhmYTYyZDI1NmJiYjczZjc1YzRhOTNiMzExZjQ0M2FmNWRkMDgxOThkYmVlOTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5290d75c322144d0b36ea0134ef450e1",
+      "statement": "A held action goes to the first step of the escalation path, and a decision whose approval bindings do not completely cover the action is never put to anyone.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/tools.go#L286-L310",
+          "version": "repo-lines-v1:sha256:14d288a7f4fe6fa1bc605331f5a2524aa2bfea4feeee5a77ea288edf4e1497e9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3NmYxNzUxNTJlNTdmYTIyOThiNjFjYmU5ZDE4ZjhjMzExYzdjZWU0MjJkNWJjM2ZiODZmMGQ5ODM0MTdkOTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyOThjM2JiNWYxZWRlZGJhODQzOTFjYjA5YzExOTQyOTM5ZTcyNjFlMmVjNDY5ZjNkMzQ4NGZkNmNkN2ZjNWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwNjU5MGQ2MzY1ZDE0N2IwY2Q2YmNmNDAwMmQ0NjhmNzE0Mjc4ZTk3MzA5MDhlMDExNjMyYTE5OWU2YjE0NTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_82d587daea82460891fa8eb74f21c291",
+      "statement": "An approval answer reaches chat through Signal, which reports false for an ID that is not a chat turn so the caller can pass the answer on to the run waiting for it; the answer is stored before anything runs.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/actions.go#L28-L40",
+          "version": "repo-lines-v1:sha256:39bb0cd430d512b38cda7bdc317ac0c9d81ba205e599d04fc3b096921da04083:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwZGNmZDMwYzc0YTYzNjc0MzNjY2U1MjUyOGQ5NDExYjliNGEwY2FmZTM1MTg2YTQ1MDgxY2RmYTZkYjU2MjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmODIyOGNhZjA2ODY4ZjRlOTI0OTllZmFhYWY3MmFjNTA0M2ZiYzY4YTE1YjlhMDVjYTNlM2M3N2JlNDQ3NWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4MzlkZDQ2ZTI1NmE3ZWU0YzNkM2EzYmQxMjBhOGM0MjM2ZTQ3MDNhYjlmN2VhYjIxN2ViNWU0N2IwNDliYTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg3ZjE1MDUxYWE0ZTA0MTQwNjdmOTA3N2QzOTczODQ4Zjc2ZDg3OTI0MDc2NDJhNGM2ODI1MGRlYzA2ODJhMDcifQ"
+        },
+        {
+          "resource": "repo://modules/chat/actions.go#L30-L39",
+          "version": "repo-lines-v1:sha256:a7338c83905097459560a859de356e2cf1712a42f578f82f13e91efd31150923:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5ZjY1MTg5NjUzYTU2NWQ3NGVmNzk0YzQ1Mzg2ZTc4YzM1YjQyYjVlZGMxODdjNGE2OWE0NzllOGVjZjdkZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjZDc2MmNjZGE2ZjkyNGNlOWIzNzAzMmQ4ZDA3YTM2ODNiYzM2ODliZGU1MTY1YWNlYWQ1NWYzZmFiYTg3ZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3MDg1MGRjNDNmZGI1N2E1MTFlMDBmZGUxMWRhZDE5NjQ3NmE3MGEzYzU4MDEzNWNiMWQ3YWFmNTYzOGU5OTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJlMjIzYTQ5OWFjNTU4YzBlYjE2M2NkYzUyYjI2ZGJhZjllOTAwZWNkMjk1Y2RmOGE0Zjg4MTEzOWU0NWNlMjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1bccd1f2e76e4b1f853d0626f5cb6bae",
+      "statement": "The model stream is drained to its close whatever happens, because the stream's writes are synchronous and leaving it unread would stall the producer.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/turn.go#L355-L372",
+          "version": "repo-lines-v1:sha256:877087ba46cee85671a34adc090157800d02f5440e2bd6656ce3feae952caf15:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0MTVjNTE3YWYwZGNhMjI0MmE3ZDVhY2NkNGQ3ZTQ0ZjA4NDBjZjhjNjRmNGUwY2EzODU2NzIwOGYwMTdjNmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyZTZlNjAyYmFkYTg1NDgwM2YxNmUzZWM3OWJiN2RhMjQzMjk1Yzk3OGU2MTNiMGU3YzQ1NGM4YTQ1MjM0NTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk4N2U2NjhmZDdmYjY3ZWEyNDJkOWJiNTE1ZjI3ZTljMDk0NThkMTFmZjcxYjhhZmU4NGJhNmUwNDEzN2JiZmUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d961ab0471a24e6b95bb475eac64cecc",
+      "statement": "Streamed text is flushed to the store every 150ms, so a long reply is durable while it is still being produced.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/turn.go#L26-L39",
+          "version": "repo-lines-v1:sha256:d019cfe80330c8d965cc398717ec1ff7543cb8011b950cd4db0a0cbedd04f124:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmOTEwYmRmM2Q1NWYzNGUzOGQyNjhiMTMxYjdjOGQyMzBjYzE3NGE4YTNkOWE4MWIxNzc0NDZmZDdiYjBkYmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmODBiZTIyYWQ3MjkzYmM5ZjI1ZmQyYjA5MjM3OTJjYjRlZjA1YjYwN2IxOTg0MDUwYWIxMTM0MjdmMDNjYzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzZWJmODY4YjM4ZWE1NDQ5NDIxNDg1ZGNjYzNiNGY4NWNhODVmN2Q2ZGUzYmE5YjRhNGRhMjMxYmE0MzkyMDYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_384c2d41b2bd4e90bd02790bbd3ccdbb",
+      "statement": "Reply history reads at most 200 earlier turns, summarises the middle while keeping the newest 20 messages, and assumes a 64,000-token budget for a model whose context window the catalogue does not publish.",
+      "evidence": [
+        {
+          "resource": "repo://modules/chat/history.go#L6-L24",
+          "version": "repo-lines-v1:sha256:c03de5c60c0cb4b9f1c1bcff2b82f618ebb931ef44b6aa2dd3043bc5b5c20016:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkNDZhMTFhMjc3ZWUzMzgxYTIyZmVhZDZkMTBlYTEwNGEyNDM2MTMzY2RlOTUxMWZkNTQ0MTAxMGNkMmM2N2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0M2NhYjlmYTNlOWEyZjg0Y2Q3ZWEzMmExNzdhNjNkNWNlNjYzMmVjNDBmNDkzZDhhOTdjMDI5ZGFhOGZiMWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3YjdiNGIzNGE3ZjcwZWE0MDQ4YzAxNzZiMjUyMjc0MGNhZjJmNGRjYzE3ZWIxNjdjNDUxODZkYjAwZTU2MDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwNWE3YmJlZjM1ZGRlZjU1NjA0YmJiZDY0NGY5OGU3Yjc4NjVmMzU4OGFjZWQ1NjI5YTBlNmEzNmY4ZmE0ZTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0d2417ed5df34af391b22df1bd65eaaa",
+      "statement": "The system prompt comes from the prompts package as a file, built from the offered tools, the channel, the current page, the model, the session, the memory block and the organisation's standing instructions.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/prompts/prompts.go#L1-L10",
+          "version": "repo-lines-v1:sha256:a15b959742b2ab2c6b9cf72743f6f76ef5fdfe6d1283b26dcb1c4e46aa705561:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5OTUxYmE0MGQ0YzAxNWM3MjlkNDY4MzhmZWM4YzI3YjZkZmYyZTMxMWUyOWE2NTI2NTQ2ZDk1ZjViNWM1OWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYzZWFlNDJjNGQwZjc1NDVhY2E5YWYyY2RlZTM4MGRiZWQxNTllMDA5ODljYTMwMmIwMzQ4NjdiYzA2MGY0NTEifQ"
+        },
+        {
+          "resource": "repo://modules/chat/turn.go#L201-L248",
+          "version": "repo-lines-v1:sha256:0fd977eda0fe48aab0a485c02cdf7f74aec9b87e7dd64b40db7467d6d3f7692f:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3ZGQ3NmZkNDc3ZWNlNzM0OTI0YWNhNjJlNDk4OWNmYTM4NmU1ZGM4MzE5ZDQzMThjMzA1YWY3YjM1MWE3ZjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEwYjM0YjNjYjI3YTU2OGE2OGFlZTI2MTdhMjU3NGVjZWY3ZWI0MmQ0NjdhMzU0ZGEyYmE1ODQ3NmY2NDE3NmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzMWI5NWNmMDg1MTE5YWU4MzQ4YTk4YjFjZjU1YWI2YjAwZTExYzU5NTA2YTJjMWM4ZDQyMTUxM2Y4MzdlODMifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

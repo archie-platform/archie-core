@@ -521,6 +521,9 @@ type EventFilter struct {
 	DeclaredEventType string
 	Matched           *bool
 	Limit             int
+	// Offset skips that many of the newest matching events, which is how a
+	// caller walks back through the list.
+	Offset int
 }
 
 // visibleSource holds for a row whose source the person in $2 may see: it has
@@ -541,7 +544,7 @@ func (s *Store) Recent(ctx context.Context, orgID, person string, f EventFilter)
 		  AND ($3::uuid IS NULL OR source_id = $3)
 		  AND ($4 = '' OR declared_event_type = $4)
 		  AND ($5::boolean IS NULL OR matched = $5)
-		ORDER BY received_at DESC LIMIT $6`, orgID, person, f.SourceID, f.DeclaredEventType, f.Matched, f.Limit); err != nil {
+		ORDER BY received_at DESC LIMIT $6 OFFSET $7`, orgID, person, f.SourceID, f.DeclaredEventType, f.Matched, f.Limit, f.Offset); err != nil {
 		return nil, fmt.Errorf("list events: %w", err)
 	}
 	return out, nil

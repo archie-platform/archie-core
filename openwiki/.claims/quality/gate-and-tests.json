@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:64aa35553d81e519879bf517af49f9e1c6854f9246f99e414fbf61f73c4845b2",
+  "claims": [
+    {
+      "id": "claim_55ae4af74d584b149de7e53b2623ab98",
+      "statement": "task check runs the generated-output checks first (proto, db, openapi), then one build of the tree, then the parallel checks of proto lint, vet, golangci-lint, go test -short and go fix drift.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L299-L311",
+          "version": "repo-lines-v1:sha256:c55d2ac9216f439daa6183aece99535fcec46aa077b267187c53418d8f300395:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1YzQ4OGIyMTFlNDZhZWE4YjMyNDU1OGYwZTRiMjViMWNkZTk1MjMyMDg4NDI1MTg0NTI2OWZmYjFkNzAwOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyYWE4MjBkYzYyMzliYWZlMDZmZmY2MWE1NTU0OWFlODk4ZDczYTJiY2JiNWFjM2YzMDM0ZTllOWM5NjJhYzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1NjJiN2FmZTliYmI0MGY4MDhkNjMzZTc3YzIzOWE2YjIxYmU3NGUwN2E2MjhhMWEwYmU3NzNlOWNhZjkwMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1MDQ4YjI0YmZmODI5OGJmMDVkZTQyNjRjOGJkOWE4M2YwYWRkOWZlNzU1YTk5NWIzZDQ0MzJhNjU5OWY3N2YifQ"
+        },
+        {
+          "resource": "repo://Taskfile.yml#L335-L341",
+          "version": "repo-lines-v1:sha256:250f4ef39c9a39507916c5e4ba9295581dcc0c443dbc28f6d74b8b5b87ea76f8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODIxZTdmMzcwOTc2NjhlYjZhYWZjNmY1YmE5MzBkYTkyZDM3MWVkYTNhMzE3YTg3Yzc5NTgwYjI4MmIwODNlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWRhZjBjNjVjNjk4MDk4MDNmMjRjZmQ5MTUyNjliNDY2MDczY2VhNTkwYjQ5MDk0NGVhYjNjOWRiMzI5NTAzMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmFmYjMwYzRjNjE0NGQ2OTAzM2EzOGZiZDljZTM2YTI0YjIzY2NiM2JhZDc2NTExNjAzMTdmMGRkNDYxNjUyMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTRkZDg4YzA0NWExODEyYTQ1NTg3ZTk4MTY1MmNlNDUyNzViZGUyNmZlY2U3NjM0NGNjZTU3OWQ4ZWQ4ZjgzZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8217d6727fd14226b4929372a17fdddc",
+      "statement": "openapi:check regenerates api/openapi.yaml by running the binary's own openapi command and then rejects any git diff, so the committed document cannot drift because there is no second source of truth.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L58-L69",
+          "version": "repo-lines-v1:sha256:d16ee9cab84ba403d13fa4e3d0a723d751e2ba68d7a5f2b8819f15c962e4edea:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkZDcxNDkxOWFkZTNhMzU1Njk4ODEyZmZhNjA3M2RjMGJlOGI0NmY5YTZlZDkzMDkzYWFkODgxNzMzNDRjN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyZmU4NjczYjZjMzcxM2U5ZGM3NDhhNTMwYTU0YTkyZmZiNDM3YmI4ZWYyMGZhYmVlMTFkNGVjZTgwODI0NWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmNjAyOGNlMWQ4Yzk0N2FmMmI2ZDI1YjZlYzQzYzE4MWEyMTNkNTZlMDI4OTRmMjc2NTI4YWVhODJkMzg3MzkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9c44ef4454dd40daa1e029e7d3e00703",
+      "statement": "fix:check rejects source that go fix would still rewrite, and the CI gate runs task check followed by git diff --exit-code so a check that silently regenerates a file fails.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/quality.yml#L66-L71",
+          "version": "repo-lines-v1:sha256:27e40c0bf6c08e362061165953d83e77e0f3d4c1b002a9813b08e5b1ba5052ae:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY1NTk3OWNlNzMwMjAzM2U2YjJmZDdkODhmNTM3YTNiOGUwOTFlYTMwNWM4MTFmZmExMjc0YmY1NzY0ZWE1ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzY4NzVlYjRmNGE1MDJjOTE0MWNjYWZiNmQ5YzNhZTFhMzZhYjdkODVhNWIxN2YxNDJmOTg3YzU3MjYxMTU4NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWIyYzgzYTIxNmY0ZTY3NGI0NDYzZjg2YzA0ODIwMzY4NDZiOTc3NjI1MjI0YTMyMjM4YWI2Y2ZiMDk0NTU4NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzVkOGIyYTk4MTg3ZGM3YWFmNzYyN2Y1NzRjNjk3NmU3ZWEyZDJhNzEyMWIzYjlkZGE5OTRiMGFmYzgzYzI5ZiJ9"
+        },
+        {
+          "resource": "repo://Taskfile.yml#L20-L31",
+          "version": "repo-lines-v1:sha256:955dd16edb83ba68bf5442ed6bdc6c55b79a87d252ef8dd68fad10978e84b794:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiM2RhYmNhZjA1MjczZDQwNDhiMTcxMTg2OTA2N2Q0ODQwNWJlZjMxMDUxYTgxMDhlMGNiMjEzZDhiM2E4MzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEzMDE1MmRhZmNhY2FhYWQzZTE1OTM1N2IxZmM0MjU5MDg0MTE1NDBhZDUwNTgyMDc2NmNmMTc5MzM3ZjJmMzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlODBiNWJjOGY5OTNiMmY0MTE0ZTBmZTE5OWE0OTkwYTUwYzk5YzA3ZjZmMTI1ODkyOTU2NjE2ZjBjYTdiZTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2586af6d38aa44afb1610eca9a94b737",
+      "statement": "The lint configuration is curated rather than exhaustive because the gate is an environmental constraint an agent cannot argue around, and a noisy gate gets disabled while a disabled gate enforces nothing.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L1-L8",
+          "version": "repo-lines-v1:sha256:b4aea0491717a66d3fabdea5d486e88367cab8f9db295fe998cc6e6db48afae6:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWU2MzZmNjYwYjE4MTkwOTcxMmI0MDNjYmZkMTI3NDYzOTk0MzZhZDEwYzBmZWRhZDAzM2JhN2YyYjQyMzIzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTY3MzFiNWQwOGM4MzNkMjM2ZGI0N2JhZWExOGRmYjhiZTc3NWVmMGVlNWUyOWEwNjE4Yzk1MWMzNjVjNWI1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWVlMWJkN2ZkN2MzNzVlYzM2MWVmYWEzNWFkNWQzODU2M2EyOWRlNWI5YTlmODlhNzFkMWY2YmI2YTFiMzBkYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4a607d7ceaf840bfa974cfc05919fcea",
+      "statement": "Each linter setting carries its number or its reason: funlen 80 lines, cyclop 15, gocognit 30, interfacebloat 8, godox tracking FIXME/TODO/HACK/BUG because work lives in issues, and four gosec rules excluded with a stated reason each.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L136-L165",
+          "version": "repo-lines-v1:sha256:0dd0a4d6eeef45573e4196f1b78b6fdbdc06a3bc8c04264a837fbbf9debeac92:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwYTM4ZTczYmMxNmEwMzQ5ZmVhNWQwZmUxMWQyNTFhZWRiOWMyZjczMzRmYTI1YTU4ZDI0NDAzNjA0MWE4YmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NDVjZGM5OWU3OTllMzM2YWYzNTM1NGRlZGVmNDMwNDViYTM0Y2FiNjU3Yjg5NmViMjc1NzFiMTRhZGYzMGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliZWI1NTVmMWM0MTAzMWIyYTI5ZDJiN2ViMDQ0YjM3ZjdlM2RkNjhjMmRlMWIyODEwYjRlYjQ3Yzc5N2EwMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjNjU1ZjA4NDE5N2RhZGMwYzY3ZjhkNjM1ZTg2NWY4NmY1MGE5OWRhMWJjZjE2YWNkZmVkMDYyOTk3NjIyZGMifQ"
+        },
+        {
+          "resource": "repo://.golangci.yml#L55-L80",
+          "version": "repo-lines-v1:sha256:e580936df98d4884ed208f03e6606fe730551b589ce5aeebfd9ea49054280ef9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyOGNhNjA3YWM0YzljZmQxNmVlMmQxYmY1MmQ0NTdkMGM2MjU2MjJlYWFhNjRhYjUwOWU4MGRjMGZiMDdiNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MjYxZjRkZGEwNmNiZDRkYWM0NDVmNzhkYzA0ZDQzOGYyNjFiOTg0N2UzYTg1MWM3NmVmZGNlNDNjMDMyNzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdiZjA3ZGMxMGJhZGFlMjY1NzQ4NzYwZDU1ZWM3NzcwMjM2YzZjNjg0NTY5ZWI4MWIwZTkyZDczZWEzMDE0MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4N2ZmZTY2ODRmZDExYTUwNGUwYzgzNmY2NzU4OTVkZjRlMzc4MjMxODI4NGIwMTc4ZDdhNzdhNTIwOTM5YzgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fcd3cac50f514006b8c7422c3d7cc58f",
+      "statement": "max-issues-per-linter and max-same-issues are set to 0 because the defaults silently truncate the count into a number that cannot be tracked downward.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L210-L214",
+          "version": "repo-lines-v1:sha256:f3cca7d1cddc614607d59751049d8753d94f7736753f760e8e9a64660caae302:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWYyOTdkMTA1ZTE2NjU3NWMwYmY1ZDVmMjMyYzBkNWJjNmI2YTk1ZTM0MzRhNGY0ZmQwMGExNzg0YjUxZTM1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGQ3MGIzMDEzMDE0YWRiNTQ4NWEyZDFjOGZiZjg5ZjA0OTM5OTIxNTFjOWYzZjMxYzE1YmNhNTM0ZWE1MjE4MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDlkZjBmODlkNzM3YThmMTM2M2QyNTQ1YjdlZjBmNDlmM2QxOTQ5N2E1MjlkOGI4ODg0Mjg1NDU1Y2ExMTMzYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_bb7980c5f4ed43d9811ee3dda8149477",
+      "statement": "The complexity linters skip table-driven tests because a table is supposed to be repetitive and splitting it to satisfy a budget hurts readability, while correctness linters still apply to tests.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L172-L182",
+          "version": "repo-lines-v1:sha256:03b52d5371cf3c31e59a8880bbded634ada6fb4a5ef18346258d7b5f7163f359:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxNjAzZTYyMWJkZGM1OGU2ZTljMGE5ZDZlYTRiMGFlOTgyMWZiNDI3M2M3NmRiODRmYzE4YjQ5YmJmNjMxM2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjMmJhOTlkNjVmODAzN2U2M2ViNGI4Y2RlZDJmZjNlMGQzY2I4NTkwYjc5MDIyYzQ3ZDQzZmQxZjg3Njk4YTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFkN2FjZWE5NjYwNjM2NzZiMGUwYzY5MTlhZTA3NDg1OTg5NWQzODc2N2YzMDI3OTQzZWQ3ZGNjN2M1ZTc0MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiOWE1OTJmZWNhZjJkMzkzZmJiMWRlYjkyNTcwM2ExZDJlMWNkNWJiMmU5MzMyMTA4YWVlNmVjNDkxYWJiZjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_15ddc8edddfa4e84bc351989b8fc5fb2",
+      "statement": "gofumpt and gci are the formatters and goimports is deliberately absent because its formatter re-parses the module index once per file, measured at about 155ms per file and 135 seconds across this tree.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L184-L204",
+          "version": "repo-lines-v1:sha256:1d1ccf41c714b3e3a97a199996adf6bcfde0c2d1983e5b8a48040abb6eb1545b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MjZlNzJiMjBhMGQ5MzM2NmVmMjA5MGEyZDNlNWRiZGZlZGZkZjUxM2QzZjAyOWRkYTdkNmIyYTk2OTYyMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjMDZlM2U0OWRhYTM1NjkyY2VkYmM3ZTc3OWM3MzA1ZjM5M2NiNzI5ZTgzNjA0YjExNWUxNjc3OGQ2ODQ2YjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1NGVmZDFkNDliZTJkMTJhYTk1OTY0YmViNjlkNTI3ZjVkY2Y2NGI3OTFlM2YwOTVmNGY0YjVmZGMwZjQ4MGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4OGY1ZWU0YzhlN2Q1MTkyZGZkM2RkNmZlNDhhYjQ3YzJmNmEyY2MwMTZhODA1ZDQ5ZjcwY2E5N2U2OGMwZGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_139f3efe7c2b4f3ea01e18c87376687f",
+      "statement": "A change earns a new test only when something actually broke or the change alters a state-store SQL, security, workflow-step or import-boundary seam; a test that passes either way proves nothing and is deleted.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L232-L252",
+          "version": "repo-lines-v1:sha256:a48c17b9d2c0c006af5164125339a93d7b4f0f8e0b23dbeaef6308cae3cd61c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE5NWFlNjY5NWRkZGY1MzhmYzk0YTY3MTY1ZWUzZmFmZjVkZWQ2ZTFlMmFkNmZlNDYxNzI3YzYwZWQ0Y2I1NDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0OGU3MGFlMTBiMjZiZDk3MDg3NDA1ZjIyNzMyNzM5Y2QyNGFjODVlOTY1ODgxNDhhNzM0ZDdhYmNmMGYyNWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA4N2NhOTJmM2E5YjViZjM2MTViYTQ0MzA4ZmQ2ZGZlZmYxZmFmMGRjZWQ1YTdiYzY4ZDY1YWI0MjM2ZGMyNTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1OTdlMGRkOTVlNmZiNWVjYzIwZDgzNDJiYTQzMTFhMGYwMTFjMTcxMWQzNGM3MGY0MTg3ZWI0YTQ2MDNjMjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_da45594a6ffb478ab92fa0a029201cc4",
+      "statement": "Tests use t.TempDir and t.Setenv rather than host state, set GIT_CONFIG_GLOBAL to os.DevNull when committing with git, open no real database and need no Docker, and share repeated setup through helpers in _test.go files.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L252-L275",
+          "version": "repo-lines-v1:sha256:143d8141d6ab4649fd049b2fe897da8cadd6d22310973cb70ae0d5a6c1f78fc0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0OGU3MGFlMTBiMjZiZDk3MDg3NDA1ZjIyNzMyNzM5Y2QyNGFjODVlOTY1ODgxNDhhNzM0ZDdhYmNmMGYyNWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2Y2RiOGRhODE4MzI1ZThkODU3NjhlOTEyYmNjMGMwMWYwYjIyNmFkOWU2MDRkYTFlYjQyZjZlNDdiMDM1MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU5YjQ4YzFjOTNhZjYzMmQwZDU0ZjM3NWYzNGJlNjNiZmUwODRkYTIxZGJmOThkODlmMmM1MTc0ZjRmNTY2ZWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c3b31b8eec9740f0b1a417d5699a7203",
+      "statement": "task test runs go test -short ./..., and the release gate passes -count=1 so a cached result cannot stand in for a real run.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L287-L290",
+          "version": "repo-lines-v1:sha256:d2f26027df999072a143d098aec93dee590ee5ff2932c2bf980ec9e1d08763f4:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjIwMDU3Nzc3NmM2NjhiNzAxZDcxNjVhOTcyY2JhYmI2ZWRlZDEyOGJiODVmYTcwYzMyNjBiNThlMGU5YjA0NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmVlYWRjMjYyMjgwYTY4OTA0MThhNTU3NWYyMmE3OGFhYzNiZTg5OWVjYmQ2YzExODY0M2Y1NTM5NTZhNmVhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTgxMjE5MDAzY2JiYzBjOTkwMmMwMzY4M2VkZjBjMmM3MzY5NjE2NzBlYTgwNjA1ZGJiNWZiMmQ1MjcwYjViMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDg3Yzc4Y2RlYTVmMTZmNDY0Mzg4OTc3NTJjYTc5ZDc4ZGZmZWYxZmM2MWRkNDU2MmJlMDYzMzBkNDcxYjMxZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_66877028a2734b04adcdca9e056dbe26",
+      "statement": "The e2e suite runs against a deployed instance under the e2e build tag, with scenarios as JSON files whose steps are deliver, call, await and expect, so a new scenario is a new file rather than new code.",
+      "evidence": [
+        {
+          "resource": "repo://e2e/runner_test.go#L1-L27",
+          "version": "repo-lines-v1:sha256:1068bcbbb39a71f77427d7b8b8708d8c5d11a260e3d6fc4c00c057c3ae46a399:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5ZGExMDkxZjNjYjlhZmE0ODlmODIyZDA3ODRlZDM4ZjNlY2E4NzgxMjIwOWI0MjY0ODQ5MGU1YmRkYzkxMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3ODZlMTFkYjJiMzliNjBhZDE4ZjRkNWEzODNlZmVmODNmZGI1MDQzMTYzNWMwMmRjZGYyZTZjMzNkN2ZjM2YifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1c18f45fe7884185ba1dc94880a8f5ab",
+      "statement": "A scenario whose own environment variables are not set is skipped, so the suite runs against an instance that only has some of the access the scenarios need.",
+      "evidence": [
+        {
+          "resource": "repo://e2e/runner_test.go#L92-L104",
+          "version": "repo-lines-v1:sha256:0105bd739e625377e8c82c183d9cf80c8f439c27b84a03c8e3c7f261807d88f3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2MmIyY2U1YjE3OTgwNGI1ODg4YjkxYjk0MjAwM2MwZTViZjczNmRiYWRhYzcwYmE4OGVjZTYxNjkwMzRjOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2ODA2ZjE1NWM1YWMxYWUyNzIyY2EwNmYyYWM5Y2FkY2I4ODFiOTEyM2NiNjI0YTNjMTA0NzViNDQ0OWRjMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNmODg2MjgyOWM0ZDQyOGE3YzczYzQ0ZWIwYjE5MzBiNGYxYmFhYTcwYjFmNDA5ZDJjZDEzMmUxYmJmNmNjMmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA4MTY0Yzk5MjNhMjI4ZTMzNTUyNzRmNTU0YmE5N2E3YjRhZjE1NmU0OWRkNTM0Y2UxNGMxOTNhZTNkMzcwZGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b34cf3532ee8481a9653bcf21fa91f1a",
+      "statement": "Cleanup steps run even when a step failed, get their own context because the test's context is already done, and skip a path the scenario never resolved.",
+      "evidence": [
+        {
+          "resource": "repo://e2e/runner_test.go#L104-L120",
+          "version": "repo-lines-v1:sha256:831941f7c76d372651afcc6de60ac865fd40a1f550863db34bd624951c2a599b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2ODA2ZjE1NWM1YWMxYWUyNzIyY2EwNmYyYWM5Y2FkY2I4ODFiOTEyM2NiNjI0YTNjMTA0NzViNDQ0OWRjMmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkYzc2MDIwYmFlNzA1NzdlNjRiMzMwZGNhODNmZGYyNGYzZDc1OTNhMDE1NGQ4YWJlYzZkYzYzZjU4OTdmZDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzNGI3MmJiODViOTM5NWMwMzE4Njk1MGM3ZGNjNGI1Y2E4Mzk2MjExYzkyNzgyZjRmOTc1Zjc0OGVkODk1NjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY0YjAxYzNhODFiZDM3MTU4ODIyNjhhNWRiMmQ2MDkyNTZjYjI0YjlmNDI0YTZmNDkzNWI4YjI3YTlmYjVlMWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a833ef21f48b443aad8355b8f7c26739",
+      "statement": "One authenticated read happens before any scenario so a refused token fails once instead of failing every scenario's first step.",
+      "evidence": [
+        {
+          "resource": "repo://e2e/runner_test.go#L74-L90",
+          "version": "repo-lines-v1:sha256:259c2060595449379e3a19821542c4916816fb5d505609c13962b6daea93206a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwNTRiYmUxZjc3YThjM2I0MmFmNjYzOTllM2FiMTMyYzI1ZmFhNzY1YmIyMDkwN2NkYTM4MDk1YWYzMDA0NzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmYWI3YzcxNzlmODA3ZWExYTFmNzlmMzY4OGI1NGVmYzMwMDUzMjFlMmQ3NzcxYWY0NTBlNWYwZGI4MWU4YjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcwZWIwYmJmNWU4MDRmMGI2ODYzMDU4YjUzM2RiNDI3MjEwNDljNTNjNWRkMWJhYWMzMjU1MTE1NDAyOWQ4NjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0NjE0NzgzZjExZTAxNDVjYTY5NDZhY2IxZmFmM2RjNTEyM2E4N2RkNDEzYTZkNzRjNzAzMzg5ZTc0OTkyYTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f9331b4e4ea3419da97a2af67db1ade9",
+      "statement": "CI verifies that unprivileged user namespaces work, installs the pinned task, gofumpt and checksum-verified golangci-lint plus the protobuf plugins, and ensures a local main ref exists for the contract baseline comparison.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/quality.yml#L20-L30",
+          "version": "repo-lines-v1:sha256:3509c08d0ef0cd7727b64e1793f5ec8ebc7a787cb221367d9eb27d045c6ab662:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiMzJiOTg3MjYzZGYyMTYzZTcyNmQ0OGI5MmY2Zjk2NTE0OGNiNmI2ZDI4MzE3OTE1MTRjOTM5ZjgzN2ExNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiMzJiOTg3MjYzZGYyMTYzZTcyNmQ0OGI5MmY2Zjk2NTE0OGNiNmI2ZDI4MzE3OTE1MTRjOTM5ZjgzN2ExNDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFiYzkwOTNhNjI1ZTEyYzY4ZGJkZTE2OWIwYTQ5NjVkZWJjNjMyNjNlYzY0YjEzNWIwODhkOTQ0NDYzZTYwNzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjOGFkODdjMDk4MzVhMTY1Mjc1ZjA5NWJjNjBlNmIzYzU2MmRmZjY0ODAwOThlNGFiMzk2YjdlZWZlNjNmODAifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/quality.yml#L44-L64",
+          "version": "repo-lines-v1:sha256:36d4eae0037c91fe2ce0e89d51358cc75330fa2d099be51173ba860b6f461ed6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5MWYzYzVmN2NlMWU0OWExNTcxZWYxZTNhMWVlNzYzOTk3YmExMjg1MmVjOGMwMzhiODJlODIyYzM2ZTViMzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyNDUxMTRiZWNiNDRkOGExNDI2YmZhNzRlNjQ2NDk2ZWU5NzU1MDA2NTVlNDFhNWQyOGU5YmYxYmQ4ZjhmNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3YmFmNWI5MDYxMDA0NDJhYTlhNmRlZmZlMTFiYTgwMDJjMWFjN2I1OTA2ZGY0MTBlYjBkZWQ1ZTRhZjY2NzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIzMjA2ZTNjOTVhZWNkOWMxMTlkMjhmM2JiNjM1NGIyMjE4MDNiMjllYjJmMTJmOGE0MGM0NWM0MzQ5OGIxNmUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_33af27795bc24aedb8197fafaf480383",
+      "statement": "Generator dependencies live in a separate tools module invoked as go -C tools tool sqlc generate, so they never reach the shipped binary's go.mod.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L47-L51",
+          "version": "repo-lines-v1:sha256:0d0824dc72649ff413abca40dd37d16b0fbbe7ad3a10907e729f5c1081b543ba:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2IxZDk1ZWU0ZGE3MmUzYmMwZDQzYTFhOThkYmViNDFkY2RmNGY3OGU4YjNkMGM1ODlhMjY0NGIyNjJlNzU0ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGVmMDAzNzljMzk4Y2Q5MmJkOGZkMTEwM2Y1MDY5OGYzY2U4MWM4ZWU1MTI4NWVhYTFhODIyMjU0ZWVlNTI0MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNjZDFiZDAxZmVmYmU2YTY2NzE4Y2M0YTY0MzY5YTkyYjI1Mjk0N2NkN2I4Mzk4NDhkZjEyYjAyZjcxYWZjOSJ9"
+        },
+        {
+          "resource": "repo://tools/go.mod#L1-L5",
+          "version": "repo-lines-v1:sha256:392bc3ea93d721c122b1305032196fd8c4a3fa5bfaf08377942a1521a86e934b:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjNmNjJmN2UzNzU4MzgwOGM2OGMyMDkxZTY4MDM4ZGFhNGI1MDJhYzNjZDhiZDgzZGQ2ZjhjMmZjMmFhOWVlZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDM4NWNlZDlmNjhhZjE1OTJiZTZiMzFjNDgyZDY0NmMwYzBjN2ZkOTEzZTA1YjI3MzhiOTRkOWYzZTk1ZmQ1NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTM4NTlhNDE1YTg2YWU5NjcwZmM1NWI4NTM0OTlhMTNlZjQzMDZlMTk2NDk0MDg0NTczZGU2MjRjYzFjYWIxMCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

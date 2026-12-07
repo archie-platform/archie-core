@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:8c3628edd3bae8135c91376fe52aff37687af0444b6f882bd47ff3eb8ddc8536",
+  "claims": [
+    {
+      "id": "claim_db71a8f75512440b94cb90e027efc71c",
+      "statement": "An approval is a set of bindings, each naming a judgement decision ID and the digest of the action that decision judged; an answer that cannot produce those bindings cannot count as an approval.",
+      "evidence": [
+        {
+          "resource": "repo://modules/approvals/approvals.go#L1-L4",
+          "version": "repo-lines-v1:sha256:0869bf3c129f8476afa16ed6f1acb835a88d310486f634b4e45cc668fbeaf1c3:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Q2NWE0NmQ1YjVhMjFjY2QyYzlhYWFlYjFlYTA1OWJjNjU1MTRkYWY3MTBiYTZmYWU1ZjZiYTkzNGFiOWVhNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTdlODljZGM2OTI5YmY1YzM3NzUxYTY1ZjE5MDg2NTU0YmY3ODc0YjZmNDA4ZDAwMDdkMDMxMzA0NTBiOGQwOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWRlYTg0NjFmYWJmNjBiMjk0MzM3ZGM0Nzg2NGQ2NmYzMGNkNzZmMTlkZmMwZjdlZTRlZmEzNTY0ZTQ5OTFkZiJ9"
+        },
+        {
+          "resource": "repo://modules/approvals/approvals.go#L138-L175",
+          "version": "repo-lines-v1:sha256:98c78e8d543ef1a7129f43c41a7ad863837b8298b8f0858adfe4906fe8a15d9a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwM2M1ZTI1ZGQwMDIxMDMyZGM1MjI5MDNhM2IwZGY1OTFiMjM3OTUyZDI2YWQxNGExNTJkZmExZDQ3MmRhMTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmNGVlMzU4MWIyMmY0OTBlMzMwOTZhNzhjNDUyMzZmMmIwNTNiZmM2ZjFlNGVkZGNlNjcyM2I3ZWVhYjk1ZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZiNjU5NzA4NjNkNTgxM2JmOTcwYjAyZTM0YjU1YTIxMDIyZmY5MWZiYjM3NjAwYmM5ZjZhNzY2NzkwZWVkMjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f5826756610c47869930e589d47f124f",
+      "statement": "Approval requests have five states (pending, approved, denied, expired, discarded); a settled request cannot be answered again and an answer after the deadline is refused as expired rather than accepted.",
+      "evidence": [
+        {
+          "resource": "repo://modules/approvals/approvals.go#L33-L43",
+          "version": "repo-lines-v1:sha256:b2f4a836280698ccaf7fee6b530f33d49054bf61164dd7535362dae553f646d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3ZWFiYTVhYWRhOWVlZGIxNDA2NTdlNmNmY2Q5Y2NkYTgxMjg5NjczZWQxN2JiODQ0YTcwMjFkNzUwMGI3MTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxNDU2ZDM5ZjZmYWExMjhmZGQ5NzU3NWY0ZDEwMjk2MWExZDYyNTY2NjczZGE0ZTNiZTk4MGMwM2E3ZTlkMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc5MDRkZDA0NzEwZGU1ZDY4MDk1NDJiMWI0YmQzMzNhN2JmMGIzNzA1YjYyNDI2NTliZGM2MGEwNzEwNTFiOTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwOTU3NjkyOTgwYTMwMGY4NjA1NWViZDdkNGNjZjI2ZjU0ODZmNzJhMmVmYjEzN2EyNmJiZDNkZmI4MmI1NTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f9c6ca022f2d499d81c80d4c6f193351",
+      "statement": "Ask folds the decisions into steps taking the strictest judgement level across them and ORing the change-request and passkey flags, so one strictly judged action pulls the whole request up to that level.",
+      "evidence": [
+        {
+          "resource": "repo://modules/approvals/approvals.go#L344-L364",
+          "version": "repo-lines-v1:sha256:940859677b78031d03b2c0d3dd3de33e68831dcde4f69dabbdb001df4d6f4576:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwNmU0MmRjZDZmMGY5MWQ1ODc3OWI4MjU4ZGZlOWY3Yzc2NGYxYWIzMTEzM2M0ODA2ZWUyNjM3ZDQ2MzIzN2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3YTliNWU5MDE5YzhkYjg3ODNlYzljM2ZlYmIwYTJjOTg2MmY2MWEwNWMzMDhmZTg5NWU0YTliZWQwM2VkYjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZkYjljMjIxZDc0YTE1ZTRkMGZhMDc3ODE3NTRiZDJjNGQ1MjBlZDViZmVmYmZkMmJlZGMwODgzYjMwNGU2M2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjYjhjZGE1MmY2MmNjNDM5MjBlNzQ4YzM0MjIxMWVhYzY3Y2RmZmE1ODRlZTk3ZWFkNzQzMzZmYzQ3YTBiMTQifQ"
+        },
+        {
+          "resource": "repo://modules/approvals/approvals.go#L403-L416",
+          "version": "repo-lines-v1:sha256:009fd04b061d147bb76edd512c67a08efce080976d0459f226d8b49cec031dcb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0NzZkYjk3ZGE3NzU1MThmZGJlMTEwNzFiMWYyODU1NGM0M2ZhYjVkNjNkZjczNjc5NWE5ZGJlODk3Y2EzMDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdiYWNjYWJkNWMwYTMyNmMxMWE4OTBjNDRlYTg0M2Q1ZTk3NDFlYzgyNTA5Y2MyNzMyY2Y0YWU1MTlmNzcxYmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkNmZmY2E1NmY2YzMyMTFkZjZhM2MzNDg1Mzk5OTJjODVjNGYzNDVhM2I5NWZiMDJmZThiMWQ4NmQ4Y2Q1YjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1fa27f0a6c30446daa0a5eefc409ecc2",
+      "statement": "A request carries one deadline for the whole request (the sum of the escalation path's step deadlines) and a separate deadline for its current step, so escalating does not extend the overall deadline.",
+      "evidence": [
+        {
+          "resource": "repo://modules/approvals/approvals.go#L346-L364",
+          "version": "repo-lines-v1:sha256:fba4641e98d2071f8125c2389e5f0bb3dc712fe40bf15a9c4f9d74b5e6018091:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzYmFmZjA0YTc5Y2VmNjQ3NThhZmIzZTdjMTRkYWFjMWJjYWFmMzQwNWRhNGViOWMwYjY1YWU3MzRmOThiYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3YTliNWU5MDE5YzhkYjg3ODNlYzljM2ZlYmIwYTJjOTg2MmY2MWEwNWMzMDhmZTg5NWU0YTliZWQwM2VkYjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0ZWM4MzcyN2VlOGYxNGMzNmM4MTc2YTFmMGU5MDZlNGFkZmI3M2FmMjQyMDA3OTRmMDM5YjBmN2ZhZDg1MmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjYjhjZGE1MmY2MmNjNDM5MjBlNzQ4YzM0MjIxMWVhYzY3Y2RmZmE1ODRlZTk3ZWFkNzQzMzZmYzQ3YTBiMTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f6316d46d9964b6ab53a1b7fa1a45280",
+      "statement": "When judgement required a change request and a change-request connector is configured, the request opens an external change request instead of messaging the approvers' channels.",
+      "evidence": [
+        {
+          "resource": "repo://modules/approvals/approvals.go#L372-L383",
+          "version": "repo-lines-v1:sha256:be27ecf589da7fb3f882880d9650ff688a891769cf578e548a88ea61ea38a00d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5ZTZhOGE4MjE0M2I3ZWM3ZTZhZmQ4NzY1MmU2NzI5MzlhODY5NzBmMDYzZWJkYjdjYzc3M2E1YzZiZDUyY2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJhYmU3M2IzMzA2NDJhYjM1ZmUxMzdiZWU0YjM0MTAxZTU1ZmE0YmVlN2Q0NjRiZWZkZDU0YzRkZWMwMjI1N2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0ZThjZmNkMDdiNjVmYWRjNWYyZDFkMDZlNmI5MTYyMDUyMTU5NzI1NTg4NGNkOTkzNmE4MGM0Mjg4MTk4MzkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_de83cc7ddfdd4481b7c44a177322ac16",
+      "statement": "Approval refusals are distinguished so the caller can explain them: unlinked channel account, not an approver, not signed in, needs fresh authentication, and self-approval forbidden under segregation of duties.",
+      "evidence": [
+        {
+          "resource": "repo://modules/approvals/approvals.go#L45-L64",
+          "version": "repo-lines-v1:sha256:4219cf8e52cda8564337167e705baecc25526fca9350e93f37361830e9003977:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyYTcyNGRhNGM5YWYzYzAwNTIzNjBhZWMzZjQwOWU2ZDMwOWRhNWRhODNmZjI0MDk2ODRhOTY2ZWU5YmQyNzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyNzZjNmYzYmJmMTQzZjJjY2IyNGY4YmNmY2ZjMzhkODExYTg2ZjdkZWFhMjZmNzg3OTNmYTI4NDkyNDRiMDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM1NGNkMTRkOWE4NjU2NTFlOTY3NzJjMTg5NzdmYTZmZGQxMDMyN2IzNDg2MDAwYWNlZmViMTI0ZmNlOTIyM2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyMjdiMGY1MDZkYWM4ZmZhNGYxNGQzZTUyOGFjNWIyYjU3ZGI2N2ZlMjRlZjdkOWQ2NDRmNGJiNTg2ZTk0ODMifQ"
+        },
+        {
+          "resource": "repo://modules/approvals/approvals.go#L650-L695",
+          "version": "repo-lines-v1:sha256:71a479af22a167f0e1621882dc9bd55f1cf3fdfa03e142df6962775385ad8185:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwNmJjZWEyNzljOTlkMjQ2NDNkZmNkZjBjOWNiOTU0MTAyNjA2Njg2YzU5ODQ4YTI2YjJmMGRkYjE0NjY0MDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhNjgxYjhhZGQ5NGY2OTdjNzc3MjQwYTM2M2NlMWU3YjM0ZjkzNmNhOWQzMzAyZWY0MDQ4ZmU0YzM1ZWQ0YTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg3YjRlOTY0ZjQ3Nzc1N2Y2ODZkOWM1NWZjOWNmZGVjMzM1YjM0MjNlNDkxMDYxYTEzOTA4NmJhMTBjZWY1MjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cc92bb9aa42e414eacab6747f472f9d3",
+      "statement": "Answering needs the approve action on the approval resource, plus the policy-management action for an autonomy proposal or an escalated action, because those change what the organisation lets Archie do.",
+      "evidence": [
+        {
+          "resource": "repo://modules/approvals/approvals.go#L676-L695",
+          "version": "repo-lines-v1:sha256:df131d59395a6a1a667eea4873b86b20223238c3ffacdf5158c5c54486a4925e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzOTRhNDgwZDNhN2E0ZDc0ODczMTA1MTQ3YjZiOTY4Y2VjNDY2NDk1ZjlmODBiY2U3YTFmYjI4NTYzOTc0MmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwZWM2OTM5NGRjNWViNjdiMzlmNjBmOGFkODEzODRmMjlkNmJkN2I4NzQ3OTM3MGE0M2M0ZTk0NWQwZGQ0NTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg3YjRlOTY0ZjQ3Nzc1N2Y2ODZkOWM1NWZjOWNmZGVjMzM1YjM0MjNlNDkxMDYxYTEzOTA4NmJhMTBjZWY1MjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_937b5d39d0b74cd4ba4830a4df4437d2",
+      "statement": "Settle records and audits a refused answer instead of dropping it, and returns false with no error for cases where retrying the same answer cannot help (missing, expired, already answered).",
+      "evidence": [
+        {
+          "resource": "repo://modules/approvals/approvals.go#L568-L617",
+          "version": "repo-lines-v1:sha256:ffd6b4574d20a2e3b8e24d4313e89d4d1838487521fb31ad55677894dceae215:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwYzQ5NDQ3NWRlMTdkMDI5MjE0NTlhZDMxOTRiOWZiZjVmNzFjODA2MGUzM2I3NGIyMTUyYTU4YWZkZTAxNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllZWU1YmI5NzIzMTYwOWM1MmU3OTkxYmJjNjViYmNiODJkMjIxNTk4MjY5M2RmNjg3ZjQzODNiNGVjOGE4OGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjMDBjOWQ2YzdkZjMzOWFkNWU3YzUxMzQ1ZDIyM2QzMTNmODA1MjQ1NjgzYzVkZGNmZTVlZDMyNzgxMWJkMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxZWNlNzIzYzYwMmYxZDI3NjVlZmNkOTliMWNjNmM3MTYxZWQ4ODZjNWJlZTFjZjNkMzNhNWZkZDgxMjlmZTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a1202d86cebf495bb9255eea15afac1e",
+      "statement": "The escalation path asks the target's owner first when one is known, then the organisation's default owner, then each member on the escalation path, leaving out any member the access policies do not allow to approve.",
+      "evidence": [
+        {
+          "resource": "repo://modules/governance/path.go#L10-L21",
+          "version": "repo-lines-v1:sha256:3ef2848e82c81b133d88f147eb1bf0a00f85bb077961637e0deff6feb3952fd4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3OWFiNjJlYzllYzdiMGQ3NjBkZGY2ODcxZTlhMGI0NjBiYzdmOTU3YzJlMjFmMmE0YjAyZTg0YWM2NzUwNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiZWFmOTg1NjllZDVmZWE1ZWNjMjkxYmNiZGNjODc0MTM3ODRiZjMwOTlhMmFmOTZjM2E2NzIxYjU3NzY0N2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0MzBiNzVhNzAxZDc3ZWJmMThmYjc5NzJhYWI2ODkxOGU2ZmMwNmY4NGUxNDNjMmEwODY0NDEyOTA0YjcxMmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjNTUxMjY0ZmQwMjJiM2U2NGM1ZmJhNzhhNjA2YmExYmNlOTQxMWJiMTMwOGY5ZWVjNWQ1MzNlYjI5M2IwYTUifQ"
+        },
+        {
+          "resource": "repo://modules/governance/path.go#L34-L70",
+          "version": "repo-lines-v1:sha256:dcd7aa00b23549f936a1e9664e8a7f0a69ffa6385f418f2a2e574ae171843c9b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmOGEyZWQwZjYzZmQ0MTIxN2ZkMDJlZDliOGFiZDA0YzE5NDViMjM5ZmNkMjRlOTBlZTZhZTEwMzRiMmEyNTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiZjQxNTYwZmE2N2RjMWY3ZDY5MmI4OWI1NGU1OWUwNzg5OThhODY4MWU1YzdjNWY1ZDJlODAzN2EzYWI0OGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmOTc1Y2ViODFiYzg5ZjgwNGY2NGQxYTFlZTdkYjA5YjU5ZGM1YTc3YTVkOTgwYmRlNDg1YmY5ZjZlZWU0ZWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_12b9e823357e464a8d97be273260679e",
+      "statement": "Escalation sends the next prompt before updating the request, keyed by the step number, so a failed update can be retried without delivering the prompt twice.",
+      "evidence": [
+        {
+          "resource": "repo://modules/approvals/escalation.go#L32-L60",
+          "version": "repo-lines-v1:sha256:150f9c24b3e52c2021f6f576520484c5a3b08bca7dbf6dcfa222f0fbe4fc0089:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxYzlkZTRlYjgzM2E1ZDQyYzVhYjFiNTBjMWZkOTliNzFmZmFiYjE0NWNlMjU1N2RhM2Q1NDcwNDM1MDc1ODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExZjRmZjMxOWY0NDE4YWUxMjVhMDczMjIzOTE4OWNmMDc4MzE0NjI2MjBkNGFhOGU1ODg2MzUyZWUxYmQ5YzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0ZjdiOWU5OTE5MmRiODQ5OTNjNzYzMTljNTVjYjExZDIwNTk4Y2IwOWQ2MGI2YjNkYjVkMTQ0NDA3YTgwNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE2MWQyY2MwZDA0ZjkxODVmNmM2MjE4MTZmZTdmYmJlZjVkZTI3NzJhNGY5NzBiNzk5NGIyMjVjNjMzYTkxMzYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6e9b9b40e383457680c66d6f4e80ed55",
+      "statement": "A denial is counted against the action type immediately while an approval is counted only when execution is imminent, and an expired request is recorded without reducing the action type's autonomy.",
+      "evidence": [
+        {
+          "resource": "repo://modules/approvals/approvals.go#L470-L503",
+          "version": "repo-lines-v1:sha256:f0a4e88e626b7f51b0883e790a3bdf2155fb240fffd7bb8f73bb50dbde64dbc6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzZWFjZDIyMjQ4ZThkZTEwMWY4Mzc5NThmYTcxNjFjZDA1OGM2NzA4YWRhZTk1NzgwMDEwMGNlYWRlYzg1YWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyMTlhY2UwY2Q0MjhhZjQ3ODQ1YjMyMmUwMzEwZTlhNzBhNGYwYjRmY2RhMjEzY2YxNTdhYmUyNjVkN2U4NjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3NTg0NGRiNTdlOGY1ZGE4ZWFkZjA0MjI3YjZmZmY5YTEzNjJlMDk3NTQzMzUzZjYyMjJiZTJlOWNiMjgxNDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE1YWNkZDZkZmQ5OGViN2JkY2RhZWFmM2U3NDZmYWU2NzA1NmJlN2UwYzJjOGY3NzhlZDVkOTVhYzJiYTcwZjUifQ"
+        },
+        {
+          "resource": "repo://modules/approvals/approvals.go#L746-L756",
+          "version": "repo-lines-v1:sha256:f5751f08ed88dba39e5a4ed73b2d492c7a0d8ba1500938407537776ad902ef70:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiYTVmYjQ3ZTMwYzg3OGI4OTA5ZjU5N2I0MDU0YzVmZDRhZDE0NTUwNDIxZTFjYjM4NDFjYWJiM2YzMDNlNzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkZmE1YjViNjQwZDlhZDU2Mzk2MDIzNDMwODhjZjUzZDJlMjA1NmVhMGI5ZTVjYjQzNDE2MDA4OWVlOWJhODYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3MDdlZmMyMWM4N2M2ZmY5NzcyZjI5NmMxNTQ5YjlmZGY3NTE1YTRhOWFiM2U3NGEyNzI2NWI2OGFiODVhNmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_84821f43871940469737b41dd80d7bdf",
+      "statement": "An autonomy proposal is a second kind of approval request with no run waiting on it, and a failure to send it cancels the proposal so a later approval can propose again.",
+      "evidence": [
+        {
+          "resource": "repo://modules/approvals/approvals.go#L506-L540",
+          "version": "repo-lines-v1:sha256:4875187f6e2e21bbdc6227b06eae554fac968752912e2d3f8b29810a2db15cdb:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3YTA0MjI0ODUyNzU1YWNkYTI4YTE4NDcwMmU5NTFiYjc1NjRmMjI4YjhmNGI3ZWY3ZmEwMmI1NjE4ZjliN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0NWM0ZTM5YzRjOTM1YWE0MTdlZjA0NGQwZDIzZjFjN2I2ZTRjMmJmNDFkZWNlYTE3YzkxNjI5NTExNDk4ZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZlYTk4NmYwOThlMTY5NDU2NGM5ZWQzNWE3YWE3YTYxODg1MmEwYTNmOTFhMjA5YTQxYzJkYjMxYjdiYTdmMzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQxMDdiZWI0Mjk5ZDFjNGI4MTMwMDNlYjRiOGI2ZDJkNzJlZTAyYWE5MWRjZjA3ZTQzN2Q0ZDEyYzU3OWU3NGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_626cbfc4bde849349dc4126a39f5e541",
+      "statement": "Proposals come in five kinds (artefact, root-cause fix, trigger, workflow change, policy change) and four states (pending, approved, rejected, published), with a rejected proposal kept as the record of why.",
+      "evidence": [
+        {
+          "resource": "repo://modules/proposals/proposals.go#L1-L6",
+          "version": "repo-lines-v1:sha256:4a3cfe54d9daa890c920da709b30b3fc95d1e65eebceaf4bb6321d725fe8c279:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWMxMjZmYjE0YjNkYjQ2MGFlZDAxYWI5MDVlNjIzZDdmNWNlZDg0MDk3MjUyMTQzOTJhYzE5OTEyZTBlNzgwZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzI1NDMzN2IzMzJjYzYwMThiMmZmMmVlNDg2Nzg1YTFhODRlNTgyMDdkYjM2ZDViYzViMGY5ZWY4NjhhM2Y3YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGFjMzk3ZjE0ZTUyZWU5OGZiM2IxNzlkMWQ3ZjA4N2JkMGI4NWI4MWMwODdhNDVlZTJiNzE5OGMwNmYwMWJlMyJ9"
+        },
+        {
+          "resource": "repo://modules/proposals/proposals.go#L37-L51",
+          "version": "repo-lines-v1:sha256:7e6a23e647d6a781d72c0c9b93b37bfe91a72561ac9dd03c5415590d38837b57:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwZDk4NmIwZGY3ZTljNDdhYTc4MmIwNjYwOTQ2OWJjOGVlY2E0NzYxMmI4MzhjZjgyOWRkYTRiY2RkZDMzMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiMzAwZTU5ZGYwZjdjYTRiNmJlNDgxZjgwMGNlMzlkN2U0Mjc1NzlkOWI4NjY3OTBmODBhYjc1M2ExNzgwNGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3ZmU2MzE1NjFiMzI0YWRjZjY4MDE4NDFjNzgyNzYwMDExZGE1MzFkOGM2NDVkZTI3NzRhZTU4NGJjODg2NDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRlMjQ1Y2YxYjZhMjNmOTQ2YTI5YWU5NGM1NWYyMTY2MzQ3NDNjNmJjYjQ5YjlkNjg5ZGIzYWQ3ODEzZDU1Y2YifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8573f11f386b4a3fb0a397ac50dfdc39",
+      "statement": "Propose judges each of the proposal's actions as it records them, so the person approving sees the exact decisions that will later govern execution.",
+      "evidence": [
+        {
+          "resource": "repo://modules/proposals/proposals.go#L259-L268",
+          "version": "repo-lines-v1:sha256:5413ac725bcb9e178a37e10cb32846bdb36f1ef6e5840ec4c82b55c3b65362c7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1NzBjNzFiOTRjN2E0ZWQ0MDc2MzhmMzc2YjNhNmFkYzhlOWYzMDg2NzNiMWY3MGEwNmE5NDg4M2QyMmE0NDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjZGM5YWY4MzcwMWJiZDQ3YjVhOWM4ZWRlZThhODlkNGYyY2Q1ZGJmNDgxM2Q2OGEwMjY5NzQzODFmNTk4Y2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzNzIxZTA0YWVkZGU4YmJiZmI0OGQ0OTM1OGI4ZjM0ZTU5Njk1YjNlMTBiMTNkZWIzZWJkMTM0MDliMmNhNjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5NTgwZjIxNDBhMTEwNTBhYjAxNjc0OTZmOGIyZWZkMjRiZTcwNTI3MDQ3NDBhZWE2NGE0MGUwNDk0MmRkM2IifQ"
+        },
+        {
+          "resource": "repo://modules/proposals/proposals.go#L378-L398",
+          "version": "repo-lines-v1:sha256:40f471a2b5bdc306d04de260b33550f779252102db99b5e3a9163aae325758bf:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3YmIwZTYxNzhmYTcxYjRiMTdiYWM3ZjlkNTgyZWI2OGViMzAyN2ZmMGM1YjFhMjUwOTUxZTA2ODdiOGU2NTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1MDkzYzA3YjY1NzZlYjkxZjM2ZDc3MjEyMjc4NjI1YzAyYjYxYTIxYWU2ZmJlOTlmM2MyMmFhN2JjN2UyZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkOWNhYmRmNzI2MmRlZWYzZTZmMjU5OGUwNzNkNmZlMmUxNTM5OGU5NzM5ZDFiNDE5ZWViMzNhNzg0YzEyMDMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_15d297824e4d4a5ca07501f46d24b028",
+      "statement": "A proposal's approval binds each action only when the stored decision matches, the level is not Never, and the action input still hashes to the stored digest; any failure refuses the whole set, so an action changed after it was shown gets no approval.",
+      "evidence": [
+        {
+          "resource": "repo://modules/proposals/binding.go#L12-L38",
+          "version": "repo-lines-v1:sha256:4c960dab01bc62ecf266c3aadbad5115b50d0715c73257b038f690ed8dafc28b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViM2Y1NWY0ZmQxNzhiMjM0YmVmZjc2ODI0MDFmZGUxMDdkOWY4YjljNjZmZWRmMjlkOTNjNzc5NWU1MWFiMmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllZjg4NDgzZGQ3YzQ5ZTRkMmU5MjMwMGZmYzk3MjEzYTIwYzk5ZDY0NzEyNDc4M2Q2MjdkOTc3ZDZkZWRhM2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNmMWFmZmE4OGE3YTNmZTMwMDI4ZDNhZTc1ZDI5YWRjYWE1ZWFjNjc2ZDdhOGFmNTg3NTc3OWFmOWRlODdiZWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_485809a654524a7686277d8e346229f8",
+      "statement": "What a proposal needs is decided by kind rather than by proposer: a policy change needs a person with authority over policies, every other kind needs the owner.",
+      "evidence": [
+        {
+          "resource": "repo://modules/proposals/proposals.go#L331-L373",
+          "version": "repo-lines-v1:sha256:209f49430933d909df83ca382066b410a953c098842ececdea56cd105b17fcff:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1MWEzMGVlOTJmMTU1NDVkNWI5NGRiYmZlZTdmMWU1ZjVlMzE2NzliZmIyM2VlNGU2NzNmMTU0NjlhOTQ2MjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkOWY0OTJlZTU2NWYyZDg3YTY5M2UzNDExMDczMzA3ZmM1ZGI2MzUxNmFkM2M4YWRhNGI4NDM1OWQ1MGQ1YTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZjYmYwODUwNzI0ZTMzMTFlMjE0MGEzYjM4NDYxMDEyMWQ3MjMwY2QyYjY2YzBiYzliNjUzNmI3ODU2OWJjMzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwYzQyZTViODcyODU4ZWIxNTFkNjlhMTIzNTIzOWQ1Y2JkYWE1MTY2MDI4YWE4ODc2MDI3NDg1MGJjMDRkNjMifQ"
+        },
+        {
+          "resource": "repo://modules/proposals/proposals.go#L55-L58",
+          "version": "repo-lines-v1:sha256:6ee5ce0d1a93a5298c9f05ed52d88e2c0fd4711c7cae3651a4160da7509a5f95:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDBkOTg2YjBkZjdlOWM0N2FhNzgyYjA2NjA5NDY5YmM4ZWVjYTQ3NjEyYjgzOGNmODI5ZGRhNGJjZGRkMzMyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGUyNDVjZjFiNmEyM2Y5NDZhMjlhZTk0YzU1ZjIxNjYzNDc0M2M2YmNiNDliOWQ2ODlkYjNhZDc4MTNkNTVjZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2NmN2I1NzQ2ZDRkOTAzNjdlMjQ0ZDU1Y2IwMTlhYWIwZDk3NjE3OGFkNjFlODZjYWE5MTYwOThkODE2ZmM5ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_71bfb267825d477d8afac3d87455c980",
+      "statement": "An approval is durable once recorded even if applying it fails: the failure is logged and the work loop finishes the approved proposal later, with every apply step idempotent so a retry never repeats an effect.",
+      "evidence": [
+        {
+          "resource": "repo://modules/proposals/proposals.go#L515-L536",
+          "version": "repo-lines-v1:sha256:4cfa534930eea1d0d50c13af6524b60520dc6418b3e2d5db4b323455aa9617f5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5NTU3OGFiN2I0NWE0NTdhZjM5YjhjMTIxODYxMzUzYThkYjY4NmY3NGJkNGNlYzdjNDBiMjM2ODJmOWMwMTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwNzdjYTM0OGY3M2E5NTlkMzNhZmFhYWJiNWY3ZDgxY2ZhODBlZGQ1NDNjOTNlNmVjN2EzMTgzNjZmZGIwNTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE1ZDNkOWM0MWZlYmUwZmFmNmZmMTI5NDllNGZmZjgwMzkxMWJkZDc0ZjBiZDczMDNlZTFkMjBkZGQ3MDM3N2IifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_48b0bfd6f4ac4196bdecbd29f4291b35",
+      "statement": "A root-cause proposal for a target and cause that already has one open refreshes the open proposal with the newer evidence instead of creating a second, so a recurring cause does not flood the queue.",
+      "evidence": [
+        {
+          "resource": "repo://modules/proposals/proposals.go#L307-L330",
+          "version": "repo-lines-v1:sha256:474372444957535e1f1023663d63cf9a324862b5bec24da6eeaeb29de84ffb78:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3MTM4NzkyNmFhNjZkMGIwYzI4MDg1OTgwNjFjZTllODJlYTJiNzBhMDM5OTg5YTc2YTJkZTA3NTM0NmQzY2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5NTRiNzlkZjAwMGM4ZTc3NjQzMzQxMzgzNWNjNWQ2MjY0YTI5YTMzMzQ1NTAzZjM2OWNhMjdiODNmYmYyMGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxYWRlMTA2NGIzMmRmZDViY2IyMmU1OGU1MTUwODkwZTAyZGQwMTE5MTI1N2I4MzBjNDA4ODc0MDM0YzFmNjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlYmZkYzYyMTQ1ZTk3NGRkODQ0M2VhMjM3ZDdjOWM2OTk0NWEyZDdiNTgyNjBmMWFiMmRlNWRhMWFiNDk4YjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_663abe59bb2845c9b21d02eec8ee40fd",
+      "statement": "ReadyToApprove refuses an approval that could not be applied (such as a trigger whose name or workflow name is taken), and a rejection without a reason is refused.",
+      "evidence": [
+        {
+          "resource": "repo://modules/proposals/proposals.go#L556-L568",
+          "version": "repo-lines-v1:sha256:2f9d4b53334fd7a766d1c916298af91f3146f77e3cd01347624d2abc0dfcbc9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExMzNiNmQxNjY2Yzg2MTE2MDY1ODE3YjU5NmUzMjA3ZTllMTU3MjY2MDE4ZGI3ZDNjMTcwN2I2NzNhYzEyNTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjZTZmMWUyMjVmYjg1M2I0Yjc0NmRlMDk5NjRlZGIzY2VlZjY5MTM3ZGZmYzM5YTdjMTQ1YjViYWYyM2QxMWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4MGYyYzdlMTZlNjRiYTk0NTAyNWE0YTBjYWE5MTAzMWRlNDU1OGVmMWEzYTcxMmM1Y2NiN2E0ZTE3MjFhOWEifQ"
+        },
+        {
+          "resource": "repo://modules/proposals/proposals.go#L620-L641",
+          "version": "repo-lines-v1:sha256:fbca83a3a6df2166082fbdaecbf8b9a4db4106d9329ca023e3a946b35c6f60f9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2MjA2NGVlZDE4ZThjMzY5NzI5NjFkYWI3MGE4OWE5MTVmZWMxNGI1ZGFhMTQwZDcyMjFkZjI0YzQ3OTA0OGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxMDUyMjA5MGY0ZGI2Mzg3MDE0OWE2NzUwMGRhY2ExMmU1MGYwMzVjNjY1MjllN2U5OWRjNGVmYzBiMGU5Y2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ1ZjQ1OTkzYmQ0ZDQwNzYwMDZmMTI5ODZhNGZkNzI0YzNiNjJhYzhlNjA5MjU2MmI5ZGZhYjAyMTUxNjE2NDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyNDVkYTIyNWUzYWE1OGViM2U3MTM1MTJhYjMyOTA2ODY1M2E0MzA4ZTdjODNmODg3ODI2N2IxMzlmYzA2OGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f29f9f5d7429431d827a8b80ffbbb18c",
+      "statement": "The runs engine reads a proposal's actions only while the proposal is approved, and each returned action already carries its decision and its single binding.",
+      "evidence": [
+        {
+          "resource": "repo://modules/proposals/proposals.go#L842-L852",
+          "version": "repo-lines-v1:sha256:b6c408bc155e36a195e0c3a980a113422683d87adc4da754a9f594e1e676743f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiZTc2YThhZTE3YmJmN2M2NzQ5YmNjYTRjNDgzZDY4M2I5MjcyNjJlNDRhYjU5NDhiMWJlZTk4MjAwMTIwODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhNGQxZDFiNWM2NjE1NzRlNWYzYjFhOWYyY2MwOTJjNmU1ODA4ODhkYWI3NDJhMTRjZTg1YjlmYzU3NDQxNmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiODJjY2FhYzA3N2FkZDdiM2MyYmIyNjYyNGY2YjM1YjhlNTZhOWI2MGI4ZDI0ZmFmYTU4MzA3YWNmNTMwM2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5OTVlMjBiODlkYzI1NzEyODhjNGE1YTU1NGNjMzdmNDc5N2MwMmIzMmY2ZjU2ZjI1ODU0ZmVmNzU4OGEwYzUifQ"
+        },
+        {
+          "resource": "repo://modules/runs/proposal.go#L41-L54",
+          "version": "repo-lines-v1:sha256:4b7e6187d124479c31d5d094419d935bf2a86fb9209362ab2f191f1b21f44f2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4ZjNjZDYxZmY5ZmRmMTliZTgwMjE5Y2YzMGYwYTBmM2Q4MDYyOTI0YTg4N2EwYmZjZDNkYTJmYTUxYTFhNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkZjY0NDU0ZDY3YzAzNjk0NmEyMjY2MDIwOTE5Zjc5YmExNzUwMTY0NjI1MTM1YTRlYzQyZDBkMTM1NDkxM2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5NTkxNDEzY2ZlM2U1ODMzNjkxNmYxN2RjMDc0ZmVlZjM5NGE1N2FlNzJjMmZiMGUwOTI1MDU1NjY5ZWIxNjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiOWIyYTZjOTIxNzYyZDg2NWM0ZjBkMGRiZGEzYWJmYzQyNzY4ZmYwM2JmYjRiNzJkMjkyMjRjYmY4OTIxYTMifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

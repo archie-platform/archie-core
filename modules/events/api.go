@@ -868,13 +868,23 @@ func (m *Module) triggerListEntry(ctx context.Context, a artefacts.Artefact, cat
 
 type recentInput struct {
 	Limit             int    `query:"limit" minimum:"1" maximum:"500" default:"50"`
+	Offset            int    `query:"offset" minimum:"0" default:"0" doc:"How many of the newest matching events to skip"`
 	SourceID          string `query:"source_id" format:"uuid"`
 	DeclaredEventType string `query:"declared_event_type"`
 	Matched           string `query:"matched" enum:"true,false" doc:"Only events a trigger did or didn't match"`
 }
 
-func (m *Module) recent(ctx context.Context, in *recentInput) (*httpapi.Reply[[]eventView], error) {
-	filter := store.EventFilter{DeclaredEventType: in.DeclaredEventType, Limit: in.Limit}
+// eventsBody is one page of the event list. More says whether older matching
+// events exist beyond it, so a caller can walk back without asking for a count.
+type eventsBody struct {
+	Events []eventView `json:"events"`
+	More   bool        `json:"more" doc:"Whether older events match beyond this page"`
+}
+
+func (m *Module) recent(ctx context.Context, in *recentInput) (*httpapi.Reply[eventsBody], error) {
+	// One past the page says whether anything older matches, the way the access
+	// decision list does it.
+	filter := store.EventFilter{DeclaredEventType: in.DeclaredEventType, Limit: in.Limit + 1, Offset: in.Offset}
 	if in.SourceID != "" {
 		id, err := uuid.Parse(in.SourceID)
 		if err != nil {
@@ -897,11 +907,12 @@ func (m *Module) recent(ctx context.Context, in *recentInput) (*httpapi.Reply[[]
 	if err != nil {
 		return nil, huma.Error500InternalServerError("couldn't list events", err)
 	}
-	out := make([]eventView, 0, len(events))
-	for _, e := range events {
+	more := len(events) > in.Limit
+	out := make([]eventView, 0, min(len(events), in.Limit))
+	for _, e := range events[:min(len(events), in.Limit)] {
 		out = append(out, viewOf(e, labels))
 	}
-	return httpapi.OK(out), nil
+	return httpapi.OK(eventsBody{Events: out, More: more}), nil
 }
 
 // eventDetail is one event with the payload it arrived in and the runs it

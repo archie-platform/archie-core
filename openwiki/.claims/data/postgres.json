@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:f23dc794169658f9c5b9dcb41eef948444cac254dc2003c15fa119260da05799",
+  "claims": [
+    {
+      "id": "claim_5362468044be4c4190799e8cbc07b2b1",
+      "statement": "The runtime pool is capped at 30 open and 10 idle connections with a 30-minute lifetime, because Postgres serves 100 by default and an uncapped database/sql pool opens one per concurrent query.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/pg/pg.go#L28-L57",
+          "version": "repo-lines-v1:sha256:df48ca03e5d2e61f8a9e026853702a2f1a1e100e633b4f6c20a86e26175d097b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmYzZjMDUyYjkzZGRlNDQ0OGNkYWE4YmYzYmJkZGYzMGQ2NzA1ZGNjODc2ODllZDVjOWMwOGQwNmE4NzUyMzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmNGEwYjRiNjkzNGNhZGRlYmFlNWU4OTNjMjk4ZjU0ZDFlZTMwZjZmODM1NWNiMGVjNTE0NTZjYmFlZWQ3MGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVhMTU4YjUwMzRlYzNmZTg5OTQzYjE2MmI0NDIyNzQzNGM1OWY4ODFmMjRhOGRlZThmMjQ4ZDhjZjRlZGU3MjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE4NGNlMmQyZDk5MDBiZTU1ZjViMWY1NTYzOGMwYjI0NDFkZDdkOGE3YWMwN2NlZWI3ZThiYmEwZDVlNzQyYzcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1ec165dd9a974104b8a380256463b0ec",
+      "statement": "The cap is kept safe by four stated rules: no open transaction, Conn or cursor across a network call; inside a transaction use only that transaction; no connection held for a long-lived job; and a recurring job holds none between ticks.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/pg/pg.go#L29-L48",
+          "version": "repo-lines-v1:sha256:1fd80feedf8690ee633423e0fd238cb1e0e30018a44a471ab197b3eeb1639c4c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiNWNhYTBjMWRhMDkzODNiOGE1YmY0NTJiZGQ0OTkyNzMyMTE2ZGUxYjA1MDZlOGY5NDcxZjM1Yzg1OWU3NjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5NjBjYjc5MjFjMzRlYjFiOWMwODlkZDQ0ZjNkNjRjYWVhOThhN2VjZWMzMWE1Mzk1OGNmMWYzMGY4YTk4NTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE5M2QxZTNhMmViNDY5NmJhMWEwOGRhYjM5YWUxYjIzNTRlMjIxNjVkYWY3MzVhZDcwNzYyZTViY2E1NzhiODAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ad24e184b9f04eac86b768e024bd6ba7",
+      "statement": "Every connection reports application_name archie, overriding whatever the URL carried, so the pool can be counted in pg_stat_activity.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/pg/pg.go#L59-L76",
+          "version": "repo-lines-v1:sha256:1d904b633e213109278cf102b97bc35e22d99d5aab8639177e70f36440e1267c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiMjc5ZWQwYmE0MjFiMzcxMjBjMDUyNTFlMGVjZjkzOWYxMjdiYmJiOWMxMWM5Y2UyOTMxYjAzMTJkYjRhOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViNDNhODdmYjliOGIyNDc4OThiYjE2MzFkODdhMGJiMmQ5YzEzNjVkNWJiNjRhMTViMDNmNzliYTdmMDBlZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5NTUxZjBmMTg3M2RlZTY5YWFkZTIyOTU4ZTg5ZTYzMGZlMzdkNTFiNzM5MmVkN2IzMjZhYThmYWNjMWNlM2EifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9d459bebeedd40efacedcc044a063856",
+      "statement": "There is one ordered migration series for the whole binary, applied at boot by the owner role under an advisory lock, with each module's schema starting from one baseline file named NNNNN_<module>.sql.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/pg/migrations/README.md#L1-L7",
+          "version": "repo-lines-v1:sha256:d59518fd5036c3eab2505102209b5d57cb69767f421cfbf3934e44b567c5c2be:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWE2OTFjYmQxODliNTJkNmUyMjJlMDVhN2QxYTQzMjRhYmRhNjljMzA3OWE5Y2ZlOTBiM2E0ODJlMDBiZTRlZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2U4NjczZjIyMDkxZDg2OWNhNWM1MjI2MjhmZTliOGM2ZTVmYzc1NTYxYjI0ZTFlNTEzOGQzMjA1ZjQ4MTIxZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_060e09dcfe1144d084c1136051a3420f",
+      "statement": "Before the first release a module's baseline is edited and the database recreated; after it, changes are added as NNNNN_<module>_<change>.sql and a shipped migration is never edited.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/pg/migrations/00034_judgement_basic_policy.sql#L1-L6",
+          "version": "repo-lines-v1:sha256:3e261908a6598bc32a4e41f5beaca130b1e3ada5c6a6213bc0e38b53c0c56f39:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDZmOWViYWQ4ODQ0MzQ4MDQ0ZDRhN2JhYmZmNDQwZDE1NDdkNjg3NDg4NDY3YjhlNDA2YzQ4ZmQ3NzFhY2ZkNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmJlMjMxZGQzODMyYmRkYTEzYWQzMjkwMGFkNjEwN2E4MjdhNTExNzQ3NzkxNGExYWI1NWIyZWRmODQzYjZlMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjk2NzdlY2NhY2E3YmNhY2Q2MGYwNzNkMjc0ZTdmOTE4ZTQ4Mjc0YmQ3YjM5MDYyM2Y4Y2IxYWM4YjA4NjhlMyJ9"
+        },
+        {
+          "resource": "repo://internal/platform/pg/migrations/README.md#L1-L7",
+          "version": "repo-lines-v1:sha256:d59518fd5036c3eab2505102209b5d57cb69767f421cfbf3934e44b567c5c2be:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWE2OTFjYmQxODliNTJkNmUyMjJlMDVhN2QxYTQzMjRhYmRhNjljMzA3OWE5Y2ZlOTBiM2E0ODJlMDBiZTRlZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2U4NjczZjIyMDkxZDg2OWNhNWM1MjI2MjhmZTliOGM2ZTVmYzc1NTYxYjI0ZTFlNTEzOGQzMjA1ZjQ4MTIxZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ab2ec2a9dd3e40cba987bc468952fddf",
+      "statement": "Migrate applies the migrations and then grants the runtime role inside one session advisory lock taken on a dedicated connection, because granting the same object from two sessions fails and releasing a session lock through the pool would leave the grants unguarded.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/pg/pg.go#L127-L150",
+          "version": "repo-lines-v1:sha256:e5c58204d6ec7adccf7a58e92d374a49489d04b919423006f58f0a1b41444c8e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwNzc5NDEwNTE5ZTJiMWYyYTIxMTAzNDc2YTJiNTI4NjUyYTliYjAzNTViZDJmNDU4OWZmYWFkZTI0NjRiNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiZWU3YjE2OTgxNDNkM2FkOTUwNzAzNDg2YTVlNWE1MTdjMjNjZmFhNjc2YTI0OWQ0MmFmOGVmNzU3Nzc0MjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjNTZlNzg1YTY1ZTVlMGQ1NWRmNjZiM2EwYzk2YjQwOGYyZDFlMjFlMzgwOTgxZTVkOWRjZDMzMjFjZjU0NjIifQ"
+        },
+        {
+          "resource": "repo://internal/platform/pg/pg.go#L85-L124",
+          "version": "repo-lines-v1:sha256:d844da675564efda4f9dba359403738285fef16e0f3d96c7019b8a32d4ed2442:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMGZhMjAyN2U0ZTJlZjIyM2E0MzY2NTZlODMxOGI4MDcxNGZlNWEyZDQ0NzgwYjBkZGU4YjZiMDEyNTVhMzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5ODMwMWVhYmJiZjQzMTkxYjJiMDA1ZmUyOTExMGY1NjhlNzQwNGYxNmIxYmM4NzQ1NzM1YjBjN2UxZTJkYTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAzNTNhOGI4NzY5MGNlZDE4OWVlOGVlNzFmZjBmZDY2MTYzNzcyZWVjNzZkNTU3MThhYzAyZTdjYTA3YjQ5Y2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQwMDMxNjI5YTNiMzhkOWU1ZDZmNTFkM2ZmMjY1MjA5YmI4MTU5YzJmODcwNzBiM2FjNzMyMDc4ZjM1NWU0ODIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9c3b4351d0674baa98380813083b9701",
+      "statement": "The runtime role gets USAGE and DML on each schema plus USAGE, SELECT on its sequences, and never DDL; the audit schema is limited to SELECT and INSERT so an audit row can never be updated or deleted.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/pg/pg.go#L150-L188",
+          "version": "repo-lines-v1:sha256:e1b8182ac9b376f3ed3572f7bc791ab93645d4b84b76b7a17e2933acdc052e18:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkZWNmZmE4YzE1NmExYzE2NTViNzcxYTc2ODAwYTVkMDAwYmY1MDhjZTFhOWYxNGZkNDVjNmNkNjVjMjk1YmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzYmFiODk5YzY4YjAxN2I2YTgyZTBiNTI5ZjNhYzM0Y2Y4YTY3NTI2YjllZjM0MGYwYTI5ZjA5ZDhlMzgyNzcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9cac67b216ad4661aa901eee8cef5393",
+      "statement": "A serving process with no DDL credentials verifies the embedded migration versions against goose_db_version and refuses to serve while naming the next missing version, telling the operator to run archie migrate.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/pg/pg.go#L190-L207",
+          "version": "repo-lines-v1:sha256:cd7e8036a56f9e53f5055b0fec95abcf07391f2abc0fcc26faf89b6f5d551176:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5MzRlNGZmNjg1MWNjOTA3MGU0MDYzMjMyNzM2ZDg2ZTQzYzVlNmU0NjEwNzA0NzAxZTFkNDNmZjFlZTkwMjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjExZDZhZDk5ZTk2NWZjZGEyM2ZjMGE3NjgzZDBmZjlmYmQxM2RhZmI1MWFlMmVmNzlhOGU1ZWQ5NDc2NTk5M2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg5ZjNiZmIzOGE5YTE5YmYyMTJiNDc5ZmJjZGQxM2M1N2VmMDU3ZGNjZDM5MWU0ZDFjMzA3MDY0Nzk0MDZjZjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0647b103321544c4bb681d8dd4b1d4c4",
+      "statement": "The composition root declares the one schema list the runtime role is granted on, so a module added without an entry there fails its first query for want of a grant.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/run.go#L578-L579",
+          "version": "repo-lines-v1:sha256:a87a69c674953f4893e7b7b936e9f5058e8f3ac768f10c34c563733d247819fc:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDFkZTQ1NmFiMjc3MjlhMDJhYWQyZjBmMWJlNTU4NDU1MmIxOWNhZDllYjdhM2ZhNmQ3YTMwMWI3NTg3ODE4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBiMzk4NTU0MGIxNDhkMWU5MzRjYzg0NDIxOTgwNWZmM2ZmNThkMmIyMTJiZGEyY2FjOWVhOTY5ODI1M2VmMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmM3M2EwNDYyNmM1ZTM5ZTcxNGRiN2ZhYWMzYjFjMzcyYzk0ZTMzM2RhYjUwOTI3YWJhM2I0NjI5MTljZWMxZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2Q4Zjk3ZGQwNzNiZjU2NmZkZGZmNjBjZTg1NTFiYTg1OGEyZTFjNDQzOGZjNGEwYTNhNTA5MTZkNzg5ZGQwZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ba14bcc9d8ea4c53a55118d728f3fed3",
+      "statement": "A separate serve advisory lock is claimed shared by every serving process and taken exclusively by a restore, so a process never starts on a database another process is restoring and several may serve at once.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/pg/pg.go#L246-L262",
+          "version": "repo-lines-v1:sha256:5f2462b5b66fcad1c1814293c2afa1e8d3fb1dffecf9f6bee4fbd70ee9e0551a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzZTg0ZjFhOTk2MGUzNjgzMDQ1ZWVmZjYxNmRhMjUzYTIzZDQyNDQzYTFhZGM5MTNhNGYwYTU4Y2ZiMjM1YWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMWI0OWRjNzJmNjMyNjNkYzRmODFkZDIxZGYzZWRiZmU2NWU5NjVlN2FmMjhjNDM4OGFmMjc0NThlZTYwY2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyMGM1YTA4NWQ2Yzg3OTU0ZmZiM2MyNTRlOTkwZmNjYjQ5OWZjYWJhYTYyNTc5OWQzNDQ4OWZkMDNhOTRjNDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyYmE1ZWJiMTQ2NTM2MzgwYTk3ODYyOWUwZDJlYWUyNmEwYzk2NDY3NWI2NjM3MTIyMDFmOGJjMzc3ZGE3MzQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1b1e609279dd4d32b97f0015ac809286",
+      "statement": "The legacy series under internal/infrastructure/postgres keeps its own migrations, queries and sqlc output, generating with pgx/v5, emit_empty_slices false and a timestamptz-to-time.Time override; db:check regenerates it and rejects uncommitted differences.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L47-L57",
+          "version": "repo-lines-v1:sha256:f074480ec69f3223dab4ee49ffb98c6499153b9f0527f477744bec6986de9304:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiMWQ5NWVlNGRhNzJlM2JjMGQ0M2ExYTk4ZGJlYjQxZGNkZjRmNzhlOGIzZDBjNTg5YTI2NDRiMjYyZTc1NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlZjAwMzc5YzM5OGNkOTJiZDhmZDExMDNmNTA2OThmM2NlODFjOGVlNTEyODVlYWExYTgyMjI1NGVlZTUyNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5NDYwY2JmOTY4MDc1MzI0ZTIxZWNhMzZhNDk1NzdiYzg3YTZmMjBjYWNkOWQxZGM0ODQ5NWQxZDA2ZTU2ZGUifQ"
+        },
+        {
+          "resource": "repo://internal/infrastructure/postgres/sqlc.yaml#L1-L18",
+          "version": "repo-lines-v1:sha256:3dfe03aff61759a9deb21862fe3926bb04d870776ff7799c2d1bca1bd71e5ae0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3ZDE5ZTlhYTBkOWFkYTQ3MGQ3YmM3M2I4MzQ4Mzc1Y2E2NDM2YWVlYmI5MjgzMzdkZjM1MjZiZGU4ZWQxZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1MGMxZTgyZTVjOWZiYjNkYmZiZjVjYmVlOTZhNGQ2OWYyNWZiNzU0MWZhOTY5NzEwNDg0NTU4MmI5MGJmZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e5dce0dd950e482c924f066cd5b0048f",
+      "statement": "Deletions are recorded in a file under the state directory rather than only in the database, because a restore replaces every row with the snapshot's and would otherwise bring back what was deleted later.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/deletions/deletions.go#L1-L6",
+          "version": "repo-lines-v1:sha256:19d285b4b36f1e33068322255e2180ffdbabdcfc44eac37260b884b32973515b:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTZmZWYzODAyZmYxMzM5MTk2YWEzOWRjODJjY2I2M2VhMGNjM2JhYjM3NDVkMjMyOTE3MjRjNWI4ZDcyOWE3NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjI0YzUxZTZmNWVhZDk2OWE0MTJiMmJlZGRlYzZjYjg4NGVkODY0ZjVlMGQ4Yjc4MTFmODRkNzNiNDRlZWRjYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmUyYTQ0ZDVjMTUwZWJlMzcxNzRiYzNiZmU3N2UxN2ZkMWEwNzU5ODUzMzM4ODIzMzQxZjY2YTQzMGM1NzFiMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b7280d31e58e4591b1da3e16f3fba24b",
+      "statement": "Boot completes an incomplete deletion record first (the database is the authority on what was deleted) and then applies the record to whatever database is now present, which is what makes a restore safe.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/run.go#L155-L176",
+          "version": "repo-lines-v1:sha256:4cb876ae29e885e09f581ff3b5917e9e6e0bf5d194836d55dea76f7865c60557:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4M2Y2Zjc3MzlkMjE3MTJhOTY2MjFmNTgyNjUyNmQzM2JmNTBjNDJhYzEzMGU0MjRmZjAwZDg3NmIxN2ZlNTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhOTU2NGJkNGQxM2M5YjYyOGM1ZTRkMWEzYzAxYzk1ZjFmNzBjMGZjOTk2OWE2NDE1ODYzNGMwOWM2ZjVhZTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhZjdhNzY2NTA0MGMzNmM0NzI5ZTA1MmEwODQ1MGQ2OGFkMGI2YmMwZjZiNDRkNmNkNGExNGU5ZDY2NGM5ZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYwZDU0Njc4NDMzZmU2MTMzZjNjM2M0MmJiOTk0YWRmN2IwMjA3ZGIwZDIxZWVhN2I3NTJmZDAxMzYyY2Q0ZDMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_219d739aeaa140fe8c57aff341fe01e1",
+      "statement": "Every sealed value is bound to a label naming where it is stored and the label is compared on open, with connectors building it from the owner scope, org, person, name and kind, so a dump alone or a copied ciphertext does not yield credentials.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/seal/seal.go#L1-L20",
+          "version": "repo-lines-v1:sha256:ade5d029a7ebc0fb1364a545649dfd1880ea70c6da864f9fd6d98b6e40db416e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3YjE4ZDUyNTUzMjBkMjM3YzExYWQ2NDc0ZmRmZWVkMmViOTljOTU4NGFlZWNmZWU2MWMzOGNmZGMyMDQ0NGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkNjZkYzhhZGZkNDIwZjllODY5MzQ5MDRmZjQ1MDZlMWJmODE1Nzg3YTVmMzAyZTFmZTc3ZWY0NjhhYTMxNWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkNjRlOTE3NzZiNTlkMDczODQwNDI5MDRjN2UzYWI1YjJhMDljZDQ3MTQwMzdkZWQ0YzA2NWJjMWY4OGY3YjQifQ"
+        },
+        {
+          "resource": "repo://modules/connectors/credentials.go#L471-L473",
+          "version": "repo-lines-v1:sha256:5bbf34dc9764a57cde69a0e848167b0408181d60a56aba7a30a74ca04fbd9391:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTEyOGI2Mzk5MzgyOTEzMDU3Y2U3ZDUwNTJmZmY2MjM1YjA3MmRhNDdhZDA3ODdmOTk2ZDJiOGNlY2YxOGNjNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTkxOGVjNTAxNjUyMTNlMzUwZmVkMjU0ODYyMjQ3MjExNjNkNjIyZjM0Y2Q5YzNiMWI5ZjYxYjRiNmU2MmRmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODIzNTQ1NjBjMjA2ZDIyZTUyZTQ0NjMwMGZmN2U1ZDljZWM0NDNkMjkxNTM3MzFlZmFmZGFlNWFkZGVlYmIzYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a3665cd802cd44a3a394f47add4d468b",
+      "statement": "Backup age recipients can also open every sealed value, which is why losing the primary age identity without a backup recipient loses the credentials outright.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/archie/config.go#L36-L40",
+          "version": "repo-lines-v1:sha256:b34fcb56b8f6c9d53b5cffa7f3e0a6350cae6df27abb3846024f6a4f38800372:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWEwN2U1NTdjM2U5YzEzMTZhNDBkNjRjMmQyYjdhZjc2N2M3Y2Q5NWQwNmZkYzBhYjM3YmNmMzE1ZTBmMDg1ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTRkOGFmYjdlNDI3NjE3M2Y5ZTA5ZGMwNTM5YzgxMjcwNjY5YjEyMzM4YTM2ZjMxNTQ1NWU3NzJlZTdmZDM5MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDlkMTE1MDdmNjQ2ZDc2MjA1NmE4NWMzNDA2Mjg2ZThhYzIyMmViNDRiZDA1YzFiN2UxOTYzNTJmZTRmMTIyMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQ4NTMzZGY3MmQyYzM3MmMxYzQ4OTdmYjgwOWI2Y2Y2YzgwMjk1ZWRhNWNhMDIwNTcyN2Q2MWZiM2RhNjQ0ZSJ9"
+        },
+        {
+          "resource": "repo://internal/platform/seal/seal.go#L20-L28",
+          "version": "repo-lines-v1:sha256:a5bb0656b29eb7e3c5997c42bde4ecbfdbb724672fa35099fdc67f279386597f:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQ2NmRjOGFkZmQ0MjBmOWU4NjkzNDkwNGZmNDUwNmUxYmY4MTU3ODdhNWYzMDJlMWZlNzdlZjQ2OGFhMzE1YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTQ3ODRmODM3MzFiMzgyNjdjMWZlNGI4YmEwNjBiMmI1ZTc0ZDVmYzA5ZGM3NWI3ZTFkN2ExNzM4NjE1OGJjMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWYwMTllNzI5NTcxNThkMjdkNzYxN2ZjY2YzMTMwZjk0YjZkMzM5ZGExYmRjOGY1NWY5ODRlN2VlZmQwNWMxMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2Y1ZDZlMzY0MzI0YWExMmYxZDFjODhlZjAyNGYwNmY0ODE1NjY3OTYxMTY2MWM0YTYzMTg3YTZmOTQ5YWU3MyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

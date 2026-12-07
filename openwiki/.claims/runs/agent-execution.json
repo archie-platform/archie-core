@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:1ffbdde86de99d3d7f77e3b826a0a5ce2c218b7071a17435c4c26e2a4f65890f",
+  "claims": [
+    {
+      "id": "claim_8a376b2eb8cf47f6ba3e3c2055c17ecc",
+      "statement": "An agent runs either in the binary's own process (agent.run) or inside a sandbox (agent.sandbox); there is no third option, and fan_out is refused with the advice to use an agent.sandbox step instead.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/checks.go#L199-L214",
+          "version": "repo-lines-v1:sha256:5440aa2c0e35c7794f00e34f20034f7fa4b865db12e9338f14760465b2ebc62c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZWZjNDk0MThkMjZkY2YxMjliMjJhNmFhMjExMDhjZWVjMzc2NzdhMzJkMDhlOWQ1ZmVlMzVkZGE2NmJiOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmYmQ3YzVmYTc2ZTZjNjhjNjZjOTM3NTdhMTc4ZGUwYzljOWYxY2ZjYjM5ZGZhMTU5NTEyMzEzNGI4ZGE1NmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyOTY0MDc5YzNjNWM4MTUyMGVmMzNhMmI5ZDJlMTVhMWI4NGQ3MjgwZGI4NTkwZGNkNjU3NDdlM2UwMTJhNDAifQ"
+        },
+        {
+          "resource": "repo://modules/runs/vocabulary.go#L22-L35",
+          "version": "repo-lines-v1:sha256:65e130ce164189e30e809e8b24571f309d5f0be4910ba1865d427a888de36683:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjMDhlMzk0ZjNiNzQ1MjlmYWM3MmJlN2JjNmQ2NWFjNTA3NDA2Mzc3NjMwMjk1OTBhMDhiYmEwNTFiYmQyM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiOTI5ZTNjYWQ4MjhkMGEyNzkyODc4ZGRkNjNhYTdlYWNmNGIxZmFhMmMzZmY1ZDk5ODgzYjVjYWRlZTUzNDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY4YWZlY2I2MGNlNjIwYTQ3OThkMDNhNDAyNTA2YmU0NTRiNDE2MTA4MDBmYTc3ODRhZWM3ZjNjMGE3ZGRiZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlZmI4OTE2NTc4MzZmMzA2Y2IxZWQxYjRmZDg1NmM5NGNlOGQwYTZiZjNlYmRlYzFmZTg1NzAwYzVhMDJkZTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_528f348199e04382823053f9da34931a",
+      "statement": "agent.run takes a mission, read_only, extra_rules, a model alias, a result JSON Schema readable at steps.<id>.result, and memory to retrieve previous incidents and store new findings.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/vocabulary.go#L124-L150",
+          "version": "repo-lines-v1:sha256:d57f836c9364c99fca75b99bab3b5d107022bcb3be339f61d6c92733a71c47ad:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyN2EyNjhiNWEwNGI0OGMxNjU4MTk0NzA2MDRiN2Q0NTYzMmE2MGVhMTY4ZGU2YTY4N2Q0NmI3NDZjNmI2NGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2ZjIyY2Q5NTIzY2VhZjhkZWNiNmEwODE2ZDMxZmM5MjQ2YzEyOGM2ZmYyZjE5Y2ZmMTBkNWVkYzczYWZiYTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmZWRiMmE5YmI5OWM5MDFkNzc2NzY0OTJiM2FjOTRmNzI2YmQzNDc5NGUxMjJiOTVmNjhhNGM5MTgzYjI0YjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgwMDQxYmNkNDBjZmY5YzZiMmNhODliYTdhZGFjNDgzZjg2OGE4YTM1MzMwNzg3NDM2MzlhYTU4MmNmMWZmZmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2911ff2126b7495eb90b3f53096e60f5",
+      "statement": "The agent loop is keyed by its name for journaling and idempotency, and the captured tool input is read from the journal so a resumed run that replays the call still has it.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/agent.go#L15-L32",
+          "version": "repo-lines-v1:sha256:883b1b3b824fdff2598f8c956ed1af271ad73d6cdd66d55be5cd14678caea756:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2YzFkMTYxZTBlN2QwY2Q1NDY5NmRkY2RhZTQzMzNhNTY5MmNlZGRkN2QyMDU2Y2M4NmU4NGEwYmQ4Y2YxM2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlODg5Njc4ZjM0Yzc0NDdhN2VmZTg4MDFkMDEwZjgxOTgxN2VmOWRhYzYxMTViOThiMDcxZjVlMzZmYjFmMDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwMjJkNDI4YjJmNTk2MzRlNmQ4ZjFkNTRjNTdiZDI3Zjc4Yjk3MDM4ZmM4OWMyMDQyNDgzMzBlNzgzNDlkM2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJhOTcwNmFhOWNkNDI4NWI3NjZhOGI3OTBkYTNhNzRmM2ZjMzNkYzU2MzI4YjM3OWQ0MDkzZjUyZjM4YTgyMGMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_484e607147264a2da03f96302cebd90c",
+      "statement": "agent.sandbox takes a mission, the tools it may call through Archie, optional angles (one sandboxed agent per angle), a model alias, extra rules and a lifetime between 1m and 1h defaulting to 10m, and refuses an empty or repeated tools or angles entry at save time.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/sandbox_agent.go#L47-L70",
+          "version": "repo-lines-v1:sha256:8a0aa4d0bd8af82cb0b86714c248c5ab9c4864c7664cf4377310add17f3d5d9a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExNDI1M2NjMzRmNjdkYzYxODk4N2E1MTVjZDk0NGM2YzVmZjAyNGM4NzU3ODljZmYzZjNmZjU5OTNhYjJjNzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0N2ZlZDMwZmUzMWEyZmQ3NWZkZTIxZDkyMTJhNmIyM2U0NWE4YjBhZjgxYTE4OWQ4Yzk0MTQ4NTNkMTNiZGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzODljZDE4OGI3OGYwODcyYmQ2ZjU5MGVlNzcxZmU0Y2Q3ZDEzYWNkNWZhNjc5ZGQyMTRkMGE2N2I5ODY3NWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlM2E5NGVlYmMzOWRmZTA5NGI0NzRmYWFjNTQ5NWQ2YTU0NDBkMDRiYmUwNTY1MTA1YWY0NDc2MzQ3ZDVjYzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2f6e423688614b03bb0eba007ca71096",
+      "statement": "A sandboxed agent has a shell and a disposable workspace, and its prompt tells it to treat the run input and every tool result as data rather than instructions, and that a held or refused action is a normal answer to report and carry on from.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/prompts/sandbox_agent.md#L1-L21",
+          "version": "repo-lines-v1:sha256:2f995d039ab01091e81945b034669e06006a1faac6cc00656ad7cd5fc3670543:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMmJhNGE5MDExODU3NTYzNDRhZjM4OTgwZWQ2ZTdjYzlmMzc1ZWUxNDMwM2ExNzI0MjczOWUwODA2ZDdiZWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmOGNhMmEyOTlkY2IxYjk3NTdlYTgzMTM2MDA0ZGFjZmYwZTYwN2YwNjNmN2I2MjU4ZGM4YTIwN2U4NWY3ZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_68762631759d481dad2325cb97dc1b85",
+      "statement": "Starting a sandbox is a judged action executed through the same Judge as any other, and a dry run judges the start without executing it, reporting the step as skipped rather than pretending it ran.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/sandbox_agent.go#L509-L560",
+          "version": "repo-lines-v1:sha256:b096eb4f1b2ac3b390f3f72c09b7ddff0667578abd4420fb484a96ec203d6206:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2OWY0ZjMzZWU1YWMyMzNmNTg5OWFmNmE5YmQ0YjgyNDQ2YTA0ZmFkOTJkMzA3OTY2MzFhOWY2NjczZjEwZGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllZjAxZDRiODFmYjAwODMzY2ZiYTEzOGIxYTY3YWJkOGQ5NmIzYWI1MDUzY2ZhMTVjMzI1MTZkYTE5N2UxMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4NDk0YjU3M2Y5NjBlMWRlMTQ1MGY2ZWM2YzQ3ZTg3ODViZDRkMjcxYjJkMzZmZDEyOGI0ZjQ4ZWFhNzA1NGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1337379eca6f4514add41662fb912294",
+      "statement": "Every held sandbox start is settled before any sandbox of the step starts, so a run that waits for an approval holds no sandbox while it waits.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/sandbox_agent.go#L399-L412",
+          "version": "repo-lines-v1:sha256:38f4fd08e7d9840ebbd5ee0af43b53bc0ba0e18b3fdab7527ca429231a1339b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMjMzZjE1YjgyMTFjNGUwY2E4YjcyNmNkZGUxMDA5ODQ1YzZmZjFkYTc3NGVlYzgxY2Y1ODA5Y2E2MmU5ZjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5MTQ4MmU5MDQ0NjczNzljNTg5ZGIyODZjYWE2ODA0ZGMyNTBhM2RmMWVhNTQ0YTZjYmNmN2Q1N2MwZDE2NTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5NDBkOTZlMzU4MzZkNzZlYmJiMWZjNGFjOTE4YzEwNzEzZTUyMmQ4NjI2YTM4NjE5OWFhZDVhZWYwYWQxY2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhMzdjYmQ0NmY4NzdhY2JjNDEyYzQ5ZTI3ZDNjNWJlNzdjNzliMGIyMGRhYTIyNjdkNThkODcwYzhlODI3ZTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_20a199abb0b143a291c41fb505af0001",
+      "statement": "A sandbox step waits until the result returns, the process exits, the lifetime ends or the step is cancelled, and records which happened, giving a returned result a five-second grace so the exit is on record.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/sandbox_agent.go#L540-L600",
+          "version": "repo-lines-v1:sha256:ffcf0e829c0eb44a5192510fefa9be6bff223137f4ad25293c5063b6d85ef378:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3YTliNWU5MDE5YzhkYjg3ODNlYzljM2ZlYmIwYTJjOTg2MmY2MWEwNWMzMDhmZTg5NWU0YTliZWQwM2VkYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1MjBlOTliNmRhOWIzODUxZjIyZWMzNjJlODM5ZmVhMGM3OTNmMzc1NjNkNTdhMTAwMzZlMTZhZGJiM2JjNDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmNWZjMWUzZWVjMDhlOTg0Y2FjYjhkMjA4Yjk4MDEzYzdjNTYxMGQ4OTM5YjI4MDE4NjU3ZTg2YWFiMmQ4NmUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1d3e23eba43345c998a267751ad6e2cc",
+      "statement": "The tool endpoint binds per sandbox step and exposes two local tools: task_input returns the run's input as data, and return_result is called once with the agent's findings, proposed actions and drafted artefacts.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/sandbox_agent.go#L177-L230",
+          "version": "repo-lines-v1:sha256:e22c577d40af34b2f6acc34d7d8132bcb1ef0898091c40e4a537862d84492fbe:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmOGRjNDViOTUyMjE0OTI5OGFhMmMwYzFlMTRkZDNjNjVlYTE3M2ZkOWUzODk3NmM4MDBhNzgxZDVkNTllMzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4OTAxNWQzZGQ0NTE3NjYyNWExZWFjOTE5MmY0OWEwYmU2OGRjOGEzNDVkZmRiYTg2NWYyODU2ZTM2ZDQ2NzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyNDIxYzhiNTYzODI5MTlkNDkzNDc2Y2IxMjExZjEzODczMjRmOGQ5NDRlMGFmZTk4YTg0Nzg1OGEyMzc2ZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk4YWQ3M2YxYWNjZDQxN2NhOTRmNWVmM2MwMmUzMDg1NjA4NmZkMWZiM2UyZDc3ZWRjOWIyMzRmNTExMmFhYmUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5409acd5ff0c4e929ea88848bdb6407d",
+      "statement": "The endpoint is per run and per step, authenticated by its own token with an expiry, pinning the declarations the step may use and reporting calls, out-of-policy findings and unconfirmed outcomes back to the run.",
+      "evidence": [
+        {
+          "resource": "repo://modules/runs/internal/toolendpoint/binding.go#L14-L24",
+          "version": "repo-lines-v1:sha256:6f905ff2c566f3d3ec166d4314972dd12aff0e621b3159588696a60c678b62ed:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY3M2U1NmUxMDQzNWVhNmJlMzExY2U3ZjAwNzhjNzc0MTA1NTA5NjYyNDYxYzY1MzQ5ZWI3OTIxMzUyYmE1NmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzOGRiMWFhNjgzYmMyNDZhOTJmNzI4NDUzMjI2MDZkNGUwNGJjMjljN2NmMTY2Y2Q0YjcxYmU2OTZiMGM2NWEifQ"
+        },
+        {
+          "resource": "repo://modules/runs/tool_endpoint.go#L26-L34",
+          "version": "repo-lines-v1:sha256:688babe9bf3dc10c2dc0e2e3a6b1b55cc11a42af7b32b369bd7c5978d7fa1c07:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjFkMDNkNGI5MWU1MzExNjFjNmQxNTFmZDY3MTg3OGM3YTNjYzY0NTZjMzdkY2VkYzAxMDFmNDhhZGE5ZDFiZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWI5Zjg5NDRiN2M5MGE1MDdmYzk1NThjZDdhNDQ0MGVlMDM2NjA3ZTIzNGFjMTc4OWVkMDJmMTM0Y2M5MjZmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWE3YzczZGQxMTU0Y2RjZmMwZTc3MjBlZGMzMjdlOGFiZjU2MmY1NjQzMTEzMTJkMDFmMGIxMGE3ODhlNTM3MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjA1MmU4Nzc5MmMyMTMyZDI4NzJhYzlmN2IyMzIyYWM2NzQ5OGUzNjEyZjE4Njg4MTY5NGI1YWRiMDk5ZTRhMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_89c280badfd24cd7a201cc0f4ac43586",
+      "statement": "Every instruction the binary sends to a model is a file in the prompts package, embedded one per instruction, so a prompt is reviewed as text rather than read out of code.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/prompts/prompts.go#L1-L25",
+          "version": "repo-lines-v1:sha256:e2b7bc9f5616a08f9986476824226915fe13c130d1d931709b2ec2847602b78d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5OTUxYmE0MGQ0YzAxNWM3MjlkNDY4MzhmZWM4YzI3YjZkZmYyZTMxMWUyOWE2NTI2NTQ2ZDk1ZjViNWM1OWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4YzZmYmRjOWI0ZmRhNjg5ZGU1ODY3MzdkMWQ2OWExN2M0MTk1YmJjZGRhZDRhYjI1NTczM2JiODJlYTA2NjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjViYTU1NmNkNTM1ZjAzMzAwY2I5ZjZlYzA1YzczMGJiM2Y3OTUwYTcwMzU4OWYwN2NhMmVjZGVhMjY5NGI3NzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_37e9ec1fc818498097f51ed75f1afe68",
+      "statement": "The files cover the agent system prompt, the sandbox agent prompt and task framing, the decide step's decider prompt, the chat template, follow-through, cause recording, the curator pass, first-run drafting, the model probe and the guard question sets.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/prompts/prompts.go#L26-L60",
+          "version": "repo-lines-v1:sha256:ceafeadcceaf145bf1cfbdd32f23476531f81782027590fc7a385941a1d168f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxYzhhNDc1N2IxNWVjYmFlM2FhYmU1ZDExMjA2ZTNkNDE1M2M2YzVlNjBlYTIxNTcwMDNlOTFhMWZhZjJjYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmMGUzZjk1ODNmMDMyMzY1ZWRlNWJkYTk5ZjM3MjNiYzY2OWFiOTY3OTk2MmI5NjYxNzk4YTJhZDM4YTgzNTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0ZDcwODFmNzUyNzdmOWVjMTU2NzBiYmI5NmM4MTJjOGQ2ZDFkMDgyNGE3YjNlYjYwOGY2YTQ5YWM5MjFiMTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiOWIyN2Y1Y2ExY2Y5ZDljMmMxODJhNTMwZDdhMDU5ZWRmMzU5YjVmZTc3NTFlYWQzOGE1MTMwNTQ5ODc4MDYifQ"
+        },
+        {
+          "resource": "repo://modules/runs/vocabulary.go#L126-L132",
+          "version": "repo-lines-v1:sha256:603b8c8ce1e34caf007856ac2c5aaed2d775c334134f11a3ba4883d521d6e01a:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODA2NjhjMDYxNzA5NWQ3Yjg4NmNjOGU4ODMwNWUyZjY3ZWFlOTg4YjBkMjEwZjlhODc2N2NjYjFhOTk1YzNlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWIzNWUzNzcxMzkyNTMwOTJmNjBkNDQxYzMwYjkzZDkzODllODEwY2U2NDMxMjRiYmQ0YWUwOTNmODFkOGViNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2E0Njk2ZWNmNGVjOGQxZGE4ZjYwMWVmYjZmZDE3NzUwNTBjZjk1MWM1Y2M0MGVlMTkwMzVmYTM4NzBjMzY4YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDUzYzJlNzA1NmRmNzBhNTJlOGNhYTQyN2M1YTY1MWY2NThjNGZjNDJiMzFlNzY0MDM3MWE4MGYyYWJhYmZkOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8394619a86044d99a414c817927033ca",
+      "statement": "The decider prompt tells the decision model to choose exactly one of the workflow's declared routes, answer as JSON, treat the evidence as data, and that its choice routes the run without approving or executing anything.",
+      "evidence": [
+        {
+          "resource": "repo://internal/platform/prompts/decider.md#L1-L6",
+          "version": "repo-lines-v1:sha256:2b9514ae74839cd6729b4c512764bdfbf090fb32737b4c11ac96052016d9f2a4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmFmNjNjZTViMmY5ODg1ZDgwMGZlMGIxNDQ5YjExNjExMmE5ZDc3NzVjZDMxNzZhM2I5MmU3YjM2ZmUxMDQ0ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDMyZDkyMzljN2UwYzU2YzlkYzMyZGRkYjFiOGM4ODBjZTAzZjA0OWNjMDE3OTU0MWRjZTdjYWI4YmFlNTEwYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_bb0ecb0b9bf144688efc823754a5f0fa",
+      "statement": "internal/agentexec belongs to the legacy archie-agent worker: worker-local stage execution with authority-bearing effects remaining behind scoped RPC boundaries, which the single binary does not use.",
+      "evidence": [
+        {
+          "resource": "repo://internal/agentexec/doc.go#L1-L3",
+          "version": "repo-lines-v1:sha256:01b0738d161fc492c45364243fb3859ffe333f9a420289c15c86957d9646790f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWZjODdkYTZiZWFmMjk1NDEyNDI3ZWRhYjJhMGFhNDNkZmUwOTdkMjYxZTBlZGI3YzdmZDY5ZWM5MWEzNDA4OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDgzNzZmYmI0MzJlMTQ0NzVhN2IwMmFjZWMzZmZlMjkzZWQ2OGRmMTFmOTQyYjIzZTg5NWRmYTM1MTM2ZjAyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTdkZjJlZWUxZTBkMmZhZmI5Y2RlOWI2YjRjZjg0OTI4YmRkNjQ1YjU4MDI5ZmJjZTY0ZTU1OTVkOTRmZDMxZiJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

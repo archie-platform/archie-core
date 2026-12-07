@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:8515a5dff608d4cd054cf0512612b26164fc49745380ad593ae40c2e8d53f6cb",
+  "claims": [
+    {
+      "id": "claim_ccaaf097f4e24c179bcbddb63bb17d14",
+      "statement": "cmd/archie is the only command in the tree; the legacy service entrypoints were removed in commit cb31075b6, leaving their composition roots and packages behind.",
+      "evidence": [
+        {
+          "resource": "repo://cmd/archie/main.go#L1-L3",
+          "version": "repo-lines-v1:sha256:d61b44af5362af35b85b465d89e965799cde6f26acb97f97f3d33eca26a16ed8:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGE3NzhmMmEwOWU3ZWIyMmMwNTA1Nzg1NDdiNDg5NjY4NTFkMTNkYmVjNWZkODJhMGQ3ZTVjOTYyZjJhZTI1NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGYxZDAzNmNiYmYzZGY0NmUyMDQ1MDcxZTA4MjI0NWVjZTIwNGM3ZjUzZWNmMGE0ZTAyMmJmZjliYjIyOGY0NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzJjOTRkNmVjOTQ2NjFjNjY2NTY5ZmJmMzJjMTE3YmQxZWUwNjU1MTRiZjUyN2JmNGM3OWZlOWM2N2I2OGRmNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f44b9f052d4d4e2fb64029cdd7e266d4",
+      "statement": "The orphaned service composition roots still exist under internal/app (archied, statestore, archiegateway, archiemessaging, archieui, agentworker) and the whole tree still compiles because nothing in the shipped binary imports them.",
+      "evidence": [
+        {
+          "resource": "repo://internal/app/agentworker/worker.go",
+          "version": "repo-file-v1:sha256:ececb63864a2df770b0626385c5b7159c86415386fac02535c09638f8ead67bf"
+        },
+        {
+          "resource": "repo://internal/app/archied/readiness.go",
+          "version": "repo-file-v1:sha256:bf14b495428b9b76b4fc2bc5c516ff47ba1ff0ea8f9d7a16ba0cb1b73b5bcd82"
+        },
+        {
+          "resource": "repo://internal/app/archiegateway/gateway.go",
+          "version": "repo-file-v1:sha256:228098fb3f8a803cc0b20684d5ba2668c69e475f3541f3fff5150d2c4c8b7adf"
+        },
+        {
+          "resource": "repo://internal/app/statestore/server.go",
+          "version": "repo-file-v1:sha256:d32df56320f38eae893f12cc3884c516d66e3a6c5f31c4c9b7f8d1ab85efabb5"
+        }
+      ]
+    },
+    {
+      "id": "claim_36776865db264eebada2c31fc3c6e3e7",
+      "statement": "The dependency runs one way only: modules and internal/platform are denied the rest of internal/* by depguard, so no new module can import legacy code.",
+      "evidence": [
+        {
+          "resource": "repo://.golangci.yml#L110-L134",
+          "version": "repo-lines-v1:sha256:43383d25ba0492a69fb4832839a353b59a15e1ac3a1fce45fac49af43f4c164d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmMmRiMzhmOTA3NTk1YmNkNGZiMGNjMzNmZDkzY2ZmMWI1MmIzM2IwMjI3MWE3OWE0YjU2YTllNjM5Zjc0OGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3Mjc5ZDM2MDE4ZGUyYjBiMzRjNGVjMmNmNTVmNGU0Nzc5N2FmMTcwNTQ5N2RkMmI2ZWFiMGFmYTVlNDU3ZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU0YzJmM2Y5MzU1YjhiZDYxN2ZiNDkwNTdlMzBjNzhlMWYxMWU4NjU1MmExMzdmMWFmMTI5ZWU2MzljZTE5N2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzYjIwOTczZDhmNTY3NmU5MzIyYWJjYmIwMWQwYTRiYmE0NjgxYzY4NGZlOWI0YWE4NGVkYTU1MjIwZDY2OTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7dc1dfd9b94e48108481eb8481d2e50e",
+      "statement": "proto/ is one Buf module with each service in proto/<service>/v1; a breaking change needs a new v2, managed mode sets Go package paths so go_package is never written in the source, and generated output is committed to internal/contracts/<service>/v1.",
+      "evidence": [
+        {
+          "resource": "repo://proto/README.md#L1-L24",
+          "version": "repo-lines-v1:sha256:0a30acbe3ec0e0d08577633d231d1c92d4ce76d9988a2177727b0b9766e94369:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2ZjUzMzI2ZDg3YTg2NDBkYzg5NzE3Y2QzZDY2MTJkMDIxMTYxMzU4YmY3ZGE0NzQ3NTQ1ZGUzZGUzNDA3ODMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExYTFlNzY0OTk3Mjk4M2ZhMGY4NTJhZjNhN2MzMWU4ZWI5YmRiNWZhOTllZWFiMDBmOGQxNjkzMDMwMGIwNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0MmYxM2IyNWZlMDg2MzQ1MzEzN2MzZWQzYjkxMjc1ZjE4YWMxMTY3YmY4MWIyNmY1YWNkNTE3Njk5OGMyNzYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_33cbb07d1b1e4ccb9da366b1d987aae7",
+      "statement": "proto:generate regenerates the contracts directory in full, proto:lint checks lint and compatibility against local main, and proto:check rejects regenerated differences; all run inside task check, while normal builds use the committed Go files and need no Buf.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L32-L74",
+          "version": "repo-lines-v1:sha256:11fb399acbf6bcd3d027c27791a45f9044783e0c0d147628deca7d03b45ec377:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhMTFjYTI2Zjk0MWE0ODgyNTg5YTU3N2U5OWFlMGY0YTY5YjlmOTRmNzAxMTY4ZTRkZWY4ODFlZDZlMzc2YjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3ZWYwNGYwYmViMjkzN2Q2ZmIxZGE1OWExYTBhMDI4ZWQyMDY2NjUyZWI1Nzc3OWIwNmNlZmQ0OWI1MGUwNWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwYjNiMTUwMWM2OTI5MzVlMDk0Yzk2YmUzODExZjk0MzRlZTAxMjcyNzUxYTkxYjE4YTQ0OGE4NTFmNGZmZTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e4db50bec50d4e41924c127da53e3499",
+      "statement": "internal/contracts is imported only by internal/webui, three of the service roots and ten internal/infrastructure packages, not by any module.",
+      "evidence": [
+        {
+          "resource": "repo://internal/infrastructure/gatewayrpc/auth.go",
+          "version": "repo-file-v1:sha256:001dd2345bed283d57f929625a68d2624f2f20bc6b314acd5028bd90de31ab67"
+        },
+        {
+          "resource": "repo://internal/webui/api_setup.go",
+          "version": "repo-file-v1:sha256:64749f5ce046da4235984b6c0d5b2befe05bdafcb94fdc994bfbfc69bbb09282"
+        }
+      ]
+    },
+    {
+      "id": "claim_8eb963124a3847fbba280dfd844f92da",
+      "statement": "release.json still lists five service units plus archie-agent, and task dist builds ./cmd/<name> for each, so it fails on names that have no command; task build is unaffected because it builds only ./cmd/archie.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L276-L285",
+          "version": "repo-lines-v1:sha256:883fdc86c1d5c7e3570848408f7326dd10f5891ba4eeb4cd4cea13ea848082a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmYTEzZTlmMGM2NzFkMDQzOWVmYzYwZDM5ZDExZmNjYzg1YjFmNzdmZWVmNjE5MWFhMzk3M2Y0MWFiMjA3NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5NDAzOGUzNWYxNGY1YmU0ZGZiMDJkNmU2NmJjYzdiMzUwYmM5Y2NmZmZmZWI4N2YxNzRmZDgwMGM4NTQ1MDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViZWE4OGQ3Yzg2ZGViMzUwN2ZkZWZjZTM3MjhhMTg2Y2RkNGU2OTk4MDAyNGZkZDNhOGZmN2YxZWMyNDgyMGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMjFjNTMzNGJiMTYzMjU2YzlkZGExMTcwNDFiYjQ5NGE3YzVmNDJhYTY1OGI0MjhjZTliMmE5Y2I0NWM5ZTUifQ"
+        },
+        {
+          "resource": "repo://release.json#L1-L7",
+          "version": "repo-lines-v1:sha256:39a0f308726877506b2cbcaceaef0dba1287992bd803725d9bac88f7b0d7eb9b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZmYjA4ZmRhMWFjYjk1N2I2MTE2YmQzNzgxMWExZmU0MWEwMTYxMWMwNjMxZWRiZjc4NmQ2ODg5YTI3YTU1YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_bb8cedf4411444609224693852ee8e97",
+      "statement": "task dev:legacy and its dev:daemon, dev:dashboard, dev:state-store, dev:gateway and dev:messaging targets run go run on cmd paths that no longer exist, so only task dev works.",
+      "evidence": [
+        {
+          "resource": "repo://Taskfile.yml#L171-L199",
+          "version": "repo-lines-v1:sha256:2087872330c23c9de05b2b3e10d87cfb504d894aa138a318e1ba8e7229e72ea7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkNWNlOGRmNWM1MmI0Njc5ZmJiNmExZGQ2NjQzZWUwNzZjMTAwYzFkODZkZDU4NzVkMTVlODI4M2QwNDZhZDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4MDJkNDNhOTg5NTBkNGM4MDVhZmJkZWVjZjQ3MDk0ZWFlY2NiZGZhNDcwODNhMDg1YTEwOTdhNzgxNmJhOWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyNjU1NThjNjZiMzRiMTI1YTM1YjFkOTNkZDNkYWVlZGNmOWJiM2YyYzY4ZGEyM2FkYmRkOTI3ZWRmMDgyZmEifQ"
+        },
+        {
+          "resource": "repo://Taskfile.yml#L89-L91",
+          "version": "repo-lines-v1:sha256:b919ada8466723f6a7058fa782344b6d399f3bb8539212ddedc49bb075d2d3a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTM1MTAxZjEwM2RkMjM3NzVmYjE4NDA4NmJhYjExZTQ2N2EzNmU0MzlmMmJiZDBjMmUwZTNlNWIwNmFkMWY5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTBiNmQ2MTk5OGE4MDM0ZmUwZTA4MDA1Y2IwZGE0MDExNGNjMDFkMDY5ZTBlNzk4YWFlNGUzYWJkNzU3ZTZjYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODEzMmI0Y2NhYjA4MWNmNDA2ZThlNTNlNmM2YjA2NjFmOWRiOGU5YzM5NzA5YzM1ZWZkYjY0M2IxNzI1YTA1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjg3MmJjOTM4MmEzYmU4YjA5MGRmYzFjODk4ODk0M2FjYWViNDBlN2NjNTAyY2U4MTM0MTI4ZDQ3OTFiNzEzYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_cb02967e19d54d0faea7678f945ad1fd",
+      "statement": "deployments/dev.toml and deployments/docker-nats-stack.toml still describe the multi-service stack, including per-service TLS certificates for the five deleted binaries.",
+      "evidence": [
+        {
+          "resource": "repo://deployments/dev.toml#L1-L12",
+          "version": "repo-lines-v1:sha256:f88cdb23d841f37cffe6d8cf638ef757d7e118b1465383af731df4f27efb8a0d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlYzUwOWZjZDczN2M5NzU5OTFiNmM3OThmNTRjNjE3ODYxMjgxN2ZmMDU0ZTczYmRlMWQ5NDFhNWVkYTQ4YjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1YmFjNzgzNzIzNjYxOTY0OGIxZmMwNTVjZTQwMTk2ZTUxMDE1Nzc4YmFmNmRlZGY0ZGExMWZkZjRkMmFjMmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzNzdiYzllMTc3NWQyZjc3MWM0NGFjMDhmNzkxZTI2MmUzZjY2MThiZGVhNWQ3Yjk3NTJiNjc4NjU0OGIyYzIifQ"
+        },
+        {
+          "resource": "repo://deployments/docker-nats-stack.toml#L1-L30",
+          "version": "repo-lines-v1:sha256:e2be924576a3473f557239b80bfd1d82e7d83614cfa395cfe9c17c149f849507:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1MzkyYTU1OTNiODY1NGVmZWQwZWNkMGJjZjc5MDdhN2Y1MjU4YjFkNzMyNTMzNzE5YWRkNTFiNDFiMmRjZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1MjU5NGY5YWZiY2RhMzBlNjM5NWZlM2E1MjI4YTQzYmI0MDhlYzg1OTA2ZmI0ZTAwYTliOTc3M2MwODI1ZGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlMDIzZDA3NmIyYjVlM2UwZGQzYWYxMjJhODE0YjVkNTc0M2I4ZTQyYjhiMTM5NTU4ZGFkNGJjZTY4ZjdmZGMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2f6ab2f5d1e84ff69f5d625230d474e1",
+      "statement": "Everything an operator deploys is already single-binary: Dockerfile.archie, deploy.sh and the release workflow all build ./cmd/archie.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/release.yml#L106-L106",
+          "version": "repo-lines-v1:sha256:d049c1f930b987c3bc5ae0b0108485d2ab48edc7a6882f19f748657c311f7e4b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDA0OWMxZjkzMGI5ODdjM2JjNWFlMGIwMTA4NDg1ZDJhYjQ4ZWRjN2E2ODgyZjE5Zjc0ODY1N2MzMTFmN2U0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDA0OWMxZjkzMGI5ODdjM2JjNWFlMGIwMTA4NDg1ZDJhYjQ4ZWRjN2E2ODgyZjE5Zjc0ODY1N2MzMTFmN2U0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzJmNzlhZGU1ZDUzZThmZDU5MDU0OGVmYmZkMjM3ODM1OTg1MWQ3MTM0NmM3MWNiMzdkODRjNDg2YjM1OGRlOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2M5OTMyY2E4YTMzZTEyMWI2NjViNmFkMzZjOWRhODg4ODBkMGJkZDgzNmVlNjdjMmVjNTljZTAwMWQ3MjIzYyJ9"
+        },
+        {
+          "resource": "repo://Dockerfile.archie#L1-L16",
+          "version": "repo-lines-v1:sha256:65da084555a6523c381e53ef853cb1dd8e0ea0d8c06755c00954814730a44a50:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwN2ExNGQzNDZjZGZjMTU4NDAzOGUxNTFkYWY0ZGQzOTE0Nzc2ZDQ4OGQ2N2E4YTU4MzNlNDg2M2U5NWVmY2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwOWUxOWE5N2UzOWUxMWIyNzY2NWI4OTQ5MzlkNTA1YmY0MjU0OGE0ODI2ZTYyMzQ4MjI4ZGQ0YzAxYjdlZmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiOWY1OTFjNjMzNGIxY2ViNTM5Mjk3ZTgwM2MzZjU0NWRiYmRiMzE2YzJmMDM3NzZjYTZiNDdjODZiM2JlMjkifQ"
+        },
+        {
+          "resource": "repo://deployments/archie/deploy.sh#L23-L23",
+          "version": "repo-lines-v1:sha256:28583f71f8bfc4693bb76991bff7e87dc355187e08b2c1cee00162e9f9316be3:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjg1ODNmNzFmOGJmYzQ2OTNiYjc2OTkxYmZmN2U4N2RjMzU1MTg3ZTA4YjJjMWNlZTAwMTYyZTlmOTMxNmJlMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjg1ODNmNzFmOGJmYzQ2OTNiYjc2OTkxYmZmN2U4N2RjMzU1MTg3ZTA4YjJjMWNlZTAwMTYyZTlmOTMxNmJlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGU4ZWQ4YWMwNzk1ZjIyOTIzODJjZjcxOGI2Y2YwMjA2OGIwNmYzZjI4NTFiNjVlNGQ2NzhmZTg2NzM1OTI2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWYyNDllZDFkOGE1M2NiMTJhYzI2YTdhMjgyOThhMmVmZDI4YjQ2YzIyY2NkNTYzMjYwMmU5NTljZTNhNGFkMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_563127f0dd544f9a94a3d1abd5d076b0",
+      "statement": "The Helm chart renders one StatefulSet plus migrate and bootstrap jobs rather than one workload per service.",
+      "evidence": [
+        {
+          "resource": "repo://deployments/helm/archie/templates/job-migrate.yaml",
+          "version": "repo-file-v1:sha256:5d049233e12645d36b4a7755555639f34887edb1ef72c196a9818d6c4a80d69b"
+        },
+        {
+          "resource": "repo://deployments/helm/archie/templates/statefulset.yaml",
+          "version": "repo-file-v1:sha256:dac96a04df71f40d1047c0cc8820b417576ce3ece4ef9bdcb76bae93128d5e2c"
+        }
+      ]
+    },
+    {
+      "id": "claim_4a19a95834bf44a9b7435ac65e84e223",
+      "statement": "Two documents predate the entrypoint removal and still describe the multi-service world: the authorization inventory describes the UI service calling four services over gRPC, and the repository rules list the six binaries as the services the binary replaces.",
+      "evidence": [
+        {
+          "resource": "repo://CLAUDE.md#L36-L52",
+          "version": "repo-lines-v1:sha256:6d05da79bcb06388d78ae9d2923fcee44e508960d8821cb055f4050998f28de5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2Nzk0MmUwYTcwZTAxNDZkYjRiNGU1Y2Y0YTJjNDI2NWU2N2U4NWIyNmY2OTIxYjgyNDY3Y2E1MmMxYWQ5MDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyNmY0Y2VhMDhkZDNkZjY3YTc4MTUxNmZiZjA2YmZhMjFjYjUzMWQ1MWM3NGZlYzQ0NzQ2OTMyOGE2Zjc5M2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc4NmVmNTJmMGZkMTE3MDRhZjBkZWI2YzA0OGI2OTk2MjNmNzVmMmM2OGI5YTc1NzdhODVhNGExMGY5MzMyNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmNGQyZDRjMTBmZWEyYjY2MTBiNGJiZjRhZjZjN2QzMjcyNWNlMTRkMWY4NGRjZDgyZmZiY2M4YWM4NmJlZmQifQ"
+        },
+        {
+          "resource": "repo://docs/security/authorization.md#L20-L26",
+          "version": "repo-lines-v1:sha256:6f6c520dd004682bb5d8e3c869ffbc6eb97da89f16ad5d2833274d48ac138d00:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzI0MzQ4ZDNjMDYwYTMwM2Y1OWE5ZTIyY2ZhYTBkMGJhMDAzYzNiMjc1N2RmNDllOGQ4YjNmODVhODBmNGM4ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTgwN2U4ODg1N2MzYmYxYTRhNDBhZGU0OWUxYzk4OWY1NzYxOTY0NDVhOTJhMjcxYjgxOWU4YzgwMTY1OTJmNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGEzNzFhNGJiMjJmMjUzNWQ3ZjEyMDdkZjdjMDIxMjI3Yzg5ODUzMGEzOTA3MDdjOTljZDc2OWU1YmQ4ZmE4MiJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T07:04:22.667Z"
+  }
+}

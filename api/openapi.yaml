@@ -2384,6 +2384,22 @@ components:
         - received_at
         - matched
       type: object
+    EventsEventsBody:
+      additionalProperties: false
+      properties:
+        events:
+          items:
+            $ref: "#/components/schemas/EventsEventView"
+          type:
+            - array
+            - "null"
+        more:
+          description: Whether older events match beyond this page
+          type: boolean
+      required:
+        - events
+        - more
+      type: object
     EventsGroupView:
       additionalProperties: false
       properties:
@@ -8888,6 +8904,16 @@ paths:
             maximum: 500
             minimum: 1
             type: integer
+        - description: How many of the newest matching events to skip
+          explode: false
+          in: query
+          name: offset
+          schema:
+            default: 0
+            description: How many of the newest matching events to skip
+            format: int64
+            minimum: 0
+            type: integer
         - explode: false
           in: query
           name: source_id
@@ -8914,11 +8940,7 @@ paths:
           content:
             application/json:
               schema:
-                items:
-                  $ref: "#/components/schemas/EventsEventView"
-                type:
-                  - array
-                  - "null"
+                $ref: "#/components/schemas/EventsEventsBody"
           description: OK
         default:
           content:
