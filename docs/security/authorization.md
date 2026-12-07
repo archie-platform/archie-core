@@ -1,248 +1,212 @@
 # User authorisation boundaries
 
 Archie separates authentication (which person or service is calling) from
-permission to act on a resource. This inventory follows the
+permission to act on a resource, and separates both from judgement (whether a
+concrete action may run). This inventory follows the
 [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
 and
 [Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
-It includes the guidance on attributes and relationships from the Authorization
-Cheat Sheet. It describes concrete enforcement points and their regression
-tests. It is not a compliance certification.
+It names the enforcement points in the single binary and the test that would
+catch each one regressing. It is not a compliance certification.
+
+The legacy six-service enforcement, which this replaces, is in the orphaned
+tree under `internal/` and is deleted with it. Whether that code still enforces
+anything is not a question worth asking: nothing in `cmd/archie` calls it.
 
 ## Transport and authority
 
-The browser uses HTTP/JSON and SSE to the UI service. The UI service calls State
-Store, Gateway, Messaging and the daemon through their gRPC contracts. Only the
-State Store opens the task/control-plane/account database. Gateway owns
-conversation storage. Browser HTTP handlers never open either database.
+The browser speaks HTTP/JSON and SSE to one process. It is the only boundary a
+person reaches: there are no internal service listeners, no task credentials
+and no RPC trust boundary left to get wrong.
 
-Instance service credentials are administrative authority. They are not user
-sessions and must never reach a browser, model, or agent container. A service
-forwarding a principal preserves attribution and tenant scope. Forwarding alone
-does not mean every internal RPC evaluates Cedar. Most internal RPCs trust the
-authenticated service and enforce their own resource scope. The public HTTP
-boundary evaluates Cedar before invoking them. Task credentials have a separate,
-explicit RPC allowlist and cannot call account or identity administration.
+```
+browser ──HTTP──► httpapi guard ──► module handler ──► judgement ──► connector
+                             └───► governance Cedar chain
+```
 
-The services treat local service listeners as trusted process boundaries.
-Loopback does not replace authentication on a remotely reachable listener. OIDC
-credentials, local browser sessions, personal API tokens, service credentials,
-and task grants must remain distinct.
+Three credential kinds remain, and they must stay distinct:
 
-## Policy and relationship model
+- **A browser session cookie** set by a sign-in, which a person holds.
+- **A personal API token**, which a person creates and revokes, stored as a hash.
+- **The bootstrap admin token**, held only as a hash, which admits a caller as
+  the shared token owner flagged as instance admin.
 
-`internal/domain/access` defines actions, resources, principals and memberships.
-`internal/infrastructure/access` assembles Cedar entities and evaluates the
-instance → organisation → workspace → object chain. A forbid wins. Each
-applicable level must permit the operation. Missing or invalid policy chains
-fail closed.
+The admin token is deliberately not a person: it cannot approve an action or a
+proposal, and it cannot answer anything that needs a signed-in human.
 
-The default policies grant actions through scoped roles. Policies can also
-restrict a named identity, workspace environment, owner, state, source address,
-signature, run or step. HTTP task decisions now include the stored initiating
-identity and task state. Binding decisions include the stored binding state. The
-HTTP source address is the actual connection peer, not an unverified forwarded
-header. Membership and resource attributes must come from stored records or
-authenticated context. They never come from a request's assertion about itself.
+## The two gates every request passes
 
-Cedar permission is not ownership of another person's private data. The services
-bind conversation history, passkeys, recovery codes and personal tokens to the
-person. An organisation or instance admin role does not override those
-relationships. Account creation uses `manage_members` policy rather than a fixed
-admin role. An OIDC login does not automatically grant membership, link
-accounts by unverified email, or create an administrator.
+**`internal/platform/httpapi` admits the request**, in a fixed order, before any
+handler runs:
 
-## Enforcement inventory
+1. Cross-origin protection, because the browser sends the session cookie with
+   any request to this origin.
+2. An operation that declares no access is refused. Registration through
+   `httpapi.Register` is the only way to add an operation, and it requires an
+   `Access` value, so a forgotten declaration fails closed.
+3. Authentication: 401 for a refused credential, 503 when the authenticator
+   itself is unavailable.
+4. Instance administrator, where the operation asks for it.
+5. Authorization: the declared action on the declared resource kind, decided by
+   the policy chain. A missing authorizer is a 503, never an allow.
 
-| Location                                                                                                          | Enforcement                                                                                                                                                                                                                                                                                                                                       | Regression evidence                                                                                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Browser credential gate: `webui/auth.go`, `accounts.go`                                                           | Account session or verified provider identity; shared dashboard token is not a person once setup creates an account. No API data before authentication.                                                                                                                                                                                               | `TestAccountBoundary`, `TestAccountSessionFailureIsClosed`                                                                                                             |
-| Browser policy gate: `webui/authorize.go`                                                                         | Resolve principal from stored identity; evaluate action against stored org/workspace and resource kind before handler. Missing chain refuses.                                                                                                                                                                                                     | `TestHTTPPolicyCannotBeBypassed`, `TestAuthorizeRefusesWithoutAChain`, `TestAuthorizeRecord`, `TestTaskAuthorizationUsesStoredAttributes`, `TestAuthorizeCreateIn`     |
-| Instance-only HTTP surfaces: `webui/instance_only.go`, server route registration                                  | Hide instance-owned configuration and diagnostics from another org; policy still applies first.                                                                                                                                                                                                                                                   | `TestInstanceOnlyHidesTheInstanceFromOtherOrgs`, `TestInstanceAdminOrgs`                                                                                               |
-| First setup: `webui/accounts.go`, `postgres/accounts.go`                                                          | Initial organisation, workspace, instance URL, admin identity and password commit together. Transaction lock closes bootstrap after first account; later requests require `manage_members`.                                                                                                                                                       | Disposable PostgreSQL smoke verification for bootstrap race and rollback; account policy tests below                                                                   |
-| Account creation: `webui/accounts.go`, `staterpc/accounts.go`, `postgres/accounts.go`                             | Cedar `manage_members` at HTTP and RPC; derive the target org from the authenticated context. New local accounts cannot request owner role.                                                                                                                                                                                                                        | `TestAccountManagementUsesPolicy`, `TestAccountBoundary`                                                                                                               |
-| Local passwords and sessions: `identity/password.go`, `postgres/accounts.go`                                      | Argon2id, independent salts, length/common-password checks, generic login refusal, account throttling, session hashes and expiry, revocation on logout/password change/suspension.                                                                                                                                                                | `TestPasswordVerification`, `TestAccountBoundary`; disposable PostgreSQL session verification                                                                          |
-| Transport and CSRF: `webui/accounts.go`, `api_tasks.go`                                                           | Password/account mutations require HTTPS or localhost development, JSON, custom CSRF header and same-origin requests. Forwarded headers require explicit trusted-proxy configuration.                                                                                                                                                             | `TestAuthenticationTransport`, existing mutation security tests                                                                                                        |
-| Personal account routes: `webui/accounts.go`                                                                      | Active signed-in person; principal supplied by server. Password change verifies current password. Sensitive authenticator changes require recent sign-in. No caller-supplied target identity.                                                                                                                                                     | `TestAccountBoundary`                                                                                                                                                  |
-| Recovery: `postgres/account_security.go`, `webui/accounts.go`                                                     | Fresh authenticated owner generates a hashed, one-use recovery secret. Redemption replaces password and revokes all sessions atomically. No email-existence disclosure.                                                                                                                                                                           | Disposable PostgreSQL recovery verification                                                                                                                            |
-| Passkeys: `postgres/passkeys.go`, `webui/passkeys.go`                                                             | Configured RP origin, browser-bound one-use expiring challenge, verified credential signature and user verification. Enrollment/management belong to caller. Credential counters persist under a row lock.                                                                                                                                        | Disposable browser virtual-authenticator verification; task-grant denial tests                                                                                         |
-| OIDC: `infrastructure/oidc`, `archieui/account_oidc.go`, `webui/auth.go`                                          | Discovery and signed ID token with issuer/client audience/expiry, PKCE, state and nonce. Verified subject resolves to active identity. Browser-local session cannot outlive provider token, and provider credential remains checked.                                                                                                              | `TestBrowserFlowVerifiesIDToken`, `TestProviderOutageIsUnavailableThenRecovers`, subject-claim tests; no external provider acceptance implied                          |
-| OIDC settings: `webui/accounts.go`, `postgres/authentication.go`                                                  | Instance ownership plus policy; recent sign-in for changes. The instance refuses a public URL change that would orphan enrolled passkeys.                                                                                                                                                                                                                   | `TestAccountBoundary`, `TestAuthenticationSettingsRejectUntrustedOrigins`                                                                                              |
-| Org membership/workspaces/agent assignment: `webui/api_orgs.go`, `staterpc/orgs.go`, `postgres/orgs.go`           | Own org or instance-owner relationship, allowed role vocabulary, membership escalation/last-owner guards, tenant-scoped SQL.                                                                                                                                                                                                                      | `TestOrgRPCsActInTheCallersOrg`, `TestSetMembershipRefusesUnknownRole`, org HTTP tests                                                                                 |
-| Personal API tokens: `webui/api_personal_tokens.go`, `staterpc/personal_tokens.go`, `postgres/personal_tokens.go` | Token owner comes from principal; store only token hash; revoke only caller's binding.                                                                                                                                                                                                                                                            | `TestPersonalTokensWithoutPerson`, `TestPersonalTokenOwner`                                                                                                            |
-| gRPC caller attribution: `rpcidentity/identity.go`                                                                | Authenticated service may forward a principal; State Store resolves memberships/org itself. State Store strips task grant metadata.                                                                                                                                                                                                                      | `TestCallerAttribution`                                                                                                                                                |
-| Agent/task gRPC: `staterpc/task_grants.go`                                                                        | Durable task-scoped grant, explicit allowed RPC and target task, no definition-pin replacement, no account RPCs.                                                                                                                                                                                                                                  | `TestTaskCredentialsCannotManageAccounts`, `TestTaskCredentialCannotReplaceItsPin`, `TestRecordUsageAuthority`, `TestWorkerPresenceAuthority`                          |
-| Chat HTTP: `webui/api_chat.go`                                                                                    | Server stamps sender and person thread; lists/read/turns/cancel/persona verify session ownership. Browser cannot submit another sender identity.                                                                                                                                                                                                  | `TestWebChatOwnership`, `TestWebChatSenderCannotBeSuppliedByBrowser`; HTTP deny matrix                                                                                 |
-| Chat history, slash commands and model session tools: `gateway/session_store_postgres.go`                         | Store filters `Get`, `List`, `GetByChannel`; shared read/write guards check person ownership as well as org. A saved session cannot change its conversation source to claim another person's history.                                                                                           | `TestSessionVisibility`; PostgreSQL smoke for history isolation                                                                                                        |
-| Chat questions/approvals: `webui/api_chat_ask.go`                                                                 | The UI service binds the waiting question to the initiating person, in addition to its unguessable ID.                                                                                                                                                                                                                                                            | `TestChatQuestionBelongsToInitiatingPerson`                                                                                                                            |
-| Chat downloads: `webui/api_chat_files.go`                                                                         | The UI service binds the offered file token to the initiating person, and the token expires; requests cannot supply a filesystem path.                                                                                                                                                                                                                                       | `TestChatFileDownload`                                                                                                                                                 |
-| Per-person memory: `archiegateway/chat_identity.go`, gateway memory tools | Verified web sender identity scopes reads/writes.                                                                                                                                                                                                                | Gateway memory and session-curator tests                                                                                                                               |
-| Workflow/task actions: `webui/api_tasks.go`, `domain/taskactions`, `staterpc`                                     | Policy and stored workspace before action; domain transition, authority and durable dispatch guards remain in force.                                                                                                                                                                                                                              | HTTP deny matrix, task action/domain tests, task grant tests                                                                                                           |
-| Incoming webhooks: `captureintake`, access delivery engine                                                        | Verify HMAC before parsing; derive source/org from stored source; evaluate source delivery policies and egress rules. The capture intake never infers a browser-user credential.                                                                                                                                                                                     | Capture tests, `TestAuthorizeDelivery`                                                                                                                                 |
-| Control-plane configuration, secrets and extensions                                                               | Browser policy and instance-only restrictions where registered; service contracts carry principal/org; task grants cannot invoke administrative RPCs.                                                                                                                                                                                             | HTTP deny matrix, `TestAdministrationRoutes`, `TestChannelReloadRoute`                                                                                                 |
-| Audit feed: `webui/api_audit.go`, `domain/audit`                                                                  | `read_audit` on the `audit` resource; org scope and the instance-wide exception come from the authenticated principal, never the query string. Export carries the same grant, needs an explicit range of at most a year, and is rate-limited per identity, one at a time. Redaction runs in the State Store adapter before an entry crosses gRPC. | `TestReadAuditRoleBoundary`, `TestAuditRoutesFollowTheReadAuditRole`, `TestHTTPPolicyCannotBeBypassed`, `TestAuditErrorMapping`, `TestAuditCSVCellNeutralisesFormulas` |
-| Live HTTP/SSE and diagnostics                                                                                     | Authenticated policy gate applies before stream creation; org-scoped event reads; instance logs require administrative visibility.                                                                                                                                                                                                                | HTTP deny matrix, instance-only tests, `TestServiceLogsRequireInstanceCredential`                                                                                      |
-| Background schedules, dispatch, curation                                                                          | Service/agent authority, not an implicit browser user. Task-scoped grants and org scopes remain distinct from initiating operator attribution.                                                                                                                                                                                                    | Existing dispatch, grant, memory and org-scope tests                                                                                                                   |
+`TestOperationAccess` and `TestOperationsDeclareAccess` cover the first two, and
+`TestRequestsAreAudited` covers the audit hook.
 
-The policy HTTP matrix enumerates each registered protected route. It checks
-both anonymous refusal and refusal by an explicit Cedar forbid, using the real
-handler stack. Separate tests exercise allowed requests and personal ownership.
-A denied-request matrix alone is not proof that a workflow works end to end.
+**`modules/governance` decides the policy question**: the Cedar chain over
+instance → organisation → workspace → object.
 
-## Public and personal routes
+- A forbid at any level wins, and every applicable level must permit.
+- A level whose stored policy cannot be parsed denies that whole level.
+- Before the stored policies load, the chain refuses rather than allowing.
+- An organisation with no org-level policy denies, so an empty configuration
+  does not silently allow everything.
 
-Public protocol entry points are `GET /api/auth/status`, `POST /api/auth/setup`,
-`POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/recover`,
-`POST /api/auth/passkey/begin` and `POST /api/auth/passkey/finish`. The
-remaining entry points are `GET /oauth2/login`, `GET /oauth2/callback`, health
-probes and signed webhook intake. Each has its own protocol checks. Static
-embedded app assets are public. They do not contain user data.
-`/health/detailed` remains protected.
+Evidence: `TestAuthorizeWithoutOrgPolicies`, `TestPendingChainRefusesUntilLoaded`,
+`TestInvalidInstancePolicy`, `TestLiveAppliesAPolicyEditBeforeTheNextDecision`,
+`TestShippedPolicyDeletion`, `TestCustomRoleAndMemberStatePolicy`,
+`TestWorkspaceEnvironment`.
 
-Personal routes under `/api/account/` require an active signed-in person and
-server-derived ownership. They cover password change, recovery-secret
-generation, and passkey begin/finish/list/delete. They do not require an
-organisation administrator role. `POST /api/accounts` and `/api/authentication`
-are administrative policy routes.
+Every decision, allowed or refused, is recorded with the principal, action,
+resource kind and resource ID, and `list-access-decisions` reads that record.
 
-## HTTP route inventory
+## What the shipped policies grant
 
-The test `TestHTTPPolicyCannotBeBypassed` covers the following routes. It lives
-in `internal/webui/authorization_surfaces_test.go`. `authorize.go` maps each to
-its action/resource. The handler may impose a stricter record or instance
-boundary.
+Seeded per organisation with reserved IDs, so a reset restores them:
 
-| Method | Route example                                         |
-| ------ | ----------------------------------------------------- |
-| DELETE | `/api/access/policies`                                |
-| DELETE | `/api/bindings/7`                                     |
-| DELETE | `/api/event-types/7`                                  |
-| DELETE | `/api/extensions/sample`                              |
-| DELETE | `/api/mappings/7`                                     |
-| DELETE | `/api/orgs/7/members/sample`                          |
-| DELETE | `/api/sources/sample`                                 |
-| DELETE | `/api/tokens/7`                                       |
-| GET    | `/api/access/policies`                                |
-| GET    | `/api/alerts`                                         |
-| GET    | `/api/audit`                                          |
-| GET    | `/api/audit/export`                                   |
-| GET    | `/api/authentication`                                 |
-| GET    | `/api/bindings`                                       |
-| GET    | `/api/bindings/7`                                     |
-| GET    | `/api/bindings/7/dispatches`                          |
-| GET    | `/api/capabilities`                                   |
-| GET    | `/api/captures`                                       |
-| GET    | `/api/captures/7/dispatches`                          |
-| GET    | `/api/channels`                                       |
-| GET    | `/api/chat/file/sample`                               |
-| GET    | `/api/chat/sessions`                                  |
-| GET    | `/api/chat/sessions/7/messages`                       |
-| GET    | `/api/chat/sessions/7/turns`                          |
-| GET    | `/api/chat/update`                                    |
-| GET    | `/api/config`                                         |
-| GET    | `/api/control-plane/apply-status`                     |
-| GET    | `/api/control-plane/catalog`                          |
-| GET    | `/api/control-plane/resources/sample`                 |
-| GET    | `/api/control-plane/resources/sample/history`         |
-| GET    | `/api/event-types`                                    |
-| GET    | `/api/extensions`                                     |
-| GET    | `/api/extensions/catalogue`                           |
-| GET    | `/api/identities`                                     |
-| GET    | `/api/logs`                                           |
-| GET    | `/api/mappings`                                       |
-| GET    | `/api/mappings/7`                                     |
-| GET    | `/api/orgs`                                           |
-| GET    | `/api/orgs/7`                                         |
-| GET    | `/api/orgs/7/members`                                 |
-| GET    | `/api/orgs/7/workspaces`                              |
-| GET    | `/api/secret-engines`                                 |
-| GET    | `/api/services`                                       |
-| GET    | `/api/setup`                                          |
-| GET    | `/api/sources`                                        |
-| GET    | `/api/stream`                                         |
-| GET    | `/api/summary`                                        |
-| GET    | `/api/task-meta`                                      |
-| GET    | `/api/tasks`                                          |
-| GET    | `/api/tasks/7`                                        |
-| GET    | `/api/tasks/7/attempts`                               |
-| GET    | `/api/tasks/7/changes`                                |
-| GET    | `/api/tasks/7/debug`                                  |
-| GET    | `/api/tasks/7/dispatches`                             |
-| GET    | `/api/tasks/7/logs`                                   |
-| GET    | `/api/tasks/7/logs/download`                          |
-| GET    | `/api/tasks/7/sandbox`                                |
-| GET    | `/api/tokens`                                         |
-| GET    | `/api/version`                                        |
-| GET    | `/api/workflows`                                      |
-| PATCH  | `/api/bindings/7`                                     |
-| PATCH  | `/api/mappings/7`                                     |
-| POST   | `/api/accounts`                                       |
-| POST   | `/api/alerts/7/dismiss`                               |
-| POST   | `/api/bindings`                                       |
-| POST   | `/api/bindings/7/approve`                             |
-| POST   | `/api/bindings/7/pause`                               |
-| POST   | `/api/bindings/7/resume`                              |
-| POST   | `/api/channels/7/reload`                              |
-| POST   | `/api/chat/answer`                                    |
-| POST   | `/api/chat/cancel`                                    |
-| POST   | `/api/chat/message`                                   |
-| POST   | `/api/chat/persona`                                   |
-| POST   | `/api/chat/stream`                                    |
-| POST   | `/api/chat/update/defer`                              |
-| POST   | `/api/chat/update/install`                            |
-| POST   | `/api/control-plane/resources/sample/commands/sample` |
-| POST   | `/api/event-types`                                    |
-| POST   | `/api/extensions`                                     |
-| POST   | `/api/extensions/catalogue/sample/install`            |
-| POST   | `/api/extensions/sample/accept`                       |
-| POST   | `/api/extensions/sample/approve-update`               |
-| POST   | `/api/extensions/sample/rollback`                     |
-| POST   | `/api/extensions/sample/update`                       |
-| POST   | `/api/identities`                                     |
-| POST   | `/api/identities/7/sample`                            |
-| POST   | `/api/mappings`                                       |
-| POST   | `/api/mappings/preview`                               |
-| POST   | `/api/orgs`                                           |
-| POST   | `/api/orgs/7/members`                                 |
-| POST   | `/api/orgs/7/workspaces`                              |
-| POST   | `/api/secret-references/check`                        |
-| POST   | `/api/sources`                                        |
-| POST   | `/api/sources/sample/approve-unsigned`                |
-| POST   | `/api/sources/sample/secret`                          |
-| POST   | `/api/sources/sample/signing`                         |
-| POST   | `/api/tasks/7/action`                                 |
-| POST   | `/api/tokens`                                         |
-| POST   | `/api/work-requests`                                  |
-| PUT    | `/api/access/policies`                                |
-| PUT    | `/api/authentication`                                 |
-| PUT    | `/api/event-types/7`                                  |
-| PUT    | `/api/extensions/sample/enabled`                      |
-| PUT    | `/api/extensions/sample/update-policy`                |
-| PUT    | `/api/orgs/7/agents/sample`                           |
-| PUT    | `/api/orgs/7/members/sample`                          |
-| PUT    | `/api/sources/sample/delivery-header`                 |
-| PUT    | `/api/sources/sample/name`                            |
-| PUT    | `/api/workflows/7/enabled`                            |
+| Policy | Grants |
+| --- | --- |
+| `org-role-read` | Every role reads the org's resources and logs, not a secret's value |
+| `org-role-edit` | Developer and above create, update and run workspace resources and org workflows |
+| `org-role-admin` | Adds approve, secret values and member administration |
+| `org-role-owner` | The owner's full grant |
+| `org-workload` | The principal background work acts as |
+| `org-self-service` | Every member manages their own account, conversations and notes |
+
+Reading a secret's value is `read_secret`, a separate action, so a viewer can see
+that a credential exists without seeing it. `TestReadAuditRoleBoundary`,
+`TestSeedShippedPolicies`.
+
+## Identity and sign-in
+
+- Identities have a kind and a lifecycle; only an active identity can act. There
+  is exactly one system identity, and validation refuses a system identity with
+  any other ID, or that ID on another kind. `TestAuthenticateRequest`.
+- Bootstrap setup commits the owner atomically and closes behind a lock; later
+  account creation needs `manage_members`. `TestBootstrapRequiresThePublicOrigin`.
+- Passwords are hashed with a per-password salt after length and common-password
+  checks, sign-in refusals are generic, sessions are stored hashed and expire,
+  and logout, a password change or a suspension revokes them.
+- Passkeys use a configured relying-party origin, a browser-bound single-use
+  expiring challenge, and a verified signature with user verification.
+- OIDC verifies discovery, a signed ID token with issuer, audience and expiry,
+  PKCE, state and nonce, and resolves a verified subject to an active identity.
+  A login never grants membership, never links accounts by unverified email, and
+  never creates an administrator.
+- Security administration is a capability, not a role: it needs a fresh passkey
+  assertion, lasts fifteen minutes, is bound to the session and to its own
+  ceremony subject, and cannot be revoked from the last person who holds it.
+  `modules/governance/security_admin_test.go`.
+
+## Personal data stays personal
+
+Cedar permission is not ownership of another person's private data. Conversations,
+notes, passkeys, recovery codes and personal tokens are bound to the person by
+the module that stores them, and no organisation or instance admin role
+overrides that.
+
+| Boundary | Enforcement | Evidence |
+| --- | --- | --- |
+| Conversations and turns | A session belongs to one person; a turn acts as its owner's current memberships, read fresh, so withdrawn access is not carried | `TestConversationsBelongToTheirOwner`, `TestTurnActsWithItsOwnersAccess` |
+| Chat tools | Discovery and invocation make the same per-tool decision, so a tool the person may not use is never described to the model; a tool withdrawn mid-turn ends the turn | `TestToolDiscoveryFollowsThePerson`, `TestToolDiscoveryFailsClosed`, `TestOmittedToolCannotRun`, `TestGuardStopsATurnWhenAccessIsWithdrawn` |
+| Notes | Scoped to the acting person; a scope comes from the turn's owner, never from the model | `TestOwnNotesOnlyByID`, `TestNotesReadsForTheActingPerson`, `TestRememberWritesTheActingPersonScope` |
+| Personal API tokens | Owner comes from the authenticated principal; only the hash is stored; a caller revokes only its own | `TestPersonalTokenOwner` group in `modules/governance` |
+
+## Actions that change the world
+
+Authorisation says whether a person may ask. Judgement says whether the concrete
+action may run, and it runs only what it judged.
+
+- Hard rules refuse first; every guard sets a ceiling; the action runs at the
+  lowest. `TestUnreadableHardRulesRefuse`, `TestGuardExtensionsDecideAtTheLowestCeiling`.
+- Execution re-hashes the action and refuses one that differs from the judged
+  action, so a held approval cannot be replayed against different input.
+  `TestBindingDigestCoversTheWholeAction`, `TestInvokeRunsOnlyTheJudgedAction`.
+- Chat refuses tools that change privileges, access secrets or declare no
+  effects, for the organisation owner too. `TestChatProhibitsPrivilegedActions`.
+- A conversation that has read untrusted content cannot write memory, and its
+  runnable actions drop to propose-and-wait. `modules/chat/taint_test.go`.
+- The model never runs git: a sandbox clones with a read credential, and commits
+  and pushes have no step type in the vocabulary at all.
+
+## Approvals
+
+- An approval binds the decision ID and the action digest it was raised for. An
+  answer that names another decision, or an action whose input changed since it
+  was shown, runs nothing. `TestCoversStillBindsARequestRecordedBeforeItListedItsActions`.
+- A settled request cannot be answered again and a late answer is refused, not
+  read as consent. `TestSettleableRefusesASecondAnswerOrALateOne`.
+- Four-eyes segregation of duties refuses an initiator approving their own
+  action. `TestSoDRefusesSelfApproval`.
+- An irreversible action needs a passkey assertion made for that request.
+  `TestIrreversibleActionsNeedFreshAuthentication`.
+- The answerer is resolved to an account whose role may approve; two accounts
+  with the same display name stay distinct. `TestChannelAnswerComesFromALinkedAccountWhoseRoleMayApprove`,
+  `TestAnswerersWithTheSameNameRecordDifferentIDs`.
+- Refusals are recorded and audited rather than dropped. `TestUseAuditRecordsRefusals`.
+
+## Inbound events
+
+- A webhook's HMAC is verified over the raw body before the connector parses it,
+  in constant time, and a token source is checked before the body is read.
+- An unknown source and a failed verification give the same response, so the
+  endpoint cannot be used to discover which paths exist.
+- The source's delivery policy is evaluated against the real client address,
+  behind trusted proxies only. `TestIntakeAppliesTheDeliveryPolicyBeforeStoring`,
+  `TestIntakeEvaluatesThePolicyAgainstTheClientBehindTrustedProxies`,
+  `TestIntakeRecordsHowEachDeliveryWasVerified`.
+- Captures keep neither the signature header nor any header that names a
+  credential.
+- Mappings and event types are visible only through the source they belong to.
+  `TestMappingsAreVisibleOnlyThroughVisibleEventTypes`,
+  `TestMappingCannotUseAnotherPersonsEventType`.
+
+## Runs and background work
+
+- A run is authorized at start and again at every claim, so a run whose access
+  was withdrawn does not start. `TestRunsAreAuthorizedAtStartAndAtEveryClaim`.
+- Background work acts as the workload principal, not as the operator who
+  triggered it, and a trigger's own access is checked before it starts a run.
+  `TestTriggersStartRunsAsTheWorkload`.
+- A sandbox reaches Archie only through a per-run tool endpoint with its own
+  expiring token, and a call outside the judged policy is recorded as a finding.
+- A disabled workflow is never started. `TestDisabledWorkflowIsNeverStarted`.
+
+## Audit
+
+The runtime role holds `SELECT, INSERT` on the `audit` schema, so an audit row
+cannot be updated or deleted with the credentials the process runs under.
+`read_audit` gates the read side, with the org scope coming from the principal
+rather than the query, and an export needs an explicit range and is
+rate-limited per identity.
+
+## Secrets
+
+Credentials are sealed with age and bound to a label naming where they are
+stored, so a value copied into another row does not open there. A model
+provider's credential is resolved in organisation scope with no person attached,
+so it can never reach a person-scoped or another organisation's credential.
+Notes are minimised on write: a credential-shaped value is redacted rather than
+stored. `TestRememberRedactsASecretShapedValue`, `TestMinimised`.
 
 ## Verification limits
 
-A synthetic browser authenticator checks protocol behaviour. It does not test a
-physical security key or every operating system. An OIDC unit test is not
-acceptance against a deployed provider. Disposable PostgreSQL smoke checks
-verify real SQL. They keep database tests out of the fast unit suite.
+This inventory is a map, not a proof. What it does not claim:
 
-The Gateway retains existing anonymous conversations but does not silently
-assign them to a new person. Existing service credentials remain privileged.
-This inventory does not claim that all internal gRPC methods have independent
-Cedar gates.
-
-When changing a user-facing operation, update its inventory entry and its
-allow/deny behaviour cases. Include another user in the same organisation, a
-caller in another organisation, a missing principal, unavailable policy storage,
-and the applicable owner/workspace/instance restrictions.
-
-Bootstrap runs without authentication until the operator creates the first
-administrator account. Complete setup before exposing a new installation to
-untrusted users. A separate issue, `archie-core-d7avc`, tracks
-last-active-owner protection for identity suspension/retirement.
-Membership-policy guards are not that lifecycle guard.
+- Any compliance certification, or that a control above satisfies a named
+  framework.
+- That a denied-request test proves the feature works. It proves a refusal.
+- That the shipped policies suit an organisation without review; the seeded
+  roles are a starting point, and an operator editing them owns the result.
+- Anything about the orphaned tree under `internal/`. It is being deleted and is
+  deliberately out of scope.
