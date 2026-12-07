@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -178,16 +177,6 @@ func writeFileAtomic(path string, data []byte) error {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
-}
-
-// DatabaseHost is the host a database URL names, without credentials or the
-// database name. It is what the dashboard shows.
-func DatabaseHost(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return ""
-	}
-	return u.Host
 }
 
 // DefaultConfigPath is ${XDG_CONFIG_HOME:-~/.config}/archie/config.toml.

@@ -16,19 +16,18 @@ import (
 	"github.com/archie-platform/archie-core/modules/governance"
 )
 
-// Bootstrap is what the binary loaded from config.toml, reduced to values safe
-// to show: no connection URL and no secret.
+// Bootstrap is what the binary loaded from config.toml, reduced to the facts an
+// operator can act on from a session: whether the bootstrap admin token is in
+// force and where the live hash comes from, and whether credentials can be
+// sealed. The bind address, the database host and any part of the token hash are
+// the process's own business and are not served.
 type Bootstrap struct {
-	Listen      string `json:"listen"`
-	Database    string `json:"database_host"`
-	Schemas     int    `json:"schemas"`
-	AdminPrefix string `json:"admin_token_hash_prefix" doc:"The first eight hex digits of the live admin token's hash"`
-	AdminSet    bool   `json:"admin_token_set"`
+	AdminSet bool `json:"admin_token_set" doc:"Whether a bootstrap admin token is in force"`
 	// AdminSource says where the live admin token hash comes from. A rotation
 	// stored in the control plane is authoritative, so the hash in config.toml
 	// applies only until the first rotation.
 	AdminSource string `json:"admin_token_source" enum:"config,control_plane" doc:"config until an operator rotates the admin token, then control_plane"`
-	Sealing     bool   `json:"sealing_identity_set"`
+	Sealing     bool   `json:"sealing_identity_set" doc:"Whether credentials can be sealed, which needs an age identity"`
 }
 
 const (
@@ -76,7 +75,7 @@ func (m *Module) Register(api huma.API) {
 	tags := []string{"System"}
 	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionRead, governance.KindInstance), huma.Operation{
 		OperationID: "get-bootstrap", Method: http.MethodGet, Path: "/api/system/bootstrap",
-		Summary: "Get the bootstrap values the config file set, and the admin token hash in force", Tags: tags,
+		Summary: "Get whether the bootstrap admin token is in force, where its hash comes from, and whether credentials can be sealed", Tags: tags,
 	}, m.getBootstrap)
 	httpapi.Register(api, httpapi.AdminAuthorized(governance.ActionUpdate, governance.KindInstance), huma.Operation{
 		OperationID: "rotate-admin-token", Method: http.MethodPost, Path: "/api/system/admin-token",
@@ -85,9 +84,9 @@ func (m *Module) Register(api huma.API) {
 	m.registerHealth(api)
 }
 
-// getBootstrap serves the values read before the database was reachable, and
-// the admin token hash actually in force: a rotation stored in the control
-// plane wins over the hash in config.toml.
+// getBootstrap serves the admin token state the config file and the control
+// plane leave in force. A rotation stored in the control plane wins over the
+// hash in config.toml.
 func (m *Module) getBootstrap(ctx context.Context, _ *struct{}) (*httpapi.Reply[Bootstrap], error) {
 	m.mu.RLock()
 	b, tokens := m.bootstrap, m.tokens
@@ -105,16 +104,7 @@ func (m *Module) getBootstrap(ctx context.Context, _ *struct{}) (*httpapi.Reply[
 		}
 	}
 	b.AdminSet = hash != ""
-	b.AdminPrefix = prefixOf(hash)
 	return httpapi.OK(b), nil
-}
-
-// prefixOf is the part of a token hash the bootstrap view shows.
-func prefixOf(hash string) string {
-	if len(hash) < 8 {
-		return hash
-	}
-	return hash[:8]
 }
 
 // adminTokenRotated is the new admin token, returned once and never again.
@@ -144,4 +134,14 @@ func (m *Module) rotateAdminToken(ctx context.Context, _ *struct{}) (*httpapi.Re
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't rotate the admin token")
 	}
 	return httpapi.OK(adminTokenRotated{Token: token, HashPrefix: prefixOf(httpjson.TokenHash(token))}), nil
+}
+
+// prefixOf is the part of a token hash the rotation answer shows, so an operator
+// can tell which token is in force. It is only ever the prefix of the token that
+// answer just handed out, never of one already in force.
+func prefixOf(hash string) string {
+	if len(hash) < 8 {
+		return hash
+	}
+	return hash[:8]
 }

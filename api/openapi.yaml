@@ -6628,10 +6628,8 @@ components:
     SystemBootstrap:
       additionalProperties: false
       properties:
-        admin_token_hash_prefix:
-          description: The first eight hex digits of the live admin token's hash
-          type: string
         admin_token_set:
+          description: Whether a bootstrap admin token is in force
           type: boolean
         admin_token_source:
           description: config until an operator rotates the admin token, then control_plane
@@ -6639,20 +6637,10 @@ components:
             - config
             - control_plane
           type: string
-        database_host:
-          type: string
-        listen:
-          type: string
-        schemas:
-          format: int64
-          type: integer
         sealing_identity_set:
+          description: Whether credentials can be sealed, which needs an age identity
           type: boolean
       required:
-        - listen
-        - database_host
-        - schemas
-        - admin_token_hash_prefix
         - admin_token_set
         - admin_token_source
         - sealing_identity_set
@@ -12764,7 +12752,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Get the bootstrap values the config file set, and the admin token hash in force
+      summary: Get whether the bootstrap admin token is in force, where its hash comes from, and whether credentials can be sealed
       tags:
         - System
   /api/system/health:
