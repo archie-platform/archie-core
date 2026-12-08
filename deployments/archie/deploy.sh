@@ -3,22 +3,35 @@
 # The first run creates the secrets on the host; they never leave it. The
 # dashboard image is built from an archie-frontend checkout beside this one, or
 # from ARCHIE_FRONTEND.
+#
+# Both halves are built from a tree export of HEAD, never from the working tree:
+# a checkout can be on another branch, half-rebased, or being written to by
+# another agent while the build runs, and a deploy that reads the tree ships
+# whatever is checked out at that moment while the version label names the
+# commit. The export also makes the version honest, since it can no longer be
+# dirty.
 set -euo pipefail
 
 target=${1:?usage: deploy.sh user@host [bind-address:port]}
 bind=${2:-}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-frontend=${ARCHIE_FRONTEND:-"$(cd "$repo/.." && pwd)/archie-frontend"}
+frontend=${ARCHIE_FRONTEND:-$(cd "$repo/.." && pwd)/archie-frontend}
 dir=/root/archie
 
-version=$(git -C "$repo" describe --tags --always --dirty)
-frontend_version=$(git -C "$frontend" describe --tags --always --dirty)
+build=$(mktemp -d)
+trap 'rm -rf "$build"' EXIT
+mkdir -p "$build/core" "$build/frontend"
+git -C "$repo" archive HEAD | tar -x -C "$build/core"
+git -C "$frontend" archive HEAD | tar -x -C "$build/frontend"
+
+version=$(git -C "$repo" describe --tags --always)
+frontend_version=$(git -C "$frontend" describe --tags --always)
 frontend_image="archie-frontend:$frontend_version"
 docker build -q --build-arg VERSION="$frontend_version" \
   --build-arg REVISION="$(git -C "$frontend" rev-parse HEAD)" \
-  -t "$frontend_image" "$frontend" >/dev/null
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -C "$repo" -trimpath \
+  -t "$frontend_image" "$build/frontend" >/dev/null
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -C "$build/core" -trimpath \
   -ldflags "-X github.com/archie-platform/archie-core/internal/platform/buildinfo.Version=$version" \
   -o "$here/.build/archie" ./cmd/archie
 
@@ -29,7 +42,7 @@ docker save "$frontend_image" | ssh "$target" docker load -q
 scp -q "$here/initdb/01-roles.sh" "$target:$dir/initdb/01-roles.sh"
 scp -q "$here/.build/archie" "$target:$dir/bin/archie.new"
 
-ssh "$target" BIND="$bind" DIR="$dir" FRONTEND_IMAGE="$frontend_image" bash -s <<'REMOTE'
+ssh "$target" BIND="$bind" DIR="$dir" VERSION="$version" FRONTEND_IMAGE="$frontend_image" bash -s <<'REMOTE'
 set -euo pipefail
 cd "$DIR"
 chmod 755 initdb/01-roles.sh
@@ -90,5 +103,19 @@ docker compose up -d --remove-orphans
 docker compose up -d --force-recreate archie
 # edge.conf is a bind mount, so a changed route table needs a restart.
 docker compose restart edge
+# The process that serves must be the build this deploy made. A binary replaced
+# under a running container, or a build taken from another tree, both read as a
+# version the deploy did not intend, and neither shows up until something else
+# fails.
+for _ in $(seq 1 20); do
+  served=$(docker compose logs --no-color --since 5m archie 2>/dev/null |
+    grep -o '"msg":"serving".*"version":"[^"]*"' | tail -1 | sed 's/.*"version":"\([^"]*\)".*/\1/')
+  [ "$served" = "$VERSION" ] && break
+  sleep 1
+done
+if [ "${served:-}" != "$VERSION" ]; then
+  echo "serving ${served:-nothing}, expected $VERSION" >&2
+  exit 1
+fi
 REMOTE
 echo "deployed $version and dashboard $frontend_version to $target"
