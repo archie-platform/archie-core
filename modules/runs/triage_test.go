@@ -1,11 +1,16 @@
 package runs
 
 import (
+	"context"
+	"encoding/json/jsontext"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/archie-platform/archie-core/internal/platform/prompts"
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
 // TestTriageDocumentParses guards the triage workflow the binary installs: the
@@ -19,7 +24,7 @@ func TestTriageDocumentParses(t *testing.T) {
 		t.Fatalf("parse the triage workflow: %v", err)
 	}
 	if len(doc.Steps) != 5 {
-		t.Fatalf("steps = %d, want classify, label, tell, handoff and finish", len(doc.Steps))
+		t.Fatalf("steps = %d, want classify, label, tell-change, tell-none and done", len(doc.Steps))
 	}
 	var classify agentSettings
 	if err := decodeSettings(doc.Steps[0].Settings, &classify); err != nil {
@@ -40,7 +45,8 @@ func TestTriageDocumentParses(t *testing.T) {
 	)
 	for _, want := range []struct{ step, name string }{
 		{step: "label", name: "add_labels"},
-		{step: "tell", name: "comment_issue"},
+		{step: "tell-change", name: "comment_issue"},
+		{step: "tell-none", name: "comment_issue"},
 	} {
 		step, ok := stepNamed(doc, want.step)
 		if !ok {
@@ -69,6 +75,47 @@ func TestTriageDocumentParses(t *testing.T) {
 	if !slices.Equal(labels, []any{"bug", "checkout"}) {
 		t.Errorf("labels = %v, want the classifier's own", s.Input["labels"])
 	}
+}
+
+// TestTriageDocumentPublishes guards the workflow a first start installs: it is
+// checked the way publishing checks it, against an instance whose catalogue
+// holds only the workflow itself. A handoff to a workflow nobody ships is
+// refused when a document is published, so a bad target would fail every boot
+// that installs it.
+func TestTriageDocumentPublishes(t *testing.T) {
+	engine := newEngine(nil, &fakeWork{}, slog.New(slog.DiscardHandler), Options{})
+	engine.Use(Deps{
+		Settings:     policyModels{noDefault: true},
+		Capabilities: githubConnector{},
+	})
+	engine.defs = nothingNamed{}
+	if err := engine.checkDocument(t.Context(), "default", TriageDocument()); err != nil {
+		t.Fatalf("check the triage workflow: %v", err)
+	}
+}
+
+// nothingNamed is a workflow catalogue that holds no workflow, so a document
+// that hands off or calls one is refused.
+type nothingNamed struct{ definitions }
+
+func (nothingNamed) Named(context.Context, string, string) (store.Identity, error) {
+	return store.Identity{}, store.ErrNoWorkflow
+}
+
+// githubConnector declares the GitHub actions the triage workflow calls, so the
+// document is checked against a connector that really offers them.
+type githubConnector struct{}
+
+func (githubConnector) Capabilities(_ context.Context, connector string) (connectors.Capabilities, bool, error) {
+	if connector != "github" {
+		return connectors.Capabilities{}, false, nil
+	}
+	action := func(name string) connectors.Capability {
+		return connectors.Capability{Name: name, Schema: jsontext.Value(`{"type":"object"}`)}
+	}
+	return connectors.Capabilities{
+		Actions: []connectors.Capability{action("add_labels"), action("comment_issue")},
+	}, true, nil
 }
 
 // stepNamed returns the step with id.

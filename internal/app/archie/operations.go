@@ -57,12 +57,20 @@ type operations struct {
 	// not be written.
 	completeRecord func(context.Context) (int, error)
 
+	// retrying names the starters whose install failed and is logged, so one
+	// attempt per workflow fills the log rather than one per retry.
+	retrying map[string]bool
+	// retryStarters keeps the retry loop to one, however often Start is called.
+	retryStarters sync.Once
+
 	workers sync.WaitGroup
 }
 
 // Start brings up every part of the binary that does work, in the order the
-// other parts depend on: the role policies and access chain, the workflow that
-// ships with the binary, the connectors, then the loops.
+// other parts depend on: the role policies and access chain, the workflows that
+// ship with the binary, the connectors, then the loops. A shipped workflow whose
+// connector isn't installed yet is retried in the background instead of failing
+// Start.
 //
 // Calling it again after it returns an error is safe. Every step that can fail
 // runs before a connector launches, and connectors.Module.Start fails only for
@@ -84,9 +92,7 @@ func (o *operations) Start(ctx context.Context) error {
 		Access:    checked,
 		Sandboxes: o.conns, Endpoints: o.endpoints, EndpointURL: o.endpointURL,
 	})
-	if err := installStarter(ctx, o.engine); err != nil {
-		return err
-	}
+	o.installStarters(ctx)
 	// A connector's new declarations are re-checked against the saved
 	// workflows that reference it, so an update that would break them is
 	// refused instead of failing a run later.
@@ -215,22 +221,80 @@ func (o *operations) Wait() {
 	o.workers.Wait()
 }
 
-// installStarter puts the workflow that ships with the binary in place. It
-// belongs to the organisation, so it waits until setup has created one.
-func installStarter(ctx context.Context, engine *runs.Engine) error {
-	if _, err := engine.InstallShipped(ctx, orgID, "investigate", runs.InvestigateDocument(), string(governance.SystemID)); err != nil {
-		return fmt.Errorf("install the investigate workflow: %w", err)
+// starterWorkflow is one workflow that ships with the binary, under the name
+// the engine installs it as.
+type starterWorkflow struct {
+	name     string
+	document func() string
+}
+
+// starters are the workflows that ship with the binary. They belong to the
+// organisation, so they wait until setup has created one.
+func starters() []starterWorkflow {
+	return []starterWorkflow{
+		{name: "investigate", document: runs.InvestigateDocument},
+		{name: runs.TriageWorkflow, document: runs.TriageDocument},
+		{name: runs.ProposalWorkflow, document: runs.ProposalDocument},
+		{name: runs.CuratorWorkflow, document: runs.CuratorDocument},
 	}
-	if _, err := engine.InstallShipped(ctx, orgID, runs.TriageWorkflow, runs.TriageDocument(), string(governance.SystemID)); err != nil {
-		return fmt.Errorf("install the triage workflow: %w", err)
+}
+
+// starterRetryEvery is how often an uninstalled starter is tried again. The
+// triage workflow names the GitHub connector, and a document naming a connector
+// the instance doesn't hold is refused, so an install that adds the connector
+// afterwards gets the workflow without a restart.
+const starterRetryEvery = time.Minute
+
+// installStarters puts the workflows that ship with the binary in place, and
+// keeps trying the ones whose connector isn't accepted yet.
+func (o *operations) installStarters(ctx context.Context) {
+	if o.installShippedStarters(ctx) == 0 {
+		return
 	}
-	if _, err := engine.InstallShipped(ctx, orgID, runs.ProposalWorkflow, runs.ProposalDocument(), string(governance.SystemID)); err != nil {
-		return fmt.Errorf("install the proposal workflow: %w", err)
+	o.retryStarters.Do(func() {
+		o.workers.Go(o.retryStartersLoop(ctx))
+	})
+}
+
+// retryStartersLoop returns the loop that installs the starters still missing,
+// and returns once every one of them is in place.
+func (o *operations) retryStartersLoop(ctx context.Context) func() {
+	return func() {
+		ticker := time.NewTicker(starterRetryEvery)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if o.installShippedStarters(ctx) == 0 {
+					return
+				}
+			}
+		}
 	}
-	if _, err := engine.InstallShipped(ctx, orgID, runs.CuratorWorkflow, runs.CuratorDocument(), string(governance.SystemID)); err != nil {
-		return fmt.Errorf("install the curator pass workflow: %w", err)
+}
+
+// installShippedStarters installs every starter it can, and reports how many it
+// couldn't install yet. A failure is logged once per workflow rather than on
+// every attempt, so a connector that hasn't been installed doesn't fill the log.
+func (o *operations) installShippedStarters(ctx context.Context) int {
+	if o.retrying == nil {
+		o.retrying = map[string]bool{}
 	}
-	return nil
+	pending := 0
+	for _, s := range starters() {
+		if _, err := o.engine.InstallShipped(ctx, orgID, s.name, s.document(), string(governance.SystemID)); err != nil {
+			if !o.retrying[s.name] {
+				o.retrying[s.name] = true
+				o.log.WarnContext(ctx, "install a workflow that ships with the binary", "workflow", s.name, "error", err)
+			}
+			pending++
+			continue
+		}
+		delete(o.retrying, s.name)
+	}
+	return pending
 }
 
 // startAccess seeds the operating org's shipped role policies and returns the

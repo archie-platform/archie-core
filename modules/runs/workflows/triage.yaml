@@ -53,8 +53,9 @@ steps:
         repo: "{{ inputs.repository.repo }}"
         number: "{{ inputs.repository.issue_number }}"
         labels: "{{ steps.classify.result.labels }}"
-  - id: tell
+  - id: tell-change
     type: connector.action
+    when: steps.classify.result.needs_code_change
     settings:
       connector: github
       name: comment_issue
@@ -63,13 +64,24 @@ steps:
         repo: "{{ inputs.repository.repo }}"
         number: "{{ inputs.repository.issue_number }}"
         body: |
-          Triaged: {{ steps.classify.result.reasons }}
-  - type: workflow.handoff
-    when: steps.classify.result.needs_code_change
-    settings:
-      workflow: "{{ steps.classify.result.workflow }}"
-      detail: "triaged to {{ steps.classify.result.workflow }}: {{ steps.classify.result.reasons }}"
-  - type: workflow.finish
+          Triaged: this needs a code change, and {{ steps.classify.result.workflow }} is the workflow for it.
+
+          {{ steps.classify.result.reasons }}
+  - id: tell-none
+    type: connector.action
     when: "!steps.classify.result.needs_code_change"
     settings:
-      detail: "triaged: no code change needed. {{ steps.classify.result.reasons }}"
+      connector: github
+      name: comment_issue
+      input:
+        owner: "{{ inputs.repository.owner }}"
+        repo: "{{ inputs.repository.repo }}"
+        number: "{{ inputs.repository.issue_number }}"
+        body: |
+          Triaged: no code change is needed for this.
+
+          {{ steps.classify.result.reasons }}
+  - id: done
+    type: workflow.finish
+    settings:
+      detail: "triaged: {{ steps.classify.result.reasons }}"
