@@ -353,6 +353,10 @@ type putWorkflowInput struct {
 		// ExpectedVersion makes the save refuse unless the latest version is
 		// this one, so an editor can't publish over a version it never saw.
 		ExpectedVersion *int `json:"expected_version,omitempty" minimum:"0" doc:"The latest version the document was edited from, 0 for a workflow not yet published; the save is refused with 409 when another is stored"`
+		// Publishing discards the workflow's draft, so a save names the revision
+		// it means to discard, or refuses.
+		DraftRevision *int `json:"draft_revision,omitempty" minimum:"1" doc:"Publish over the workflow's draft only while it is still at this revision"`
+		DiscardDraft  bool `json:"discard_draft,omitempty" doc:"Publish and discard whatever draft the workflow has"`
 	}
 }
 
@@ -363,6 +367,7 @@ func (a *workflowAPI) put(ctx context.Context, in *putWorkflowInput) (*httpapi.R
 	}
 	version, err := a.e.PublishWithMeta(ctx, a.orgID, id, in.Body.Body, governance.CallerID(ctx), WorkflowMeta{
 		Owner: in.Body.Owner, Purpose: in.Body.Purpose,
+		DraftRevision: in.Body.DraftRevision, DiscardDraft: in.Body.DiscardDraft,
 	}, in.Body.ExpectedVersion)
 	if err != nil {
 		return nil, a.publishError(ctx, err)
@@ -397,6 +402,8 @@ func (a *workflowAPI) publishError(ctx context.Context, err error) error {
 		return Problems(invalid)
 	}
 	switch {
+	case errors.Is(err, ErrDraftExists):
+		return huma.Error409Conflict("the workflow has an unsaved draft; send its draft_revision to publish over it, or discard_draft to throw it away")
 	case errors.Is(err, ErrVersionConflict):
 		return huma.Error409Conflict("the workflow has another version than the one this was edited from; reload it before publishing")
 	case errors.Is(err, store.ErrNoWorkflow):

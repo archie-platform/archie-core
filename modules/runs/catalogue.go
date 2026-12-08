@@ -49,6 +49,9 @@ var (
 	ErrDisabled = errors.New("the workflow is disabled")
 	// ErrNoWorkflow is returned when no workflow has the id or name.
 	ErrNoWorkflow = store.ErrNoWorkflow
+	// ErrDraftExists means the workflow has an unsaved draft the save would
+	// discard, and the save named no revision to discard.
+	ErrDraftExists = errors.New("the workflow has an unsaved draft")
 	// ErrNameTaken is returned when another workflow has the name.
 	ErrNameTaken = store.ErrNameTaken
 )
@@ -115,7 +118,13 @@ func (e *Engine) InstallShipped(ctx context.Context, orgID, name, body, by strin
 	if w.Deleted {
 		return 0, nil
 	}
-	return e.PublishWithMeta(ctx, orgID, id, body, by, WorkflowMeta{Owner: by, Purpose: purpose}, nil)
+	version, err := e.PublishWithMeta(ctx, orgID, id, body, by, WorkflowMeta{Owner: by, Purpose: purpose}, nil)
+	if errors.Is(err, ErrDraftExists) {
+		// A person's unsaved edit outranks the shipped default. The draft is
+		// left alone and the install happens once it is resolved.
+		return 0, nil
+	}
+	return version, err
 }
 
 // Rename gives a workflow a new name. Its runs, triggers and the versions of
@@ -239,9 +248,6 @@ func (e *Engine) publishMeta(ctx context.Context, orgID string, id uuid.UUID, bo
 			return 0, err
 		}
 		version = w.Version
-	}
-	if _, err := e.defs.DeleteDraft(ctx, orgID, id); err != nil {
-		e.log.WarnContext(ctx, "discard published draft", "workflow", id, "error", err)
 	}
 	return version, nil
 }

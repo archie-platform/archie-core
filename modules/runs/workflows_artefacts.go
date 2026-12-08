@@ -27,6 +27,12 @@ type WorkflowMeta struct {
 	Owner      string
 	Purpose    string
 	ApprovalID *uuid.UUID
+	// DraftRevision discards the workflow's draft only while it is still at
+	// that revision, so a draft written after the editor read it is not lost.
+	DraftRevision *int
+	// DiscardDraft discards whatever draft the workflow has, for a caller that
+	// decided the draft is superseded.
+	DiscardDraft bool
 }
 
 // workflowStore adapts the runs schema's kind table (runs.workflows) together
@@ -61,6 +67,8 @@ func mapArtefactErr(err error) error {
 		return store.ErrDraftConflict
 	case errors.Is(err, artefacts.ErrNoDraft):
 		return store.ErrNoDraft
+	case errors.Is(err, artefacts.ErrDraftExists):
+		return ErrDraftExists
 	}
 	return err
 }
@@ -265,6 +273,8 @@ func (w *workflowStore) AddWorkflowMeta(ctx context.Context, orgID string, id uu
 		ExpectedVersion: expected,
 		Owner:           meta.Owner,
 		Purpose:         meta.Purpose,
+		DraftRevision:   meta.DraftRevision,
+		DiscardDraft:    meta.DiscardDraft,
 	})
 	if err != nil {
 		return store.Workflow{}, mapArtefactErr(err)
