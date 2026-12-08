@@ -23,9 +23,15 @@ type artefactWriteMeta struct {
 	Pending         bool
 	Active          bool
 	ExpectedVersion *int
+	// DraftRevision discards the artefact's draft only while it is still at
+	// that revision, so a draft written after the caller read it survives.
+	DraftRevision *int
+	// DiscardDraft discards whatever draft there is, for a caller that decided
+	// the draft is superseded.
+	DiscardDraft bool
 }
 
-func makeWriteMeta(name, owner, purpose string, endCondition jsontext.Value, reviewAt *time.Time, disabled, pending bool, expected *int) artefactWriteMeta {
+func makeWriteMeta(name, owner, purpose string, endCondition jsontext.Value, reviewAt *time.Time, disabled, pending bool, expected, draftRevision *int, discardDraft bool) artefactWriteMeta {
 	return artefactWriteMeta{
 		Name:            name,
 		Owner:           owner,
@@ -35,6 +41,8 @@ func makeWriteMeta(name, owner, purpose string, endCondition jsontext.Value, rev
 		Pending:         pending,
 		Active:          !disabled && !pending,
 		ExpectedVersion: expected,
+		DraftRevision:   draftRevision,
+		DiscardDraft:    discardDraft,
 	}
 }
 
@@ -123,6 +131,7 @@ func (m *Module) finishArtefactKindWrite(
 	if _, err := m.artefacts.Publish(ctx, artefacts.PublishRequest{
 		OrgID: m.orgID, ID: id, Body: body, AuthorID: by,
 		ExpectedVersion: meta.ExpectedVersion, Owner: meta.Owner, Purpose: meta.Purpose, Active: &active,
+		DraftRevision: meta.DraftRevision, DiscardDraft: meta.DiscardDraft,
 	}); err != nil {
 		return err
 	}

@@ -98,6 +98,10 @@ type scheduleWriteBody struct {
 	Disabled        bool              `json:"disabled,omitzero"`
 	Pending         bool              `json:"pending,omitzero"`
 	ExpectedVersion *int              `json:"expected_version,omitzero" minimum:"0"`
+	// Publishing discards the schedule's draft, so a save names the revision it
+	// means to discard, or refuses.
+	DraftRevision *int `json:"draft_revision,omitzero" minimum:"1" doc:"Publish over the schedule's draft only while it is still at this revision"`
+	DiscardDraft  bool `json:"discard_draft,omitzero" doc:"Publish and discard whatever draft the schedule has"`
 }
 
 type createScheduleInput struct {
@@ -306,7 +310,7 @@ func (m *Module) persistScheduleAPI(ctx context.Context, existing *scheduleRecor
 	if existing != nil {
 		cur = &existing.artefact
 	}
-	meta := makeWriteMeta(req.Name, req.Owner, req.Purpose, req.EndCondition, req.ReviewAt, req.Disabled, req.Pending, req.ExpectedVersion)
+	meta := makeWriteMeta(req.Name, req.Owner, req.Purpose, req.EndCondition, req.ReviewAt, req.Disabled, req.Pending, req.ExpectedVersion, req.DraftRevision, req.DiscardDraft)
 	return m.persistArtefactKind(ctx, cur, row.ID, artefacts.KindSchedule, meta, body,
 		func() error { return m.syncScheduleEdges(ctx, row, compiled, nil) },
 		func() error {
@@ -352,9 +356,10 @@ func (m *Module) approveSchedule(ctx context.Context, in *scheduleIDInput) (*htt
 		return nil, huma.Error409Conflict("the schedule isn't waiting for approval")
 	}
 	row := rec.row
+	var draftRevision *int
 	if d, derr := m.artefacts.Draft(ctx, m.orgID, rec.artefact.ID); derr == nil {
 		if draftRow, rerr := scheduleRowFromBody(m.orgID, rec.artefact.ID, d.Body); rerr == nil {
-			row = draftRow
+			row, draftRevision = draftRow, &d.Revision
 		}
 	}
 	body, err := encodeScheduleBody(row)
@@ -369,6 +374,9 @@ func (m *Module) approveSchedule(ctx context.Context, in *scheduleIDInput) (*htt
 	if _, err := m.artefacts.Publish(ctx, artefacts.PublishRequest{
 		OrgID: m.orgID, ID: rec.artefact.ID, Body: body, AuthorID: caller(ctx),
 		ApprovalID: &approvalID, Active: &active,
+		// The approver read this draft; a draft written since then is refused
+		// rather than published in its place.
+		DraftRevision: draftRevision,
 	}); err != nil {
 		return nil, scheduleArtefactHTTPError(err, rec.artefact.Name)
 	}
