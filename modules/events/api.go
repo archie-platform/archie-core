@@ -314,12 +314,16 @@ type triggerWriteBody struct {
 	Disabled          bool              `json:"disabled,omitzero"`
 	// EventTypeID restricts the trigger to events identified as that event
 	// type, and MappingID reads their payload for the run.
-	EventTypeID     string         `json:"event_type_id,omitzero" format:"uuid" doc:"Fire only for events identified as this event type of the source"`
-	MappingID       string         `json:"mapping_id,omitzero" format:"uuid" doc:"A mapping of the event type that reads the payload into the run's input under mapped"`
-	EndCondition    jsontext.Value `json:"end_condition,omitzero" doc:"Optional JSON condition that retires this trigger when met"`
-	ReviewAt        *time.Time     `json:"review_at,omitzero" doc:"Optional date when this trigger is reviewed"`
-	Pending         bool           `json:"pending,omitzero" doc:"Save the trigger waiting for approval; it fires once a person approves it"`
-	ExpectedVersion *int           `json:"expected_version,omitzero" minimum:"0" doc:"Latest version edited from, for optimistic concurrency"`
+	EventTypeID  string         `json:"event_type_id,omitzero" format:"uuid" doc:"Fire only for events identified as this event type of the source"`
+	MappingID    string         `json:"mapping_id,omitzero" format:"uuid" doc:"A mapping of the event type that reads the payload into the run's input under mapped"`
+	EndCondition jsontext.Value `json:"end_condition,omitzero" doc:"Optional JSON condition that retires this trigger when met"`
+	ReviewAt     *time.Time     `json:"review_at,omitzero" doc:"Optional date when this trigger is reviewed"`
+	Pending      bool           `json:"pending,omitzero" doc:"Save the trigger waiting for approval; it fires once a person approves it"`
+	// Publishing discards the trigger's draft. A draft is somebody's unsaved
+	// work, so a save names the revision it means to discard, or refuses.
+	DraftRevision   *int `json:"draft_revision,omitzero" minimum:"1" doc:"Publish over the trigger's draft only while it is still at this revision"`
+	DiscardDraft    bool `json:"discard_draft,omitzero" doc:"Publish and discard whatever draft the trigger has"`
+	ExpectedVersion *int `json:"expected_version,omitzero" minimum:"0" doc:"Latest version edited from, for optimistic concurrency"`
 }
 
 type createTriggerInput struct {
@@ -390,7 +394,7 @@ func (m *Module) persistTrigger(ctx context.Context, existing *triggerRecord, t 
 	if existing != nil {
 		cur = &existing.artefact
 	}
-	meta := makeWriteMeta(req.Name, req.Owner, req.Purpose, req.EndCondition, req.ReviewAt, req.Disabled, req.Pending, req.ExpectedVersion)
+	meta := makeWriteMeta(req.Name, req.Owner, req.Purpose, req.EndCondition, req.ReviewAt, req.Disabled, req.Pending, req.ExpectedVersion, req.DraftRevision, req.DiscardDraft)
 	return m.persistArtefactKind(ctx, cur, t.ID, artefacts.KindTrigger, meta, body,
 		func() error { return m.syncTriggerArtefactEdges(ctx, t, compiled, nil) },
 		func() error { return m.store.UpsertTrigger(ctx, t) },

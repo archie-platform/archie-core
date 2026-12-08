@@ -55,6 +55,10 @@ var (
 	ErrDraftConflict = store.ErrArtefactDraftConflict
 	// ErrNoDraft means the artefact has no draft.
 	ErrNoDraft = store.ErrArtefactNoDraft
+	// ErrDraftExists means the artefact has a draft the publish would discard,
+	// and the request named no revision to discard. The error names the revision
+	// the draft is at.
+	ErrDraftExists = store.ErrArtefactDraftExists
 	// ErrRetired means the artefact has been retired and cannot be modified.
 	ErrRetired = store.ErrArtefactRetired
 	// ErrOwnerRequired means publishing was attempted without an owner.
@@ -184,6 +188,12 @@ type PublishRequest struct {
 	Owner           string
 	Purpose         string
 	Active          *bool
+	// DraftRevision discards the artefact's draft only while it is still at
+	// that revision, so a draft written after the caller read it is not lost.
+	DraftRevision *int
+	// DiscardDraft discards whatever draft there is. It is for a caller that
+	// decided the draft is superseded, never a default.
+	DiscardDraft bool
 }
 
 // RevertRequest publishes a new version whose body matches TargetVersion.
@@ -231,7 +241,7 @@ type baseRepo interface {
 }
 
 type versionRepo interface {
-	PublishArtefactVersion(ctx context.Context, orgID string, id uuid.UUID, v store.ArtefactVersion, expected *int, owner, purpose string, active *bool) (store.ArtefactVersion, error)
+	PublishArtefactVersion(ctx context.Context, orgID string, id uuid.UUID, v store.ArtefactVersion, expected *int, owner, purpose string, active *bool, draft store.DraftDisposition) (store.ArtefactVersion, error)
 	ArtefactVersion(ctx context.Context, orgID string, id uuid.UUID, version int) (store.ArtefactVersion, error)
 	ArtefactVersions(ctx context.Context, orgID string, id uuid.UUID) ([]store.ArtefactVersion, error)
 	ArtefactDraft(ctx context.Context, orgID string, id uuid.UUID) (store.ArtefactDraft, error)
@@ -404,6 +414,9 @@ func (s *Store) Publish(ctx context.Context, req PublishRequest) (Version, error
 	if purpose == "" {
 		return Version{}, ErrPurposeRequired
 	}
+	if req.DraftRevision != nil && req.DiscardDraft {
+		return Version{}, fmt.Errorf("%w: name the draft revision or discard whatever draft there is, not both", ErrInvalid)
+	}
 	canonical, digest, err := canonicalDigest(req.Body)
 	if err != nil {
 		return Version{}, fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -419,7 +432,10 @@ func (s *Store) Publish(ctx context.Context, req PublishRequest) (Version, error
 		AuthorID:     req.AuthorID,
 		ApprovalID:   nullUUIDPtr(req.ApprovalID),
 		RevertedFrom: nullInt32Ptr(req.RevertedFrom),
-	}, req.ExpectedVersion, owner, purpose, req.Active)
+	}, req.ExpectedVersion, owner, purpose, req.Active, store.DraftDisposition{
+		Revision: req.DraftRevision,
+		Discard:  req.DiscardDraft,
+	})
 	if err != nil {
 		return Version{}, err
 	}

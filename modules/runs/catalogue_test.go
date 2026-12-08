@@ -108,9 +108,9 @@ const notifyDoc = "steps:\n  - type: run.notify\n"
 
 // TestPublishRefusesAStaleVersion guards that an editor can't publish over a
 // version it never saw: a publish that names a version other than the latest
-// stores nothing and leaves the draft, while a publish of the version it was
-// edited from is stored and consumes the draft. Without it two editors silently
-// overwrite each other's published work.
+// stores nothing, while a publish of the version it was edited from is stored.
+// Without it two editors silently overwrite each other's published work. What
+// happens to a draft is the artefact store's business, tested there.
 func TestPublishRefusesAStaleVersion(t *testing.T) {
 	two, zero := 2, 0
 	tests := []struct {
@@ -119,13 +119,12 @@ func TestPublishRefusesAStaleVersion(t *testing.T) {
 		expected     *int
 		body         string
 		wantVersions int
-		wantDraft    bool
 		wantErr      error
 	}{
 		{name: "an unconditional publish", stored: []string{"a", "b"}, body: "c", wantVersions: 3},
 		{name: "the version it was edited from", stored: []string{"a", "b"}, expected: &two, body: "c", wantVersions: 3},
-		{name: "a stale version", stored: []string{"a", "b", "c"}, expected: &two, body: "d", wantVersions: 3, wantDraft: true, wantErr: ErrVersionConflict},
-		{name: "a new workflow that now exists", stored: []string{"a"}, expected: &zero, body: "b", wantVersions: 1, wantDraft: true, wantErr: ErrVersionConflict},
+		{name: "a stale version", stored: []string{"a", "b", "c"}, expected: &two, body: "d", wantVersions: 3, wantErr: ErrVersionConflict},
+		{name: "a new workflow that now exists", stored: []string{"a"}, expected: &zero, body: "b", wantVersions: 1, wantErr: ErrVersionConflict},
 		{name: "a new workflow", expected: &zero, body: "a", wantVersions: 1},
 	}
 	for _, tt := range tests {
@@ -138,9 +137,6 @@ func TestPublishRefusesAStaleVersion(t *testing.T) {
 			}
 			if got := len(s.versions["triage"]); got != tt.wantVersions {
 				t.Fatalf("versions stored = %d, want %d", got, tt.wantVersions)
-			}
-			if s.drafts["triage"] != tt.wantDraft {
-				t.Fatalf("draft kept = %v, want %v", s.drafts["triage"], tt.wantDraft)
 			}
 		})
 	}

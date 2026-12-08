@@ -331,7 +331,7 @@ func (m *Module) approveTrigger(ctx context.Context, in *triggerInput) (*httpapi
 	if rec.status() != "pending_approval" {
 		return nil, huma.Error409Conflict("the trigger isn't waiting for approval")
 	}
-	row, body, compiled, groupID, err := m.prepareTriggerApproval(ctx, rec)
+	row, body, compiled, groupID, draftRevision, err := m.prepareTriggerApproval(ctx, rec)
 	if err != nil {
 		return nil, err
 	}
@@ -343,6 +343,9 @@ func (m *Module) approveTrigger(ctx context.Context, in *triggerInput) (*httpapi
 	if _, err := m.artefacts.Publish(ctx, artefacts.PublishRequest{
 		OrgID: m.orgID, ID: rec.artefact.ID, Body: body, AuthorID: caller(ctx),
 		ApprovalID: &approvalID, Active: &active,
+		// The approver read this draft; a draft written since then is refused
+		// rather than published in its place.
+		DraftRevision: draftRevision,
 	}); err != nil {
 		return nil, triggerArtefactHTTPError(err, rec.artefact.Name)
 	}
@@ -352,13 +355,13 @@ func (m *Module) approveTrigger(ctx context.Context, in *triggerInput) (*httpapi
 	return m.triggerReply(ctx, rec.artefact.ID)
 }
 
-func (m *Module) prepareTriggerApproval(ctx context.Context, rec triggerRecord) (row store.Trigger, body jsontext.Value, compiled []*expr.Program, groupID *uuid.UUID, err error) {
+func (m *Module) prepareTriggerApproval(ctx context.Context, rec triggerRecord) (row store.Trigger, body jsontext.Value, compiled []*expr.Program, groupID *uuid.UUID, draftRevision *int, err error) {
 	body, err = encodeTriggerBody(rec.row)
 	if err != nil {
-		return store.Trigger{}, nil, nil, nil, huma.Error500InternalServerError("couldn't encode the trigger", err)
+		return store.Trigger{}, nil, nil, nil, nil, huma.Error500InternalServerError("couldn't encode the trigger", err)
 	}
 	if d, derr := m.artefacts.Draft(ctx, m.orgID, rec.artefact.ID); derr == nil {
-		body = d.Body
+		body, draftRevision = d.Body, &d.Revision
 		var tb TriggerBody
 		if json.Unmarshal(body, &tb) == nil {
 			groupID = tb.GroupID
@@ -366,11 +369,11 @@ func (m *Module) prepareTriggerApproval(ctx context.Context, rec triggerRecord) 
 	}
 	row, err = triggerRowFromBody(m.orgID, rec.artefact.ID, body)
 	if err != nil {
-		return store.Trigger{}, nil, nil, nil, huma.Error500InternalServerError("couldn't decode the trigger", err)
+		return store.Trigger{}, nil, nil, nil, nil, huma.Error500InternalServerError("couldn't decode the trigger", err)
 	}
 	fields, err := m.mappingFieldsFor(ctx, row.MappingID)
 	if err != nil {
-		return store.Trigger{}, nil, nil, nil, huma.Error500InternalServerError("couldn't read the mapping", err)
+		return store.Trigger{}, nil, nil, nil, nil, huma.Error500InternalServerError("couldn't read the mapping", err)
 	}
 	var specs map[string]runs.InputSpec
 	if m.runs != nil && row.WorkflowID != uuid.Nil {
@@ -382,9 +385,9 @@ func (m *Module) prepareTriggerApproval(ctx context.Context, rec triggerRecord) 
 	}
 	compiled, err = validateTriggerExpressions(row.When, inputMap, fields, specs)
 	if err != nil {
-		return store.Trigger{}, nil, nil, nil, err
+		return store.Trigger{}, nil, nil, nil, nil, err
 	}
-	return row, body, compiled, groupID, nil
+	return row, body, compiled, groupID, draftRevision, nil
 }
 
 func (m *Module) pauseTrigger(ctx context.Context, in *triggerInput) (*httpapi.Reply[triggerView], error) {

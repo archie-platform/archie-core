@@ -399,6 +399,8 @@ func triggerArtefactHTTPError(err error, name string) error {
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, artefacts.ErrDraftConflict):
 		return huma.Error409Conflict("the trigger draft was changed elsewhere; reload it before saving")
+	case errors.Is(err, artefacts.ErrDraftExists):
+		return huma.Error409Conflict("the trigger has an unsaved draft (" + err.Error() + "); send draft_revision to publish over it, or discard_draft to throw it away")
 	case errors.Is(err, artefacts.ErrNoDraft):
 		return huma.Error404NotFound("the trigger has no draft")
 	case errors.Is(err, artefacts.ErrPublishRefused):

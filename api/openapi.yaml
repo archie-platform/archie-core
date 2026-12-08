@@ -2745,6 +2745,16 @@ components:
           type: string
         disabled:
           type: boolean
+        discard_draft:
+          description: Publish and discard whatever draft the schedule has
+          type: boolean
+        draft_revision:
+          description: Publish over the schedule's draft only while it is still at this revision
+          format: int64
+          minimum: 1
+          type:
+            - integer
+            - "null"
         end_condition: {}
         every:
           description: Fixed interval such as 1h (at least 1m)
@@ -3059,6 +3069,16 @@ components:
           type: string
         disabled:
           type: boolean
+        discard_draft:
+          description: Publish and discard whatever draft the trigger has
+          type: boolean
+        draft_revision:
+          description: Publish over the trigger's draft only while it is still at this revision
+          format: int64
+          minimum: 1
+          type:
+            - integer
+            - "null"
         end_condition:
           description: Optional JSON condition that retires this trigger when met
         event_type_id:
@@ -5456,6 +5476,14 @@ components:
         body:
           description: The workflow document, as YAML
           type: string
+        discard_draft:
+          description: Publish and discard whatever draft the workflow has
+          type: boolean
+        draft_revision:
+          description: Publish over the workflow's draft only while it is still at this revision
+          format: int64
+          minimum: 1
+          type: integer
         expected_version:
           description: The latest version the document was edited from, 0 for a workflow not yet published; the save is refused with 409 when another is stored
           format: int64

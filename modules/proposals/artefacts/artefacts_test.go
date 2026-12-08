@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -187,7 +188,7 @@ func (m *memRepo) RetireArtefact(_ context.Context, orgID string, id uuid.UUID) 
 	return nil
 }
 
-func (m *memRepo) PublishArtefactVersion(_ context.Context, orgID string, id uuid.UUID, v store.ArtefactVersion, expected *int, owner, purpose string, active *bool) (store.ArtefactVersion, error) {
+func (m *memRepo) PublishArtefactVersion(_ context.Context, orgID string, id uuid.UUID, v store.ArtefactVersion, expected *int, owner, purpose string, active *bool, draft store.DraftDisposition) (store.ArtefactVersion, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	a, ok := m.artefacts[id]
@@ -200,6 +201,9 @@ func (m *memRepo) PublishArtefactVersion(_ context.Context, orgID string, id uui
 	cur := int(a.CurrentVersion.Int32)
 	if expected != nil && cur != *expected {
 		return store.ArtefactVersion{}, store.ErrArtefactVersionConflict
+	}
+	if err := m.discardDraft(id, draft); err != nil {
+		return store.ArtefactVersion{}, err
 	}
 	next := cur + 1
 	v.Version = next
@@ -256,6 +260,28 @@ func (m *memRepo) ArtefactVersions(_ context.Context, orgID string, id uuid.UUID
 	list := slices.Clone(m.versions[id])
 	slices.Reverse(list)
 	return list, nil
+}
+
+// discardDraft applies a publish's draft disposition the way the store's
+// transaction does, so the contract the API promises is the one a test sees.
+func (m *memRepo) discardDraft(id uuid.UUID, draft store.DraftDisposition) error {
+	cur, exists := m.drafts[id]
+	if !exists {
+		return nil
+	}
+	switch {
+	case draft.Discard && draft.Revision != nil:
+		return store.ErrArtefactDraftAmbiguous
+	case draft.Discard:
+		delete(m.drafts, id)
+		return nil
+	case draft.Revision == nil:
+		return fmt.Errorf("%w at revision %d", store.ErrArtefactDraftExists, cur.Revision)
+	case *draft.Revision != cur.Revision:
+		return store.ErrArtefactDraftConflict
+	}
+	delete(m.drafts, id)
+	return nil
 }
 
 func (m *memRepo) ArtefactDraft(_ context.Context, orgID string, id uuid.UUID) (store.ArtefactDraft, error) {
@@ -499,6 +525,66 @@ func (w *widgetKind) create(ctx context.Context, name, owner, purpose string, th
 	return a.ID, nil
 }
 
+// TestPublishDiscardsOnlyTheDraftItNames guards the loss a publish could cause:
+// a draft is somebody's unsaved work, so a publish that names no draft revision
+// is refused and the draft survives, a publish that names a stale revision is
+// refused, and only a matching revision, or an explicit discard, removes it.
+func TestPublishDiscardsOnlyTheDraftItNames(t *testing.T) {
+	revision := 2
+	stale := 1
+	tests := []struct {
+		name       string
+		request    *int
+		discard    bool
+		wantErr    error
+		wantDraft  bool
+		wantStored bool
+	}{
+		{name: "a draft nobody named", wantErr: ErrDraftExists, wantDraft: true},
+		{name: "a draft that changed since it was read", request: &stale, wantErr: ErrDraftConflict, wantDraft: true},
+		{name: "the draft it read", request: &revision, wantStored: true},
+		{name: "a draft it chose to discard", discard: true, wantStored: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := newMemRepo()
+			base := newWithRepos(repo, repo, repo)
+			id := uuid.New()
+			if _, err := base.Ensure(t.Context(), CreateRequest{
+				ID: id, OrgID: "default", Kind: KindTrigger, Name: "disk", Owner: "alice", Purpose: "watch the disk", Active: true,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := base.PutDraft(t.Context(), "default", id, jsontext.Value(`{"when":"disk > 80"}`), "alice", 0); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := base.PutDraft(t.Context(), "default", id, jsontext.Value(`{"when":"disk > 90"}`), "bob", 1); err != nil {
+				t.Fatal(err)
+			}
+			_, err := base.Publish(t.Context(), PublishRequest{
+				OrgID: "default", ID: id, Body: jsontext.Value(`{"when":"disk > 95"}`), AuthorID: "alice",
+				DraftRevision: tt.request, DiscardDraft: tt.discard,
+			})
+			if tt.request != nil && tt.discard {
+				if !errors.Is(err, ErrInvalid) {
+					t.Fatalf("error = %v, want ErrInvalid for naming a draft and discarding whatever there is", err)
+				}
+				return
+			}
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tt.wantErr)
+			}
+			_, draftErr := base.Draft(t.Context(), "default", id)
+			if kept := draftErr == nil; kept != tt.wantDraft {
+				t.Fatalf("draft kept = %v, want %v", kept, tt.wantDraft)
+			}
+			if stored := len(repo.versions[id]) == 1; stored != tt.wantStored {
+				t.Fatalf("versions stored = %d, want %v", len(repo.versions[id]), tt.wantStored)
+			}
+		})
+	}
+}
+
 // TestThrowawayKindGetsVersionsDraftsDiffAndRevertWithoutTouchingBase proves
 // that a new kind with only its own kind table gets drafts (with optimistic
 // concurrency), publishing, diffing, reverting, dependencies and retirement
@@ -526,9 +612,9 @@ func TestThrowawayKindGetsVersionsDraftsDiffAndRevertWithoutTouchingBase(t *test
 		t.Fatalf("PutDraft rev 2 = %+v, err=%v", d2, err)
 	}
 
-	// Publish v1 (consumes draft), then publish v2.
+	// Publish v1, naming the draft it publishes (which consumes it), then publish v2.
 	v1, err := base.Publish(t.Context(), PublishRequest{
-		OrgID: "default", ID: id, Body: d2.Body, AuthorID: "alice",
+		OrgID: "default", ID: id, Body: d2.Body, AuthorID: "alice", DraftRevision: &d2.Revision,
 	})
 	if err != nil || v1.Version != 1 {
 		t.Fatalf("Publish v1 = %+v, err=%v", v1, err)

@@ -30,6 +30,13 @@ var (
 	ErrArtefactDraftConflict = errors.New("the draft changed since it was read")
 	// ErrArtefactNoDraft means the artefact has no draft.
 	ErrArtefactNoDraft = errors.New("no such draft")
+	// ErrArtefactDraftExists means the artefact has a draft the publish would
+	// discard, and the caller didn't say which draft it means. The error names
+	// the revision, so a caller can re-read it and decide.
+	ErrArtefactDraftExists = errors.New("the artefact has an unsaved draft")
+	// ErrArtefactDraftAmbiguous means a publish both named a draft revision and
+	// asked for whatever draft there is, so the two disagree.
+	ErrArtefactDraftAmbiguous = errors.New("a publish names a draft revision or discards whatever draft there is, not both")
 	// ErrArtefactRetired means the artefact has been retired and cannot be
 	// modified.
 	ErrArtefactRetired = errors.New("the artefact has been retired")
@@ -374,10 +381,24 @@ func (s *Store) RetireArtefact(ctx context.Context, orgID string, id uuid.UUID) 
 	return nil
 }
 
+// DraftDisposition says what a publish does with a stored draft. A draft is
+// somebody's unsaved work, so a publish that doesn't name one is refused rather
+// than discarding it.
+type DraftDisposition struct {
+	// Revision discards the draft only while it is still at that revision, so a
+	// draft written after the caller read it survives.
+	Revision *int
+	// Discard discards whatever draft there is, for a caller that decided the
+	// draft is superseded.
+	Discard bool
+}
+
 // PublishArtefactVersion stores v as the next published version of artefact id,
-// updating current_version (and owner/purpose when given) and discarding any
-// stored draft. When expected is non-nil, the current version must equal it.
-func (s *Store) PublishArtefactVersion(ctx context.Context, orgID string, id uuid.UUID, v ArtefactVersion, expected *int, owner, purpose string, active *bool) (ArtefactVersion, error) {
+// updating current_version (and owner/purpose when given) and applying draft.
+// When expected is non-nil, the current version must equal it. The draft is read
+// and discarded inside this transaction, so the revision it decides on is the
+// revision it discards.
+func (s *Store) PublishArtefactVersion(ctx context.Context, orgID string, id uuid.UUID, v ArtefactVersion, expected *int, owner, purpose string, active *bool, draft DraftDisposition) (ArtefactVersion, error) {
 	var out ArtefactVersion
 	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
 		before, err := lockLiveArtefact(ctx, tx, orgID, id)
@@ -387,6 +408,9 @@ func (s *Store) PublishArtefactVersion(ctx context.Context, orgID string, id uui
 		cur := int(before.CurrentVersion.Int32)
 		if expected != nil && cur != *expected {
 			return ErrArtefactVersionConflict
+		}
+		if err := discardDraft(ctx, tx, id, draft); err != nil {
+			return err
 		}
 		next := cur + 1
 		if err := tx.GetContext(ctx, &out, `
@@ -416,9 +440,6 @@ func (s *Store) PublishArtefactVersion(ctx context.Context, orgID string, id uui
 			orgID, id, next, newOwner, newPurpose, newActive, v.ApprovalID); err != nil {
 			return fmt.Errorf("update artefact current version: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM proposals.artefact_drafts WHERE artefact_id = $1`, id); err != nil {
-			return fmt.Errorf("discard artefact draft: %w", err)
-		}
 		after := before
 		after.CurrentVersion = sql.NullInt32{Int32: int32(next), Valid: true}
 		after.Owner, after.Purpose, after.Active = newOwner, newPurpose, newActive
@@ -428,6 +449,38 @@ func (s *Store) PublishArtefactVersion(ctx context.Context, orgID string, id uui
 		return ArtefactVersion{}, err
 	}
 	return out, nil
+}
+
+// discardDraft applies a publish's draft disposition inside its transaction.
+func discardDraft(ctx context.Context, tx *sqlx.Tx, id uuid.UUID, draft DraftDisposition) error {
+	var revision int
+	switch err := tx.GetContext(ctx, &revision, `SELECT revision FROM proposals.artefact_drafts WHERE artefact_id = $1 FOR UPDATE`, id); {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("read artefact draft: %w", err)
+	}
+	switch {
+	case draft.Discard && draft.Revision != nil:
+		return ErrArtefactDraftAmbiguous
+	case draft.Discard:
+		if _, err := tx.ExecContext(ctx, `DELETE FROM proposals.artefact_drafts WHERE artefact_id = $1`, id); err != nil {
+			return fmt.Errorf("discard artefact draft: %w", err)
+		}
+		return nil
+	case draft.Revision == nil:
+		return fmt.Errorf("%w at revision %d", ErrArtefactDraftExists, revision)
+	case *draft.Revision != revision:
+		return ErrArtefactDraftConflict
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM proposals.artefact_drafts WHERE artefact_id = $1 AND revision = $2`, id, revision)
+	if err != nil {
+		return fmt.Errorf("discard artefact draft: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrArtefactDraftConflict
+	}
+	return nil
 }
 
 // ArtefactVersion returns one published version of an artefact, or its latest
