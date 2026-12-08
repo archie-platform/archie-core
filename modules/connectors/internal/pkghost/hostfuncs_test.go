@@ -171,6 +171,9 @@ func TestHostFunctionsAreCheckedAndRecorded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := hf.AcceptHosts([]string{"api.example.com", "a.cdn.example.com"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := hf.Accept([]pkghost.DialTarget{{Host: "web-1.example.com", Port: 22, Protocol: pkghost.ProtocolSSH, HostKey: "SHA256:pinned"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -272,6 +275,42 @@ func TestHostFunctionsAreCheckedAndRecorded(t *testing.T) {
 		all := string(r.Request) + string(r.Response) + r.Error
 		if strings.Contains(all, tokenValue) || strings.Contains(all, "PRIVATE-KEY-MATERIAL") || strings.Contains(all, "decrypted text") {
 			t.Fatalf("a secret reached the %s record: %s", r.Function, all)
+		}
+	}
+}
+
+// TestFetchRespectsAcceptedHosts guards against a script reaching a declared
+// host that the operator omitted from its installation grant.
+func TestFetchRespectsAcceptedHosts(t *testing.T) {
+	m, err := pkghost.ParseManifest([]byte(hostManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakes{}
+	h := pkghost.NewHostFunctions(m, pkghost.Backends{Fetch: f, Record: f}, pkghost.DefaultHostLimits)
+	if err := h.AcceptHosts([]string{"api.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	rt, err := script.New(script.DefaultLimits).Load(t.Context(), "hostdemo", hostScript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Bind(rt); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ host, outcome string }{
+		{"api.example.com", pkghost.OutcomeOK},
+		{"a.cdn.example.com", pkghost.OutcomeRefused},
+	} {
+		in, err := json.Marshal(map[string]any{"fn": "fetch", "arg": map[string]any{"url": "https://" + tc.host}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := rt.Call(t.Context(), "t", in); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.last().Outcome; got != tc.outcome {
+			t.Errorf("%s: outcome %q, want %q", tc.host, got, tc.outcome)
 		}
 	}
 }

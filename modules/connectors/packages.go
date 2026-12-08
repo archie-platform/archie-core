@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"slices"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/pkghost"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 	"github.com/archie-platform/archie-core/modules/governance"
 )
@@ -136,11 +139,9 @@ func withVersion(a store.Installed, v store.Version, pinned bool) store.Installe
 // register fetches a version the catalogue offers and records it, not yet
 // accepted.
 func (m *Module) register(ctx context.Context, source catalogueSnapshot, entry catalogue.Entry, v catalogue.Version) (store.Package, store.Version, error) {
-	// The catalogue fetches a binary, and core hosts none: the age secret
-	// engine is configured, so nothing a catalogue offers for it can run.
-	if entry.Contract == store.ContractSecretEngine {
+	if entry.Contract == store.ContractSecretEngine && len(v.Manifest) == 0 {
 		return store.Package{}, store.Version{}, huma.NewError(http.StatusUnprocessableEntity,
-			entry.Name+" is a secret engine, and core runs the age engine in process from its own settings")
+			entry.Name+" is a secret engine binary, which core doesn't host")
 	}
 	if !slices.Contains(catalogueContracts, entry.Contract) {
 		return store.Package{}, store.Version{}, huma.NewError(http.StatusUnprocessableEntity,
@@ -157,6 +158,12 @@ func (m *Module) register(ctx context.Context, source catalogueSnapshot, entry c
 	if digest != v.Digest {
 		pin = v.Digest
 	}
+	stored := store.Version{Version: v.Version, Path: path, SHA256: digest, CatalogueDigest: pin}
+	if len(v.Manifest) > 0 {
+		if err := m.registerScript(ctx, entry, &v, &stored); err != nil {
+			return store.Package{}, store.Version{}, err
+		}
+	}
 	declared, err := json.Marshal(v.Grants.Normalised())
 	if err != nil {
 		return store.Package{}, store.Version{}, err
@@ -165,9 +172,10 @@ func (m *Module) register(ctx context.Context, source catalogueSnapshot, entry c
 	if err != nil {
 		return store.Package{}, store.Version{}, err
 	}
+	stored.Declared, stored.Settings = declared, settings
 	pkg, ver, err := m.store.RegisterVersion(ctx,
 		store.Package{Name: entry.Name, Contract: entry.Contract, DisplayName: entry.DisplayName, Description: entry.Description, Managed: true},
-		store.Version{Version: v.Version, Path: path, SHA256: digest, CatalogueDigest: pin, Declared: declared, Settings: settings},
+		stored,
 		governance.CallerID(ctx), source.generation, source.issuedAt)
 	if err != nil {
 		return store.Package{}, store.Version{}, err
@@ -176,6 +184,39 @@ func (m *Module) register(ctx context.Context, source catalogueSnapshot, entry c
 		"package", entry.Name, "version", v.Version, "digest", v.Digest)
 	m.emitAudit(ctx, "package.register", "package", entry.Name, map[string]any{"version": v.Version, "digest": v.Digest})
 	return pkg, ver, nil
+}
+
+func (m *Module) registerScript(ctx context.Context, entry catalogue.Entry, v *catalogue.Version, stored *store.Version) error {
+	data, err := os.ReadFile(stored.Path) //nolint:gosec // path is the digest-verified artifact kept by the fetcher
+	if err != nil {
+		return fmt.Errorf("read package: %w", err)
+	}
+	var bundle struct {
+		Manifest jsontext.Value `json:"manifest"`
+		Script   string         `json:"script"`
+	}
+	if err := json.Unmarshal(data, &bundle, json.RejectUnknownMembers(true)); err != nil {
+		return fmt.Errorf("read script package: %w", err)
+	}
+	signed, grants, _, err := catalogue.ScriptMetadata(v.Manifest)
+	if err != nil {
+		return err
+	}
+	signedCanonical, err := json.Marshal(signed)
+	if err != nil {
+		return err
+	}
+	actual, canonical, digest, err := m.validateScript(ctx, bundle.Manifest, []byte(bundle.Script))
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(canonical, signedCanonical) || actual.Name != entry.Name || actual.Version != v.Version || contractOf(actual) != entry.Contract {
+		return errors.New("script package does not match the signed catalogue")
+	}
+	v.Grants = grants
+	stored.Manifest, stored.Script = canonical, []byte(bundle.Script)
+	stored.Path, stored.SHA256, stored.CatalogueDigest = "", digest, ""
+	return nil
 }
 
 // accept records the grants the instance accepts for a version: the declared
@@ -266,7 +307,13 @@ func checkVersionGrants(a store.Installed) error {
 			return err
 		}
 	}
-	return checkAccepted(a, InstallationRequest{Egress: a.Egress, Credentials: credentials})
+	var dial []pkghost.DialTarget
+	if len(a.Dial) > 0 {
+		if err := json.Unmarshal(a.Dial, &dial); err != nil {
+			return err
+		}
+	}
+	return checkAccepted(a, InstallationRequest{Egress: a.Egress, Dial: dial, Credentials: credentials})
 }
 
 func (m *Module) launchVersion(ctx context.Context, a store.Installed) error {
@@ -347,9 +394,10 @@ type installInput struct {
 		// default is the package's name.
 		Installation string `json:"installation,omitzero"`
 		grantsRequest
-		Settings    map[string]string `json:"settings,omitzero"`
-		Credentials map[string]string `json:"credentials,omitzero" doc:"Each credential slot and the credential, by name, that fills it"`
-		Enabled     bool              `json:"enabled"`
+		Settings    map[string]string    `json:"settings,omitzero"`
+		Dial        []pkghost.DialTarget `json:"dial,omitzero" doc:"The SSH targets granted to this installation"`
+		Credentials map[string]string    `json:"credentials,omitzero" doc:"Each credential slot and the credential, by name, that fills it"`
+		Enabled     bool                 `json:"enabled"`
 	}
 }
 
@@ -389,7 +437,7 @@ func (m *Module) install(ctx context.Context, in *installInput) (*httpapi.Reply[
 		egress = accepted.Egress
 	}
 	return m.saveInstallation(ctx, auth, a, InstallationRequest{
-		Settings: req.Settings, Egress: egress, Credentials: req.Credentials, Enabled: req.Enabled,
+		Settings: req.Settings, Egress: egress, Dial: req.Dial, Credentials: req.Credentials, Enabled: req.Enabled,
 	}, false, store.Installed{})
 }
 
@@ -476,7 +524,7 @@ func (m *Module) offer(ctx context.Context, doc catalogue.Document, source catal
 		return ver, err
 	}
 	def, ok := pv.defaultVersion()
-	if !ok {
+	if !ok || (len(def.Manifest) == 0 && len(ver.Manifest) > 0) {
 		return ver, nil
 	}
 	held, ok, err := grantsOf(def.Accepted)

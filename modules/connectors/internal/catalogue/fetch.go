@@ -162,9 +162,12 @@ func (f *Fetcher) FetchVersion(ctx context.Context, name, location string, v Ver
 		if err != nil {
 			return "", "", err
 		}
-		binary, err := readBinary(bytes.NewReader(layer), b.layer.MediaType, b.path)
-		if err != nil {
-			return "", "", err
+		binary := layer
+		if !b.script {
+			binary, err = readBinary(bytes.NewReader(layer), b.layer.MediaType, b.path)
+			if err != nil {
+				return "", "", err
+			}
 		}
 		sum := sha256.Sum256(binary)
 		digest := hex.EncodeToString(sum[:])

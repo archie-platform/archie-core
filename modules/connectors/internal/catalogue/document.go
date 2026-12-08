@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -46,7 +47,8 @@ type Version struct {
 	// Changes are the release notes.
 	Changes []Change `json:"changes,omitempty"`
 	// MinArchie is the lowest archie release this version runs on. Empty means any.
-	MinArchie string `json:"min_archie,omitempty"`
+	MinArchie string         `json:"min_archie,omitempty"`
+	Manifest  jsontext.Value `json:"manifest,omitempty"`
 	binary    *ociBinary
 }
 
@@ -214,6 +216,9 @@ func (e Entry) Normalised() (Entry, error) {
 		if err := v.checkNotes(); err != nil {
 			return Entry{}, fmt.Errorf("catalogue entry %q %s: %w", e.Name, v.Version, err)
 		}
+		if err := useManifest(&v, e.Name, e.Contract); err != nil {
+			return Entry{}, fmt.Errorf("catalogue entry %q %s: %w", e.Name, v.Version, err)
+		}
 		settings, err := normaliseSettings(v.Settings)
 		if err != nil {
 			return Entry{}, fmt.Errorf("catalogue entry %q %s: %w", e.Name, v.Version, err)
@@ -226,6 +231,21 @@ func (e Entry) Normalised() (Entry, error) {
 	}
 	e.Versions = versions
 	return e, nil
+}
+
+func useManifest(v *Version, name, contract string) error {
+	if len(v.Manifest) == 0 {
+		return nil
+	}
+	manifest, grants, settings, err := ScriptMetadata(v.Manifest)
+	if err != nil {
+		return err
+	}
+	if manifest.Name != name || manifest.Version != v.Version || scriptContract(manifest) != contract {
+		return errors.New("manifest does not match entry")
+	}
+	v.Grants, v.Settings = grants, settings
+	return nil
 }
 
 func normaliseSettings(settings []Setting) ([]Setting, error) {

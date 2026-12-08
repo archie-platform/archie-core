@@ -141,6 +141,13 @@ const ProtocolSSH = "ssh"
 // a concrete host, and for ssh a pinned host key.
 func (d DialTarget) CheckAccepted() error { return d.validate(true) }
 
+// Covers reports whether d permits the requested target.
+func (d DialTarget) Covers(target DialTarget) bool {
+	return d.Protocol == target.Protocol && d.Port == target.Port &&
+		(d.Host == target.Host || (d.Protocol == ProtocolSSH && d.Host == "*")) &&
+		(d.HostKey == "" || d.HostKey == target.HostKey)
+}
+
 // EventType is one event the package may emit and the schema of its fields.
 type EventType struct {
 	Name   string         `json:"name"`

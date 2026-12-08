@@ -629,6 +629,12 @@ components:
           type:
             - array
             - "null"
+        dial:
+          items:
+            $ref: "#/components/schemas/PkghostDialTarget"
+          type:
+            - array
+            - "null"
         egress:
           items:
             type: string
@@ -645,6 +651,7 @@ components:
         - egress
         - env
         - credentials
+        - dial
       type: object
     ChangePasswordInputBody:
       additionalProperties: false
@@ -1397,7 +1404,7 @@ components:
           description: Each credential slot and the credential, by name, that fills it
           type: object
         dial:
-          description: The ssh targets a scripted package may open sessions to, each with its pinned host key. Only the instance grants them
+          description: SSH targets with pinned host keys. Only the instance grants them. Omit on update to keep existing targets; an empty list clears them
           items:
             $ref: "#/components/schemas/PkghostDialTarget"
           type:
@@ -1826,7 +1833,7 @@ components:
           description: Each credential slot and the credential, by name, that fills it
           type: object
         dial:
-          description: The ssh targets a scripted package may open sessions to, each with its pinned host key. Only the instance grants them
+          description: SSH targets with pinned host keys. Only the instance grants them. Omit on update to keep existing targets; an empty list clears them
           items:
             $ref: "#/components/schemas/PkghostDialTarget"
           type:
@@ -4393,6 +4400,13 @@ components:
             type: string
           description: Each credential slot and the credential, by name, that fills it
           type: object
+        dial:
+          description: The SSH targets granted to this installation
+          items:
+            $ref: "#/components/schemas/PkghostDialTarget"
+          type:
+            - array
+            - "null"
         enabled:
           type: boolean
         installation:

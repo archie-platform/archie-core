@@ -201,3 +201,25 @@ func TestVerifyRefusesAForgedOrMalformedCatalogue(t *testing.T) {
 		})
 	}
 }
+
+// TestWildcardHostGrantsCanBeNarrowed ensures accepting a concrete host doesn't
+// permit widening it again during an automatic update.
+func TestWildcardHostGrantsCanBeNarrowed(t *testing.T) {
+	for _, tc := range []struct {
+		declared, accepted string
+		allowed            bool
+	}{
+		{"*", "api.github.com", true},
+		{"*.example.com", "api.example.com", true},
+		{"*.example.com", "example.com", false},
+		{"api.example.com", "*", false},
+		{"api.example.com", "other.example.com", false},
+	} {
+		t.Run(tc.declared+"_"+tc.accepted, func(t *testing.T) {
+			_, err := Accept(Grants{Egress: []string{tc.declared}}, Grants{Egress: []string{tc.accepted}})
+			if (err == nil) != tc.allowed {
+				t.Fatalf("Accept error = %v, want allowed %t", err, tc.allowed)
+			}
+		})
+	}
+}

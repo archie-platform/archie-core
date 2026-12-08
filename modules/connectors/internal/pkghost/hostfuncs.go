@@ -267,7 +267,7 @@ func (h *HostFunctions) Accept(targets []DialTarget) error {
 			return err
 		}
 		if t.Protocol != ProtocolSSH || !slices.ContainsFunc(h.m.Grants.Dial, func(d DialTarget) bool {
-			return d.Protocol == ProtocolSSH && d.Port == t.Port && (d.Host == "*" || d.Host == t.Host)
+			return d.Covers(t)
 		}) {
 			return fmt.Errorf("accepted target %s:%d is outside the manifest's dial grants: %w", t.Host, t.Port, ErrNotGranted)
 		}
@@ -396,18 +396,20 @@ func (h *HostFunctions) granted(host string) bool {
 	h.mu.Lock()
 	accepted := h.hosts
 	h.mu.Unlock()
-	if slices.Contains(h.m.Grants.Hosts, "*") {
-		return slices.Contains(accepted, host)
-	}
-	return h.manifestCovers(host)
+	return slices.Contains(accepted, host) && h.manifestCovers(host)
 }
 
 // manifestCovers reports whether the manifest's own host grants include host.
 func (h *HostFunctions) manifestCovers(host string) bool {
-	if slices.Contains(h.m.Grants.Hosts, "*") {
+	return CoversHost(h.m.Grants.Hosts, host)
+}
+
+// CoversHost reports whether a host is covered by an exact or wildcard grant.
+func CoversHost(grants []string, host string) bool {
+	if slices.Contains(grants, "*") {
 		return true
 	}
-	for _, g := range h.m.Grants.Hosts {
+	for _, g := range grants {
 		if g == host {
 			return true
 		}

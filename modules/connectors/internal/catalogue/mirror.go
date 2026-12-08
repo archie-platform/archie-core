@@ -147,11 +147,15 @@ func (f *Fetcher) mirrorEntry(ctx context.Context, src, destDir string, entry En
 			return Entry{}, nil, fmt.Errorf("stage %s %s: %w", entry.Name, v.Version, err)
 		}
 		versions = append(versions, Version{
-			Version:  v.Version,
-			Artifact: relArtifact,
-			Digest:   digestHex,
-			Grants:   v.Grants,
-			Settings: v.Settings,
+			Version:   v.Version,
+			Artifact:  relArtifact,
+			Digest:    digestHex,
+			Grants:    v.Grants,
+			Settings:  v.Settings,
+			Manifest:  v.Manifest,
+			Released:  v.Released,
+			Changes:   v.Changes,
+			MinArchie: v.MinArchie,
 		})
 		mirrored = append(mirrored, MirroredExtension{
 			Name:     entry.Name,

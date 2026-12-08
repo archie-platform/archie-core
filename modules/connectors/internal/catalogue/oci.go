@@ -25,6 +25,7 @@ import (
 const (
 	catalogueSignature = "dev.archie.catalogue.signature.v1"
 	packageDescriptor  = "dev.archie.package.v1"
+	scriptDescriptor   = "dev.archie.script.v1"
 	maxManifestBytes   = 256 << 10
 )
 
@@ -64,6 +65,7 @@ type ociBinary struct {
 	repository *remote.Repository
 	layer      ocispec.Descriptor
 	path       string
+	script     bool
 }
 
 func isOCI(loc string) bool {
@@ -158,6 +160,30 @@ func (f *Fetcher) readPackage(ctx context.Context, p publishedPackage) (Entry, e
 	if err != nil {
 		return Entry{}, err
 	}
+	if declaration := manifest.Annotations[scriptDescriptor]; declaration != "" {
+		return scriptPackageEntry(p, r, manifest.Layers[0], declaration)
+	}
+	return legacyPackageEntry(p, r, manifest)
+}
+
+func scriptPackageEntry(p publishedPackage, r *remote.Repository, layer ocispec.Descriptor, declaration string) (Entry, error) {
+	meta, grants, settings, err := ScriptMetadata([]byte(declaration))
+	if err != nil {
+		return Entry{}, err
+	}
+	if meta.Name != p.Name || meta.Version != p.Version || scriptContract(meta) != contractOf(p.Surface) {
+		return Entry{}, errors.New("script manifest does not match the published extension")
+	}
+	return Entry{
+		Name: p.Name, DisplayName: meta.DisplayName, Description: meta.Description, Contract: scriptContract(meta),
+		Versions: []Version{{
+			Version: p.Version, Artifact: p.Reference, Digest: p.Digest, Grants: grants, Settings: settings,
+			Manifest: []byte(declaration), binary: &ociBinary{repository: r, layer: layer, script: true},
+		}},
+	}, nil
+}
+
+func legacyPackageEntry(p publishedPackage, r *remote.Repository, manifest ocispec.Manifest) (Entry, error) {
 	var meta packageMetadata
 	if err := yaml.Unmarshal([]byte(manifest.Annotations[packageDescriptor]), &meta); err != nil {
 		return Entry{}, err

@@ -25,36 +25,44 @@ import (
 // refused here with the reason and never half accepted. The digest covers the
 // manifest and the script together: a version is immutable.
 func (m *Module) AcceptPackage(ctx context.Context, manifest, source []byte, by string) (store.Package, store.Version, error) {
-	mf, err := pkghost.ParseManifest(manifest)
+	mf, canonical, digest, err := m.validateScript(ctx, manifest, source)
 	if err != nil {
 		return store.Package{}, store.Version{}, err
+	}
+	accepted, err := json.Marshal(catalogue.Grants{Egress: mf.Grants.Hosts, Credentials: mf.Grants.Secrets, Dial: mf.Grants.Dial}.Normalised())
+	if err != nil {
+		return store.Package{}, store.Version{}, fmt.Errorf("grants: %w", err)
+	}
+	return m.store.RegisterPackage(ctx,
+		store.Package{Name: mf.Name, Contract: contractOf(mf), DisplayName: mf.DisplayName, Description: mf.Description},
+		store.Version{
+			Version: mf.Version, SHA256: digest, Manifest: canonical, Script: source,
+			Accepted: accepted, AcceptedByID: by,
+		},
+		by)
+}
+
+func (m *Module) validateScript(ctx context.Context, manifest, source []byte) (*pkghost.Manifest, []byte, string, error) {
+	mf, err := pkghost.ParseManifest(manifest)
+	if err != nil {
+		return nil, nil, "", err
 	}
 	rt, err := m.scripts.Load(ctx, mf.Name, string(source))
 	if err != nil {
-		return store.Package{}, store.Version{}, fmt.Errorf("%w: %w", pkghost.ErrInvalid, err)
+		return nil, nil, "", fmt.Errorf("%w: %w", pkghost.ErrInvalid, err)
 	}
 	if _, err := pkghost.New(mf, rt); err != nil {
-		return store.Package{}, store.Version{}, err
+		return nil, nil, "", err
 	}
 	canonical, err := json.Marshal(mf)
 	if err != nil {
-		return store.Package{}, store.Version{}, fmt.Errorf("manifest: %w", err)
-	}
-	accepted, err := json.Marshal(catalogue.Grants{Egress: mf.Grants.Hosts, Credentials: mf.Grants.Secrets}.Normalised())
-	if err != nil {
-		return store.Package{}, store.Version{}, fmt.Errorf("grants: %w", err)
+		return nil, nil, "", fmt.Errorf("manifest: %w", err)
 	}
 	sum := sha256.New()
 	sum.Write(canonical)
 	sum.Write([]byte{0})
 	sum.Write(source)
-	return m.store.RegisterPackage(ctx,
-		store.Package{Name: mf.Name, Contract: contractOf(mf), DisplayName: mf.DisplayName, Description: mf.Description},
-		store.Version{
-			Version: mf.Version, SHA256: hex.EncodeToString(sum.Sum(nil)), Manifest: canonical, Script: source,
-			Accepted: accepted, AcceptedByID: by,
-		},
-		by)
+	return mf, canonical, hex.EncodeToString(sum.Sum(nil)), nil
 }
 
 type acceptPackageInput struct {

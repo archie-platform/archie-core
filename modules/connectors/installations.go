@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -104,7 +105,7 @@ func (m *Module) listPackages(ctx context.Context, _ *struct{}) (*httpapi.Reply[
 type InstallationRequest struct {
 	Settings    map[string]string    `json:"settings,omitzero"`
 	Egress      []string             `json:"egress,omitzero" doc:"Every host the extension may reach. An empty list grants no egress"`
-	Dial        []pkghost.DialTarget `json:"dial,omitzero" doc:"The ssh targets a scripted package may open sessions to, each with its pinned host key. Only the instance grants them"`
+	Dial        []pkghost.DialTarget `json:"dial,omitzero" doc:"SSH targets with pinned host keys. Only the instance grants them. Omit on update to keep existing targets; an empty list clears them"`
 	Credentials map[string]string    `json:"credentials,omitzero" doc:"Each credential slot and the credential, by name, that fills it"`
 	// URL and Tools configure an MCP server.
 	URL     string     `json:"url,omitzero"`
@@ -200,7 +201,14 @@ func (m *Module) updateInstallation(ctx context.Context, in *updateInstallationI
 	if err != nil {
 		return nil, err
 	}
-	return m.saveInstallation(ctx, auth, next, in.Body, true, previous)
+	req := in.Body
+	if req.Dial == nil && len(previous.Dial) > 0 {
+		if err := json.Unmarshal(previous.Dial, &req.Dial); err != nil {
+			m.log.ErrorContext(ctx, "read installation dial grants", "error", err)
+			return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the installation's dial grants")
+		}
+	}
+	return m.saveInstallation(ctx, auth, next, req, true, previous)
 }
 
 // pinVersion points a at the named version of its package, or leaves it on the
@@ -302,7 +310,18 @@ func checkAccepted(a store.Installed, req InstallationRequest) error {
 	if !ok {
 		return huma.NewError(http.StatusConflict, fmt.Sprintf("the instance hasn't accepted %s %s", a.PackageName, a.Version))
 	}
-	want := catalogue.Grants{Egress: req.Egress, Credentials: slices.Collect(maps.Keys(req.Credentials))}.Normalised()
+	if len(a.Manifest) > 0 {
+		for _, ref := range slices.Clone(held.Credentials) {
+			if slot, _, ok := strings.Cut(ref, "."); ok {
+				held.Credentials = append(held.Credentials, slot)
+			}
+		}
+	}
+	want := catalogue.Grants{Egress: req.Egress, Credentials: slices.Collect(maps.Keys(req.Credentials))}
+	if len(a.Manifest) > 0 {
+		want.Dial = req.Dial
+	}
+	want = want.Normalised()
 	if !held.Covers(want) {
 		return huma.NewError(http.StatusUnprocessableEntity,
 			fmt.Sprintf("%s %s isn't granted %v", a.PackageName, a.Version, held.Added(want)))
