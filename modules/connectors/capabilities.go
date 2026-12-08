@@ -93,7 +93,31 @@ type Capabilities struct {
 	// LinksAccounts says the connector can link a person's channel identity
 	// to their account.
 	LinksAccounts bool `json:"links_accounts"`
+	// Webhook is how the connector's packages verify a delivery before the
+	// connector parses it, so a source created for it starts with the settings
+	// its deliveries already carry.
+	Webhook *Webhook `json:"webhook,omitzero"`
 }
+
+// Webhook is how a connector's packages verify a delivery.
+type Webhook struct {
+	// Scheme is WebhookHMAC or WebhookBearer.
+	Scheme string `json:"scheme"`
+	// Header carries the signature or the token.
+	Header string `json:"header"`
+	// Prefix is what precedes a signature in the header, such as "sha256=".
+	Prefix string `json:"prefix"`
+	// Encoding is "hex" or "base64".
+	Encoding string `json:"encoding"`
+	// Secret names the secret grant that holds the shared key.
+	Secret string `json:"secret"`
+}
+
+// Schemes a package may declare its webhook with.
+const (
+	WebhookHMAC   = "hmac-sha256"
+	WebhookBearer = "bearer"
+)
 
 // Event returns the named event type.
 func (c Capabilities) Event(name string) (Capability, bool) { return find(c.Events, name) }

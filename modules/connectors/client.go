@@ -36,7 +36,9 @@ type description struct {
 	targetFacts bool
 	// linkURL is the template of the URL that delivers a link code to the
 	// package, with {code} where the code goes. Empty means it links no accounts.
-	linkURL    string
+	linkURL string
+	// webhook is how the package verifies a delivery before intake sees it.
+	webhook    *Webhook
 	settings   []Setting
 	events     []Capability
 	actions    []actionDecl
@@ -121,6 +123,7 @@ func capabilitiesOf(desc description) Capabilities {
 		Listens:       desc.listens,
 		TargetFacts:   desc.targetFacts,
 		LinksAccounts: desc.linkURL != "",
+		Webhook:       desc.webhook,
 	}
 	caps.Events = append(caps.Events, desc.events...)
 	caps.Deliveries = append(caps.Deliveries, desc.deliveries...)

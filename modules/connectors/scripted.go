@@ -57,6 +57,12 @@ func (c *scriptedClient) describe() description {
 	d := description{
 		version: m.Version, listens: m.Capabilities.Tick, targetFacts: m.Capabilities.TargetFacts, linkURL: m.LinkURL,
 	}
+	if m.Webhook != nil {
+		d.webhook = &Webhook{
+			Scheme: m.Webhook.Scheme, Header: m.Webhook.Header, Prefix: m.Webhook.Prefix,
+			Encoding: m.Webhook.Encoding, Secret: m.Webhook.Secret,
+		}
+	}
 	for _, s := range m.Settings {
 		d.settings = append(d.settings, runtimeSetting(s, true))
 	}

@@ -1,0 +1,142 @@
+{
+  "name": "github",
+  "version": "0.1.0",
+  "display_name": "GitHub",
+  "description": "Issue deliveries as events, and a comment, a set of labels or closing as actions on the issue they name. Deliveries are verified with the repository webhook's own signature before intake sees them.",
+  "settings": [
+    {
+      "key": "api_url",
+      "label": "API URL",
+      "description": "The base URL of the GitHub API. Use https://api.github.com for github.com, or your installation's /api/v3 for GitHub Enterprise.",
+      "type": "string",
+      "required": true,
+      "example": "https://api.github.com"
+    }
+  ],
+  "grants": {
+    "hosts": ["*"],
+    "secrets": ["api.token", "webhook.secret"]
+  },
+  "webhook": {
+    "scheme": "hmac-sha256",
+    "header": "X-Hub-Signature-256",
+    "prefix": "sha256=",
+    "encoding": "hex",
+    "secret": "webhook.secret"
+  },
+  "events": [
+    {
+      "name": "issue.opened",
+      "schema": {
+        "type": "object",
+        "required": ["owner", "repo", "number", "title"],
+        "properties": {
+          "owner": {"type": "string"},
+          "repo": {"type": "string"},
+          "number": {"type": "integer"},
+          "title": {"type": "string"},
+          "body": {"type": "string"},
+          "author": {"type": "string"},
+          "labels": {"type": "array", "items": {"type": "string"}},
+          "url": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "issue.reopened",
+      "schema": {
+        "type": "object",
+        "required": ["owner", "repo", "number", "title"],
+        "properties": {
+          "owner": {"type": "string"},
+          "repo": {"type": "string"},
+          "number": {"type": "integer"},
+          "title": {"type": "string"},
+          "body": {"type": "string"},
+          "author": {"type": "string"},
+          "labels": {"type": "array", "items": {"type": "string"}},
+          "url": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "issue.closed",
+      "schema": {
+        "type": "object",
+        "required": ["owner", "repo", "number", "title"],
+        "properties": {
+          "owner": {"type": "string"},
+          "repo": {"type": "string"},
+          "number": {"type": "integer"},
+          "title": {"type": "string"},
+          "body": {"type": "string"},
+          "author": {"type": "string"},
+          "labels": {"type": "array", "items": {"type": "string"}},
+          "url": {"type": "string"}
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "comment_issue",
+      "description": "Post a comment on an issue. A repeated call under the same idempotency key finds the comment it already posted and posts nothing.",
+      "class": "action",
+      "input": {
+        "type": "object",
+        "required": ["owner", "repo", "number", "body"],
+        "additionalProperties": false,
+        "properties": {
+          "owner": {"type": "string", "description": "The account or organisation that owns the repository."},
+          "repo": {"type": "string", "description": "The repository's name."},
+          "number": {"type": "integer", "minimum": 1, "description": "The issue number."},
+          "body": {"type": "string", "minLength": 1, "maxLength": 60000, "description": "The comment, in GitHub-flavoured Markdown."}
+        }
+      },
+      "effect": {"reversibility": "recoverable", "summary": "comments on an issue", "secret_access": true},
+      "idempotent": true
+    },
+    {
+      "name": "add_labels",
+      "description": "Add labels to an issue. A label the issue already carries is left as it is, and a label the repository doesn't have is created.",
+      "class": "action",
+      "input": {
+        "type": "object",
+        "required": ["owner", "repo", "number", "labels"],
+        "additionalProperties": false,
+        "properties": {
+          "owner": {"type": "string", "description": "The account or organisation that owns the repository."},
+          "repo": {"type": "string", "description": "The repository's name."},
+          "number": {"type": "integer", "minimum": 1, "description": "The issue number."},
+          "labels": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {"type": "string", "minLength": 1, "maxLength": 50, "description": "One label's name."},
+            "description": "The labels to add."
+          }
+        }
+      },
+      "effect": {"reversibility": "recoverable", "summary": "adds labels to an issue", "secret_access": true},
+      "idempotent": true
+    },
+    {
+      "name": "close_issue",
+      "description": "Close an issue. An issue already closed stays closed.",
+      "class": "action",
+      "input": {
+        "type": "object",
+        "required": ["owner", "repo", "number"],
+        "additionalProperties": false,
+        "properties": {
+          "owner": {"type": "string", "description": "The account or organisation that owns the repository."},
+          "repo": {"type": "string", "description": "The repository's name."},
+          "number": {"type": "integer", "minimum": 1, "description": "The issue number."}
+        }
+      },
+      "effect": {"reversibility": "recoverable", "summary": "closes an issue", "secret_access": true},
+      "idempotent": true
+    }
+  ],
+  "capabilities": {"intake": true}
+}
