@@ -20,6 +20,7 @@ import (
 
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/internal/platform/httpjson"
+	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/events/internal/expr"
 	"github.com/archie-platform/archie-core/modules/events/internal/mapping"
 	"github.com/archie-platform/archie-core/modules/events/internal/store"
@@ -126,7 +127,7 @@ func (m *Module) createSource(ctx context.Context, in *createSourceInput) (*http
 	if body.Scope == store.ScopePerson {
 		base.Scope, base.PersonID = store.ScopePerson, sql.NullString{String: caller(ctx), Valid: true}
 	}
-	src, issued, err := m.sourceToSave(body.SourceSettings, base, nil)
+	src, issued, err := m.sourceToSave(ctx, body.SourceSettings, base, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +156,7 @@ func (m *Module) updateSource(ctx context.Context, in *updateSourceInput) (*http
 	if !validName.MatchString(in.Body.Connector) {
 		return nil, huma.Error400BadRequest("a source needs a connector")
 	}
-	src, issued, err := m.sourceToSave(in.Body, stored, &stored)
+	src, issued, err := m.sourceToSave(ctx, in.Body, stored, &stored)
 	if err != nil {
 		return nil, err
 	}
@@ -169,10 +170,66 @@ func (m *Module) updateSource(ctx context.Context, in *updateSourceInput) (*http
 // issued is a credential generated for a saved source, returned once.
 type issued struct{ token, secret string }
 
+// fillDeclared takes a new source's scheme, signature header and prefix from
+// the webhook its connector's package declares. An existing source keeps the
+// scheme it has unless the save names one.
+func (m *Module) fillDeclared(ctx context.Context, set *SourceSettings, stored *store.Source) {
+	declared := m.declaredWebhook(ctx, set.Connector)
+	if declared == nil {
+		return
+	}
+	if set.Verification == "" && (stored == nil || stored.Verification == "") {
+		set.Verification = verificationOf(declared.Scheme)
+	}
+	if set.Verification != store.HMAC {
+		return
+	}
+	if set.HMACHeader == "" {
+		set.HMACHeader = declared.Header
+	}
+	if set.HMACPrefix == "" {
+		set.HMACPrefix = declared.Prefix
+	}
+}
+
+// declaredWebhook is the webhook the connector's package declares, or nil when
+// it declares none or its capabilities aren't known.
+func (m *Module) declaredWebhook(ctx context.Context, connector string) *connectors.Webhook {
+	if m.connectors == nil {
+		return nil
+	}
+	caps, ok, err := m.connectors.Capabilities(ctx, connector)
+	if err != nil {
+		m.log.WarnContext(ctx, "read the connector's declared webhook", "connector", connector, "error", err)
+		return nil
+	}
+	if !ok {
+		return nil
+	}
+	return caps.Webhook
+}
+
+// verificationOf maps a package's declared webhook scheme onto a source's.
+func verificationOf(scheme string) string {
+	switch scheme {
+	case connectors.WebhookHMAC:
+		return store.HMAC
+	case connectors.WebhookBearer:
+		return store.Token
+	}
+	return ""
+}
+
 // sourceToSave builds the row to store from the request settings, the source's
 // fixed attributes in base, and the stored source if there is one. It returns
 // the token or secret it generated, if any.
-func (m *Module) sourceToSave(set SourceSettings, base store.Source, stored *store.Source) (store.Source, issued, error) {
+//
+// A connector whose package declares its own webhook decides a new source's
+// scheme and signature header, so an operator doesn't have to know them and a
+// client other than the dashboard gets the settings the deliveries carry. An
+// existing source keeps the scheme it has unless the save names one.
+func (m *Module) sourceToSave(ctx context.Context, set SourceSettings, base store.Source, stored *store.Source) (store.Source, issued, error) {
+	m.fillDeclared(ctx, &set, stored)
 	explicit := set.Verification != ""
 	// The secret column is NOT NULL, so a source without a secret carries an
 	// empty value: the driver writes a nil slice as NULL.
