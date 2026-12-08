@@ -221,6 +221,9 @@ func installStarter(ctx context.Context, engine *runs.Engine) error {
 	if _, err := engine.InstallShipped(ctx, orgID, "investigate", runs.InvestigateDocument(), string(governance.SystemID)); err != nil {
 		return fmt.Errorf("install the investigate workflow: %w", err)
 	}
+	if _, err := engine.InstallShipped(ctx, orgID, runs.TriageWorkflow, runs.TriageDocument(), string(governance.SystemID)); err != nil {
+		return fmt.Errorf("install the triage workflow: %w", err)
+	}
 	if _, err := engine.InstallShipped(ctx, orgID, runs.ProposalWorkflow, runs.ProposalDocument(), string(governance.SystemID)); err != nil {
 		return fmt.Errorf("install the proposal workflow: %w", err)
 	}
