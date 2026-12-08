@@ -37,6 +37,9 @@ var modelProbe string
 //go:embed curator_pass.md
 var curatorPass string
 
+//go:embed triage.md
+var triage string
+
 //go:embed first_run_drafting.md
 var firstRunDrafting string
 
@@ -77,6 +80,11 @@ func ModelProbe() string { return modelProbe }
 // CuratorPass is the mission of the curator pass workflow: what a scheduled
 // pass reviews and what it reports, when no person asked for it.
 func CuratorPass() string { return curatorPass }
+
+// Triage is the mission of the triage workflow: whether a raised issue needs a
+// code change, which workflow builds it, and the labels that report the verdict
+// on the issue itself.
+func Triage() string { return triage }
 
 //go:embed chat_system.tmpl
 var chatSystem string

@@ -1,0 +1,87 @@
+inputs:
+  repository:
+    type: object
+    required: true
+  issue_body:
+    type: string
+  issue_url:
+    type: string
+repository: optional
+steps:
+  - id: classify
+    type: agent.run
+    settings:
+      read_only: true
+      mission: |
+        MISSION
+
+        Return your result exactly once, then finish.
+      result:
+        type: object
+        properties:
+          needs_code_change:
+            type: boolean
+            description: "false: nothing to build, close it. true: route to a workflow that builds something."
+          workflow:
+            type: string
+            enum: [implement, tdd, feasibility]
+            description: Which workflow fits best. Required when needs_code_change is true; omit it otherwise.
+          labels:
+            type: array
+            minItems: 1
+            maxItems: 3
+            items:
+              type: string
+              minLength: 1
+            description: The labels the issue should carry, as names the repository already uses where they fit.
+          reasons:
+            type: string
+            description: The rationale, written for the person who filed the issue.
+        required: [needs_code_change, labels, reasons]
+        if:
+          properties:
+            needs_code_change: {const: true}
+        then:
+          required: [workflow]
+  - id: label
+    type: connector.action
+    settings:
+      connector: github
+      name: add_labels
+      input:
+        owner: "{{ inputs.repository.owner }}"
+        repo: "{{ inputs.repository.repo }}"
+        number: "{{ inputs.repository.issue_number }}"
+        labels: "{{ steps.classify.result.labels }}"
+  - id: tell-change
+    type: connector.action
+    when: steps.classify.result.needs_code_change
+    settings:
+      connector: github
+      name: comment_issue
+      input:
+        owner: "{{ inputs.repository.owner }}"
+        repo: "{{ inputs.repository.repo }}"
+        number: "{{ inputs.repository.issue_number }}"
+        body: |
+          Triaged: this needs a code change, and {{ steps.classify.result.workflow }} is the workflow for it.
+
+          {{ steps.classify.result.reasons }}
+  - id: tell-none
+    type: connector.action
+    when: "!steps.classify.result.needs_code_change"
+    settings:
+      connector: github
+      name: comment_issue
+      input:
+        owner: "{{ inputs.repository.owner }}"
+        repo: "{{ inputs.repository.repo }}"
+        number: "{{ inputs.repository.issue_number }}"
+        body: |
+          Triaged: no code change is needed for this.
+
+          {{ steps.classify.result.reasons }}
+  - id: done
+    type: workflow.finish
+    settings:
+      detail: "triaged: {{ steps.classify.result.reasons }}"

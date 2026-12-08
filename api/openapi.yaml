@@ -896,6 +896,8 @@ components:
             - "null"
         target_facts:
           type: boolean
+        webhook:
+          $ref: "#/components/schemas/ConnectorsWebhook"
       required:
         - events
         - actions
@@ -1768,6 +1770,26 @@ components:
         - default
         - installations
         - created_at
+      type: object
+    ConnectorsWebhook:
+      additionalProperties: false
+      properties:
+        encoding:
+          type: string
+        header:
+          type: string
+        prefix:
+          type: string
+        scheme:
+          type: string
+        secret:
+          type: string
+      required:
+        - scheme
+        - header
+        - prefix
+        - encoding
+        - secret
       type: object
     CorrectInputBody:
       additionalProperties: false
