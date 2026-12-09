@@ -90,12 +90,11 @@ func (r *LoopRunner) Run(ctx context.Context, workspace string, req agentrun.Req
 		ModelRef: req.Model,
 		WorkDir:  workspace,
 
-		MaxParallelToolCalls: MaxParallelToolCalls,
-		Mission:              missionWithHistory(req),
-		ExtraRules:           prompts.ProjectScopedRules(workspace, req.ExtraRules),
-		Notes:                notes,
-		Gate:                 toAgentGate(req.Gate),
-		Preflight:            toAgentCommands(req.Preflight),
+		Mission:    missionWithHistory(req),
+		ExtraRules: prompts.ProjectScopedRules(workspace, req.ExtraRules),
+		Notes:      notes,
+		Gate:       toAgentGate(req.Gate),
+		Preflight:  toAgentCommands(req.Preflight),
 		Budget: agentloop.Budget{
 			MaxSteps:  req.Budget.MaxSteps,
 			WallClock: req.Budget.WallClock,

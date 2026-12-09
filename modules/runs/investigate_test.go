@@ -57,7 +57,7 @@ func (m *investigateModel) Name() string { return "investigate-fake" }
 func (m *investigateModel) Chat(_ context.Context, req chat.Request) (chat.Response, error) {
 	m.calls++
 	for _, tool := range req.Tools {
-		if tool.Name != m.tool {
+		if tool.Name != codemodeToolName {
 			continue
 		}
 		last := req.Messages[len(req.Messages)-1]
@@ -67,9 +67,10 @@ func (m *investigateModel) Chat(_ context.Context, req chat.Request) (chat.Respo
 				Content: "web-1 is out of disk; restart it.",
 			}, nil
 		}
+		args, _ := json.Marshal(codemodeInput{Code: "return await tools." + m.tool + `({target: "web-1"});`})
 		return chat.Response{
 			Role: chat.RoleAssistant, FinishReason: "tool_calls",
-			ToolCalls: []chat.ToolCall{{ID: "call-1", Name: m.tool, Arguments: `{"target":"web-1"}`}},
+			ToolCalls: []chat.ToolCall{{ID: "call-1", Name: codemodeToolName, Arguments: string(args)}},
 		}, nil
 	}
 	return chat.Response{Role: chat.RoleAssistant, FinishReason: "stop", Content: "no incident recorded"}, nil

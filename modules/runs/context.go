@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,6 +40,7 @@ type Context struct {
 	work  runWork
 	run   store.Run
 	token uuid.UUID
+	mu    sync.Mutex
 	saved map[int]store.Step
 	next  int
 	// started holds the keys of effects an earlier attempt began; new markers
@@ -106,11 +108,13 @@ func newContext(ctx context.Context, work runWork, run store.Run, token uuid.UUI
 // attempt may have died after the effect and before its result was recorded,
 // so the caller must not run it again and treats its outcome as unknown (R15).
 func (rc *Context) Begin(ctx context.Context, key string) (bool, error) {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
 	if rc.started[key] {
 		return true, nil
 	}
 	seq := rc.nextMarker
-	if _, err := rc.record(ctx, seq, startedPrefix+key, true, nil); err != nil {
+	if _, err := rc.recordLocked(ctx, seq, startedPrefix+key, true, nil); err != nil {
 		return false, err
 	}
 	rc.started[key] = true
@@ -122,11 +126,13 @@ func (rc *Context) Begin(ctx context.Context, key string) (bool, error) {
 // unless an earlier attempt already did. Retrying a parked run from the step
 // discards everything recorded from that position onwards.
 func (rc *Context) Enter(ctx context.Context, name string) error {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
 	if rc.entered[name] {
 		return nil
 	}
 	seq := rc.nextMarker
-	if _, err := rc.record(ctx, seq, enteredPrefix+name, rc.next, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
+	if _, err := rc.recordLocked(ctx, seq, enteredPrefix+name, rc.next, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
 		return err
 	}
 	rc.entered[name] = true
@@ -143,12 +149,14 @@ type stepOutcome struct {
 // Done records the summary and target of the top-level step name once it has
 // finished, unless an earlier attempt already did.
 func (rc *Context) Done(ctx context.Context, name string, res StepResult) error {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
 	if rc.done[name] {
 		return nil
 	}
 	seq := rc.nextMarker
 	out := stepOutcome{Summary: res.Summary, Target: res.Target}
-	if _, err := rc.record(ctx, seq, donePrefix+name, out, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
+	if _, err := rc.recordLocked(ctx, seq, donePrefix+name, out, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
 		return err
 	}
 	rc.done[name] = true
@@ -189,8 +197,11 @@ func (rc *Context) OrgID() string { return rc.run.OrgID }
 // this run and step, for connectors to honour.
 func (rc *Context) Step[T any](name string, fn func(ctx context.Context, key string) (T, error)) (T, error) {
 	var zero T
-	seq := rc.advance()
-	if saved, ok := rc.saved[seq]; ok {
+	rc.mu.Lock()
+	seq := rc.advanceLocked()
+	saved, ok := rc.saved[seq]
+	rc.mu.Unlock()
+	if ok {
 		return replay[T](saved, name)
 	}
 	if err := rc.checkCancel(rc.ctx); err != nil {
@@ -257,7 +268,7 @@ func (rc *Context) Wait(key string, timeout time.Duration) (jsontext.Value, erro
 // binary shuts down.
 func (rc *Context) Context() context.Context { return rc.ctx }
 
-func (rc *Context) advance() int {
+func (rc *Context) advanceLocked() int {
 	seq := rc.next
 	rc.next++
 	return seq
@@ -277,6 +288,32 @@ func (rc *Context) checkCancel(ctx context.Context) error {
 // record saves a step's outcome. A suspension, a lost lease or a cancelled
 // context is not an outcome: nothing is recorded and the error passes through.
 func (rc *Context) record(ctx context.Context, seq int, name string, out any, stepErr error) (store.Step, error) {
+	step, err := rc.buildStep(seq, name, out, stepErr)
+	if err != nil {
+		return store.Step{}, err
+	}
+	if err := rc.work.RecordStep(ctx, rc.token, step); err != nil {
+		return store.Step{}, err
+	}
+	rc.mu.Lock()
+	rc.saved[seq] = step
+	rc.mu.Unlock()
+	return step, nil
+}
+
+func (rc *Context) recordLocked(ctx context.Context, seq int, name string, out any, stepErr error) (store.Step, error) {
+	step, err := rc.buildStep(seq, name, out, stepErr)
+	if err != nil {
+		return store.Step{}, err
+	}
+	if err := rc.work.RecordStep(ctx, rc.token, step); err != nil {
+		return store.Step{}, err
+	}
+	rc.saved[seq] = step
+	return step, nil
+}
+
+func (rc *Context) buildStep(seq int, name string, out any, stepErr error) (store.Step, error) {
 	if errors.Is(stepErr, errSuspended) || errors.Is(stepErr, store.ErrLeaseLost) || errors.Is(stepErr, context.Canceled) {
 		return store.Step{}, stepErr
 	}
@@ -295,10 +332,6 @@ func (rc *Context) record(ctx context.Context, seq int, name string, out any, st
 		}
 		step.Output = raw
 	}
-	if err := rc.work.RecordStep(ctx, rc.token, step); err != nil {
-		return store.Step{}, err
-	}
-	rc.saved[seq] = step
 	return step, nil
 }
 
@@ -311,7 +344,9 @@ func (rc *Context) reload[T any](seq int, name string) (T, error) {
 	}
 	for _, s := range steps {
 		if s.Seq == seq {
+			rc.mu.Lock()
 			rc.saved[seq] = s
+			rc.mu.Unlock()
 			return replay[T](s, name)
 		}
 	}

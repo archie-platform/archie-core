@@ -510,15 +510,7 @@ func runAgent(d Deps, rc *Context, p *progress, name string, s agentSettings) (S
 		}
 	}
 	tools := func() core.ToolSet {
-		set := toolSet(d.Toolbox, d.Judge, rc, decls)
-		if s.Memory {
-			set = withMemory(set, d.Memory, rc.RunID())
-		}
-		if resultSchema != nil {
-			set[resultTool] = newResultTool(resultRaw, resultSchema)
-		}
-		maps.Copy(set, p.outputTools())
-		return set
+		return agentToolSet(d, rc, p, decls, s.Memory, resultRaw, resultSchema)
 	}
 	if err := p.checkOutputTools(decls); err != nil {
 		return StepResult{}, fmt.Errorf("step %q: %w", name, err)
@@ -558,6 +550,18 @@ func runAgent(d Deps, rc *Context, p *progress, name string, s agentSettings) (S
 		}
 	}
 	return p.settleAgent(name, res, returnedResult, captured, resultSchema)
+}
+
+func agentToolSet(d Deps, rc *Context, p *progress, decls []connectors.Declaration, withMemory bool, resultRaw []byte, resultSchema *jsonschema.Resolved) core.ToolSet {
+	set := core.ToolSet{}
+	if len(decls) > 0 || (withMemory && d.Memory != nil) {
+		set[codemodeToolName] = newCodemodeTool(rc, d.Toolbox, d.Judge, d.Memory, decls, withMemory)
+	}
+	if resultSchema != nil {
+		set[resultTool] = newResultTool(resultRaw, resultSchema)
+	}
+	maps.Copy(set, p.outputTools())
+	return set
 }
 
 // settleAgent turns a finished agent into the step's result and records the
@@ -1112,46 +1116,19 @@ func outcomeLines(outcomes []approvalOutcome) string {
 	return "Actions:\n" + strings.Join(lines, "\n")
 }
 
-// withMemory adds the lookup of a target's earlier incidents to the agent's
-// tools.
-func withMemory(set core.ToolSet, mem Memory, runID uuid.UUID) core.ToolSet {
-	tool := pastIncidentsTool(mem, runID)
-	set[tool.Name] = tool
-	return set
-}
-
 // unsafeToolChars are those a model API refuses in a tool name.
 var unsafeToolChars = regexp.MustCompile(`[^a-zA-Z0-9_-]`)
 
-// toolSet turns pinned declarations into the agent's tools. Each tool calls
-// its connector or MCP server by name when the model asks, so one that has
-// since stopped fails that call rather than the run.
-func toolSet(box Toolbox, judge Judge, rc *Context, decls []connectors.Declaration) core.ToolSet {
-	set := core.ToolSet{}
-	for _, d := range decls {
-		name := toolName(d.Connector, d.Name)
-		set[name] = &core.Tool{
-			Name:        name,
-			Description: d.Description,
-			Parameters:  []byte(d.Schema),
-			Execute: func(ctx context.Context, input string) (string, error) {
-				return call(ctx, box, judge, rc, d, jsontext.Value(input))
-			},
-		}
-	}
-	return set
-}
-
-func call(ctx context.Context, box Toolbox, judge Judge, rc *Context, d connectors.Declaration, input jsontext.Value) (string, error) {
+func callWithKey(ctx context.Context, box Toolbox, judge Judge, rc *Context, d connectors.Declaration, input jsontext.Value, key string) (string, error) {
 	ctx, span := startConnectorSpan(ctx, rc.run, d.Connector, d.Name, d.Kind)
-	out, outcome, err := callConnector(ctx, box, judge, rc, d, input)
+	out, outcome, err := callConnector(ctx, box, judge, rc, d, input, key)
 	endSpan(span, outcome, err)
 	return out, err
 }
 
 // callConnector runs one declaration and reports how it went, for the span:
 // lookups answer ok or not-found, actions run, are held, end unknown or fail.
-func callConnector(ctx context.Context, box Toolbox, judge Judge, rc *Context, d connectors.Declaration, input jsontext.Value) (string, string, error) {
+func callConnector(ctx context.Context, box Toolbox, judge Judge, rc *Context, d connectors.Declaration, input jsontext.Value, key string) (string, string, error) {
 	tool, ok := box.Tool(ctx, d.Ref())
 	if !ok {
 		return "", "failed", fmt.Errorf("%q isn't running", d.Connector)
@@ -1169,7 +1146,6 @@ func callConnector(ctx context.Context, box Toolbox, judge Judge, rc *Context, d
 	// An action is judged first and runs only as decided. One judgement holds
 	// is proposed to a person when the investigation ends, so it comes back to
 	// the agent as something waiting rather than a failure.
-	key := core.IdempotencyKey(ctx)
 	decision, err := judge.Assess(ctx, rc.request(key, d.Connector, d.Name, input))
 	if err != nil {
 		return "", "failed", err
