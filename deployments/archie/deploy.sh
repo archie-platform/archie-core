@@ -38,7 +38,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -C "$build/core" -trimpath \
 ssh "$target" "mkdir -p $dir/bin $dir/initdb $dir/catalogue $dir/state && chown 65532:65532 $dir/state"
 scp -q "$here/compose.yml" "$target:$dir/compose.yml"
 scp -q "$here/edge.conf" "$target:$dir/edge.conf"
-docker save "$frontend_image" | ssh "$target" docker load -q
+docker save "$frontend_image" | ssh "$target" docker load -q >/dev/null
 scp -q "$here/initdb/01-roles.sh" "$target:$dir/initdb/01-roles.sh"
 scp -q "$here/.build/archie" "$target:$dir/bin/archie.new"
 
@@ -99,10 +99,10 @@ if [ ! -f state/age/identity.txt ] && command -v age-keygen >/dev/null; then
 fi
 sed -i '/^ARCHIE_FRONTEND_IMAGE=/d' .env
 echo "ARCHIE_FRONTEND_IMAGE=$FRONTEND_IMAGE" >> .env
-docker compose up -d --remove-orphans
-docker compose up -d --force-recreate archie
+docker compose --progress quiet up -d --remove-orphans
+docker compose --progress quiet up -d --force-recreate --no-deps archie
 # edge.conf is a bind mount, so a changed route table needs a restart.
-docker compose restart edge
+docker compose --progress quiet restart edge
 # The process that serves must be the build this deploy made. A binary replaced
 # under a running container, or a build taken from another tree, both read as a
 # version the deploy did not intend, and neither shows up until something else
