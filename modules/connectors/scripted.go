@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"sync/atomic"
 	"time"
@@ -26,6 +27,7 @@ const tickEvery = time.Minute
 
 type scriptedClient struct {
 	pkg      *pkghost.Package
+	closer   io.Closer
 	hf       *pkghost.HostFunctions
 	man      *pkghost.Manifest
 	secrets  map[string]string
@@ -50,7 +52,12 @@ func (c *scriptedClient) Every(_ context.Context, d time.Duration) error {
 	return nil
 }
 
-func (c *scriptedClient) close() { c.hf.CloseConns() }
+func (c *scriptedClient) close() {
+	c.hf.CloseConns()
+	if c.closer != nil {
+		_ = c.closer.Close()
+	}
+}
 
 func (c *scriptedClient) describe() description {
 	m := c.man
@@ -292,7 +299,7 @@ func buildScriptedClient(ctx context.Context, deps scriptDeps, a store.Installed
 	if err != nil {
 		return nil, err
 	}
-	client := &scriptedClient{man: man, secrets: spec.Secrets, state: state}
+	client := &scriptedClient{man: man, closer: rt, secrets: spec.Secrets, state: state}
 	client.interval.Store(int64(tickEvery))
 	hf := pkghost.NewHostFunctions(man, pkghost.Backends{
 		Fetch: pkghost.HTTPFetcher{}, SSH: pkghost.SSHClient{}, Secrets: client, State: state, Schedule: client,
@@ -300,12 +307,15 @@ func buildScriptedClient(ctx context.Context, deps scriptDeps, a store.Installed
 	}, pkghost.DefaultHostLimits)
 	client.hf = hf
 	if err := configureHostFunctions(hf, man, a, spec); err != nil {
+		client.close()
 		return nil, err
 	}
 	if err := hf.Bind(rt); err != nil {
+		client.close()
 		return nil, err
 	}
 	if client.pkg, err = pkghost.New(man, rt); err != nil {
+		client.close()
 		return nil, err
 	}
 	return client, nil

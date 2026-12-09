@@ -190,6 +190,7 @@ tasks:
       - "modules/**/*.cedar"
       - "modules/**/*.yaml"
       - "modules/**/*.js"
+      - "modules/**/*.wasm"
       - go.mod
       - go.sum
     generates:
