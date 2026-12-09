@@ -2,16 +2,16 @@ package runs
 
 import (
 	"context"
+	stdjson "encoding/json"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
-	"gopkg.in/yaml.v3"
+	"github.com/samcharles93/ai-sdk/codemode"
 
 	"github.com/archie-platform/archie-core/modules/deliveries"
 	"github.com/archie-platform/archie-core/modules/governance"
@@ -19,121 +19,140 @@ import (
 	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
-// The step types the engine runs.
+// Primitive names exposed to workflow scripts on globalThis.tools.
 const (
-	typeAgent    = "agent.run"
-	typeSandbox  = "agent.sandbox"
-	typeAction   = "connector.action"
-	typeApproval = "approval.wait"
-	typeNotify   = "run.notify"
-	typeSleep    = "workflow.sleep"
-	typeFinish   = "workflow.finish"
-	typeCall     = "workflow.call"
-	typeHandoff  = "workflow.handoff"
-	typeApprove  = "workflow.approve"
-	typeMessage  = "message.send"
-	typeProposal = "proposal.actions"
+	primAgent           = "agent"
+	primSandbox         = "sandbox"
+	primAction          = "action"
+	primApprovalWait    = "approval_wait"
+	primDecide          = "decide"
+	primSleep           = "sleep"
+	primNotify          = "notify"
+	primSendMessage     = "send_message"
+	primCallWorkflow    = "call_workflow"
+	primHandoff         = "handoff"
+	primApprovePlan     = "approve_plan"
+	primProposalActions = "proposal_actions"
+	primFinish          = "finish"
+	primSetOutput       = "set_output"
 )
 
-// StepType defines a workflow step's settings and implementation.
-type StepType struct {
-	Name string `json:"name"`
-	// Title is the label shown in workflow editors.
-	Title string `json:"title"`
-	// NeedsRepository restricts the step type to workflows that require a repository.
-	NeedsRepository bool `json:"needs_repository"`
-	// Settings is the JSON Schema of the type's settings.
-	Settings *jsonschema.Schema `json:"settings"`
-
-	check    func(yaml.Node) error
-	describe func(yaml.Node) string
-	run      func(d Deps, rc *Context, p *progress, name string, settings yaml.Node) (StepResult, error)
+// WorkflowPrimitive describes one tools.* primitive available to workflow scripts.
+type WorkflowPrimitive struct {
+	Name         string             `json:"name"`
+	Title        string             `json:"title"`
+	Description  string             `json:"description"`
+	InputSchema  *jsonschema.Schema `json:"input_schema"`
+	OutputSchema *jsonschema.Schema `json:"output_schema,omitzero"`
 }
 
-// define builds a step type whose settings decode strictly into T. valid
-// rejects settings a run could not use.
-func define[T any](name, title string, valid func(T) error, describe func(T) string, run func(Deps, *Context, *progress, string, T) (StepResult, error)) StepType {
-	schema, err := jsonschema.For[T](nil)
+func definePrimitive[In, Out any](name, title, desc string) WorkflowPrimitive {
+	inSchema, err := jsonschema.For[In](nil)
 	if err != nil {
-		panic(fmt.Sprintf("step type %s: settings schema: %v", name, err))
+		panic(fmt.Sprintf("primitive %s input schema: %v", name, err))
 	}
-	decode := func(node yaml.Node) (T, error) {
-		var s T
-		if err := decodeSettings(node, &s); err != nil {
-			return s, err
-		}
-		return s, valid(s)
+	outSchema, err := jsonschema.For[Out](nil)
+	if err != nil {
+		panic(fmt.Sprintf("primitive %s output schema: %v", name, err))
 	}
-	return StepType{
-		Name: name, Title: title, Settings: schema,
-		check: func(node yaml.Node) error {
-			_, err := decode(node)
-			return err
-		},
-		describe: func(node yaml.Node) string {
-			s, err := decode(node)
-			if err != nil {
-				return title
-			}
-			return describe(s)
-		},
-		run: func(d Deps, rc *Context, p *progress, stepName string, node yaml.Node) (StepResult, error) {
-			s, err := decode(node)
-			if err != nil {
-				return StepResult{}, fmt.Errorf("step %q settings: %w", stepName, err)
-			}
-			return run(d, rc, p, stepName, s)
-		},
+	return WorkflowPrimitive{
+		Name: name, Title: title, Description: desc,
+		InputSchema: inSchema, OutputSchema: outSchema,
 	}
 }
 
-// stepTypes is the closed vocabulary a document may name. It is built once and
-// never changed.
-var stepTypes = vocabulary(
-	define(typeAgent, "Run an agent", agentSettings.valid, agentSettings.describe, runAgent),
-	define(typeSandbox, "Run sandboxed agents", sandboxAgentSettings.valid, sandboxAgentSettings.describe, runSandboxAgent),
-	define(typeAction, "Run a connector action", actionSettings.valid, actionSettings.describe, runAction),
-	define(typeApproval, "Wait for approval", approvalSettings.valid, approvalSettings.describe, runApprovalWait),
-	define(typeNotify, "Report the findings", notifySettings.valid, notifySettings.describe, runNotify),
-	define(typeSleep, "Wait", sleepSettings.valid, sleepSettings.describe, runSleep),
-	define(typeFinish, "Finish", finishSettings.valid, finishSettings.describe, runFinish),
-	define(typeCall, "Call workflow", callSettings.valid, callSettings.describe, runCall),
-	define(typeHandoff, "Hand off", handoffSettings.valid, handoffSettings.describe, runHandoff),
-	define(typeApprove, "Approval", approveSettings.valid, approveSettings.describe, runApprove),
-	define(typeMessage, "Send message", messageSettings.valid, messageSettings.describe, runMessage),
-	define(typeProposal, "Run a proposal's actions", proposalActions.valid, proposalActions.describe, runProposalActions),
-)
+type stepSummaryResult struct {
+	Summary string         `json:"summary"`
+	Result  map[string]any `json:"result,omitzero"`
+}
 
-func vocabulary(types ...StepType) map[string]StepType {
-	out := make(map[string]StepType, len(types))
-	for _, t := range types {
-		out[t.Name] = t
-	}
+type approvalWaitOutput struct {
+	Summary  string            `json:"summary"`
+	Approved *bool             `json:"approved,omitzero"`
+	Outcomes []approvalOutcome `json:"outcomes,omitzero"`
+}
+
+type decideOutput struct {
+	Route         string             `json:"route"`
+	Confidence    float64            `json:"confidence,omitzero"`
+	Probabilities map[string]float64 `json:"probabilities,omitzero"`
+}
+
+type callWorkflowOutput struct {
+	RunID   string         `json:"run_id"`
+	Summary string         `json:"summary,omitzero"`
+	Outputs map[string]any `json:"outputs,omitzero"`
+}
+
+type summaryOutput struct {
+	Summary string `json:"summary"`
+}
+
+type emptyOutput struct{}
+
+type outputSetSettings struct {
+	Name  string `json:"name" jsonschema:"declared workflow output name"`
+	Value any    `json:"value" jsonschema:"value matching the declared output type"`
+}
+
+type outputSetResult struct {
+	Recorded bool `json:"recorded"`
+}
+
+var workflowPrimitives = []WorkflowPrimitive{
+	definePrimitive[agentSettings, stepSummaryResult](primAgent, "Run an agent", "Runs an agent in-process with codemode connector tools."),
+	definePrimitive[sandboxAgentSettings, stepSummaryResult](primSandbox, "Run sandboxed agents", "Runs one sandboxed agent per angle with judged tool access."),
+	definePrimitive[actionSettings, stepSummaryResult](primAction, "Run a connector action", "Submits a connector action to judgement and executes it if allowed unattended."),
+	definePrimitive[approvalSettings, approvalWaitOutput](primApprovalWait, "Wait for approval", "Asks a person to approve held actions or an explicit sequence of actions."),
+	definePrimitive[decideSettings, decideOutput](primDecide, "Decide route", "Asks the organisation's decision model to pick one declared route."),
+	definePrimitive[sleepSettings, emptyOutput](primSleep, "Wait", "Durably suspends the workflow for 1s to 24h."),
+	definePrimitive[notifySettings, summaryOutput](primNotify, "Report findings", "Records incident history if enabled and sends a run notification."),
+	definePrimitive[messageSettings, summaryOutput](primSendMessage, "Send message", "Sends a text message to a chat on a declared channel."),
+	definePrimitive[callSettings, callWorkflowOutput](primCallWorkflow, "Call workflow", "Starts another workflow as a child run and optionally waits for its outputs."),
+	definePrimitive[handoffSettings, summaryOutput](primHandoff, "Hand off", "Ends the run and starts another workflow."),
+	definePrimitive[approveSettings, summaryOutput](primApprovePlan, "Approve plan", "Delivers a plan for approval and suspends until decided."),
+	definePrimitive[proposalActions, summaryOutput](primProposalActions, "Run proposal actions", "Executes the actions of an approved proposal in order."),
+	definePrimitive[finishSettings, summaryOutput](primFinish, "Finish", "Ends the run with an explicit status and detail."),
+	definePrimitive[outputSetSettings, outputSetResult](primSetOutput, "Set output", "Writes a declared workflow output value."),
+}
+
+// Primitives returns the closed workflow primitive vocabulary in declaration order.
+func Primitives() []WorkflowPrimitive {
+	out := make([]WorkflowPrimitive, len(workflowPrimitives))
+	copy(out, workflowPrimitives)
 	return out
 }
 
-// StepTypes is the vocabulary, in name order, for editors and the catalogue.
-func StepTypes() []StepType {
-	out := make([]StepType, 0, len(stepTypes))
-	for _, name := range sortedKeys(stepTypes) {
-		out = append(out, stepTypes[name])
+// PrimitiveDeclarations returns TypeScript declarations for all workflow primitives.
+func PrimitiveDeclarations() string {
+	specs := make([]codemode.ToolSpec, 0, len(workflowPrimitives))
+	for _, p := range workflowPrimitives {
+		inRaw, _ := json.Marshal(p.InputSchema)
+		outRaw, _ := json.Marshal(p.OutputSchema)
+		specs = append(specs, codemode.ToolSpec{
+			Name:         p.Name,
+			Description:  p.Description,
+			InputSchema:  stdjson.RawMessage(inRaw),
+			OutputSchema: stdjson.RawMessage(outRaw),
+		})
 	}
-	return out
+	decls, _ := codemode.RenderDeclarations(specs, 0)
+	return decls
 }
 
 type agentSettings struct {
-	Mission    string `yaml:"mission" json:"mission" jsonschema:"the task the agent should perform"`
-	Memory     bool   `yaml:"memory,omitempty" json:"memory,omitempty" jsonschema:"retrieve previous incidents for the target and store new findings"`
-	ReadOnly   bool   `yaml:"read_only,omitempty" json:"read_only,omitempty" jsonschema:"restrict the agent to read-only tools"`
-	ExtraRules string `yaml:"extra_rules,omitempty" json:"extra_rules,omitempty" jsonschema:"appended to the agent's system prompt"`
-	Model      string `yaml:"model,omitempty" json:"model,omitempty" jsonschema:"organisation model alias; omit to use the default"`
-	// Result defines the output schema. Later steps can read the validated
-	// output at steps.<id>.result.
-	Result map[string]any `yaml:"result,omitempty" json:"result,omitempty" jsonschema:"JSON Schema for the object the agent must return; later steps read the result at steps.<id>.result"`
+	ID         string         `json:"id,omitzero"`
+	Mission    string         `json:"mission" jsonschema:"the task the agent should perform"`
+	Input      any            `json:"input,omitzero" jsonschema:"optional input payload handed to the agent; defaults to run inputs"`
+	Memory     bool           `json:"memory,omitzero" jsonschema:"retrieve previous incidents for the target and store new findings"`
+	ReadOnly   bool           `json:"read_only,omitzero" jsonschema:"restrict the agent to read-only tools"`
+	ExtraRules string         `json:"extra_rules,omitzero" jsonschema:"appended to the agent's system prompt"`
+	Model      string         `json:"model,omitzero" jsonschema:"organisation model alias; omit to use the default"`
+	Result     map[string]any `json:"result,omitzero" jsonschema:"JSON Schema for the structured object the agent must return"`
 }
 
 func (s agentSettings) valid() error {
-	if s.Mission == "" {
+	if strings.TrimSpace(s.Mission) == "" {
 		return errors.New("an agent needs a mission")
 	}
 	if err := governance.ValidateAgentModelAlias(s.Model); err != nil {
@@ -147,24 +166,11 @@ func (s agentSettings) valid() error {
 	return nil
 }
 
-func (s agentSettings) describe() string {
-	line := "The agent looks up information and proposes actions for judgement before execution"
-	if s.ReadOnly {
-		line = "The agent can only use read-only tools"
-	}
-	if s.Result != nil {
-		line += "; it returns a structured result"
-	}
-	if s.Memory {
-		line += "; it retrieves previous incidents and stores new findings"
-	}
-	return line
-}
-
 type actionSettings struct {
-	Connector string         `yaml:"connector" json:"connector"`
-	Name      string         `yaml:"name" json:"name"`
-	Input     map[string]any `yaml:"input,omitempty" json:"input,omitempty"`
+	ID        string         `json:"id,omitzero"`
+	Connector string         `json:"connector" jsonschema:"the connector name"`
+	Name      string         `json:"name" jsonschema:"the action name"`
+	Input     map[string]any `json:"input,omitzero" jsonschema:"the action input object"`
 }
 
 func (s actionSettings) valid() error {
@@ -174,51 +180,30 @@ func (s actionSettings) valid() error {
 	return nil
 }
 
-func (s actionSettings) describe() string {
-	return fmt.Sprintf("Submits %s %s for judgement and runs it if allowed to run unattended", s.Connector, s.Name)
-}
-
-// approvalSettings decide what one approval covers. Without covers it asks
-// about the actions judgement held before it; with covers it asks once about
-// the named steps, which run later under that one approval.
 type approvalSettings struct {
-	Covers []string `yaml:"covers,omitempty" json:"covers,omitempty" jsonschema:"the ids of the steps this approval covers, in the order they run"`
+	ID      string           `json:"id,omitzero"`
+	Actions []actionSettings `json:"actions,omitzero" jsonschema:"explicit sequence of actions to judge and approve together; omit to settle actions held so far"`
 }
 
 func (s approvalSettings) valid() error {
-	seen := make(map[string]bool, len(s.Covers))
-	for _, id := range s.Covers {
-		if id == "" {
-			return errors.New("covers names the id of each step this approval covers")
+	for i, a := range s.Actions {
+		if err := a.valid(); err != nil {
+			return fmt.Errorf("actions[%d]: %w", i, err)
 		}
-		if seen[id] {
-			return fmt.Errorf("covers names step %q twice", id)
-		}
-		seen[id] = true
 	}
 	return nil
 }
 
-func (s approvalSettings) describe() string {
-	if len(s.Covers) == 0 {
-		return "Requests approval for actions held by judgement and runs approved actions"
-	}
-	return "Asks once to approve " + strings.Join(s.Covers, ", then ") + ", and runs each as approved"
-}
-
 type notifySettings struct {
-	Title string `yaml:"title,omitempty" json:"title,omitempty"`
+	ID    string `json:"id,omitzero"`
+	Title string `json:"title,omitzero" jsonschema:"notification title override"`
 }
 
-func (notifySettings) valid() error     { return nil }
-func (notifySettings) describe() string { return "Reports the run's findings and actions" }
-
-// maxSleep bounds a sleep step.
 const maxSleep = 24 * time.Hour
 
-// sleepSettings suspend the run for a duration such as "30s".
 type sleepSettings struct {
-	For string `yaml:"for" json:"for" jsonschema:"a duration between 1s and 24h, such as 30s"`
+	ID  string `json:"id,omitzero"`
+	For string `json:"for" jsonschema:"a duration between 1s and 24h, such as 30s"`
 }
 
 func (s sleepSettings) valid() error {
@@ -228,15 +213,11 @@ func (s sleepSettings) valid() error {
 	return nil
 }
 
-func (s sleepSettings) describe() string { return "Waits " + s.For }
-
 func (s sleepSettings) duration() time.Duration {
 	d, _ := time.ParseDuration(s.For)
 	return d
 }
 
-// actionInput is an action step's input as JSON: the judged input, with an
-// empty object for a step that names none.
 func actionInput(s actionSettings) (jsontext.Value, error) {
 	input := s.Input
 	if input == nil {
@@ -249,9 +230,6 @@ func actionInput(s actionSettings) (jsontext.Value, error) {
 	return in, nil
 }
 
-// ranStep is what a step reports for the action it was judged for: the same
-// shape whether an approval covered it, so a later step reads
-// steps.<id>.result either way.
 func ranStep(level string, out approvalOutcome) StepResult {
 	return StepResult{
 		Summary: firstText(out.Error, out.Result, out.State),
@@ -259,12 +237,9 @@ func ranStep(level string, out approvalOutcome) StepResult {
 	}
 }
 
-// runAction executes only actions allowed to run unattended, and the steps an
-// earlier approval covers. A later approval step handles actions held for
-// approval.
 func runAction(d Deps, rc *Context, p *progress, name string, s actionSettings) (StepResult, error) {
-	if seq, i := p.covered(name); seq != nil {
-		return d.runCovered(rc, p, seq, i)
+	if err := s.valid(); err != nil {
+		return StepResult{}, err
 	}
 	in, err := actionInput(s)
 	if err != nil {
@@ -278,6 +253,9 @@ func runAction(d Deps, rc *Context, p *progress, name string, s actionSettings) 
 	}
 	level := decision.Level.String()
 	if !decision.Level.Runs() || !rc.mayExecute(decision) {
+		if !decision.Level.Runs() && decision.Level != judgement.Never {
+			p.needsSettle = true
+		}
 		return StepResult{Summary: level, Result: map[string]any{"level": level}}, nil
 	}
 	out := approvalOutcome{
@@ -292,20 +270,23 @@ func runAction(d Deps, rc *Context, p *progress, name string, s actionSettings) 
 }
 
 func runApprovalWait(d Deps, rc *Context, p *progress, name string, s approvalSettings) (StepResult, error) {
-	// A dry run asks nobody, so it has nothing to cover up front: each covered
-	// step is judged at its own place instead.
-	if len(s.Covers) > 0 && !rc.Dry() {
-		return d.approveCovered(rc, p, name, s.Covers)
+	if err := s.valid(); err != nil {
+		return StepResult{}, err
+	}
+	if len(s.Actions) > 0 {
+		return d.approveAndRunSequence(rc, p, name, s.Actions)
 	}
 	out, err := d.settle(rc, p)
 	if err != nil {
 		return StepResult{}, err
 	}
-	return StepResult{Summary: outcomeLines(out)}, nil
+	p.needsSettle = false
+	return StepResult{
+		Summary: outcomeLines(out),
+		Result:  map[string]any{"outcomes": out},
+	}, nil
 }
 
-// settle requests approval for pending actions and runs those approved.
-// A dry run records the intended recipients without contacting them.
 func (d Deps) settle(rc *Context, p *progress) ([]approvalOutcome, error) {
 	var (
 		out []approvalOutcome
@@ -326,9 +307,6 @@ func (d Deps) settle(rc *Context, p *progress) ([]approvalOutcome, error) {
 	return out, nil
 }
 
-// runNotify records incident history before notifying when memory is enabled
-// and the investigation can finish. A dry run records the notification without
-// sending it.
 func runNotify(d Deps, rc *Context, p *progress, _ string, s notifySettings) (StepResult, error) {
 	if p.memory && !p.remembered && !p.stopped && !rc.Dry() {
 		review, err := remember(rc, d.Memory, d.Judge, p.outcomes, p.pin.threshold)
@@ -349,12 +327,13 @@ func runNotify(d Deps, rc *Context, p *progress, _ string, s notifySettings) (St
 	_, err := rc.Step("notify", func(ctx context.Context, key string) (bool, error) {
 		return true, d.Notifier.Notify(ctx, n(key))
 	})
-	// The title doesn't depend on the key, so it stays the same on replay.
 	return StepResult{Summary: n("").Title}, err
 }
 
-// runSleep suspends the run. A dry run records the wait and doesn't take it.
 func runSleep(_ Deps, rc *Context, _ *progress, _ string, s sleepSettings) (StepResult, error) {
+	if err := s.valid(); err != nil {
+		return StepResult{}, err
+	}
 	if rc.Dry() {
 		_, err := rc.Step("sleep-skipped", func(context.Context, string) (string, error) {
 			return s.For, nil
@@ -364,8 +343,6 @@ func runSleep(_ Deps, rc *Context, _ *progress, _ string, s sleepSettings) (Step
 	return StepResult{}, rc.Sleep(s.duration())
 }
 
-// finishStatuses are the outcomes a finish step chooses, with the run state
-// each one sets.
 var finishStatuses = map[string]string{
 	"completed":        store.StateSucceeded,
 	"parked":           store.StateParked,
@@ -373,10 +350,10 @@ var finishStatuses = map[string]string{
 	"declined":         store.StateDeclined,
 }
 
-// finishSettings end the run with an outcome.
 type finishSettings struct {
-	Status string `yaml:"status,omitempty" json:"status,omitempty" jsonschema:"how the run ends: completed (the default), parked, waiting_approval or declined"`
-	Detail string `yaml:"detail,omitempty" json:"detail,omitempty" jsonschema:"what the operator reads about the outcome"`
+	ID     string `json:"id,omitzero"`
+	Status string `json:"status,omitzero" jsonschema:"how the run ends: completed (the default), parked, waiting_approval or declined"`
+	Detail string `json:"detail,omitzero" jsonschema:"what the operator reads about the outcome"`
 }
 
 func (s finishSettings) valid() error {
@@ -395,22 +372,10 @@ func (s finishSettings) state() string {
 	return finishStatuses[s.Status]
 }
 
-func (s finishSettings) describe() string {
-	status := "completed"
-	if s.Status != "" {
-		status = s.Status
-	}
-	return "Ends the run as " + status + "; later steps do not run"
-}
-
-// runFinish sets the run's outcome: the first step that does ends the run.
 func runFinish(_ Deps, rc *Context, _ *progress, _ string, s finishSettings) (StepResult, error) {
+	if err := s.valid(); err != nil {
+		return StepResult{}, err
+	}
 	rc.End(s.state(), s.Detail)
 	return StepResult{Summary: s.Detail}, nil
-}
-
-// holds reports whether a step type can propose an action judgement may hold
-// for approval.
-func holds(stepType string) bool {
-	return slices.Contains([]string{typeAgent, typeSandbox, typeAction}, stepType)
 }

@@ -189,6 +189,7 @@ tasks:
       - "internal/**/*.md"
       - "modules/**/*.cedar"
       - "modules/**/*.yaml"
+      - "modules/**/*.js"
       - go.mod
       - go.sum
     generates:

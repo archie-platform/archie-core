@@ -22,14 +22,16 @@ import (
 )
 
 // TestContinuedFailureDoesNotSwallowSuspension guards the run's stop signals:
-// on_failure continue covers a step's own failure, never a suspension, a lost
-// lease or a cancellation. A continued suspension would run the rest of the
+// catching a primitive rejection in JS never swallows a suspension, a lost
+// lease or a cancellation. A swallowed suspension would run the rest of the
 // workflow while the step is still waiting.
 func TestContinuedFailureDoesNotSwallowSuspension(t *testing.T) {
-	doc, err := ParseDocument(`steps:
-  - {type: workflow.sleep, on_failure: continue, settings: {for: 1h}}
-  - {type: run.notify, settings: {title: too soon}}
-`)
+	doc, err := ParseDocument(t.Context(), `workflow({ repository: "none" }, async () => {
+  try {
+    await tools.sleep({ for: "1h" });
+  } catch (e) {}
+  await tools.notify({ title: "too soon" });
+});`)
 	if err != nil {
 		t.Fatalf("ParseDocument: %v", err)
 	}
@@ -150,7 +152,7 @@ func (investigateMemory) Finish(context.Context, uuid.UUID, []memory.Action, int
 // while the person decides, and on resume replays the agent and the request
 // instead of asking or running anything twice.
 func TestInvestigateDocumentSuspendsAndResumes(t *testing.T) {
-	doc, err := ParseDocument(InvestigateDocument())
+	doc, err := ParseDocument(t.Context(), InvestigateDocument())
 	if err != nil {
 		t.Fatalf("the shipped investigate document doesn't parse: %v", err)
 	}

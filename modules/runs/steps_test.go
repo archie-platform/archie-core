@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/samcharles93/ai-sdk/chat"
@@ -176,15 +175,6 @@ func TestDocumentStepsRun(t *testing.T) {
 		fail       error
 		failAction string
 		failFirst  int
-		// tooDeep starts the run too deep to call another workflow, which fails
-		// the step before it journals anything; the depth is back to normal when
-		// the run restarts, so re-executing the step succeeds.
-		tooDeep bool
-		// failFor makes the judge fail that many assessments, then recover.
-		failFor int
-		// wantWakes is how often the run waits out a retry backoff. Each wait
-		// ends with a restart from the saved steps once the wake time has passed.
-		wantWakes int
 		// retry retries the parked run from the named step once the failure
 		// has cleared; the counts below cover both attempts.
 		retry        string
@@ -214,366 +204,259 @@ func TestDocumentStepsRun(t *testing.T) {
 		wantSent   []string
 	}{
 		{
-			name: "an action's input is rendered from the run's inputs",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - {type: connector.action, settings: {connector: host, name: clean, input: {host: "{{ inputs.event.fields.host }}"}}}
-`,
+			name: "an action's input is passed from the run's inputs",
+			doc: `workflow({ inputs: { event: { type: "object" } }, uses: { actions: ["host:clean"] } }, async (inputs) => {
+  await tools.action({ connector: "host", name: "clean", input: { host: inputs.event.fields.host } });
+});`,
 			levels:    map[string]judgement.Level{"clean": judgement.ActQuietly},
 			wantInput: `{"host":"web-1"}`, wantAssessed: 1, wantExecuted: 1,
 		},
 		{
-			name: "a step whose condition doesn't hold is skipped",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - {type: connector.action, when: "inputs.event.fields.missing", settings: {connector: host, name: clean}}
-`,
+			name: "a guarded primitive that is not reached does not run",
+			doc: `workflow({ inputs: { event: { type: "object" } }, uses: { actions: ["host:clean"] } }, async (inputs) => {
+  if (inputs.event.fields.missing) {
+    await tools.action({ connector: "host", name: "clean" });
+  }
+});`,
 		},
 		{
 			name: "a failing step parks the run and later steps do not run",
-			doc: `steps:
-  - {type: connector.action, settings: {connector: host, name: clean}}
-  - {type: run.notify}
-`,
+			doc: `workflow({ uses: { actions: ["host:clean"] } }, async () => {
+  await tools.action({ connector: "host", name: "clean" });
+  await tools.notify();
+});`,
 			fail: errors.New("judgement is down"), wantState: store.StateParked, wantDetail: "judgement is down",
 		},
 		{
 			name: "a retry from a step keeps the results of the steps before it",
-			doc: `steps:
-  - {id: first, type: connector.action, settings: {connector: host, name: clean}}
-  - {id: second, type: connector.action, settings: {connector: host, name: restart}}
-  - {type: run.notify, settings: {title: "{{ steps.first.summary }} then {{ steps.second.summary }}"}}
-`,
+			doc: `workflow({ uses: { actions: ["host:clean", "host:restart"] } }, async () => {
+  const first = await tools.action({ id: "first", connector: "host", name: "clean" });
+  const second = await tools.action({ id: "second", connector: "host", name: "restart" });
+  await tools.notify({ title: first.summary + " then " + second.summary });
+});`,
 			levels: map[string]judgement.Level{"clean": judgement.ActQuietly, "restart": judgement.ActQuietly},
 			fail:   errors.New("judgement is down"), failAction: "restart", retry: "second",
 			wantState: store.StateSucceeded, wantAssessed: 2, wantExecuted: 2, wantNotice: "done then done",
 		},
 		{
 			name: "a finish step ends the run with its status and detail",
-			doc: `steps:
-  - {type: workflow.finish, settings: {status: declined, detail: not worth fixing}}
-  - {type: run.notify, settings: {title: too late}}
-`,
+			doc: `workflow({}, async () => {
+  await tools.finish({ status: "declined", detail: "not worth fixing" });
+  await tools.notify({ title: "too late" });
+});`,
 			wantState: store.StateDeclined, wantDetail: "not worth fixing",
 		},
 		{
-			name: "a finish step whose condition does not hold lets the run go on",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - {type: workflow.finish, when: "inputs.event.fields.missing", settings: {status: parked, detail: stop}}
-  - {type: run.notify, settings: {title: carried on}}
-`,
+			name: "a finish step inside a false guard lets the run go on",
+			doc: `workflow({ inputs: { event: { type: "object" } } }, async (inputs) => {
+  if (inputs.event.fields.missing) {
+    await tools.finish({ status: "parked", detail: "stop" });
+  }
+  await tools.notify({ title: "carried on" });
+});`,
 			wantNotice: "carried on",
 		},
 		{
 			name: "a finish step can leave the run waiting for approval",
-			doc: `steps:
-  - {type: workflow.finish, settings: {status: waiting_approval, detail: needs a person}}
-`,
+			doc: `workflow({}, async () => {
+  await tools.finish({ status: "waiting_approval", detail: "needs a person" });
+});`,
 			wantState: store.StateWaitingApproval, wantDetail: "needs a person",
 		},
 		{
 			name: "a finish step may name the steps before it",
-			doc: `steps:
-  - {id: clean, type: connector.action, settings: {connector: host, name: clean}}
-  - {type: workflow.finish, settings: {detail: "cleaned: {{ steps.clean.summary }}"}}
-`,
+			doc: `workflow({ uses: { actions: ["host:clean"] } }, async () => {
+  const clean = await tools.action({ id: "clean", connector: "host", name: "clean" });
+  await tools.finish({ detail: "cleaned: " + clean.summary });
+});`,
 			levels:       map[string]judgement.Level{"clean": judgement.ActQuietly},
 			wantAssessed: 1, wantExecuted: 1, wantState: store.StateSucceeded, wantDetail: "cleaned: done",
 		},
 		{
-			name: "a run that reaches the end of its steps completes with the last summary",
-			doc: `steps:
-  - {id: clean, type: connector.action, settings: {connector: host, name: clean}}
-`,
+			name: "a run that reaches the end of its script completes with the last summary",
+			doc: `workflow({ uses: { actions: ["host:clean"] } }, async () => {
+  await tools.action({ id: "clean", connector: "host", name: "clean" });
+});`,
 			levels:       map[string]judgement.Level{"clean": judgement.ActQuietly},
 			wantAssessed: 1, wantExecuted: 1, wantState: store.StateSucceeded, wantDetail: "done",
 		},
 		{
-			name: "a failing step that continues lets the run go on",
-			doc: `steps:
-  - {type: connector.action, on_failure: continue, settings: {connector: host, name: clean}}
-  - {type: run.notify, settings: {title: carried on}}
-`,
+			name: "a caught failure lets the run go on",
+			doc: `workflow({ uses: { actions: ["host:clean"] } }, async () => {
+  try {
+    await tools.action({ connector: "host", name: "clean" });
+  } catch (e) {}
+  await tools.notify({ title: "carried on" });
+});`,
 			fail: errors.New("judgement is down"), wantNotice: "carried on",
 		},
 		{
 			name: "an action held after the last approval step is put to people before the run ends",
-			doc: `steps:
-  - {type: connector.action, settings: {connector: host, name: clean}}
-`,
+			doc: `workflow({ uses: { actions: ["host:clean"] } }, async () => {
+  await tools.action({ connector: "host", name: "clean" });
+});`,
 			levels:       map[string]judgement.Level{"clean": judgement.ProposeAndWait},
 			wantAssessed: 2, wantAsked: 1, wantExecuted: 1,
 		},
 		{
-			name: "a held action is settled when the last approval step is skipped",
-			doc: `inputs: {skip: {type: bool}}
-steps:
-  - {type: connector.action, settings: {connector: host, name: clean}}
-  - {type: approval.wait, when: "inputs.skip"}
-`,
+			name: "a held action is settled when a conditional approval step is skipped",
+			doc: `workflow({ inputs: { skip: { type: "bool" } }, uses: { actions: ["host:clean"] } }, async (inputs) => {
+  await tools.action({ connector: "host", name: "clean" });
+  if (inputs.skip) {
+    await tools.approval_wait();
+  }
+});`,
 			levels:       map[string]judgement.Level{"clean": judgement.ProposeAndWait},
 			wantAssessed: 2, wantAsked: 1, wantExecuted: 1,
 		},
 		{
-			name: "an approval that fails and continues is settled before the run ends",
-			doc: `steps:
-  - {type: connector.action, settings: {connector: host, name: clean}}
-  - {type: approval.wait, on_failure: continue}
-`,
+			name: "a caught approval failure still settles before the run ends",
+			doc: `workflow({ uses: { actions: ["host:clean"] } }, async () => {
+  await tools.action({ connector: "host", name: "clean" });
+  try {
+    await tools.approval_wait();
+  } catch (e) {}
+});`,
 			levels:       map[string]judgement.Level{"clean": judgement.ProposeAndWait},
 			failFirst:    1,
 			wantAssessed: 2, wantAsked: 2, wantExecuted: 1,
 		},
 		{
 			name: "a later approval step asks only about what was held since the last",
-			doc: `steps:
-  - {type: connector.action, settings: {connector: host, name: clean}}
-  - {type: approval.wait}
-  - {type: connector.action, settings: {connector: host, name: restart}}
-  - {type: approval.wait}
-`,
+			doc: `workflow({ uses: { actions: ["host:clean", "host:restart"] } }, async () => {
+  await tools.action({ connector: "host", name: "clean" });
+  await tools.approval_wait();
+  await tools.action({ connector: "host", name: "restart" });
+  await tools.approval_wait();
+});`,
 			levels:       map[string]judgement.Level{"clean": judgement.ProposeAndWait, "restart": judgement.ProposeAndWait},
 			wantAssessed: 4, wantAsked: 2, wantExecuted: 2,
 		},
 		{
 			name: "a call that does not wait starts a child with its inputs and moves on",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - {id: child, type: workflow.call, settings: {workflow: remediate, inputs: {event: inputs.event, mode: fast}}}
-  - {type: run.notify, settings: {title: carried on}}
-`,
-			bodies:      map[string]string{"remediate": "inputs: {event: {type: object}, mode: {type: string}}\nsteps:\n  - type: run.notify\n"},
+			doc: `workflow({ inputs: { event: { type: "object" } }, uses: { workflows: ["remediate"] } }, async (inputs) => {
+  await tools.call_workflow({ id: "child", workflow: "remediate", inputs: { event: inputs.event, mode: "fast" } });
+  await tools.notify({ title: "carried on" });
+});`,
+			bodies:      map[string]string{"remediate": `workflow({ inputs: { event: { type: "object" }, mode: { type: "string" } } }, async () => { await tools.notify(); });`},
 			wantStarted: 1, wantChildInput: `{"event":{"fields":{"host":"web-1"}},"mode":"fast"}`, wantSignal: "call:child", wantNotice: "carried on",
 		},
 		{
 			name: "a waiting call resumes after a restart without starting a second child",
-			doc: `steps:
-  - {id: child, type: workflow.call, settings: {workflow: remediate, wait: true}}
-  - {type: run.notify, settings: {title: "{{ steps.child.result.verdict }}"}}
-`,
+			doc: `workflow({ uses: { workflows: ["remediate"] } }, async () => {
+  const child = await tools.call_workflow({ id: "child", workflow: "remediate", wait: true });
+  await tools.notify({ title: child.outputs.verdict });
+});`,
 			childEnding: `{"state":"succeeded","detail":"","error":"","outputs":{"verdict":"fixed"}}`,
 			wantStarted: 1, wantNotice: "fixed",
 		},
 		{
 			name: "a call restarted after the worker died starts the child once",
-			doc: `steps:
-  - {id: child, type: workflow.call, settings: {workflow: remediate, wait: true}}
-  - {type: run.notify, settings: {title: "{{ steps.child.result.verdict }}"}}
-`,
+			doc: `workflow({ uses: { workflows: ["remediate"] } }, async () => {
+  const child = await tools.call_workflow({ id: "child", workflow: "remediate", wait: true });
+  await tools.notify({ title: child.outputs.verdict });
+});`,
 			crash:       true,
 			childEnding: `{"state":"succeeded","detail":"","error":"","outputs":{"verdict":"fixed"}}`,
 			wantStarted: 1, wantNotice: "fixed",
 		},
 		{
 			name: "a waiting call parks the run when the child parks",
-			doc: `steps:
-  - {id: child, type: workflow.call, settings: {workflow: remediate, wait: true}}
-  - {type: run.notify, settings: {title: too late}}
-`,
+			doc: `workflow({ uses: { workflows: ["remediate"] } }, async () => {
+  await tools.call_workflow({ id: "child", workflow: "remediate", wait: true });
+  await tools.notify({ title: "too late" });
+});`,
 			childEnding: `{"state":"parked","detail":"needs an operator","error":"","outputs":null}`,
 			wantStarted: 1, wantState: store.StateParked, wantDetail: "ended parked: needs an operator",
 		},
 		{
 			name: "a call is not started in a dry run",
-			doc: `steps:
-  - {type: workflow.call, settings: {workflow: remediate, wait: true}}
-`,
+			doc: `workflow({ uses: { workflows: ["remediate"] } }, async () => {
+  await tools.call_workflow({ workflow: "remediate", wait: true });
+});`,
 			dry: true,
 		},
 		{
 			name: "a handoff ends the run and starts the next workflow on the same input",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - {type: workflow.handoff, settings: {workflow: remediate, detail: needs a fix}}
-  - {type: run.notify, settings: {title: too late}}
-`,
-			bodies:      map[string]string{"remediate": "inputs: {event: {type: object}}\nsteps:\n  - type: run.notify\n"},
+			doc: `workflow({ inputs: { event: { type: "object" } }, uses: { workflows: ["remediate"] } }, async () => {
+  await tools.handoff({ workflow: "remediate", detail: "needs a fix" });
+  await tools.notify({ title: "too late" });
+});`,
+			bodies:      map[string]string{"remediate": `workflow({ inputs: { event: { type: "object" } } }, async () => { await tools.notify(); });`},
 			wantStarted: 1, wantChildInput: `{"event":{"fields":{"host":"web-1"}}}`, wantDetail: "needs a fix",
 		},
 		{
-			name: "a handoff whose condition does not hold starts nothing",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - {type: workflow.handoff, when: "inputs.event.fields.missing", settings: {workflow: remediate}}
-  - {type: run.notify, settings: {title: stayed}}
-`,
+			name: "a guarded handoff that is not taken starts nothing",
+			doc: `workflow({ inputs: { event: { type: "object" } }, uses: { workflows: ["remediate"] } }, async (inputs) => {
+  if (inputs.event.fields.missing) {
+    await tools.handoff({ workflow: "remediate" });
+  }
+  await tools.notify({ title: "stayed" });
+});`,
 			wantNotice: "stayed",
 		},
 		{
 			name: "an approval delivers the plan and leaves the run waiting for approval",
-			doc: `steps:
-  - {type: workflow.approve, settings: {plan: restart the host, then: remediate}}
-  - {type: run.notify, settings: {title: too late}}
-`,
+			doc: `workflow({ uses: { workflows: ["remediate"] } }, async () => {
+  await tools.approve_plan({ plan: "restart the host", then: "remediate" });
+  await tools.notify({ title: "too late" });
+});`,
 			wantState: store.StateWaitingApproval, wantDetail: "awaiting go/no-go", wantNotice: "Plan awaiting approval",
 		},
 		{
 			name: "an approval needs a plan",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - {type: workflow.approve, settings: {document: "{{ inputs.event.fields.missing }}", then: remediate}}
-`,
-			wantState: store.StateParked, wantDetail: "the plan is empty",
+			doc: `workflow({ inputs: { event: { type: "object" } }, uses: { workflows: ["remediate"] } }, async () => {
+  await tools.approve_plan({ plan: "", then: "remediate" });
+});`,
+			wantState: store.StateParked, wantDetail: "plan or document, and then, are required",
 		},
 		{
 			name: "a message is sent with its text rendered",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - {type: message.send, settings: {channel: chat, chat_id: ops, text: "cleaning {{ inputs.event.fields.host }}"}}
-`,
+			doc: `workflow({ inputs: { event: { type: "object" } }, uses: { channels: ["chat"] } }, async (inputs) => {
+  await tools.send_message({ channel: "chat", chat_id: "ops", text: "cleaning " + inputs.event.fields.host });
+});`,
 			wantSent: []string{"chat/ops: cleaning web-1"},
 		},
 		{
 			name: "a message is not sent in a dry run",
-			doc: `steps:
-  - {type: message.send, settings: {channel: chat, chat_id: ops, text: hello}}
-`,
+			doc: `workflow({ uses: { channels: ["chat"] } }, async () => {
+  await tools.send_message({ channel: "chat", chat_id: "ops", text: "hello" });
+});`,
 			dry: true,
 		},
 		{
 			name: "a later step reads an earlier step's result",
-			doc: `steps:
-  - {id: clean, type: connector.action, settings: {connector: host, name: clean}}
-  - {type: run.notify, settings: {title: "cleaned: {{ steps.clean.summary }}"}}
-`,
+			doc: `workflow({ uses: { actions: ["host:clean"] } }, async () => {
+  const clean = await tools.action({ id: "clean", connector: "host", name: "clean" });
+  await tools.notify({ title: "cleaned: " + clean.summary });
+});`,
 			levels:       map[string]judgement.Level{"clean": judgement.ActQuietly},
 			wantAssessed: 1, wantExecuted: 1, wantNotice: "cleaned: done",
 		},
 		{
-			name: "a switch runs the case its value names, and later steps read that case's steps",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - id: route
-    switch:
-      on: inputs.event.fields.host
-      cases:
-        web-1:
-          - {id: cleaned, type: connector.action, settings: {connector: host, name: clean}}
-        db-1:
-          - {id: restarted, type: connector.action, settings: {connector: host, name: restart}}
-        default:
-          - {type: connector.action, settings: {connector: host, name: restart}}
-  - {type: run.notify, settings: {title: "cleaned: {{ steps.cleaned.summary }}"}}
-`,
+			name: "a switch runs the matching case",
+			doc: `workflow({ inputs: { event: { type: "object" } }, uses: { actions: ["host:clean", "host:restart"] } }, async (inputs) => {
+  let summary = "";
+  switch (inputs.event.fields.host) {
+    case "web-1":
+      summary = (await tools.action({ id: "cleaned", connector: "host", name: "clean" })).summary;
+      break;
+    default:
+      await tools.action({ connector: "host", name: "restart" });
+  }
+  await tools.notify({ title: "cleaned: " + summary });
+});`,
 			levels:       map[string]judgement.Level{"clean": judgement.ActQuietly, "restart": judgement.ActQuietly},
 			wantAssessed: 1, wantExecuted: 1, wantNotice: "cleaned: done",
-		},
-		{
-			name: "a switch with no matching case runs its default case",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - switch:
-      on: inputs.event.fields.missing
-      cases:
-        web-1:
-          - {type: connector.action, settings: {connector: host, name: restart}}
-        default:
-          - {type: run.notify, settings: {title: fallback}}
-`,
-			wantNotice: "fallback",
-		},
-		{
-			name: "a switch with no matching case and no default runs nothing",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - switch:
-      on: inputs.event.fields.missing
-      cases:
-        web-1:
-          - {type: connector.action, settings: {connector: host, name: restart}}
-`,
-		},
-		{
-			name: "a finish step in a case ends the run and skips the rest of the case",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - switch:
-      on: inputs.event.fields.host
-      cases:
-        web-1:
-          - {type: workflow.finish, settings: {status: declined, detail: not needed}}
-          - {type: run.notify, settings: {title: too late}}
-  - {type: run.notify, settings: {title: too late}}
-`,
-			wantState: store.StateDeclined, wantDetail: "not needed",
-		},
-		{
-			name: "a failing step in a case parks the run under the switch",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - id: route
-    switch:
-      on: inputs.event.fields.host
-      cases:
-        web-1:
-          - {type: connector.action, settings: {connector: host, name: clean}}
-`,
-			fail: errors.New("judgement is down"), wantState: store.StateParked, wantDetail: "step route: case web-1: judgement is down",
-		},
-		{
-			name: "a failed step retries after its backoff and every attempt is journaled",
-			doc: `steps:
-  - {id: clean, type: connector.action, retry: {attempts: 3, backoff: 1h}, settings: {connector: host, name: clean}}
-  - {type: run.notify, settings: {title: "{{ steps.clean.summary }}"}}
-`,
-			levels: map[string]judgement.Level{"clean": judgement.ActQuietly},
-			fail:   errors.New("judgement is down"), failFor: 2, wantWakes: 2,
-			wantAssessed: 1, wantExecuted: 1, wantNotice: "done",
-		},
-		{
-			name: "a step that fails every attempt parks the run",
-			doc: `steps:
-  - {type: connector.action, retry: {attempts: 2, backoff: 1h}, settings: {connector: host, name: clean}}
-  - {type: run.notify}
-`,
-			fail: errors.New("judgement is down"), wantWakes: 1,
-			wantState: store.StateParked, wantDetail: "judgement is down",
-		},
-		{
-			name: "a step that fails every attempt continues when on_failure says so",
-			doc: `steps:
-  - {type: connector.action, on_failure: continue, retry: {attempts: 2}, settings: {connector: host, name: clean}}
-  - {type: run.notify, settings: {title: carried on}}
-`,
-			fail: errors.New("judgement is down"), wantNotice: "carried on",
-		},
-		{
-			name: "a retry without a backoff runs again at once",
-			doc: `steps:
-  - {type: connector.action, retry: {attempts: 2}, settings: {connector: host, name: clean}}
-`,
-			levels: map[string]judgement.Level{"clean": judgement.ActQuietly},
-			fail:   errors.New("judgement is down"), failFor: 1, wantAssessed: 1, wantExecuted: 1,
-		},
-		{
-			name: "a retry replays a failure that journaled nothing as that attempt's failure",
-			doc: `steps:
-  - {type: workflow.call, retry: {attempts: 2, backoff: 1h}, settings: {workflow: remediate}}
-`,
-			tooDeep: true, wantWakes: 1, wantStarted: 1,
-		},
-		{
-			name: "a step in a case retries after its backoff",
-			doc: `inputs: {event: {type: object}}
-steps:
-  - switch:
-      on: inputs.event.fields.host
-      cases:
-        web-1:
-          - {type: connector.action, retry: {attempts: 2, backoff: 1h}, settings: {connector: host, name: clean}}
-`,
-			levels: map[string]judgement.Level{"clean": judgement.ActQuietly},
-			fail:   errors.New("judgement is down"), failFor: 1, wantWakes: 1, wantAssessed: 1, wantExecuted: 1,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			doc, err := ParseDocument(tt.doc)
+			doc, err := ParseDocument(t.Context(), tt.doc)
 			if err != nil {
 				t.Fatalf("ParseDocument: %v", err)
 			}
-			judge := &actionJudge{levels: tt.levels, fail: tt.fail, failAction: tt.failAction, failFor: tt.failFor}
+			judge := &actionJudge{levels: tt.levels, fail: tt.fail, failAction: tt.failAction}
 			ask := &askCounter{failFirst: tt.failFirst}
 			told := &notices{}
 			sent := &chats{}
@@ -582,12 +465,9 @@ steps:
 			work.bodies = tt.bodies
 			if work.bodies == nil {
 				// The workflow every call in these documents starts.
-				work.bodies = map[string]string{"remediate": "steps:\n  - type: run.notify\n"}
+				work.bodies = map[string]string{"remediate": `workflow({}, async () => { await tools.notify(); });`}
 			}
 			run := store.Run{ID: uuid.New(), Dry: tt.dry}
-			if tt.tooDeep {
-				run.CallDepth = maxCallDepth
-			}
 			rc := newContext(t.Context(), work, run, uuid.New(), nil)
 			restart := func() {
 				rc = newContext(t.Context(), work, run, uuid.New(), slices.Clone(work.steps))
@@ -604,18 +484,6 @@ steps:
 				work.rejectFrom = nil
 				restart()
 				_, err = wf(rc, input)
-			}
-			for range tt.wantWakes {
-				if !errors.Is(err, errSuspended) {
-					t.Fatalf("run error = %v, want it waiting out a backoff", err)
-				}
-				endBackoff(t, work)
-				run.CallDepth = 0
-				restart()
-				_, err = wf(rc, input)
-			}
-			if tt.wantWakes > 0 && len(work.wakes) != tt.wantWakes {
-				t.Fatalf("run waited %d times, want %d", len(work.wakes), tt.wantWakes)
 			}
 			if tt.childEnding != "" {
 				if !errors.Is(err, errSuspended) {
@@ -688,27 +556,6 @@ steps:
 	}
 }
 
-// endBackoff moves the wake time of every saved retry back into the past, as
-// the clock would have by the time the run is claimed again.
-func endBackoff(t *testing.T, work *callWork) {
-	t.Helper()
-	for i, s := range work.steps {
-		if !strings.HasPrefix(s.Name, "retry:") {
-			continue
-		}
-		var mark retryMark
-		if err := json.Unmarshal(s.Output, &mark); err != nil {
-			t.Fatal(err)
-		}
-		mark.WakeAt = time.Now().Add(-time.Minute)
-		raw, err := json.Marshal(mark)
-		if err != nil {
-			t.Fatal(err)
-		}
-		work.steps[i].Output = raw
-	}
-}
-
 // declared is the capabilities connectors have declared, by connector name.
 type declared map[string]connectors.Capabilities
 
@@ -717,11 +564,9 @@ func (d declared) Capabilities(_ context.Context, connector string) (connectors.
 	return caps, ok, nil
 }
 
-// TestSavingChecksConnectorReferences guards the workflow step contract at
-// save time: a connector.action or message.send step that names an action,
-// input or channel its connector doesn't declare is refused when the workflow
-// is saved, not when it runs. An input that holds a reference can't be checked
-// until the run starts, so it is skipped.
+// TestSavingChecksConnectorReferences guards the workflow capability contract at
+// save time: declared actions and channels that a connector doesn't declare
+// are refused when the workflow is saved, not when it runs.
 func TestSavingChecksConnectorReferences(t *testing.T) {
 	caps := declared{
 		"host": {Actions: []connectors.Capability{{
@@ -733,24 +578,22 @@ func TestSavingChecksConnectorReferences(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		step string
+		uses string
 		want string
 	}{
-		{name: "a declared action with a matching input is accepted", step: "{type: connector.action, settings: {connector: host, name: clean, input: {host: web-1}}}"},
-		{name: "an undeclared action is refused", step: "{type: connector.action, settings: {connector: host, name: reboot}}", want: `steps[0].settings.name: connector "host" declares no action "reboot"`},
-		{name: "a connector that never loaded is refused", step: "{type: connector.action, settings: {connector: gone, name: clean}}", want: `steps[0].settings.name: connector "gone" isn't accepted or has never loaded`},
-		{name: "an input that fails the schema is refused", step: "{type: connector.action, settings: {connector: host, name: clean, input: {host: 3}}}", want: `steps[0].settings.input: input for action "clean"`},
-		{name: "a missing required input is refused", step: "{type: connector.action, settings: {connector: host, name: clean}}", want: "steps[0].settings.input"},
-		{name: "an input with a reference is not checked", step: `{type: connector.action, settings: {connector: host, name: clean, input: {other: "{{ inputs.event.fields.host }}"}}}`},
-		{name: "a channel that sends to a chat is accepted", step: "{type: message.send, settings: {channel: chat, chat_id: ops, text: hi}}"},
-		{name: "a channel with no chat delivery is refused", step: "{type: message.send, settings: {channel: mail, chat_id: ops, text: hi}}", want: `steps[0].settings.channel: channel "mail" isn't an accepted connector that sends messages to a chat`},
-		{name: "an unknown channel is refused", step: "{type: message.send, settings: {channel: gone, chat_id: ops, text: hi}}", want: `steps[0].settings.channel: channel "gone"`},
+		{name: "a declared action is accepted", uses: `actions: ["host:clean"]`},
+		{name: "an undeclared action is refused", uses: `actions: ["host:reboot"]`, want: `uses.actions: connector "host" declares no action "reboot"`},
+		{name: "a connector that never loaded is refused", uses: `actions: ["gone:clean"]`, want: `uses.actions: connector "gone" isn't accepted or has never loaded`},
+		{name: "a channel that sends to a chat is accepted", uses: `channels: ["chat"]`},
+		{name: "a channel with no chat delivery is refused", uses: `channels: ["mail"]`, want: `uses.channels: channel "mail" isn't an accepted connector that sends messages to a chat`},
+		{name: "an unknown channel is refused", uses: `channels: ["gone"]`, want: `uses.channels: channel "gone"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			engine := newEngine(nil, &fakeWork{}, slog.New(slog.DiscardHandler), Options{})
 			engine.Use(Deps{Settings: onePersonPath{}, Messenger: &chats{}, Capabilities: caps})
-			_, err := engine.validateDocument(t.Context(), "inputs: {event: {type: object}}\nsteps:\n  - "+tt.step+"\n")
+			doc := "workflow({ uses: { " + tt.uses + " } }, async () => {});"
+			_, err := engine.validateDocument(t.Context(), doc)
 			switch {
 			case tt.want == "" && err != nil:
 				t.Fatalf("validateDocument: %v", err)
@@ -804,9 +647,9 @@ func mustJSON(t *testing.T, v any) string {
 // cover, is left alone.
 func TestRecheckingSavedWorkflowsOnCapabilityChange(t *testing.T) {
 	bodies := map[string]string{
-		"triage": "steps:\n  - {type: connector.action, settings: {connector: host, name: clean, input: {host: web-1}}}\n",
-		"notify": "steps:\n  - {type: message.send, settings: {channel: chat, chat_id: ops, text: hi}}\n",
-		"other":  "steps:\n  - {type: connector.action, settings: {connector: mail, name: send}}\n",
+		"triage": `workflow({ uses: { actions: ["host:clean"] } }, async () => {});`,
+		"notify": `workflow({ uses: { channels: ["chat"] } }, async () => {});`,
+		"other":  `workflow({ uses: { actions: ["mail:send"] } }, async () => {});`,
 	}
 	full := connectors.Capabilities{
 		Actions:    []connectors.Capability{{Name: "clean", Schema: jsontext.Value(`{"type":"object","properties":{"host":{"type":"string"}},"required":["host"]}`)}},
@@ -822,13 +665,13 @@ func TestRecheckingSavedWorkflowsOnCapabilityChange(t *testing.T) {
 			name:      "a saved action the connector no longer declares is reported",
 			connector: "host",
 			caps:      connectors.Capabilities{Deliveries: full.Deliveries},
-			want:      []string{`triage.steps[0].settings.name: connector "host" declares no action "clean"`},
+			want:      []string{`triage.uses.actions: connector "host" declares no action "clean"`},
 		},
 		{
 			name:      "a saved channel that no longer sends to a chat is reported",
 			connector: "chat",
 			caps:      connectors.Capabilities{Actions: full.Actions},
-			want:      []string{`notify.steps[0].settings.channel: channel "chat" isn't an accepted connector that sends messages to a chat`},
+			want:      []string{`notify.uses.channels: channel "chat" isn't an accepted connector that sends messages to a chat`},
 		},
 		{
 			name:      "declarations that still cover the saved workflows pass",
@@ -843,10 +686,7 @@ func TestRecheckingSavedWorkflowsOnCapabilityChange(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			problems, err := recheckWorkflows(bodies, tt.connector, tt.caps)
-			if err != nil {
-				t.Fatalf("recheckWorkflows: %v", err)
-			}
+			problems := recheckWorkflows(t.Context(), bodies, tt.connector, tt.caps)
 			got := make([]string, len(problems))
 			for i, p := range problems {
 				got[i] = p.String()

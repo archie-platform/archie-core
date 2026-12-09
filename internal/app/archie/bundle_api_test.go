@@ -85,7 +85,7 @@ func TestBundleAPIRoutesAuthzAndRoundTrip(t *testing.T) {
 	initial := Bundle{
 		SchemaVersion: BundleSchemaVersion,
 		Workflows: []BundleWorkflow{
-			{Name: "triage.alert", Body: validWorkflowYAML, Enabled: true},
+			{Name: "triage.alert", Body: validWorkflowJS, Enabled: true},
 		},
 	}
 
@@ -105,7 +105,7 @@ func TestBundleAPIRoutesAuthzAndRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Export: %v", err)
 	}
-	parsed, err := ParseBundle([]byte(exported.BundleYAML))
+	parsed, err := ParseBundle(t.Context(), []byte(exported.BundleYAML))
 	if err != nil {
 		t.Fatalf("ParseBundle(exported): %v", err)
 	}
@@ -120,7 +120,7 @@ func TestBundleAPIRoutesAuthzAndRoundTrip(t *testing.T) {
 	// Update bundle with a new workflow and custom org access policy.
 	desired := parsed
 	desired.Workflows = append(desired.Workflows, BundleWorkflow{
-		Name: "notify.only", Body: "repository: none\nsteps:\n  - type: run.notify\n", Enabled: true,
+		Name: "notify.only", Body: notifyOnlyWorkflowJS, Enabled: true,
 	})
 	desired.AccessPolicies = []governance.Policy{{
 		ID: "dev-approve", Level: governance.LevelOrg, OrgID: governance.DefaultOrgID, Text: validCustomOrgPolicy,
@@ -187,7 +187,7 @@ func TestRunBundleCLIValidateDiffApplyAndExitCodes(t *testing.T) {
 	b := Bundle{
 		SchemaVersion: BundleSchemaVersion,
 		Workflows: []BundleWorkflow{
-			{Name: "triage.alert", Body: validWorkflowYAML, Enabled: true},
+			{Name: "triage.alert", Body: validWorkflowJS, Enabled: true},
 		},
 	}
 	rawBundle, err := yaml.Marshal(b)

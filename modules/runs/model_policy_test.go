@@ -44,29 +44,26 @@ func (p policyModels) WorkflowModelForAlias(_ context.Context, alias string) (go
 // starts.
 func TestSavingChecksAgentModelAgainstPolicy(t *testing.T) {
 	tests := []struct {
-		name    string
-		model   string
-		allowed []string
-		// noDefault means no default agent model is configured yet.
+		name      string
+		model     string
+		allowed   []string
 		noDefault bool
 		want      string
 	}{
-		{name: "default is refused when the policy leaves it out", model: "model: default, ", allowed: []string{"fast"}, want: `steps[0].settings.model: model alias "default"`},
-		{name: "no model is checked as the default", model: "", allowed: []string{"fast"}, want: `steps[0].settings.model: model alias "default"`},
-		{name: "default is accepted when the policy allows it", model: "model: default, ", allowed: []string{"default"}},
-		{name: "a named alias the policy allows is accepted", model: "model: fast, ", allowed: []string{"fast"}},
-		{name: "no model saves while no default model is configured", model: "", noDefault: true},
-		{name: "default saves while no default model is configured", model: "model: default, ", allowed: []string{"default"}, noDefault: true},
-		{name: "default is still refused by the policy while no default model is configured", model: "model: default, ", allowed: []string{"fast"}, noDefault: true, want: `steps[0].settings.model: model alias "default"`},
-		{name: "an unknown named alias is refused", model: "model: ghost, ", want: `steps[0].settings.model: unknown agent model alias "ghost"`},
-		{name: "a named alias the policy leaves out is refused", model: "model: slow, ", allowed: []string{"fast"}, want: `steps[0].settings.model: model alias "slow"`},
+		{name: "default is refused when the policy leaves it out", model: `["default"]`, allowed: []string{"fast"}, want: `uses.agents: model alias "default"`},
+		{name: "default is accepted when the policy allows it", model: `["default"]`, allowed: []string{"default"}},
+		{name: "a named alias the policy allows is accepted", model: `["fast"]`, allowed: []string{"fast"}},
+		{name: "default saves while no default model is configured", model: `["default"]`, allowed: []string{"default"}, noDefault: true},
+		{name: "default is still refused by the policy while no default model is configured", model: `["default"]`, allowed: []string{"fast"}, noDefault: true, want: `uses.agents: model alias "default"`},
+		{name: "an unknown named alias is refused", model: `["ghost"]`, want: `uses.agents: unknown agent model alias "ghost"`},
+		{name: "a named alias the policy leaves out is refused", model: `["slow"]`, allowed: []string{"fast"}, want: `uses.agents: model alias "slow"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			engine := newEngine(nil, &fakeWork{}, slog.New(slog.DiscardHandler), Options{})
 			engine.Use(Deps{Settings: policyModels{allowed: tt.allowed, noDefault: tt.noDefault}})
-			step := "{type: agent.run, settings: {" + tt.model + "mission: look}}"
-			_, err := engine.validateDocument(t.Context(), "steps:\n  - "+step+"\n")
+			doc := "workflow({ uses: { agents: " + tt.model + " } }, async () => { await tools.agent({ mission: \"look\" }); });"
+			_, err := engine.validateDocument(t.Context(), doc)
 			switch {
 			case tt.want == "" && err != nil:
 				t.Fatalf("validateDocument: %v", err)

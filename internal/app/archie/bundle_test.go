@@ -14,28 +14,33 @@ import (
 	"github.com/archie-platform/archie-core/modules/judgement"
 )
 
-const validWorkflowYAML = `inputs:
-  target:
-    type: string
-    required: true
-repository: none
-steps:
-  - id: check
-    type: connector.action
-    settings:
-      connector: github
-      name: get-issue
-      input:
-        number: "{{ inputs.target }}"
-  - id: wait
-    type: approval.wait
-  - id: tell
-    type: message.send
-    settings:
-      channel: slack
-      chat_id: C123
-      text: "Checked {{ steps.check.summary }}"
+const validWorkflowJS = `workflow({
+  inputs: {
+    target: { type: "string", required: true },
+  },
+  repository: "none",
+  uses: {
+    actions: ["github:get-issue"],
+    channels: ["slack"],
+  },
+}, async (inputs) => {
+  const check = await tools.action({
+    id: "check",
+    connector: "github",
+    name: "get-issue",
+    input: { number: inputs.target },
+  });
+  await tools.approval_wait({ id: "wait" });
+  await tools.send_message({
+    id: "tell",
+    channel: "slack",
+    chat_id: "C123",
+    text: "Checked " + check.summary,
+  });
+});
 `
+
+const notifyOnlyWorkflowJS = "workflow({ repository: \"none\" }, async () => { await tools.notify(); });\n"
 
 const validHardRulesCedar = `@id("no-prod-delete")
 @reason("production deletions are blocked")
@@ -66,7 +71,7 @@ func TestBundleYAMLRoundTripAndAutonomyExclusion(t *testing.T) {
 			{Name: "github", Version: "2.0.0", Digest: "sha256:9f2c4a"},
 		},
 		Workflows: []BundleWorkflow{
-			{Name: "triage.alert", Body: validWorkflowYAML, Enabled: true},
+			{Name: "triage.alert", Body: validWorkflowJS, Enabled: true},
 		},
 		AccessPolicies: []governance.Policy{
 			{
@@ -110,7 +115,7 @@ func TestBundleYAMLRoundTripAndAutonomyExclusion(t *testing.T) {
 		}
 	}
 
-	got, err := ParseBundle(raw)
+	got, err := ParseBundle(t.Context(), raw)
 	if err != nil {
 		t.Fatalf("ParseBundle: %v", err)
 	}
@@ -121,7 +126,7 @@ func TestBundleYAMLRoundTripAndAutonomyExclusion(t *testing.T) {
 	// Strictly reject YAML bundles attempting to smuggle earned autonomy fields.
 	for _, field := range []string{"approval_count: 10", "autonomy_level: act_quietly"} {
 		smuggled := strings.Replace(text, "notes: read-only issue lookup", "notes: ok\n    "+field, 1)
-		if _, err := ParseBundle([]byte(smuggled)); err == nil {
+		if _, err := ParseBundle(t.Context(), []byte(smuggled)); err == nil {
 			t.Fatalf("expected ParseBundle to reject %q", field)
 		}
 	}
@@ -135,7 +140,7 @@ func TestParseBundleRejectsInvalidInputs(t *testing.T) {
 			SchemaVersion: BundleSchemaVersion,
 			ExportedAt:    time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC),
 			Workflows: []BundleWorkflow{
-				{Name: "triage.alert", Body: validWorkflowYAML, Enabled: true},
+				{Name: "triage.alert", Body: validWorkflowJS, Enabled: true},
 			},
 			JudgementRules: BundleJudgement{
 				HardRules:     validHardRulesCedar,
@@ -162,14 +167,14 @@ func TestParseBundleRejectsInvalidInputs(t *testing.T) {
 		{
 			name: "duplicate workflow name",
 			mutate: func(b *Bundle) {
-				b.Workflows = append(b.Workflows, BundleWorkflow{Name: "triage.alert", Body: validWorkflowYAML})
+				b.Workflows = append(b.Workflows, BundleWorkflow{Name: "triage.alert", Body: validWorkflowJS})
 			},
 			wantErr: "duplicate workflow",
 		},
 		{
 			name:    "invalid workflow body rejected by runs.ParseDocument",
-			mutate:  func(b *Bundle) { b.Workflows[0].Body = "steps:\n  - type: does.not.exist\n" },
-			wantErr: "unknown type",
+			mutate:  func(b *Bundle) { b.Workflows[0].Body = "invalid syntax {" },
+			wantErr: "invalid workflow",
 		},
 		{
 			name: "shipped org access policy rejected",
@@ -237,7 +242,7 @@ func TestParseBundleRejectsInvalidInputs(t *testing.T) {
 			if err != nil {
 				t.Fatalf("yaml.Marshal: %v", err)
 			}
-			_, err = ParseBundle(raw)
+			_, err = ParseBundle(t.Context(), raw)
 			if err == nil {
 				t.Fatalf("expected error containing %q, got nil", tt.wantErr)
 			}
@@ -258,9 +263,9 @@ func TestDiffBundleDeterministic(t *testing.T) {
 			{Name: "oldpkg", Version: "1.0.0", Digest: "sha256:3333"},
 		},
 		Workflows: []BundleWorkflow{
-			{Name: "z.wf", Body: "repository: none\r\nsteps:\r\n  - type: run.notify\r\n", Enabled: true},
-			{Name: "a.wf", Body: validWorkflowYAML, Enabled: true},
-			{Name: "old.wf", Body: validWorkflowYAML, Enabled: false},
+			{Name: "z.wf", Body: "workflow({ repository: \"none\" }, async () => {\r\n  await tools.notify();\r\n});\r\n", Enabled: true},
+			{Name: "a.wf", Body: validWorkflowJS, Enabled: true},
+			{Name: "old.wf", Body: validWorkflowJS, Enabled: false},
 		},
 		AccessPolicies: []governance.Policy{
 			{ID: "p-keep", Level: governance.LevelOrg, OrgID: governance.DefaultOrgID, Text: validCustomOrgPolicy},
@@ -282,9 +287,9 @@ func TestDiffBundleDeterministic(t *testing.T) {
 			{Name: "github", Version: "1.0.0", Digest: "sha256:1111"},
 		},
 		Workflows: []BundleWorkflow{
-			{Name: "old.wf", Body: validWorkflowYAML, Enabled: false},
-			{Name: "a.wf", Body: validWorkflowYAML, Enabled: true},
-			{Name: "z.wf", Body: "repository: none\nsteps:\n  - type: run.notify\n", Enabled: true},
+			{Name: "old.wf", Body: validWorkflowJS, Enabled: false},
+			{Name: "a.wf", Body: validWorkflowJS, Enabled: true},
+			{Name: "z.wf", Body: "workflow({ repository: \"none\" }, async () => {\n  await tools.notify();\n});\n", Enabled: true},
 		},
 		AccessPolicies: []governance.Policy{
 			{ID: "p-drop", Level: governance.LevelOrg, OrgID: governance.DefaultOrgID, Text: validCustomOrgPolicy},
@@ -308,9 +313,9 @@ func TestDiffBundleDeterministic(t *testing.T) {
 			{Name: "newpkg", Version: "1.0.0", Digest: "sha256:4444"},
 		},
 		Workflows: []BundleWorkflow{
-			{Name: "z.wf", Body: "repository: none\nsteps:\n  - type: run.notify\n", Enabled: false},
-			{Name: "b.wf", Body: validWorkflowYAML, Enabled: true},
-			{Name: "a.wf", Body: validWorkflowYAML, Enabled: true},
+			{Name: "z.wf", Body: "workflow({ repository: \"none\" }, async () => {\n  await tools.notify();\n});\n", Enabled: false},
+			{Name: "b.wf", Body: validWorkflowJS, Enabled: true},
+			{Name: "a.wf", Body: validWorkflowJS, Enabled: true},
 		},
 		AccessPolicies: []governance.Policy{
 			{ID: "p-add", Level: governance.LevelOrg, OrgID: governance.DefaultOrgID, Text: validCustomOrgPolicy},
@@ -356,12 +361,12 @@ func TestValidateBundleBindingsConnectorAllowList(t *testing.T) {
 	bundle := Bundle{
 		SchemaVersion: BundleSchemaVersion,
 		Workflows: []BundleWorkflow{
-			{Name: "triage.alert", Body: validWorkflowYAML, Enabled: true},
+			{Name: "triage.alert", Body: validWorkflowJS, Enabled: true},
 		},
 	}
 
 	// Both github (connector.action) and slack (message.send) are allowed -> pass.
-	if err := ValidateBundleBindings(bundle, Bindings{
+	if err := ValidateBundleBindings(t.Context(), bundle, Bindings{
 		Stage:             "staging",
 		AllowedConnectors: []string{"github", "slack"},
 		AutonomyCeilings:  map[string]string{"default": judgement.ProposeAndWait.String()},
@@ -370,7 +375,7 @@ func TestValidateBundleBindingsConnectorAllowList(t *testing.T) {
 	}
 
 	// Missing slack (referenced by message.send) -> refuse.
-	err := ValidateBundleBindings(bundle, Bindings{
+	err := ValidateBundleBindings(t.Context(), bundle, Bindings{
 		Stage:             "prod",
 		AllowedConnectors: []string{"github"},
 	})
@@ -379,7 +384,7 @@ func TestValidateBundleBindingsConnectorAllowList(t *testing.T) {
 	}
 
 	// Explicit empty allow-list -> refuse.
-	err = ValidateBundleBindings(bundle, Bindings{
+	err = ValidateBundleBindings(t.Context(), bundle, Bindings{
 		Stage:             "prod",
 		AllowedConnectors: []string{},
 	})
@@ -388,7 +393,7 @@ func TestValidateBundleBindingsConnectorAllowList(t *testing.T) {
 	}
 
 	// Invalid autonomy ceiling level -> refuse.
-	err = ValidateBundleBindings(bundle, Bindings{
+	err = ValidateBundleBindings(t.Context(), bundle, Bindings{
 		Stage:            "prod",
 		AutonomyCeilings: map[string]string{"ssh": "unrestricted"},
 	})
@@ -430,8 +435,8 @@ func TestBundleDigestCanonicalAndDeterministic(t *testing.T) {
 		SchemaVersion: BundleSchemaVersion,
 		ExportedAt:    time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC),
 		Workflows: []BundleWorkflow{
-			{Name: "b.wf", Body: validWorkflowYAML, Enabled: true},
-			{Name: "a.wf", Body: "repository: none\nsteps:\n  - type: run.notify\n", Enabled: false},
+			{Name: "b.wf", Body: validWorkflowJS, Enabled: true},
+			{Name: "a.wf", Body: notifyOnlyWorkflowJS, Enabled: false},
 		},
 		ActionTypes: []BundleActionType{
 			{Connector: "ssh", Action: "exec", TargetKind: "host", Environment: "prod"},
@@ -442,8 +447,8 @@ func TestBundleDigestCanonicalAndDeterministic(t *testing.T) {
 		SchemaVersion: BundleSchemaVersion,
 		ExportedAt:    time.Date(2026, 12, 1, 15, 30, 0, 0, time.UTC),
 		Workflows: []BundleWorkflow{
-			{Name: "a.wf", Body: "repository: none\r\nsteps:\r\n  - type: run.notify\r\n", Enabled: false},
-			{Name: "b.wf", Body: validWorkflowYAML, Enabled: true},
+			{Name: "a.wf", Body: strings.ReplaceAll(notifyOnlyWorkflowJS, "\n", "\r\n"), Enabled: false},
+			{Name: "b.wf", Body: validWorkflowJS, Enabled: true},
 		},
 		ActionTypes: []BundleActionType{
 			{Connector: "github", Action: "get-issue", TargetKind: "issue", Environment: "prod"},

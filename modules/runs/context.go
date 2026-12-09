@@ -74,6 +74,8 @@ const (
 	// donePrefix names the marker that records a finished top-level step's
 	// summary and target, for the run's trail.
 	donePrefix = "done:"
+	// kindPrefix names the marker that records a stage's primitive type.
+	kindPrefix = "kind:"
 )
 
 func newContext(ctx context.Context, work runWork, run store.Run, token uuid.UUID, steps []store.Step) *Context {
@@ -92,6 +94,9 @@ func newContext(ctx context.Context, work runWork, run store.Run, token uuid.UUI
 		}
 		if name, ok := strings.CutPrefix(s.Name, donePrefix); ok {
 			done[name] = true
+			nextMarker = max(nextMarker, s.Seq+1)
+		}
+		if strings.HasPrefix(s.Name, kindPrefix) {
 			nextMarker = max(nextMarker, s.Seq+1)
 		}
 	}
@@ -126,6 +131,12 @@ func (rc *Context) Begin(ctx context.Context, key string) (bool, error) {
 // unless an earlier attempt already did. Retrying a parked run from the step
 // discards everything recorded from that position onwards.
 func (rc *Context) Enter(ctx context.Context, name string) error {
+	return rc.EnterStage(ctx, name, "")
+}
+
+// EnterStage records that stage name of stageType begins at the run's next
+// position, keeping at:<name> as an integer for SQL retry.
+func (rc *Context) EnterStage(ctx context.Context, name, stageType string) error {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
 	if rc.entered[name] {
@@ -135,9 +146,30 @@ func (rc *Context) Enter(ctx context.Context, name string) error {
 	if _, err := rc.recordLocked(ctx, seq, enteredPrefix+name, rc.next, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
 		return err
 	}
+	if stageType != "" {
+		if _, err := rc.recordLocked(ctx, seq+1, kindPrefix+name, stageType, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
+			return err
+		}
+		rc.nextMarker = seq + 2
+	} else {
+		rc.nextMarker = seq + 1
+	}
 	rc.entered[name] = true
-	rc.nextMarker = seq + 1
 	return nil
+}
+
+// StepResult is the output of a workflow primitive, recorded for the run's trail.
+type StepResult struct {
+	Summary string         `json:"summary"`
+	Result  map[string]any `json:"result,omitzero"`
+	Target  *Target        `json:"target,omitzero"`
+}
+
+// Target is the item a step acted on: its kind, such as a messaging channel,
+// and its identifier.
+type Target struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
 }
 
 // stepOutcome is what a done marker stores for a finished top-level step.

@@ -259,51 +259,29 @@ func (e *Engine) InstallWithMeta(ctx context.Context, orgID, name, body, by stri
 }
 
 func (e *Engine) validateDocument(ctx context.Context, body string) (Document, error) {
-	doc, err := ParseDocument(body)
+	doc, err := ParseDocument(ctx, body)
 	if err != nil {
 		return Document{}, err
 	}
-	var problems []Problem
-	for _, located := range flatten(doc.Steps) {
-		step := located.step
-		found, err := e.checkStepCapabilities(ctx, located.at, step)
-		if err != nil {
-			return Document{}, err
-		}
-		problems = append(problems, found...)
-		var s agentSettings
-		switch step.Type {
-		case typeAgent:
-			if err := decodeSettings(step.Settings, &s); err != nil {
-				return Document{}, err
-			}
-		case typeSandbox:
-			var sandboxed sandboxAgentSettings
-			if err := decodeSettings(step.Settings, &sandboxed); err != nil {
-				return Document{}, err
-			}
-			s.Model = sandboxed.Model
-		default:
-			continue
-		}
+	problems, err := e.checkWorkflowCapabilities(ctx, doc)
+	if err != nil {
+		return Document{}, err
+	}
+	aliases := doc.Uses.modelAliases()
+	if len(aliases) > 0 {
 		deps, err := e.steps()
 		if err != nil {
 			return Document{}, err
 		}
-		// Ask what the run start asks, with the alias it would use. A step
-		// that names no model runs on the default, so it is checked the same
-		// way as "model: default".
-		if _, err := deps.Settings.WorkflowModelForAlias(ctx, modelAlias(s.Model)); err != nil {
-			switch message, ok := modelProblem(err, s.Model); {
-			case ok:
-				problems = append(problems, Problem{Path: located.at + ".settings.model", Message: message})
-			case errors.Is(err, governance.ErrNoAgentModel):
-				// The default isn't configured yet. The operator can set it
-				// later and the run start checks it again, so it doesn't block
-				// saving. A fresh install saves its starter workflow
-				// before any model exists.
-			default:
-				return Document{}, err
+		for _, alias := range aliases {
+			if _, err := deps.Settings.WorkflowModelForAlias(ctx, alias); err != nil {
+				switch message, ok := modelProblem(err, alias); {
+				case ok:
+					problems = append(problems, Problem{Path: "uses.agents", Message: message})
+				case errors.Is(err, governance.ErrNoAgentModel):
+				default:
+					return Document{}, err
+				}
 			}
 		}
 	}
@@ -411,7 +389,7 @@ func newRun(ctx context.Context, finder workflowFinder, req StartRequest) (store
 	if w.Disabled {
 		return store.NewRun{}, fmt.Errorf("workflow %q: %w", w.Name, ErrDisabled)
 	}
-	doc, err := ParseDocument(w.Body)
+	doc, err := ParseDocument(ctx, w.Body)
 	if err != nil {
 		return store.NewRun{}, fmt.Errorf("workflow %q version %d: %w", w.Name, w.Version, err)
 	}
@@ -457,7 +435,7 @@ func (e *Engine) CheckTriggerWithInputs(ctx context.Context, orgID string, id uu
 		return err
 	}
 	workflow := w.Name
-	doc, err := ParseDocument(w.Body)
+	doc, err := ParseDocument(ctx, w.Body)
 	if err != nil {
 		return refuse("workflow %q is not valid: %v", workflow, err)
 	}
@@ -480,7 +458,7 @@ func (e *Engine) WorkflowInputs(ctx context.Context, orgID string, id uuid.UUID)
 	if err != nil {
 		return nil, err
 	}
-	doc, err := ParseDocument(w.Body)
+	doc, err := ParseDocument(ctx, w.Body)
 	if err != nil {
 		return nil, err
 	}
@@ -702,7 +680,7 @@ func (e *Engine) loadDocument(ctx context.Context, run store.Run) (Workflow, err
 		}
 		body = w.Body
 	}
-	doc, err := ParseDocument(body)
+	doc, err := ParseDocument(ctx, body)
 	if err != nil {
 		return nil, err
 	}

@@ -90,24 +90,20 @@ func (w *answerWork) Signalled(context.Context, uuid.UUID, string) (jsontext.Val
 // leaves the rest of the sequence unrun and reported. A request nobody approves
 // runs none of it, on any judgement of its own.
 func TestASequenceStopsWhenAnActionChangesAfterItIsApproved(t *testing.T) {
-	const doc = `steps:
-  - id: approve
-    type: approval.wait
-    settings: {covers: [snapshot, clean, delete, verify]}
-  - id: snapshot
-    type: connector.action
-    settings: {connector: host, name: snapshot}
-  - id: clean
-    type: connector.action
-    settings: {connector: host, name: clean}
-  - id: delete
-    type: connector.action
-    settings: {connector: host, name: delete}
-  - id: verify
-    type: connector.action
-    settings: {connector: host, name: verify}
-  - type: run.notify
-`
+	const doc = `workflow({
+  uses: { actions: ["host:snapshot", "host:clean", "host:delete", "host:verify"] },
+}, async () => {
+  await tools.approval_wait({
+    id: "approve",
+    actions: [
+      { connector: "host", name: "snapshot" },
+      { connector: "host", name: "clean" },
+      { connector: "host", name: "delete" },
+      { connector: "host", name: "verify" },
+    ],
+  });
+  await tools.notify();
+});`
 	held := map[string]judgement.Level{
 		"snapshot": judgement.ProposeAndWait, "clean": judgement.ProposeAndWait,
 		"delete": judgement.ProposeAndWait, "verify": judgement.ProposeAndWait,
@@ -206,7 +202,7 @@ func TestASequenceStopsWhenAnActionChangesAfterItIsApproved(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			parsed, err := ParseDocument(doc)
+			parsed, err := ParseDocument(t.Context(), doc)
 			if err != nil {
 				t.Fatalf("ParseDocument: %v", err)
 			}
@@ -241,20 +237,20 @@ func TestASequenceStopsWhenAnActionChangesAfterItIsApproved(t *testing.T) {
 	}
 }
 
-// TestACoveredStepReportsTheSameResultAsAnUncoveredOne guards what a covered
-// action hands the steps after the sequence: the state and the output an action
-// step reports when no approval covers it.
+// TestACoveredStepReportsTheSameResultAsAnUncoveredOne guards the sequence
+// outcome shape handed back to the script so a later step reads its state and
+// output cleanly.
 func TestACoveredStepReportsTheSameResultAsAnUncoveredOne(t *testing.T) {
-	doc, err := ParseDocument(`steps:
-  - id: approve
-    type: approval.wait
-    settings: {covers: [snapshot]}
-  - id: snapshot
-    type: connector.action
-    settings: {connector: host, name: snapshot}
-  - type: message.send
-    settings: {channel: chat, chat_id: ops, text: "{{ steps.snapshot.result.state }} {{ steps.snapshot.result.result }}"}
-`)
+	doc, err := ParseDocument(t.Context(), `workflow({
+  uses: { actions: ["host:snapshot"], channels: ["chat"] },
+}, async () => {
+  const res = await tools.approval_wait({
+    id: "approve",
+    actions: [{ connector: "host", name: "snapshot" }],
+  });
+  const first = res.outcomes[0];
+  await tools.send_message({ channel: "chat", chat_id: "ops", text: first.state + " " + first.result });
+});`)
 	if err != nil {
 		t.Fatalf("ParseDocument: %v", err)
 	}
@@ -267,69 +263,5 @@ func TestACoveredStepReportsTheSameResultAsAnUncoveredOne(t *testing.T) {
 	}
 	if want := []string{"chat/ops: ran done"}; !slices.Equal(sent.sent, want) {
 		t.Fatalf("sent %q, want %q", sent.sent, want)
-	}
-}
-
-// TestCoversNamesLaterActionSteps guards the save-time check on a sequence: an
-// approval covers action steps after it, each one only once and none of them
-// reading another step of the same approval, so every action it covers can be
-// judged when it asks.
-func TestCoversNamesLaterActionSteps(t *testing.T) {
-	tests := []struct {
-		name string
-		doc  string
-		want string
-	}{
-		{
-			name: "an approval covering later action steps is accepted",
-			doc: `steps:
-  - {type: approval.wait, settings: {covers: [snapshot]}}
-  - {id: snapshot, type: connector.action, settings: {connector: host, name: snapshot}}
-`,
-		},
-		{
-			name: "a covered step before the approval is refused",
-			doc: `steps:
-  - {id: snapshot, type: connector.action, settings: {connector: host, name: snapshot}}
-  - {type: approval.wait, settings: {covers: [snapshot]}}
-`,
-			want: `steps[1].settings.covers[0]: no step after this one has id "snapshot"`,
-		},
-		{
-			name: "a covered step that is not an action is refused",
-			doc: `steps:
-  - {type: approval.wait, settings: {covers: [announce]}}
-  - {id: announce, type: message.send, settings: {channel: chat, chat_id: ops, text: hi}}
-`,
-			want: `steps[0].settings.covers[0]: step "announce" is message.send, and an approval covers connector.action steps only`,
-		},
-		{
-			name: "a step named twice by one approval is refused",
-			doc: `steps:
-  - {type: approval.wait, settings: {covers: [snapshot, snapshot]}}
-  - {id: snapshot, type: connector.action, settings: {connector: host, name: snapshot}}
-`,
-			want: `steps[0].settings: covers names step "snapshot" twice`,
-		},
-		{
-			name: "a covered step that reads another covered step is refused",
-			doc: `steps:
-  - {type: approval.wait, settings: {covers: [snapshot, delete]}}
-  - {id: snapshot, type: connector.action, settings: {connector: host, name: snapshot}}
-  - {id: delete, type: connector.action, settings: {connector: host, name: delete, input: {taken: "{{ steps.snapshot.result.id }}"}}}
-`,
-			want: `steps[2].settings: step "delete" reads step "snapshot", which the same approval covers and which hasn't run yet when it asks`,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := ParseDocument(tt.doc)
-			switch {
-			case tt.want == "" && err != nil:
-				t.Fatalf("ParseDocument: %v", err)
-			case tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want)):
-				t.Fatalf("ParseDocument error = %v, want %q", err, tt.want)
-			}
-		})
 	}
 }

@@ -87,7 +87,7 @@ func TestApplyRefusesVersionsItCannotRun(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			target := &fakeExtensions{versions: tc.held}
 			before := target.defaults()
-			bundle, err := ParseBundle([]byte(extensionsBundleYAML))
+			bundle, err := ParseBundle(t.Context(), []byte(extensionsBundleYAML))
 			if err != nil {
 				t.Fatalf("parse bundle: %v", err)
 			}
@@ -122,7 +122,7 @@ func TestApplyMovesPackageDefaults(t *testing.T) {
 				{Name: "github", Version: "2.0.0", Digest: "sha256:2222", Accepted: true},
 				{Name: "slack", Version: "1.0.0", Digest: "sha256:aaaa", Accepted: true, Default: true},
 			}}
-			bundle, err := ParseBundle([]byte(extensionsBundleYAML))
+			bundle, err := ParseBundle(t.Context(), []byte(extensionsBundleYAML))
 			if err != nil {
 				t.Fatalf("parse bundle: %v", err)
 			}

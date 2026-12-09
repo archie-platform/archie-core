@@ -24,7 +24,7 @@
         "name": "e2e-alert-{{nonce}}",
         "owner": "e2e",
         "purpose": "Prove the alert pipeline end to end.",
-        "body": "steps:\n  - id: tell\n    type: run.notify\n"
+        "body": "workflow({\n  repository: \"none\",\n}, async () => {\n  await tools.notify({ id: \"tell\" });\n});\n"
       },
       "save": {
         "workflow": "id"
@@ -103,7 +103,7 @@
       "step": "expect",
       "path": "/api/runs/{{run}}",
       "where": {
-        "stages[].type": "run.notify"
+        "stages[].type": "notify"
       },
       "check": "The run reports its result."
     }

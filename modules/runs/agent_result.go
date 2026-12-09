@@ -41,20 +41,6 @@ func (s agentSettings) resultSchema() ([]byte, *jsonschema.Resolved, error) {
 	return raw, resolved, nil
 }
 
-// resultFields are the fields the result schema declares, or nil when it
-// declares none, which accepts any field.
-func (s agentSettings) resultFields() map[string]bool {
-	props, _ := s.Result["properties"].(map[string]any)
-	if len(props) == 0 {
-		return nil
-	}
-	fields := make(map[string]bool, len(props))
-	for name := range props {
-		fields[name] = true
-	}
-	return fields
-}
-
 // system is the part of the agent's system prompt the step adds: its mission,
 // its extra rules and, with a result schema, how to return it.
 func (s agentSettings) system() string {

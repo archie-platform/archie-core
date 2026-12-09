@@ -26,7 +26,6 @@ import (
 	"github.com/archie-platform/archie-core/modules/governance"
 	"github.com/archie-platform/archie-core/modules/judgement"
 	"github.com/archie-platform/archie-core/modules/memory"
-	"github.com/archie-platform/archie-core/modules/runs/internal/store"
 )
 
 // Settings provides the organisation's model configuration and escalation policy.
@@ -155,11 +154,7 @@ type pinned struct {
 // progress is what the steps of one execution have produced so far.
 type progress struct {
 	pin pinned
-	// steps are the document's steps, so an approval can judge the steps it
-	// covers before the run reaches them.
-	steps []Step
-	// input is the run's input as it came, and inputs the same decoded, which
-	// references read.
+	// input is the run's input as it came, and inputs the same decoded.
 	input        jsontext.Value
 	inputs       map[string]any
 	instructions string
@@ -174,8 +169,6 @@ type progress struct {
 	// sandboxAgents counts the sandboxed agents the run has started or
 	// planned, against the organisation's per-run limit.
 	sandboxAgents int
-	// sequences are the approvals that cover later steps, each until it stops.
-	sequences []*sequence
 	// last is the summary of the most recent step. A run that completes every
 	// step uses it as its detail.
 	last     string
@@ -186,236 +179,8 @@ type progress struct {
 	review  memory.Review
 	// stopped is an action whose outcome can't be confirmed: nothing further
 	// is proposed or run, and the owner is told.
-	stopped bool
-}
-
-// Compile returns the code that runs doc. The same steps run live and dry; a
-// dry run (rc.Dry) judges every action and executes only those that read.
-func (d Deps) Compile(doc Document) Workflow {
-	aliases, withMemory := agentUse(doc)
-	settleAtEnd := settlesAtEnd(doc)
-	return func(rc *Context, input jsontext.Value) (jsontext.Value, error) {
-		p := &progress{
-			input: input, inputs: decodeInputs(input), instructions: doc.Instructions, steps: doc.Steps,
-			results: map[string]StepResult{}, outcomes: []approvalOutcome{}, settled: map[string]bool{},
-			iface: doc.Interface, outputs: map[string]any{},
-		}
-		if len(aliases) > 0 {
-			if err := d.pin(rc, p, aliases, withMemory); err != nil {
-				return nil, err
-			}
-		}
-		if parked, err := d.runSteps(rc, p, doc.Steps); err != nil {
-			return nil, err
-		} else if parked {
-			return p.encode()
-		}
-		// An action still held when the document ends is put to people before
-		// the run finishes, so nothing judgement held runs unapproved or is
-		// silently dropped. A run a finish step parks, declines or leaves
-		// waiting for approval ends as it was told to.
-		if settleAtEnd && !p.stopped && (rc.ending == nil || rc.ending.State == store.StateSucceeded) {
-			if _, err := d.settle(rc, p); err != nil {
-				return nil, err
-			}
-		}
-		if rc.ending == nil {
-			rc.End(store.StateSucceeded, p.last)
-		}
-		if err := p.finishOutputs(rc); err != nil {
-			return nil, err
-		}
-		return p.result()
-	}
-}
-
-// runSteps runs the steps in order until one ends the run. It reports whether
-// a step failed and parked the run, for an operator to retry from that step;
-// a step that continues on failure does not.
-func (d Deps) runSteps(rc *Context, p *progress, steps []Step) (parked bool, err error) {
-	for i, s := range steps {
-		if p.stopped && s.Type != typeNotify {
-			continue
-		}
-		name := s.name(i)
-		if err := rc.Enter(rc.Context(), name); err != nil {
-			return false, err
-		}
-		if err := d.runStep(rc, p, s, i); err != nil {
-			if !stepFailed(err) {
-				return false, err
-			}
-			rc.End(store.StateParked, fmt.Sprintf("step %s: %v", name, err))
-			return true, nil
-		}
-		if rc.ending != nil {
-			break
-		}
-	}
-	return false, nil
-}
-
-// runStep runs a top-level step and records its outcome for the trail.
-func (d Deps) runStep(rc *Context, p *progress, s Step, index int) error {
-	name := s.name(index)
-	res, ran, err := d.execute(rc, p, s, name)
-	if err != nil || !ran {
-		return err
-	}
-	return rc.Done(rc.Context(), name, res)
-}
-
-// execute resolves settings from the run's inputs and earlier results, and
-// saves the result under the step ID if the step runs. It reports whether the
-// step ran rather than being skipped by its condition.
-func (d Deps) execute(rc *Context, p *progress, s Step, name string) (res StepResult, ran bool, err error) {
-	_, span := startStepSpan(rc.Context(), rc.run, name, s.Type)
-	defer func() {
-		outcome := "succeeded"
-		switch {
-		case err != nil:
-			outcome = "failed"
-		case !ran:
-			outcome = "skipped"
-		}
-		endSpan(span, outcome, err)
-	}()
-	values := scope(p.inputs, p.results)
-	if s.When != "" {
-		// The condition reads only the inputs and recorded results, so a replay
-		// decides the same way; the skip is recorded for the trail.
-		if cond, err := parseCondition(s.When); err == nil && !cond.holds(values) {
-			_, err := rc.Step("skip:"+name, func(context.Context, string) (string, error) {
-				return s.When, nil
-			})
-			return StepResult{}, false, err
-		}
-	}
-	res, err = attempt(rc, name, s.Retry, func() (StepResult, error) {
-		if s.Switch != nil {
-			return d.runSwitch(rc, p, s.Switch, name, values)
-		}
-		if s.Decide != nil {
-			return d.runDecide(rc, p, s.Decide, name, values)
-		}
-		return stepTypes[s.Type].run(d, rc, p, name, renderSettings(s.Settings, values))
-	})
-	if err != nil {
-		if s.OnFailure != onFailureContinue || !stepFailed(err) {
-			return StepResult{}, false, err
-		}
-		res = StepResult{Summary: err.Error()}
-	}
-	if s.ID != "" {
-		p.results[s.ID] = res
-	}
-	p.last = res.Summary
-	return res, true, nil
-}
-
-// runSwitch runs the steps of the case named by the value of sw.On, else the
-// default case, else nothing. The value comes from recorded inputs and results,
-// so a resumed run picks the same case and the steps it already finished replay
-// from the journal. A nested step without an id is journaled under its path,
-// which stays unique because a case name has no slash.
-func (d Deps) runSwitch(rc *Context, p *progress, sw *SwitchStep, name string, values map[string]any) (StepResult, error) {
-	chosen := stringify(lookupPath(values, strings.TrimSpace(sw.On)))
-	steps, ok := sw.Cases[chosen]
-	if !ok {
-		chosen, steps = switchDefault, sw.Cases[switchDefault]
-	}
-	if err := d.runBranch(rc, p, steps, name, chosen); err != nil {
-		return StepResult{}, fmt.Errorf("case %s: %w", chosen, err)
-	}
-	return StepResult{Summary: p.last}, nil
-}
-
-// runBranch runs the steps of the chosen case or route in order.
-func (d Deps) runBranch(rc *Context, p *progress, steps []Step, name, chosen string) error {
-	for i, s := range steps {
-		if rc.ending != nil {
-			break
-		}
-		if p.stopped && s.Type != typeNotify {
-			continue
-		}
-		childName := s.ID
-		if childName == "" {
-			childName = fmt.Sprintf("%s/%s/%s", name, chosen, s.name(i))
-		}
-		if _, _, err := d.execute(rc, p, s, childName); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// stepFailed reports whether err is the step's own failure, which on_failure
-// may continue past, rather than the run being suspended, cancelled, replayed
-// differently or losing its lease.
-func stepFailed(err error) bool {
-	for _, stop := range []error{errSuspended, store.ErrLeaseLost, context.Canceled, ErrCancelled, ErrNondeterministic} {
-		if errors.Is(err, stop) {
-			return false
-		}
-	}
-	return true
-}
-
-func agentUse(doc Document) (aliases []string, withMemory bool) {
-	for _, located := range flatten(doc.Steps) {
-		s := located.step
-		var settings agentSettings
-		switch s.Type {
-		case typeAgent:
-			if decodeSettings(s.Settings, &settings) != nil {
-				continue
-			}
-		case typeSandbox:
-			var sandboxed sandboxAgentSettings
-			if decodeSettings(s.Settings, &sandboxed) != nil {
-				continue
-			}
-			settings.Model = sandboxed.Model
-		default:
-			continue
-		}
-		alias := modelAlias(settings.Model)
-		if !slices.Contains(aliases, alias) {
-			aliases = append(aliases, alias)
-		}
-		withMemory = withMemory || settings.Memory
-	}
-	return aliases, withMemory
-}
-
-func modelAlias(alias string) string {
-	if alias == "default" {
-		return ""
-	}
-	return alias
-}
-
-// settlesAtEnd reports whether the run must put held actions to people after
-// its last step. It does when a step that can propose an action comes after the
-// last approval step, or when that approval step is conditional: a skipped
-// approval leaves everything held before it unsettled.
-func settlesAtEnd(doc Document) bool {
-	settled := true
-	for _, located := range flatten(doc.Steps) {
-		s := located.step
-		switch {
-		case s.Type == typeApproval && s.When == "" && s.OnFailure != onFailureContinue && !strings.Contains(located.at, ".switch.") && !strings.Contains(located.at, ".decide."):
-			settled = true
-		case s.Type == typeApproval:
-			// A conditional approval may not run, and one that continues past
-			// its own failure may not settle what it asked, so anything held
-			// before it stays unsettled unless a later one settles it.
-		case holds(s.Type):
-			settled = false
-		}
-	}
-	return !settled
+	stopped     bool
+	needsSettle bool
 }
 
 // decodeInputs reads the run's input as the object references resolve inputs
@@ -489,9 +254,34 @@ func agentSystem(org, instructions, mission string) string {
 	return strings.Join(append(parts, mission), "\n\n")
 }
 
+func agentPromptInput(name string, fallback jsontext.Value, override any) (jsontext.Value, error) {
+	if override == nil {
+		return fallback, nil
+	}
+	encoded, err := json.Marshal(override, json.Deterministic(true))
+	if err != nil {
+		return nil, fmt.Errorf("step %q input: %w", name, err)
+	}
+	return encoded, nil
+}
+
+func agentResultSchema(name string, s agentSettings) ([]byte, *jsonschema.Resolved, error) {
+	if s.Result == nil {
+		return nil, nil, nil
+	}
+	raw, resolved, err := s.resultSchema()
+	if err != nil {
+		return nil, nil, fmt.Errorf("step %q result: %w", name, err)
+	}
+	return raw, resolved, nil
+}
+
 // runAgent evaluates each action when the agent calls it. Actions that
 // require human approval are deferred to an approval step.
 func runAgent(d Deps, rc *Context, p *progress, name string, s agentSettings) (StepResult, error) {
+	if err := s.valid(); err != nil {
+		return StepResult{}, fmt.Errorf("step %q: %w", name, err)
+	}
 	budget, err := stepBudget(rc.Context(), d.Settings)
 	if err != nil {
 		return StepResult{}, err
@@ -500,14 +290,13 @@ func runAgent(d Deps, rc *Context, p *progress, name string, s agentSettings) (S
 	if s.ReadOnly {
 		decls = readOnly(decls)
 	}
-	var (
-		resultRaw    []byte
-		resultSchema *jsonschema.Resolved
-	)
-	if s.Result != nil {
-		if resultRaw, resultSchema, err = s.resultSchema(); err != nil {
-			return StepResult{}, fmt.Errorf("step %q result: %w", name, err)
-		}
+	resultRaw, resultSchema, err := agentResultSchema(name, s)
+	if err != nil {
+		return StepResult{}, err
+	}
+	promptInput, err := agentPromptInput(name, p.input, s.Input)
+	if err != nil {
+		return StepResult{}, err
 	}
 	tools := func() core.ToolSet {
 		return agentToolSet(d, rc, p, decls, s.Memory, resultRaw, resultSchema)
@@ -521,7 +310,7 @@ func runAgent(d Deps, rc *Context, p *progress, name string, s agentSettings) (S
 		System: agentSystem(p.pin.instructions, p.instructions, s.system()), Tools: tools(),
 	}
 	first := base
-	first.Name, first.Prompt, first.Budget = name, string(p.input), budget
+	first.Name, first.Prompt, first.Budget = name, string(promptInput), budget
 	first.Captures = p.outputToolNames()
 	if resultSchema != nil {
 		first.Capture = resultTool
@@ -533,7 +322,7 @@ func runAgent(d Deps, rc *Context, p *progress, name string, s agentSettings) (S
 	returnedResult, captured := res.Returned, res.Captured
 	followUp := base
 	followUp.Tools = tools()
-	if res, err = followThrough(rc, d.Judge, decls, p.input, res, followUp); err != nil {
+	if res, err = followThrough(rc, d.Judge, decls, promptInput, res, followUp); err != nil {
 		return StepResult{}, err
 	}
 	p.agent = &res
@@ -544,10 +333,13 @@ func runAgent(d Deps, rc *Context, p *progress, name string, s agentSettings) (S
 	if s.Memory {
 		p.memory = true
 		if !rc.Dry() {
-			if err := recordCause(rc, d.Memory, p.input, res, base); err != nil {
+			if err := recordCause(rc, d.Memory, promptInput, res, base); err != nil {
 				return StepResult{}, err
 			}
 		}
+	}
+	if !s.ReadOnly {
+		p.needsSettle = true
 	}
 	return p.settleAgent(name, res, returnedResult, captured, resultSchema)
 }

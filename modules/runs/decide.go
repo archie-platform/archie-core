@@ -123,35 +123,47 @@ func decisionRecord(record *modelexchange.Recorder, model string) Decision {
 	}
 }
 
-// renderText replaces the references in a string with their values in this run.
-func renderText(text string, values map[string]any) string {
-	return referencePattern.ReplaceAllStringFunc(text, func(token string) string {
-		return stringify(lookupPath(values, referencePattern.FindStringSubmatch(token)[1]))
-	})
+type decideSettings struct {
+	ID       string            `json:"id,omitzero"`
+	Question string            `json:"question" jsonschema:"what the decision model decides"`
+	Evidence string            `json:"evidence,omitzero" jsonschema:"evidence shown to the decision model"`
+	Routes   map[string]string `json:"routes" jsonschema:"named routes mapped to descriptions of when to choose each"`
 }
 
-// runDecide asks the decider once and runs the chosen route. The answer is
-// recorded under the step, so a resumed run takes the same route without
-// asking the model again, and the steps the route already finished replay from
-// the journal.
-func (d Deps) runDecide(rc *Context, p *progress, dc *DecideStep, name string, values map[string]any) (StepResult, error) {
+func (s decideSettings) valid() error {
+	if strings.TrimSpace(s.Question) == "" {
+		return errors.New("question is required")
+	}
+	if len(s.Routes) < 2 {
+		return errors.New("decide needs at least two routes")
+	}
+	for name, desc := range s.Routes {
+		if strings.TrimSpace(name) == "" {
+			return errors.New("route name must not be empty")
+		}
+		if strings.TrimSpace(desc) == "" {
+			return fmt.Errorf("route %q needs a description", name)
+		}
+	}
+	return nil
+}
+
+// runDecideQuestion asks the decider once and records its answer under the step,
+// so a resumed run sees the same choice without asking the model again.
+func runDecideQuestion(d Deps, rc *Context, name string, s decideSettings) (StepResult, error) {
 	if d.Decider == nil {
 		return StepResult{}, errors.New("no decision model is available to answer decide steps")
 	}
-	req := DecisionRequest{
-		Question: renderText(dc.Question, values),
-		Evidence: renderText(dc.Evidence, values),
-		Routes:   make(map[string]string, len(dc.Routes)),
+	if err := s.valid(); err != nil {
+		return StepResult{}, err
 	}
-	for route, r := range dc.Routes {
-		req.Routes[route] = r.Description
-	}
+	req := DecisionRequest{Question: s.Question, Evidence: s.Evidence, Routes: s.Routes}
 	decision, err := rc.Step("decide:"+name, func(ctx context.Context, _ string) (Decision, error) {
 		got, err := d.Decider.Decide(ctx, req)
 		if err != nil {
 			return Decision{}, err
 		}
-		if _, ok := dc.Routes[got.Route]; !ok {
+		if _, ok := s.Routes[got.Route]; !ok {
 			return Decision{}, fmt.Errorf("the decider chose %q, which is not a route of the step", got.Route)
 		}
 		return got, nil
@@ -159,14 +171,12 @@ func (d Deps) runDecide(rc *Context, p *progress, dc *DecideStep, name string, v
 	if err != nil {
 		return StepResult{}, err
 	}
-	route := dc.Routes[decision.Route]
-	if len(route.Steps) > 0 {
-		if err := d.runBranch(rc, p, route.Steps, name, decision.Route); err != nil {
-			return StepResult{}, fmt.Errorf("route %s: %w", decision.Route, err)
-		}
-	}
 	return StepResult{
 		Summary: "decided " + decision.Route,
-		Result:  map[string]any{"route": decision.Route, "confidence": decision.Confidence},
+		Result: map[string]any{
+			"route":         decision.Route,
+			"confidence":    decision.Confidence,
+			"probabilities": decision.Probabilities,
+		},
 	}, nil
 }

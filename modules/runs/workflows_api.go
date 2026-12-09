@@ -21,27 +21,37 @@ import (
 
 // WorkflowView is one stored version of a workflow.
 type WorkflowView struct {
-	ID        uuid.UUID `json:"id"`
-	Name      string    `json:"name"`
-	Owner     string    `json:"owner,omitzero"`
-	Purpose   string    `json:"purpose,omitzero"`
-	Version   int       `json:"version"`
-	Body      string    `json:"body"`
-	CreatedBy string    `json:"created_by"`
-	CreatedAt time.Time `json:"created_at"`
+	ID          uuid.UUID             `json:"id"`
+	Name        string                `json:"name"`
+	Owner       string                `json:"owner,omitzero"`
+	Purpose     string                `json:"purpose,omitzero"`
+	Version     int                   `json:"version"`
+	Body        string                `json:"body"`
+	CreatedBy   string                `json:"created_by"`
+	CreatedAt   time.Time             `json:"created_at"`
+	Description string                `json:"description,omitzero"`
+	Inputs      map[string]InputSpec  `json:"inputs,omitzero"`
+	Outputs     map[string]OutputSpec `json:"outputs,omitzero"`
+	Repository  RepositoryMode        `json:"repository,omitzero"`
+	Uses        Uses                  `json:"uses,omitzero"`
 	// Steps say in plain language what each step does.
 	Steps []string `json:"steps"`
 	// Enabled is false for a workflow nothing may start.
 	Enabled bool `json:"enabled"`
 }
 
-func workflowView(w store.Workflow) WorkflowView {
+func workflowView(ctx context.Context, w store.Workflow) WorkflowView {
 	v := WorkflowView{
 		ID: w.ID, Name: w.Name, Owner: w.Owner, Purpose: w.Purpose,
 		Version: w.Version, Body: w.Body, CreatedBy: w.CreatedBy, CreatedAt: w.CreatedAt,
 		Steps: []string{}, Enabled: !w.Disabled,
 	}
-	if doc, err := ParseDocument(w.Body); err == nil {
+	if doc, err := ParseDocument(ctx, w.Body); err == nil {
+		v.Description = doc.Description
+		v.Inputs = doc.Inputs
+		v.Outputs = doc.Outputs
+		v.Repository = doc.Repository
+		v.Uses = doc.Uses
 		v.Steps = doc.Describe()
 	}
 	return v
@@ -172,9 +182,9 @@ func (e *Engine) registerWorkflows(api huma.API, orgID string) {
 		Summary: "Count each workflow's runs, with its last run and success rate", Tags: tags,
 	}, a.stats)
 	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
-		OperationID: "list-workflow-step-types", Method: http.MethodGet, Path: "/api/workflow-step-types",
-		Summary: "List the step types a workflow document may name, with their titles and settings schemas", Tags: tags,
-	}, a.stepTypes)
+		OperationID: "list-workflow-primitives", Method: http.MethodGet, Path: "/api/workflow-primitives",
+		Summary: "List the tools.* primitives available to workflow scripts, with TypeScript declarations", Tags: tags,
+	}, a.primitives)
 }
 
 type emptyInput struct{}
@@ -204,7 +214,7 @@ func (a *workflowAPI) list(ctx context.Context, in *listWorkflowsInput) (*httpap
 	}
 	out := make([]WorkflowView, 0, len(stored))
 	for _, w := range stored {
-		out = append(out, workflowView(w))
+		out = append(out, workflowView(ctx, w))
 	}
 	filtered, err := httpapi.Filter(in.SysQuery, workflowFilterFields, out)
 	if err != nil {
@@ -248,7 +258,7 @@ func (a *workflowAPI) view(ctx context.Context, id uuid.UUID, version int) (*htt
 	case err != nil:
 		return nil, a.fail(ctx, "read the workflow", err)
 	}
-	return httpapi.OK(workflowView(w)), nil
+	return httpapi.OK(workflowView(ctx, w)), nil
 }
 
 // WorkflowIdentity is a workflow apart from its versions.
@@ -610,8 +620,18 @@ func (a *workflowAPI) stats(ctx context.Context, _ *emptyInput) (*httpapi.Reply[
 	return httpapi.OK(out), nil
 }
 
-func (a *workflowAPI) stepTypes(context.Context, *emptyInput) (*httpapi.Reply[[]StepType], error) {
-	return httpapi.OK(StepTypes()), nil
+// WorkflowPrimitivesView describes the workflow script primitives and their
+// TypeScript declarations.
+type WorkflowPrimitivesView struct {
+	Primitives   []WorkflowPrimitive `json:"primitives"`
+	Declarations string              `json:"declarations"`
+}
+
+func (a *workflowAPI) primitives(context.Context, *emptyInput) (*httpapi.Reply[WorkflowPrimitivesView], error) {
+	return httpapi.OK(WorkflowPrimitivesView{
+		Primitives:   Primitives(),
+		Declarations: PrimitiveDeclarations(),
+	}), nil
 }
 
 // Problems is a document's problems as a 400 response, one detail per problem

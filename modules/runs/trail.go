@@ -358,12 +358,10 @@ func (a *runAPI) trail(ctx context.Context, in *runInput) (*httpapi.Reply[Trail]
 	if err != nil {
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the run's steps")
 	}
-	t := Trail{Run: detailView(d), Entries: make([]TrailEntry, 0, len(steps)), Stages: []Stage{}}
+	rv := detailView(d)
+	t := Trail{Run: rv, Entries: make([]TrailEntry, 0, len(steps)), Stages: stagesOf(steps, rv)}
 	if body, ok := a.definition(ctx, d); ok {
 		t.Definition = body
-		if doc, err := ParseDocument(body); err == nil {
-			t.Stages = stagesOf(doc, steps, t.Run)
-		}
 	}
 	regs := regions(steps)
 	if o, ok, err := a.origins.Origin(ctx, id); err != nil {

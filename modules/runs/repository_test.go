@@ -57,7 +57,7 @@ func TestRepositoryOfReadsTheRunInput(t *testing.T) {
 // two runs that work one repository take turns rather than each spelling.
 func TestCheckRepositoryMatchesTheDeclaredMode(t *testing.T) {
 	doc := func(mode string) Document {
-		d, err := ParseDocument("repository: " + mode + "\nsteps:\n  - type: run.notify\n    settings: {title: t}\n")
+		d, err := ParseDocument(t.Context(), `workflow({ repository: "`+mode+`" }, async () => { await tools.notify({ title: "t" }); });`)
 		if err != nil {
 			t.Fatalf("ParseDocument: %v", err)
 		}

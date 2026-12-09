@@ -15,7 +15,7 @@
         "name": "e2e-approval-{{nonce}}",
         "owner": "e2e",
         "purpose": "Prove an approval holds an action until answered.",
-        "body": "steps:\n  - id: approve\n    type: approval.wait\n    settings: {covers: [act]}\n  - id: act\n    type: connector.action\n    settings: {connector: ${ARCHIE_E2E_ACTION_CONNECTOR}, name: ${ARCHIE_E2E_ACTION_NAME}, input: ${ARCHIE_E2E_ACTION_INPUT}}\n"
+        "body": "workflow({\n  uses: { actions: [\"${ARCHIE_E2E_ACTION_CONNECTOR}:${ARCHIE_E2E_ACTION_NAME}\"] },\n}, async () => {\n  await tools.approval_wait({\n    id: \"approve\",\n    actions: [{ connector: \"${ARCHIE_E2E_ACTION_CONNECTOR}\", name: \"${ARCHIE_E2E_ACTION_NAME}\", input: ${ARCHIE_E2E_ACTION_INPUT} }],\n  });\n});\n"
       },
       "save": {
         "workflow": "id"

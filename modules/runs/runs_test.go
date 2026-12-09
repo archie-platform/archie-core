@@ -111,7 +111,7 @@ func (f *fakeWork) Workflow(_ context.Context, _ string, id uuid.UUID, _ int) (s
 	}
 	body, ok := f.bodies[name]
 	if !ok {
-		body = "steps:\n  - type: run.notify\n"
+		body = `workflow({ repository: "none" }, async () => { await tools.notify(); });`
 	}
 	calls := store.Calls{}
 	for n := range f.bodies {

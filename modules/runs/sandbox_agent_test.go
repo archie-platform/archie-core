@@ -147,9 +147,9 @@ func TestSandboxAgentStep(t *testing.T) {
 		wantStarts   int
 		wantReturned string
 	}{
-		{name: "a fan-out of two joins both outputs", angles: "[capacity, recent changes]", limit: 2, wantState: store.StateSucceeded, wantStarts: 2, wantReturned: "2 of 2 sandboxed agents returned a result"},
-		{name: "a single agent needs no angle", angles: "[]", limit: 2, wantState: store.StateSucceeded, wantStarts: 1, wantReturned: "1 of 1 sandboxed agents returned a result"},
-		{name: "a limit of two refuses a third agent", angles: "[capacity, recent changes, topology]", limit: 2, wantState: store.StateParked, wantDetail: "limit of 2 per run"},
+		{name: "a fan-out of two joins both outputs", angles: `["capacity", "recent changes"]`, limit: 2, wantState: store.StateSucceeded, wantStarts: 2, wantReturned: "2 of 2 sandboxed agents returned a result"},
+		{name: "a single agent needs no angle", angles: `[]`, limit: 2, wantState: store.StateSucceeded, wantStarts: 1, wantReturned: "1 of 1 sandboxed agents returned a result"},
+		{name: "a limit of two refuses a third agent", angles: `["capacity", "recent changes", "topology"]`, limit: 2, wantState: store.StateParked, wantDetail: "limit of 2 per run"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -165,17 +165,15 @@ func TestSandboxAgentStep(t *testing.T) {
 					return "94%", true, nil
 				}}},
 			}
-			doc, err := ParseDocument(`repository: none
-steps:
-  - id: look
-    type: agent.sandbox
-    settings:
-      mission: Investigate the alert.
-      tools: [prometheus_query]
-      angles: ` + tt.angles + `
-  - type: run.notify
-    settings: {title: "{{ steps.look.summary }}"}
-`)
+			doc, err := ParseDocument(t.Context(), `workflow({ repository: "none", uses: { sandbox: true } }, async () => {
+  const look = await tools.sandbox({
+    id: "look",
+    mission: "Investigate the alert.",
+    tools: ["prometheus_query"],
+    angles: `+tt.angles+`,
+  });
+  await tools.notify({ title: look.summary });
+});`)
 			if err != nil {
 				t.Fatalf("ParseDocument: %v", err)
 			}
@@ -289,16 +287,14 @@ func TestSandboxAgentHeldStart(t *testing.T) {
 					return "94%", true, nil
 				}}},
 			}
-			doc, err := ParseDocument(`repository: none
-steps:
-  - id: look
-    type: agent.sandbox
-    settings:
-      mission: Investigate the alert.
-      tools: [prometheus_query]
-  - type: run.notify
-    settings: {title: "{{ steps.look.summary }}"}
-`)
+			doc, err := ParseDocument(t.Context(), `workflow({ repository: "none", uses: { sandbox: true } }, async () => {
+  const look = await tools.sandbox({
+    id: "look",
+    mission: "Investigate the alert.",
+    tools: ["prometheus_query"],
+  });
+  await tools.notify({ title: look.summary });
+});`)
 			if err != nil {
 				t.Fatalf("ParseDocument: %v", err)
 			}

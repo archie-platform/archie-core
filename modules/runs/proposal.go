@@ -15,14 +15,18 @@ import (
 const ProposalWorkflow = "run-proposal"
 
 // proposalDocument runs an approved proposal's actions in order.
-const proposalDocument = `inputs:
-  proposal_id:
-    type: string
-    required: true
-repository: none
-steps:
-  - id: actions
-    type: proposal.actions
+const proposalDocument = `workflow({
+  description: "Runs the actions of an approved proposal in order",
+  inputs: {
+    proposal_id: { type: "string", required: true },
+  },
+  repository: "none",
+  uses: {
+    proposals: true,
+  },
+}, async (inputs) => {
+  return await tools.proposal_actions({ id: "actions", proposal_id: inputs.proposal_id });
+});
 `
 
 // ProposalDocument defines the workflow that ships with the binary to run an
@@ -57,23 +61,24 @@ type Proposals interface {
 	SettleAction(ctx context.Context, proposalID uuid.UUID, seq int, state, outcome string) error
 }
 
-type proposalActions struct{}
-
-func (proposalActions) valid() error { return nil }
-
-func (proposalActions) describe() string {
-	return "Runs the actions of an approved proposal in order, each judged again first, and stops at the first that does not run"
+type proposalActions struct {
+	ID         string `json:"id,omitzero"`
+	ProposalID string `json:"proposal_id,omitzero" jsonschema:"proposal UUID; defaults to inputs.proposal_id"`
 }
 
 // runProposalActions takes a proposal's actions one at a time. Each is judged
 // again and runs only if that judgement still allows what the approval
 // covered. An action that does not run stops the rest, which settle as
 // skipped. Every settlement is its own step, so a resumed run repeats none.
-func runProposalActions(d Deps, rc *Context, p *progress, _ string, _ proposalActions) (StepResult, error) {
+func runProposalActions(d Deps, rc *Context, p *progress, _ string, s proposalActions) (StepResult, error) {
 	if d.Proposals == nil {
 		return StepResult{}, errors.New("proposals are not available")
 	}
-	id, err := uuid.Parse(fmt.Sprint(p.inputs["proposal_id"]))
+	rawID := s.ProposalID
+	if rawID == "" {
+		rawID = fmt.Sprint(p.inputs["proposal_id"])
+	}
+	id, err := uuid.Parse(rawID)
 	if err != nil {
 		return StepResult{}, fmt.Errorf("proposal_id is not a proposal id: %w", err)
 	}
