@@ -96,6 +96,19 @@ type ModelCall struct {
 	CreatedAt time.Time      `db:"created_at" json:"created_at"`
 }
 
+// modelCallRow scans request/response as []byte because SQL NULL cannot scan
+// directly into jsontext.Value.
+type modelCallRow struct {
+	ID        uuid.UUID `db:"id"`
+	OrgID     string    `db:"org_id"`
+	Purpose   string    `db:"purpose"`
+	Model     string    `db:"model"`
+	Request   []byte    `db:"request"`
+	Response  []byte    `db:"response"`
+	Error     string    `db:"error"`
+	CreatedAt time.Time `db:"created_at"`
+}
+
 // RecordModelCall stores a call, including one that failed.
 func (s *Store) RecordModelCall(ctx context.Context, c ModelCall) error {
 	var response any
@@ -113,11 +126,24 @@ func (s *Store) RecordModelCall(ctx context.Context, c ModelCall) error {
 
 // ModelCalls returns the newest calls for a purpose.
 func (s *Store) ModelCalls(ctx context.Context, orgID, purpose string, limit int) ([]ModelCall, error) {
-	var out []ModelCall
-	if err := s.db.SelectContext(ctx, &out, `
+	var rows []modelCallRow
+	if err := s.db.SelectContext(ctx, &rows, `
 		SELECT id, org_id, purpose, model, request, response, error, created_at FROM proposals.model_calls
 		WHERE org_id = $1 AND purpose = $2 ORDER BY created_at DESC LIMIT $3`, orgID, purpose, limit); err != nil {
 		return nil, fmt.Errorf("list model calls: %w", err)
+	}
+	out := make([]ModelCall, len(rows))
+	for i, r := range rows {
+		out[i] = ModelCall{
+			ID:        r.ID,
+			OrgID:     r.OrgID,
+			Purpose:   r.Purpose,
+			Model:     r.Model,
+			Request:   jsontext.Value(r.Request),
+			Response:  jsontext.Value(r.Response),
+			Error:     r.Error,
+			CreatedAt: r.CreatedAt,
+		}
 	}
 	return out, nil
 }
