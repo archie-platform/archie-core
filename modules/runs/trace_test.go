@@ -27,7 +27,7 @@ func TestRunExportsRunAndStepSpans(t *testing.T) {
 		_ = tp.Shutdown(t.Context())
 	})
 
-	doc, err := ParseDocument("steps:\n  - type: run.notify\n    settings: {title: done}\n")
+	doc, err := ParseDocument(t.Context(), `workflow({ repository: "none" }, async () => { await tools.notify({ title: "done" }); });`)
 	if err != nil {
 		t.Fatalf("ParseDocument: %v", err)
 	}
@@ -61,8 +61,8 @@ func TestRunExportsRunAndStepSpans(t *testing.T) {
 	if stepSpan == nil {
 		t.Fatalf("no workflow.step span in %v", sr.Ended())
 	}
-	if !hasAttr(stepSpan.Attributes(), attrStepType, typeNotify) {
-		t.Errorf("step span lacks %s=%s: %v", attrStepType, typeNotify, stepSpan.Attributes())
+	if !hasAttr(stepSpan.Attributes(), attrStepType, primNotify) {
+		t.Errorf("step span lacks %s=%s: %v", attrStepType, primNotify, stepSpan.Attributes())
 	}
 	if stepSpan.Parent().SpanID() != runSpan.SpanContext().SpanID() {
 		t.Errorf("step span parent = %v, want the run span %v", stepSpan.Parent(), runSpan.SpanContext().SpanID())

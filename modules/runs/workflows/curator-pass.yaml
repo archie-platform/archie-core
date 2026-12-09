@@ -1,8 +1,0 @@
-repository: none
-steps:
-  - id: review
-    type: agent.run
-    settings:
-      read_only: true
-      mission: |
-        MISSION

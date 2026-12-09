@@ -40,15 +40,15 @@ func (s *shelf) Named(_ context.Context, _, name string) (store.Identity, error)
 }
 
 // Workflow resolves the names the latest version calls as publishing would.
-func (s *shelf) Workflow(_ context.Context, _ string, id uuid.UUID, _ int) (store.Workflow, error) {
+func (s *shelf) Workflow(ctx context.Context, _ string, id uuid.UUID, _ int) (store.Workflow, error) {
 	name := s.nameOf(id)
 	v := s.versions[name]
 	if len(v) == 0 {
 		return store.Workflow{}, store.ErrNoWorkflow
 	}
 	calls := store.Calls{}
-	if doc, err := ParseDocument(v[len(v)-1]); err == nil {
-		for _, called := range workflowsNamedIn(doc.Steps) {
+	if doc, err := ParseDocument(ctx, v[len(v)-1]); err == nil {
+		for _, called := range doc.WorkflowTargets() {
 			calls[called] = wid(called)
 		}
 	}
@@ -104,7 +104,7 @@ func (t triggerNames) WorkflowTriggers(_ context.Context, workflow uuid.UUID) ([
 	return nil, nil
 }
 
-const notifyDoc = "steps:\n  - type: run.notify\n"
+const notifyDoc = `workflow({ repository: "none" }, async () => { await tools.notify(); });`
 
 // TestPublishRefusesAStaleVersion guards that an editor can't publish over a
 // version it never saw: a publish that names a version other than the latest
@@ -189,7 +189,7 @@ func TestDisabledWorkflowIsNeverStarted(t *testing.T) {
 // progress depends on is refused with each dependant named. Without it a
 // delete leaves triggers and calls that fail on their next use.
 func TestDeleteIsRefusedWhileReferenced(t *testing.T) {
-	calls := "steps:\n  - type: workflow.call\n    settings: {workflow: triage}\n"
+	calls := `workflow({ uses: { workflows: ["triage"] } }, async () => { await tools.call_workflow({ workflow: "triage" }); });`
 	tests := []struct {
 		name     string
 		others   map[string][]string

@@ -2,9 +2,13 @@ package runs
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/archie-platform/archie-core/modules/connectors"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // RepositoryMode says whether a workflow works on a repository.
@@ -23,31 +27,46 @@ const (
 
 // InputSpec declares one workflow input.
 type InputSpec struct {
-	Type     string `yaml:"type" json:"type"`
-	Required bool   `yaml:"required,omitempty" json:"required,omitzero"`
+	Type     string `json:"type"`
+	Required bool   `json:"required,omitzero"`
 }
 
 // OutputSpec declares one workflow output, in the input type vocabulary.
 type OutputSpec struct {
-	Type     string `yaml:"type" json:"type"`
-	Required bool   `yaml:"required,omitempty" json:"required,omitzero"`
+	Type     string `json:"type"`
+	Required bool   `json:"required,omitzero"`
 }
 
 // Interface is what a workflow declares to whatever starts it: the inputs it
 // takes, whether it works on a repository, who it acts as, and the
 // instructions every agent step of a run follows.
 type Interface struct {
-	Inputs     map[string]InputSpec  `yaml:"inputs,omitempty"`
-	Outputs    map[string]OutputSpec `yaml:"outputs,omitempty"`
-	Repository RepositoryMode        `yaml:"repository,omitempty"`
+	Inputs     map[string]InputSpec  `json:"inputs,omitzero"`
+	Outputs    map[string]OutputSpec `json:"outputs,omitzero"`
+	Repository RepositoryMode        `json:"repository,omitzero"`
 	// Profile names the agent profile a run's sandbox is built from.
-	Profile string `yaml:"profile,omitempty"`
+	Profile string `json:"profile,omitzero"`
 	// Identity names the identity every run of this workflow acts as,
 	// whatever started it.
-	Identity string `yaml:"identity,omitempty"`
+	Identity string `json:"identity,omitzero"`
 	// Instructions are the workflow's layer of the instructions every agent
 	// step of a run follows.
-	Instructions string `yaml:"instructions,omitempty"`
+	Instructions string `json:"instructions,omitzero"`
+}
+
+// Uses declares the capabilities a workflow script may invoke at runtime. Both
+// save-time validation (connector checks, R57 action-class ceiling, workflow
+// call pinning, model policy) and runtime enforcement read it.
+type Uses struct {
+	Agents         []string `json:"agents,omitzero"`
+	ReadOnlyAgents []string `json:"read_only_agents,omitzero"`
+	Actions        []string `json:"actions,omitzero"`
+	Channels       []string `json:"channels,omitzero"`
+	Workflows      []string `json:"workflows,omitzero"`
+	Memory         bool     `json:"memory,omitzero"`
+	Sandbox        bool     `json:"sandbox,omitzero"`
+	Decide         bool     `json:"decide,omitzero"`
+	Proposals      bool     `json:"proposals,omitzero"`
 }
 
 var (
@@ -83,6 +102,128 @@ func (w Interface) problems() []Problem {
 		}
 	}
 	return out
+}
+
+func (u Uses) problems() []Problem {
+	var out []Problem
+	out = append(out, checkModelAliases("uses.agents", u.Agents)...)
+	out = append(out, checkModelAliases("uses.read_only_agents", u.ReadOnlyAgents)...)
+	if err := distinct("uses.actions", u.Actions); err != nil {
+		out = append(out, Problem{Path: "uses.actions", Message: err.Error()})
+	} else {
+		for _, a := range u.Actions {
+			conn, name, ok := strings.Cut(a, ":")
+			if !ok || conn == "" || name == "" || strings.TrimSpace(conn) != conn || strings.TrimSpace(name) != name {
+				out = append(out, Problem{Path: "uses.actions", Message: fmt.Sprintf("action %q must be connector:name", a)})
+			}
+		}
+	}
+	if err := distinct("uses.channels", u.Channels); err != nil {
+		out = append(out, Problem{Path: "uses.channels", Message: err.Error()})
+	}
+	if err := distinct("uses.workflows", u.Workflows); err != nil {
+		out = append(out, Problem{Path: "uses.workflows", Message: err.Error()})
+	}
+	return out
+}
+
+func checkModelAliases(path string, aliases []string) []Problem {
+	var out []Problem
+	if err := distinct(path, aliases); err != nil {
+		return []Problem{{Path: path, Message: err.Error()}}
+	}
+	for _, a := range aliases {
+		if err := governance.ValidateAgentModelAlias(a); err != nil {
+			out = append(out, Problem{Path: path, Message: err.Error()})
+		}
+	}
+	return out
+}
+
+func (u Uses) modelAliases() []string {
+	var out []string
+	if u.Sandbox && len(u.Agents) == 0 {
+		out = append(out, "")
+	}
+	for _, raw := range slices.Concat(u.Agents, u.ReadOnlyAgents) {
+		alias := modelAlias(raw)
+		if !slices.Contains(out, alias) {
+			out = append(out, alias)
+		}
+	}
+	return out
+}
+
+func (u Uses) connectors() []string {
+	seen := make(map[string]struct{})
+	for _, a := range u.Actions {
+		if conn, _, ok := strings.Cut(a, ":"); ok && conn != "" {
+			seen[conn] = struct{}{}
+		}
+	}
+	for _, ch := range u.Channels {
+		if ch != "" {
+			seen[ch] = struct{}{}
+		}
+	}
+	return slices.Sorted(maps.Keys(seen))
+}
+
+func (u Uses) actionClasses() []string {
+	seen := make(map[string]struct{})
+	if len(u.Agents) > 0 || u.Sandbox {
+		seen["agent:run"] = struct{}{}
+	}
+	for _, a := range u.Actions {
+		if a != "" {
+			seen[a] = struct{}{}
+		}
+	}
+	for _, ch := range u.Channels {
+		if ch != "" {
+			seen[ch+":"+connectors.DeliveryChatMessage] = struct{}{}
+		}
+	}
+	return slices.Sorted(maps.Keys(seen))
+}
+
+func (u Uses) allowsAgent(alias string, readOnly bool) bool {
+	want := modelAlias(alias)
+	for _, a := range u.Agents {
+		if modelAlias(a) == want {
+			return true
+		}
+	}
+	if readOnly {
+		for _, a := range u.ReadOnlyAgents {
+			if modelAlias(a) == want {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (u Uses) allowsAction(connector, name string) bool {
+	return slices.Contains(u.Actions, connector+":"+name)
+}
+
+func (u Uses) allowsChannel(channel string) bool {
+	return slices.Contains(u.Channels, channel)
+}
+
+func (u Uses) allowsWorkflow(name string) bool {
+	return slices.Contains(u.Workflows, name)
+}
+
+func (u Uses) allowsSandbox(alias string) bool {
+	if !u.Sandbox {
+		return false
+	}
+	if len(u.Agents) == 0 {
+		return modelAlias(alias) == ""
+	}
+	return u.allowsAgent(alias, false)
 }
 
 // mode returns the declared repository mode, defaulting to required.

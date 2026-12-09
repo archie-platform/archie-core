@@ -14,46 +14,46 @@ func TestWorkflowsNamingAModel(t *testing.T) {
 		want  bool
 	}{
 		{
-			name:  "an agent step naming the alias",
-			body:  "steps:\n  - id: assess\n    type: agent.run\n    settings: {mission: m, model: fast}\n",
+			name:  "a workflow naming the alias in uses.agents",
+			body:  `workflow({ uses: { agents: ["fast"] } }, async () => { await tools.agent({ mission: "m", model: "fast" }); });`,
 			alias: "fast",
 			want:  true,
 		},
 		{
-			name:  "an agent step naming another alias",
-			body:  "steps:\n  - type: agent.run\n    settings: {mission: m, model: careful}\n",
+			name:  "a workflow naming another alias",
+			body:  `workflow({ uses: { agents: ["careful"] } }, async () => {});`,
 			alias: "fast",
 		},
 		{
-			name:  "an agent step naming no model relies on the default",
-			body:  "steps:\n  - type: agent.run\n    settings: {mission: m}\n",
+			name:  "a workflow naming default matches empty alias",
+			body:  `workflow({ uses: { agents: ["default"] } }, async () => {});`,
 			alias: "",
 			want:  true,
 		},
 		{
-			name:  "the default named outright is the same model",
-			body:  "steps:\n  - type: agent.run\n    settings: {mission: m, model: default}\n",
+			name:  "a sandbox workflow without agents relies on default",
+			body:  `workflow({ uses: { sandbox: true } }, async () => {});`,
 			alias: "",
 			want:  true,
 		},
 		{
-			name:  "a workflow with no agent step relies on no model",
-			body:  "steps:\n  - type: notify\n    settings: {title: t}\n",
+			name:  "a workflow with no agent uses relies on no model",
+			body:  `workflow({ repository: "none" }, async () => { await tools.notify({ title: "t" }); });`,
 			alias: "",
 		},
 		{
 			name:  "an alias that only shares a prefix is another model",
-			body:  "steps:\n  - type: agent.run\n    settings: {mission: m, model: faster}\n",
+			body:  `workflow({ uses: { agents: ["faster"] } }, async () => {});`,
 			alias: "fast",
 		},
 		{
 			name:  "a body that isn't a workflow names nothing",
-			body:  "not: a workflow\n",
+			body:  "not a workflow",
 			alias: "fast",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := namesModel(tc.body, tc.alias); got != tc.want {
+			if got := namesModel(t.Context(), tc.body, tc.alias); got != tc.want {
 				t.Fatalf("namesModel(%q, %q) = %v, want %v", tc.body, tc.alias, got, tc.want)
 			}
 		})

@@ -293,12 +293,12 @@ func normaliseDigest(raw string) string {
 
 // ParseBundle decodes YAML strictly into a Bundle and validates its schema,
 // workflows, access policies, judgement rules, and action types.
-func ParseBundle(raw []byte) (Bundle, error) {
+func ParseBundle(ctx context.Context, raw []byte) (Bundle, error) {
 	var b Bundle
 	if err := decodeStrictYAML(raw, &b); err != nil {
 		return Bundle{}, fmt.Errorf("decode bundle: %w", err)
 	}
-	if err := ValidateBundle(b); err != nil {
+	if err := ValidateBundle(ctx, b); err != nil {
 		return Bundle{}, err
 	}
 	return b, nil
@@ -329,14 +329,14 @@ func decodeStrictYAML(raw []byte, target any) error {
 }
 
 // ValidateBundle validates b without touching the database.
-func ValidateBundle(b Bundle) error {
+func ValidateBundle(ctx context.Context, b Bundle) error {
 	if b.SchemaVersion != BundleSchemaVersion {
 		return fmt.Errorf("unsupported bundle schema_version %q (want %q): export the bundle again with this version of archie", b.SchemaVersion, BundleSchemaVersion)
 	}
 	if err := validateBundleExtensions(b.Extensions); err != nil {
 		return err
 	}
-	if err := validateBundleWorkflows(b.Workflows); err != nil {
+	if err := validateBundleWorkflows(ctx, b.Workflows); err != nil {
 		return err
 	}
 	if err := validateBundlePolicies(b.AccessPolicies); err != nil {
@@ -350,8 +350,8 @@ func ValidateBundle(b Bundle) error {
 
 // ValidateBundleFile reads and validates bundlePath (and optional bindingsPath)
 // completely offline with zero database or network access.
-func ValidateBundleFile(bundlePath, bindingsPath string) (Bundle, error) {
-	b, err := loadBundleFile(bundlePath)
+func ValidateBundleFile(ctx context.Context, bundlePath, bindingsPath string) (Bundle, error) {
+	b, err := loadBundleFile(ctx, bundlePath)
 	if err != nil {
 		return Bundle{}, err
 	}
@@ -360,7 +360,7 @@ func ValidateBundleFile(bundlePath, bindingsPath string) (Bundle, error) {
 		if err != nil {
 			return Bundle{}, err
 		}
-		if err := ValidateBundleBindings(b, bindings); err != nil {
+		if err := ValidateBundleBindings(ctx, b, bindings); err != nil {
 			return Bundle{}, err
 		}
 	}
@@ -381,7 +381,7 @@ func validateBundleExtensions(packages []BundlePackage) error {
 	return nil
 }
 
-func validateBundleWorkflows(workflows []BundleWorkflow) error {
+func validateBundleWorkflows(ctx context.Context, workflows []BundleWorkflow) error {
 	seen := make(map[string]bool, len(workflows))
 	for _, w := range workflows {
 		if !stableid.Valid(w.Name) {
@@ -391,7 +391,7 @@ func validateBundleWorkflows(workflows []BundleWorkflow) error {
 			return fmt.Errorf("workflow %q: duplicate workflow in bundle", w.Name)
 		}
 		seen[w.Name] = true
-		if _, err := runs.ParseDocument(w.Body); err != nil {
+		if _, err := runs.ParseDocument(ctx, w.Body); err != nil {
 			return fmt.Errorf("workflow %q: %w", w.Name, err)
 		}
 	}
@@ -491,7 +491,7 @@ func ValidateBindings(b Bindings) error {
 
 // ValidateBundleBindings verifies that b satisfies stage-local bindings
 // constraints, refusing any workflow referencing a disallowed connector.
-func ValidateBundleBindings(b Bundle, bindings Bindings) error {
+func ValidateBundleBindings(ctx context.Context, b Bundle, bindings Bindings) error {
 	if err := ValidateBindings(bindings); err != nil {
 		return err
 	}
@@ -503,85 +503,17 @@ func ValidateBundleBindings(b Bundle, bindings Bindings) error {
 		allowed[c] = true
 	}
 	for _, w := range b.Workflows {
-		doc, err := runs.ParseDocument(w.Body)
+		doc, err := runs.ParseDocument(ctx, w.Body)
 		if err != nil {
 			return fmt.Errorf("workflow %q: %w", w.Name, err)
 		}
-		connectors, err := workflowConnectors(doc.Steps)
-		if err != nil {
-			return fmt.Errorf("workflow %q: %w", w.Name, err)
-		}
-		for _, c := range connectors {
+		for _, c := range doc.Connectors() {
 			if !allowed[c] {
 				return fmt.Errorf("workflow %q references connector %q, which is not in stage %q allowed_connectors", w.Name, c, bindings.Stage)
 			}
 		}
 	}
 	return nil
-}
-
-func workflowConnectors(steps []runs.Step) ([]string, error) {
-	var out []string
-	err := walkWorkflowSteps(steps, func(step runs.Step) error {
-		c, err := stepConnectorName(step)
-		if err != nil {
-			return err
-		}
-		if c != "" && !slices.Contains(out, c) {
-			out = append(out, c)
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	slices.Sort(out)
-	return out, nil
-}
-
-func walkWorkflowSteps(steps []runs.Step, visit func(runs.Step) error) error {
-	for _, step := range steps {
-		if err := visit(step); err != nil {
-			return err
-		}
-		for _, branch := range step.Parallel {
-			if err := walkWorkflowSteps(branch, visit); err != nil {
-				return err
-			}
-		}
-		if step.Switch == nil {
-			continue
-		}
-		for _, branch := range step.Switch.Cases {
-			if err := walkWorkflowSteps(branch, visit); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func stepConnectorName(step runs.Step) (string, error) {
-	switch step.Type {
-	case "connector.action":
-		var s struct {
-			Connector string `yaml:"connector"`
-		}
-		if err := step.Settings.Decode(&s); err != nil {
-			return "", fmt.Errorf("decode connector.action settings: %w", err)
-		}
-		return strings.TrimSpace(s.Connector), nil
-	case "message.send":
-		var s struct {
-			Channel string `yaml:"channel"`
-		}
-		if err := step.Settings.Decode(&s); err != nil {
-			return "", fmt.Errorf("decode message.send settings: %w", err)
-		}
-		return strings.TrimSpace(s.Channel), nil
-	default:
-		return "", nil
-	}
 }
 
 type actionTypeKey struct {
@@ -833,7 +765,7 @@ func ExportBundle(ctx context.Context, configPath, outPath string) error {
 // DiffBundleFile validates the bundle at bundlePath and compares it against the
 // current database state.
 func DiffBundleFile(ctx context.Context, configPath, bundlePath string) (BundleDiff, error) {
-	desired, err := loadBundleFile(bundlePath)
+	desired, err := loadBundleFile(ctx, bundlePath)
 	if err != nil {
 		return BundleDiff{}, err
 	}
@@ -863,7 +795,7 @@ func ApplyBundle(ctx context.Context, configPath, bundlePath, bindingsPath strin
 func ApplyBundlePinned(ctx context.Context, configPath, bundlePath, bindingsPath, expectDigest string, dryRun bool) (BundleDiff, error) {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "archie", "version", buildinfo.Version)
 
-	desired, err := ValidateBundleFile(bundlePath, bindingsPath)
+	desired, err := ValidateBundleFile(ctx, bundlePath, bindingsPath)
 	if err != nil {
 		return BundleDiff{}, err
 	}
@@ -955,12 +887,12 @@ func openVerifiedRuntimeDB(ctx context.Context, configPath string) (*sqlx.DB, er
 	return db, nil
 }
 
-func loadBundleFile(path string) (Bundle, error) {
+func loadBundleFile(ctx context.Context, path string) (Bundle, error) {
 	raw, err := os.ReadFile(path) //nolint:gosec // operator-supplied bundle path
 	if err != nil {
 		return Bundle{}, fmt.Errorf("read bundle %s: %w", path, err)
 	}
-	return ParseBundle(raw)
+	return ParseBundle(ctx, raw)
 }
 
 func loadBindingsFile(path string) (Bindings, error) {
@@ -1047,7 +979,7 @@ func readWorkflows(ctx context.Context, q sqlx.QueryerContext, org string) ([]Bu
 		if err := json.Unmarshal(r.Body, &body); err != nil {
 			return nil, fmt.Errorf("decode workflow %q: %w", r.Name, err)
 		}
-		out = append(out, BundleWorkflow{Name: r.Name, Body: body.YAML, Enabled: r.Enabled})
+		out = append(out, BundleWorkflow{Name: r.Name, Body: body.Script, Enabled: r.Enabled})
 	}
 	return out, nil
 }
@@ -1210,11 +1142,11 @@ func applyWorkflowsTx(ctx context.Context, tx *sqlx.Tx, org string, workflows []
 
 func applyOneWorkflowTx(ctx context.Context, tx *sqlx.Tx, org string, w BundleWorkflow, byName map[string]liveWorkflowMeta, latest dbWorkflowRow) error {
 	meta := byName[w.Name]
-	doc, err := runs.ParseDocument(w.Body)
+	doc, err := runs.ParseDocument(ctx, w.Body)
 	if err != nil {
 		return fmt.Errorf("workflow %q: %w", w.Name, err)
 	}
-	calls, err := resolveWorkflowCalls(doc.Steps, byName)
+	calls, err := resolveWorkflowCalls(doc.WorkflowTargets(), byName)
 	if err != nil {
 		return fmt.Errorf("workflow %q: %w", w.Name, err)
 	}
@@ -1224,8 +1156,8 @@ func applyOneWorkflowTx(ctx context.Context, tx *sqlx.Tx, org string, w BundleWo
 			return fmt.Errorf("workflow %q body: %w", w.Name, err)
 		}
 	}
-	if latest.Version == 0 || normaliseBundleText(prev.YAML) != normaliseBundleText(w.Body) || !maps.Equal(prev.Calls, calls) {
-		bodyRaw, err := json.Marshal(runs.WorkflowBody{YAML: w.Body, Calls: calls}, json.Deterministic(true))
+	if latest.Version == 0 || normaliseBundleText(prev.Script) != normaliseBundleText(w.Body) || !maps.Equal(prev.Calls, calls) {
+		bodyRaw, err := json.Marshal(runs.WorkflowBody{Script: w.Body, Calls: calls}, json.Deterministic(true))
 		if err != nil {
 			return fmt.Errorf("workflow %q encode body: %w", w.Name, err)
 		}
@@ -1258,42 +1190,16 @@ func applyOneWorkflowTx(ctx context.Context, tx *sqlx.Tx, org string, w BundleWo
 	return nil
 }
 
-func resolveWorkflowCalls(steps []runs.Step, byName map[string]liveWorkflowMeta) (map[string]uuid.UUID, error) {
-	calls := make(map[string]uuid.UUID)
-	err := walkWorkflowSteps(steps, func(s runs.Step) error {
-		for _, target := range stepWorkflowTargets(s) {
-			meta, ok := byName[target]
-			if !ok {
-				return fmt.Errorf("references unknown workflow %q", target)
-			}
-			calls[target] = meta.ID
+func resolveWorkflowCalls(targets []string, byName map[string]liveWorkflowMeta) (map[string]uuid.UUID, error) {
+	calls := make(map[string]uuid.UUID, len(targets))
+	for _, target := range targets {
+		meta, ok := byName[target]
+		if !ok {
+			return nil, fmt.Errorf("references unknown workflow %q", target)
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
+		calls[target] = meta.ID
 	}
 	return calls, nil
-}
-
-func stepWorkflowTargets(s runs.Step) []string {
-	if s.Type != "workflow.call" && s.Type != "workflow.handoff" && s.Type != "workflow.approve" {
-		return nil
-	}
-	var named struct {
-		Workflow string `yaml:"workflow"`
-		Then     string `yaml:"then"`
-	}
-	if err := s.Settings.Decode(&named); err != nil {
-		return nil
-	}
-	var targets []string
-	for _, target := range []string{named.Workflow, named.Then} {
-		if t := strings.TrimSpace(target); t != "" {
-			targets = append(targets, t)
-		}
-	}
-	return targets
 }
 
 func applyAccessPoliciesTx(ctx context.Context, tx *sqlx.Tx, govOrg governance.OrgID, desired []governance.Policy) error {

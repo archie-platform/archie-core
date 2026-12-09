@@ -52,29 +52,38 @@ type causeInput struct {
 	Summary string `json:"summary"`
 }
 
+const (
+	pastIncidentsToolName    = "memory_past_incidents"
+	pastIncidentsDescription = "Lists previous incidents for a target, including dates, causes, actions and outcomes."
+)
+
+func lookupPastIncidents(ctx context.Context, mem Memory, runID uuid.UUID, raw []byte) (string, error) {
+	var in targetInput
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return "", fmt.Errorf("read input: %w", err)
+	}
+	past, err := mem.Past(ctx, runID, memory.Target{Kind: in.Kind, ID: in.ID})
+	if err != nil {
+		return "", err
+	}
+	if len(past) == 0 {
+		return "no earlier incidents on this target", nil
+	}
+	past = past[:min(len(past), maxRecalled)]
+	lines := make([]string, 0, len(past))
+	for _, p := range past {
+		lines = append(lines, p.Line())
+	}
+	return strings.Join(lines, "\n"), nil
+}
+
 func pastIncidentsTool(mem Memory, runID uuid.UUID) *core.Tool {
 	return &core.Tool{
-		Name:        "memory_past_incidents",
-		Description: "Lists previous incidents for a target, including dates, causes, actions and outcomes.",
+		Name:        pastIncidentsToolName,
+		Description: pastIncidentsDescription,
 		Parameters:  []byte(targetSchema),
 		Execute: func(ctx context.Context, input string) (string, error) {
-			var in targetInput
-			if err := json.Unmarshal([]byte(input), &in); err != nil {
-				return "", fmt.Errorf("read input: %w", err)
-			}
-			past, err := mem.Past(ctx, runID, memory.Target{Kind: in.Kind, ID: in.ID})
-			if err != nil {
-				return "", err
-			}
-			if len(past) == 0 {
-				return "no earlier incidents on this target", nil
-			}
-			past = past[:min(len(past), maxRecalled)]
-			lines := make([]string, 0, len(past))
-			for _, p := range past {
-				lines = append(lines, p.Line())
-			}
-			return strings.Join(lines, "\n"), nil
+			return lookupPastIncidents(ctx, mem, runID, []byte(input))
 		},
 	}
 }

@@ -2,7 +2,6 @@ package runs
 
 import (
 	json "encoding/json/v2"
-	"slices"
 	"strings"
 	"time"
 
@@ -73,10 +72,24 @@ func stageOf(regs []region, seq int) string {
 	return name
 }
 
-// stagesOf reads how far each top-level step of doc got in a run from what the
-// run recorded. A step the run never reached is pending while the run goes on
-// and skipped once it has ended.
-func stagesOf(doc Document, steps []store.Recorded, run RunView) []Stage {
+// kinds reads the primitive type markers recorded alongside each stage.
+func kinds(steps []store.Recorded) map[string]string {
+	out := map[string]string{}
+	for _, s := range steps {
+		name, ok := strings.CutPrefix(s.Name, kindPrefix)
+		if !ok || s.Seq < markerBase {
+			continue
+		}
+		var kind string
+		if json.Unmarshal(s.Output, &kind) == nil {
+			out[name] = kind
+		}
+	}
+	return out
+}
+
+// stagesOf builds the run's stages from the recorded markers in execution order.
+func stagesOf(steps []store.Recorded, run RunView) []Stage {
 	regs := regions(steps)
 	skipped := map[string]bool{}
 	for _, s := range steps {
@@ -84,20 +97,18 @@ func stagesOf(doc Document, steps []store.Recorded, run RunView) []Stage {
 			skipped[name] = true
 		}
 	}
+	stageKinds := kinds(steps)
 	finished := outcomes(steps)
-	out := make([]Stage, 0, len(doc.Steps))
-	for i, step := range doc.Steps {
-		name := step.name(i)
-		st := Stage{Name: name, Type: stepKind(step), State: StagePending}
-		if o, ok := finished[name]; ok {
+	out := make([]Stage, 0, len(regs))
+	for i, r := range regs {
+		st := Stage{Name: r.name, Type: stageKinds[r.name], State: StagePending}
+		if o, ok := finished[r.name]; ok {
 			st.Summary, st.Target = o.Summary, o.Target
 		}
 		if terminal(run.State) {
 			st.State = StageSkipped
 		}
-		if at := slices.IndexFunc(regs, func(r region) bool { return r.name == name }); at >= 0 {
-			reached(&st, regs, at, skipped[name], run)
-		}
+		reached(&st, regs, i, skipped[r.name], run)
 		out = append(out, st)
 	}
 	return out
@@ -167,17 +178,4 @@ func terminal(state string) bool {
 		return false
 	}
 	return true
-}
-
-// stepKind is the type of a step, or the kind of branching it makes.
-func stepKind(s Step) string {
-	switch {
-	case s.Switch != nil:
-		return "switch"
-	case s.Decide != nil:
-		return "decide"
-	case s.Parallel != nil:
-		return "parallel"
-	}
-	return s.Type
 }

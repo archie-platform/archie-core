@@ -169,7 +169,7 @@ func (a *bundleAPI) diff(ctx context.Context, in *bundleDiffInput) (*httpapi.Rep
 	if a.store == nil {
 		return nil, huma.Error503ServiceUnavailable("bundle store unavailable")
 	}
-	desired, err := ParseBundle([]byte(in.Body.BundleYAML))
+	desired, err := ParseBundle(ctx, []byte(in.Body.BundleYAML))
 	if err != nil {
 		return nil, huma.Error400BadRequest(err.Error())
 	}
@@ -200,7 +200,7 @@ func (a *bundleAPI) apply(ctx context.Context, in *bundleApplyInput) (*httpapi.R
 			return nil, err
 		}
 	}
-	desired, stage, err := validateApplyInput(in.Body.BundleYAML, in.Body.BindingsYAML)
+	desired, stage, err := validateApplyInput(ctx, in.Body.BundleYAML, in.Body.BindingsYAML)
 	if err != nil {
 		return nil, huma.Error400BadRequest(err.Error())
 	}
@@ -252,8 +252,8 @@ func (a *bundleAPI) restartExtensions(ctx context.Context, names []string) strin
 	return ""
 }
 
-func validateApplyInput(bundleYAML, bindingsYAML string) (Bundle, string, error) {
-	desired, err := ParseBundle([]byte(bundleYAML))
+func validateApplyInput(ctx context.Context, bundleYAML, bindingsYAML string) (Bundle, string, error) {
+	desired, err := ParseBundle(ctx, []byte(bundleYAML))
 	if err != nil {
 		return Bundle{}, "", err
 	}
@@ -264,7 +264,7 @@ func validateApplyInput(bundleYAML, bindingsYAML string) (Bundle, string, error)
 	if err != nil {
 		return Bundle{}, "", err
 	}
-	if err := ValidateBundleBindings(desired, bindings); err != nil {
+	if err := ValidateBundleBindings(ctx, desired, bindings); err != nil {
 		return Bundle{}, "", err
 	}
 	return desired, bindings.Stage, nil
@@ -395,7 +395,7 @@ func RunBundleCLI(ctx context.Context, configPath string, args []string, stdout 
 	case "export":
 		return runBundleExportCLI(ctx, configPath, args[1:], stdout)
 	case "validate":
-		return runBundleValidateCLI(args[1:], stdout)
+		return runBundleValidateCLI(ctx, args[1:], stdout)
 	case "diff":
 		return runBundleDiffCLI(ctx, configPath, args[1:], stdout)
 	case "apply":
@@ -439,7 +439,7 @@ func runBundleExportCLI(ctx context.Context, configPath string, args []string, s
 	return 0, nil
 }
 
-func runBundleValidateCLI(args []string, stdout io.Writer) (int, error) {
+func runBundleValidateCLI(ctx context.Context, args []string, stdout io.Writer) (int, error) {
 	fs := flag.NewFlagSet("bundle validate", flag.ContinueOnError)
 	bundlePath := fs.String("bundle", "", "path to bundle YAML")
 	bindingsPath := fs.String("bindings", "", "optional path to stage bindings YAML")
@@ -450,7 +450,7 @@ func runBundleValidateCLI(args []string, stdout io.Writer) (int, error) {
 	if strings.TrimSpace(*bundlePath) == "" {
 		return 1, errors.New("-bundle is required")
 	}
-	b, err := ValidateBundleFile(*bundlePath, *bindingsPath)
+	b, err := ValidateBundleFile(ctx, *bundlePath, *bindingsPath)
 	if err != nil {
 		return 1, err
 	}
@@ -517,7 +517,7 @@ func runDiffTransport(ctx context.Context, configPath, bundlePath, apiURL string
 		}
 		return reply.Diff, reply.Digest, nil
 	}
-	b, err := loadBundleFile(bundlePath)
+	b, err := loadBundleFile(ctx, bundlePath)
 	if err != nil {
 		return BundleDiff{}, "", err
 	}
@@ -584,7 +584,7 @@ func runApplyTransport(ctx context.Context, configPath, bundlePath, bindingsPath
 		return BundleDiff{}, "", false, err
 	}
 	if !useAPI {
-		b, err := ValidateBundleFile(bundlePath, bindingsPath)
+		b, err := ValidateBundleFile(ctx, bundlePath, bindingsPath)
 		if err != nil {
 			return BundleDiff{}, "", false, err
 		}

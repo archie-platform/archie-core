@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"log/slog"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -60,29 +59,40 @@ func (modelSettings) Instructions(context.Context) (string, error)     { return 
 // TestTriageClassificationUsesPinnedModel checks that a resumed step returns
 // the same typed classification even if its model alias now resolves differently.
 func TestTriageClassificationUsesPinnedModel(t *testing.T) {
-	raw, err := os.ReadFile("testdata/corpus/triage.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, _, ok := strings.Cut(string(raw), "  - type: forge.comment")
-	if !ok {
-		t.Fatal("triage fixture has no forge comment step")
-	}
-	body = strings.Replace(body, "      read_only: true", "      read_only: true\n      model: fast", 1)
-	doc, err := ParseDocument(body)
+	const fastDoc = `workflow({
+  outputs: { classification: { type: "object" } },
+  repository: "none",
+  uses: { read_only_agents: ["fast"] },
+}, async () => {
+  const res = await tools.agent({
+    id: "classify",
+    read_only: true,
+    model: "fast",
+    mission: "Classify",
+    result: {
+      type: "object",
+      properties: {
+        needs_code_change: { type: "boolean" },
+        reasons: { type: "string" },
+      },
+      required: ["needs_code_change", "reasons"],
+    },
+  });
+  return { classification: res.result };
+});`
+	doc, err := ParseDocument(t.Context(), fastDoc)
 	if err != nil {
 		t.Fatal(err)
 	}
 	engine := newEngine(nil, &fakeWork{}, slog.New(slog.DiscardHandler), Options{})
 	engine.Use(Deps{Settings: modelSettings{}})
-	_, err = engine.Publish(t.Context(), "org", wid("triage"), strings.Replace(body, "model: fast", "model: missing", 1), "operator", nil)
+	_, err = engine.Publish(t.Context(), "org", wid("triage"), strings.Replace(fastDoc, `"fast"`, `"missing"`, 1), "operator", nil)
 	var invalid *InvalidError
-	if !errors.As(err, &invalid) || len(invalid.Problems) != 1 || invalid.Problems[0].Path != "steps[0].settings.model" {
+	if !errors.As(err, &invalid) || len(invalid.Problems) != 1 || invalid.Problems[0].Path != "uses.agents" {
 		t.Fatalf("saving an unknown alias returned %v, want a model setting error", err)
 	}
 	run := store.Run{ID: uuid.New()}
 	work := &fakeWork{}
-	aliases, withMemory := agentUse(doc)
 	for _, tt := range []struct {
 		name string
 		want []string
@@ -92,17 +102,18 @@ func TestTriageClassificationUsesPinnedModel(t *testing.T) {
 	} {
 		model := &triageModel{}
 		deps := Deps{Settings: modelSettings{model: model, name: tt.name}, Toolbox: anyBox{}, Judge: &actionJudge{}}
-		rc := newContext(t.Context(), work, run, uuid.New(), work.steps)
-		p := &progress{results: make(map[string]StepResult)}
-		if err := deps.pin(rc, p, aliases, withMemory); err != nil {
+		rc := newContext(t.Context(), work, run, uuid.New(), slices.Clone(work.steps))
+		if _, err := deps.Compile(doc)(rc, jsontext.Value(`null`)); err != nil {
 			t.Fatal(err)
 		}
-		if err := deps.runStep(rc, p, doc.Steps[0], 0); err != nil {
+		var outputs struct {
+			Classification map[string]any `json:"classification"`
+		}
+		if err := json.Unmarshal(rc.ending.Outputs, &outputs); err != nil {
 			t.Fatal(err)
 		}
-		got := p.results["classify"].Result
-		if got["needs_code_change"] != false || got["reasons"] != "Already resolved" {
-			t.Fatalf("classification = %#v", got)
+		if outputs.Classification["needs_code_change"] != false || outputs.Classification["reasons"] != "Already resolved" {
+			t.Fatalf("classification = %#v", outputs.Classification)
 		}
 		if !slices.Equal(model.models, tt.want) {
 			t.Fatalf("model calls = %v, want %v", model.models, tt.want)

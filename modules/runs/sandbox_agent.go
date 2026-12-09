@@ -44,14 +44,15 @@ type Sandboxes interface {
 	ReleaseSandbox(ctx context.Context, id string) (sandbox.WorkspaceResult, error)
 }
 
-// sandboxAgentSettings are the settings of an agent.sandbox step.
+// sandboxAgentSettings are the settings of the sandbox workflow primitive.
 type sandboxAgentSettings struct {
-	Mission    string   `yaml:"mission" json:"mission" jsonschema:"the task each sandboxed agent performs"`
-	Tools      []string `yaml:"tools,omitempty" json:"tools,omitempty" jsonschema:"the lookups and actions the agent may call through Archie, by tool name"`
-	Angles     []string `yaml:"angles,omitempty" json:"angles,omitempty" jsonschema:"one sandboxed agent per angle, each given its angle with the mission; omit for a single agent"`
-	Model      string   `yaml:"model,omitempty" json:"model,omitempty" jsonschema:"organisation model alias; omit to use the default"`
-	ExtraRules string   `yaml:"extra_rules,omitempty" json:"extra_rules,omitempty" jsonschema:"appended to the agent's system prompt"`
-	Lifetime   string   `yaml:"lifetime,omitempty" json:"lifetime,omitempty" jsonschema:"how long each sandbox may run, between 1m and 1h; 10m when omitted"`
+	ID         string   `json:"id,omitzero"`
+	Mission    string   `json:"mission" jsonschema:"the task each sandboxed agent performs"`
+	Tools      []string `json:"tools,omitzero" jsonschema:"the lookups and actions the agent may call through Archie, by tool name"`
+	Angles     []string `json:"angles,omitzero" jsonschema:"one sandboxed agent per angle, each given its angle with the mission; omit for a single agent"`
+	Model      string   `json:"model,omitzero" jsonschema:"organisation model alias; omit to use the default"`
+	ExtraRules string   `json:"extra_rules,omitzero" jsonschema:"appended to the agent's system prompt"`
+	Lifetime   string   `json:"lifetime,omitzero" jsonschema:"how long each sandbox may run, between 1m and 1h; 10m when omitted"`
 }
 
 func (s sandboxAgentSettings) valid() error {
@@ -90,14 +91,6 @@ func distinct(field string, values []string) error {
 	return nil
 }
 
-func (s sandboxAgentSettings) describe() string {
-	line := "Starts a sandboxed agent that reaches Archie only through its judged tools"
-	if n := len(s.Angles); n > 1 {
-		line = fmt.Sprintf("Starts %d sandboxed agents, one per angle, that reach Archie only through their judged tools", n)
-	}
-	return line + "; every lookup and action it calls is judged, and its output is untrusted"
-}
-
 func (s sandboxAgentSettings) lifetime() time.Duration {
 	d, err := time.ParseDuration(s.Lifetime)
 	if err != nil || d <= 0 {
@@ -112,11 +105,6 @@ func (s sandboxAgentSettings) angleList() []string {
 		return []string{""}
 	}
 	return s.Angles
-}
-
-// resultFields are the fields of the result later steps may reference.
-func (sandboxAgentSettings) resultFields() map[string]bool {
-	return map[string]bool{"agents": true, "returned": true, "failed": true}
 }
 
 // sandboxOutput is what a sandboxed agent returns. It is untrusted: the agent
@@ -333,24 +321,35 @@ func modelEndpoint(model governance.Model) sandbox.ModelEndpoint {
 	return ep
 }
 
-// runSandboxAgent starts the sandboxed agents of one step, one per angle. Each
-// start is judged as its own action and is its own step. The agents run
-// together, and their outputs join as the step's result.
-func runSandboxAgent(d Deps, rc *Context, p *progress, name string, s sandboxAgentSettings) (StepResult, error) {
+func checkSandboxSetup(d Deps, rc *Context, p *progress, name string, s sandboxAgentSettings) ([]string, error) {
 	if d.Sandboxes == nil || d.Endpoints == nil || d.EndpointURL == "" {
-		return StepResult{}, errors.New("sandboxed agents are not configured: the instance has no sandbox host or tool endpoint")
+		return nil, errors.New("sandboxed agents are not configured: the instance has no sandbox host or tool endpoint")
+	}
+	if err := s.valid(); err != nil {
+		return nil, err
 	}
 	angles := s.angleList()
 	limit, err := rc.Step("sandbox-limit:"+name, func(ctx context.Context, _ string) (int, error) {
 		return d.Settings.SandboxAgentsPerRun(ctx)
 	})
 	if err != nil {
-		return StepResult{}, err
+		return nil, err
 	}
 	if p.sandboxAgents+len(angles) > limit {
-		return StepResult{}, fmt.Errorf("step %q would start %d sandboxed agents and the run has started %d, over the organisation's limit of %d per run", name, len(angles), p.sandboxAgents, limit)
+		return nil, fmt.Errorf("step %q would start %d sandboxed agents and the run has started %d, over the organisation's limit of %d per run", name, len(angles), p.sandboxAgents, limit)
 	}
 	p.sandboxAgents += len(angles)
+	return angles, nil
+}
+
+// runSandboxAgent starts the sandboxed agents of one step, one per angle. Each
+// start is judged as its own action and is its own step. The agents run
+// together, and their outputs join as the step's result.
+func runSandboxAgent(d Deps, rc *Context, p *progress, name string, s sandboxAgentSettings) (StepResult, error) {
+	angles, err := checkSandboxSetup(d, rc, p, name, s)
+	if err != nil {
+		return StepResult{}, err
+	}
 	attempts, err := stepBudget(rc.Context(), d.Settings)
 	if err != nil {
 		return StepResult{}, err
@@ -393,7 +392,11 @@ func runSandboxAgent(d Deps, rc *Context, p *progress, name string, s sandboxAge
 	if _, err := skipJournal(rc.Context(), rc, name); err != nil {
 		return StepResult{}, err
 	}
-	return sandboxResult(rc, p, name, outcomes)
+	res, err := sandboxResult(rc, p, name, outcomes)
+	if err == nil {
+		p.needsSettle = true
+	}
+	return res, err
 }
 
 // approveStarts settles each held start in turn, before any sandbox of the step

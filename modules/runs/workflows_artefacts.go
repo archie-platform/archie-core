@@ -17,8 +17,8 @@ import (
 // WorkflowBody is the versioned JSON payload stored in proposals.artefact_versions
 // and proposals.artefact_drafts for a workflow artefact.
 type WorkflowBody struct {
-	YAML  string      `json:"yaml"`
-	Calls store.Calls `json:"calls,omitzero"`
+	Script string      `json:"script"`
+	Calls  store.Calls `json:"calls,omitzero"`
 }
 
 // WorkflowMeta carries the artefact metadata recorded when creating or
@@ -98,11 +98,11 @@ func decodeWorkflowBody(raw []byte) (WorkflowBody, error) {
 	return b, nil
 }
 
-func encodeWorkflowBody(yamlDoc string, calls store.Calls) ([]byte, error) {
+func encodeWorkflowBody(script string, calls store.Calls) ([]byte, error) {
 	if calls == nil {
 		calls = store.Calls{}
 	}
-	raw, err := json.Marshal(WorkflowBody{YAML: yamlDoc, Calls: calls})
+	raw, err := json.Marshal(WorkflowBody{Script: script, Calls: calls})
 	if err != nil {
 		return nil, fmt.Errorf("encode workflow artefact body: %w", err)
 	}
@@ -209,7 +209,7 @@ func (w *workflowStore) Workflow(ctx context.Context, orgID string, id uuid.UUID
 	return store.Workflow{
 		Identity:  identityOf(a),
 		Version:   v.Version,
-		Body:      body.YAML,
+		Body:      body.Script,
 		Calls:     body.Calls,
 		CreatedBy: v.AuthorID,
 		CreatedAt: v.CreatedAt,
@@ -243,7 +243,7 @@ func (w *workflowStore) Workflows(ctx context.Context, orgID string) ([]store.Wo
 		out = append(out, store.Workflow{
 			Identity:  identityOf(a),
 			Version:   v.Version,
-			Body:      body.YAML,
+			Body:      body.Script,
 			Calls:     body.Calls,
 			CreatedBy: v.AuthorID,
 			CreatedAt: v.CreatedAt,
@@ -329,7 +329,7 @@ func (w *workflowStore) Draft(ctx context.Context, orgID string, id uuid.UUID) (
 	return store.Draft{
 		WorkflowID:  d.ArtefactID,
 		Name:        d.Name,
-		Body:        body.YAML,
+		Body:        body.Script,
 		BaseVersion: d.BaseVersion,
 		Revision:    d.Revision,
 		UpdatedBy:   d.UpdatedBy,
@@ -354,7 +354,7 @@ func (w *workflowStore) Drafts(ctx context.Context, orgID string) ([]store.Draft
 		out = append(out, store.Draft{
 			WorkflowID:  d.ArtefactID,
 			Name:        d.Name,
-			Body:        body.YAML,
+			Body:        body.Script,
 			BaseVersion: d.BaseVersion,
 			Revision:    d.Revision,
 			UpdatedBy:   d.UpdatedBy,

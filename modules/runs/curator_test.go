@@ -1,6 +1,8 @@
 package runs
 
 import (
+	json "encoding/json/v2"
+	"slices"
 	"strings"
 	"testing"
 
@@ -8,22 +10,22 @@ import (
 )
 
 // TestCuratorDocumentParses guards the curator pass workflow the binary
-// installs: a document the vocabulary refuses fails the boot that installs it,
-// and a mission the prompt never reached turns the pass into a one-word
-// instruction.
+// installs: a document the parser refuses fails the boot that installs it, and a
+// mission the prompt never reached turns the pass into a one-word instruction.
 func TestCuratorDocumentParses(t *testing.T) {
-	doc, err := ParseDocument(CuratorDocument())
+	body := CuratorDocument()
+	doc, err := ParseDocument(t.Context(), body)
 	if err != nil {
 		t.Fatalf("parse the curator pass workflow: %v", err)
 	}
-	if len(doc.Steps) != 1 {
-		t.Fatalf("steps = %d, want the one review step", len(doc.Steps))
+	if !slices.Equal(doc.Uses.ReadOnlyAgents, []string{"default"}) || doc.Repository != RepositoryNone {
+		t.Fatalf("uses = %+v, repository = %q, want read_only_agents=[default] and repository=none", doc.Uses, doc.Repository)
 	}
-	var settings agentSettings
-	if err := decodeSettings(doc.Steps[0].Settings, &settings); err != nil {
-		t.Fatalf("read the step's settings: %v", err)
+	wantLiteral, err := json.Marshal(strings.TrimSpace(prompts.CuratorPass()))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(settings.Mission, strings.TrimSpace(prompts.CuratorPass())) {
-		t.Fatal("the review step's mission is not the curator pass prompt")
+	if !strings.Contains(body, string(wantLiteral)) {
+		t.Fatal("the review step's mission does not contain the curator pass prompt")
 	}
 }

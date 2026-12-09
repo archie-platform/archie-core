@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,6 +40,7 @@ type Context struct {
 	work  runWork
 	run   store.Run
 	token uuid.UUID
+	mu    sync.Mutex
 	saved map[int]store.Step
 	next  int
 	// started holds the keys of effects an earlier attempt began; new markers
@@ -72,6 +74,8 @@ const (
 	// donePrefix names the marker that records a finished top-level step's
 	// summary and target, for the run's trail.
 	donePrefix = "done:"
+	// kindPrefix names the marker that records a stage's primitive type.
+	kindPrefix = "kind:"
 )
 
 func newContext(ctx context.Context, work runWork, run store.Run, token uuid.UUID, steps []store.Step) *Context {
@@ -92,6 +96,9 @@ func newContext(ctx context.Context, work runWork, run store.Run, token uuid.UUI
 			done[name] = true
 			nextMarker = max(nextMarker, s.Seq+1)
 		}
+		if strings.HasPrefix(s.Name, kindPrefix) {
+			nextMarker = max(nextMarker, s.Seq+1)
+		}
 	}
 	rc := &Context{ctx: ctx, work: work, run: run, token: token, saved: saved, started: started, entered: entered, done: done, nextMarker: nextMarker}
 	rc.resolve = func(ctx context.Context, req StartRequest) (store.NewRun, error) { return newRun(ctx, work, req) }
@@ -106,11 +113,13 @@ func newContext(ctx context.Context, work runWork, run store.Run, token uuid.UUI
 // attempt may have died after the effect and before its result was recorded,
 // so the caller must not run it again and treats its outcome as unknown (R15).
 func (rc *Context) Begin(ctx context.Context, key string) (bool, error) {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
 	if rc.started[key] {
 		return true, nil
 	}
 	seq := rc.nextMarker
-	if _, err := rc.record(ctx, seq, startedPrefix+key, true, nil); err != nil {
+	if _, err := rc.recordLocked(ctx, seq, startedPrefix+key, true, nil); err != nil {
 		return false, err
 	}
 	rc.started[key] = true
@@ -122,16 +131,45 @@ func (rc *Context) Begin(ctx context.Context, key string) (bool, error) {
 // unless an earlier attempt already did. Retrying a parked run from the step
 // discards everything recorded from that position onwards.
 func (rc *Context) Enter(ctx context.Context, name string) error {
+	return rc.EnterStage(ctx, name, "")
+}
+
+// EnterStage records that stage name of stageType begins at the run's next
+// position, keeping at:<name> as an integer for SQL retry.
+func (rc *Context) EnterStage(ctx context.Context, name, stageType string) error {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
 	if rc.entered[name] {
 		return nil
 	}
 	seq := rc.nextMarker
-	if _, err := rc.record(ctx, seq, enteredPrefix+name, rc.next, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
+	if _, err := rc.recordLocked(ctx, seq, enteredPrefix+name, rc.next, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
 		return err
 	}
+	if stageType != "" {
+		if _, err := rc.recordLocked(ctx, seq+1, kindPrefix+name, stageType, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
+			return err
+		}
+		rc.nextMarker = seq + 2
+	} else {
+		rc.nextMarker = seq + 1
+	}
 	rc.entered[name] = true
-	rc.nextMarker = seq + 1
 	return nil
+}
+
+// StepResult is the output of a workflow primitive, recorded for the run's trail.
+type StepResult struct {
+	Summary string         `json:"summary"`
+	Result  map[string]any `json:"result,omitzero"`
+	Target  *Target        `json:"target,omitzero"`
+}
+
+// Target is the item a step acted on: its kind, such as a messaging channel,
+// and its identifier.
+type Target struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
 }
 
 // stepOutcome is what a done marker stores for a finished top-level step.
@@ -143,12 +181,14 @@ type stepOutcome struct {
 // Done records the summary and target of the top-level step name once it has
 // finished, unless an earlier attempt already did.
 func (rc *Context) Done(ctx context.Context, name string, res StepResult) error {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
 	if rc.done[name] {
 		return nil
 	}
 	seq := rc.nextMarker
 	out := stepOutcome{Summary: res.Summary, Target: res.Target}
-	if _, err := rc.record(ctx, seq, donePrefix+name, out, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
+	if _, err := rc.recordLocked(ctx, seq, donePrefix+name, out, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
 		return err
 	}
 	rc.done[name] = true
@@ -189,8 +229,11 @@ func (rc *Context) OrgID() string { return rc.run.OrgID }
 // this run and step, for connectors to honour.
 func (rc *Context) Step[T any](name string, fn func(ctx context.Context, key string) (T, error)) (T, error) {
 	var zero T
-	seq := rc.advance()
-	if saved, ok := rc.saved[seq]; ok {
+	rc.mu.Lock()
+	seq := rc.advanceLocked()
+	saved, ok := rc.saved[seq]
+	rc.mu.Unlock()
+	if ok {
 		return replay[T](saved, name)
 	}
 	if err := rc.checkCancel(rc.ctx); err != nil {
@@ -257,7 +300,7 @@ func (rc *Context) Wait(key string, timeout time.Duration) (jsontext.Value, erro
 // binary shuts down.
 func (rc *Context) Context() context.Context { return rc.ctx }
 
-func (rc *Context) advance() int {
+func (rc *Context) advanceLocked() int {
 	seq := rc.next
 	rc.next++
 	return seq
@@ -277,6 +320,32 @@ func (rc *Context) checkCancel(ctx context.Context) error {
 // record saves a step's outcome. A suspension, a lost lease or a cancelled
 // context is not an outcome: nothing is recorded and the error passes through.
 func (rc *Context) record(ctx context.Context, seq int, name string, out any, stepErr error) (store.Step, error) {
+	step, err := rc.buildStep(seq, name, out, stepErr)
+	if err != nil {
+		return store.Step{}, err
+	}
+	if err := rc.work.RecordStep(ctx, rc.token, step); err != nil {
+		return store.Step{}, err
+	}
+	rc.mu.Lock()
+	rc.saved[seq] = step
+	rc.mu.Unlock()
+	return step, nil
+}
+
+func (rc *Context) recordLocked(ctx context.Context, seq int, name string, out any, stepErr error) (store.Step, error) {
+	step, err := rc.buildStep(seq, name, out, stepErr)
+	if err != nil {
+		return store.Step{}, err
+	}
+	if err := rc.work.RecordStep(ctx, rc.token, step); err != nil {
+		return store.Step{}, err
+	}
+	rc.saved[seq] = step
+	return step, nil
+}
+
+func (rc *Context) buildStep(seq int, name string, out any, stepErr error) (store.Step, error) {
 	if errors.Is(stepErr, errSuspended) || errors.Is(stepErr, store.ErrLeaseLost) || errors.Is(stepErr, context.Canceled) {
 		return store.Step{}, stepErr
 	}
@@ -295,10 +364,6 @@ func (rc *Context) record(ctx context.Context, seq int, name string, out any, st
 		}
 		step.Output = raw
 	}
-	if err := rc.work.RecordStep(ctx, rc.token, step); err != nil {
-		return store.Step{}, err
-	}
-	rc.saved[seq] = step
 	return step, nil
 }
 
@@ -311,7 +376,9 @@ func (rc *Context) reload[T any](seq int, name string) (T, error) {
 	}
 	for _, s := range steps {
 		if s.Seq == seq {
+			rc.mu.Lock()
 			rc.saved[seq] = s
+			rc.mu.Unlock()
 			return replay[T](s, name)
 		}
 	}

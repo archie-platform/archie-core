@@ -50,10 +50,12 @@ func (s outputSettings) AgentProvider(context.Context, governance.Model) (chat.P
 // required output the run never wrote parks the run instead of letting a
 // caller see a success.
 func TestWorkflowOutputs(t *testing.T) {
-	const doc = `outputs: {verdict: {type: string, required: true}, score: {type: number}}
-steps:
-  - {type: agent.run, settings: {mission: m, model: fast}}
-`
+	const doc = `workflow({
+  outputs: { verdict: { type: "string", required: true }, score: { type: "number" } },
+  uses: { agents: ["fast"] },
+}, async () => {
+  await tools.agent({ mission: "m", model: "fast" });
+});`
 	call := func(name, args string) chat.ToolCall {
 		return chat.ToolCall{ID: name, Name: outputToolName(name), Arguments: args}
 	}
@@ -91,7 +93,7 @@ steps:
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			parsed, err := ParseDocument(doc)
+			parsed, err := ParseDocument(t.Context(), doc)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -118,55 +120,6 @@ steps:
 			}
 			if !slices.Contains(model.seen, outputToolName("verdict")) {
 				t.Fatalf("the agent was offered %v, want an output tool", model.seen)
-			}
-		})
-	}
-}
-
-// TestCallsCheckAgainstTheCalleesOutputs guards save-time checks that need the
-// callee: copying an output the callee does not declare, or reading one, is
-// refused when the workflow is saved.
-func TestCallsCheckAgainstTheCalleesOutputs(t *testing.T) {
-	callee := Interface{Outputs: map[string]OutputSpec{"verdict": {Type: "string"}}}
-	tests := []struct {
-		name string
-		yaml string
-		want string
-	}{
-		{name: "a declared output is accepted", yaml: `outputs: {v: {type: string}}
-steps:
-  - {id: c, type: workflow.call, settings: {workflow: w, wait: true, outputs: {verdict: outputs.v}}}
-  - {type: run.notify, settings: {title: "{{ steps.c.result.verdict }}"}}
-`},
-		{name: "copying an undeclared callee output is refused", yaml: `outputs: {v: {type: string}}
-steps:
-  - {type: workflow.call, settings: {workflow: w, wait: true, outputs: {nope: outputs.v}}}
-`, want: `workflow "w" declares no output "nope"`},
-		{name: "copying into an output of another type is refused", yaml: `outputs: {v: {type: number}}
-steps:
-  - {type: workflow.call, settings: {workflow: w, wait: true, outputs: {verdict: outputs.v}}}
-`, want: `output "verdict" is string, and outputs.v is number`},
-		{name: "reading an undeclared callee output is refused", yaml: `steps:
-  - {id: c, type: workflow.call, settings: {workflow: w, wait: true}}
-  - {type: run.notify, settings: {title: "{{ steps.c.result.nope }}"}}
-`, want: `declares no output "nope"`},
-		{name: "reading the result of a call that does not wait is refused", yaml: `steps:
-  - {id: c, type: workflow.call, settings: {workflow: w}}
-  - {type: run.notify, settings: {title: "{{ steps.c.result.verdict }}"}}
-`, want: "does not wait"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			doc, err := ParseDocument(tt.yaml)
-			if err != nil {
-				t.Fatal(err)
-			}
-			problems := calleeProblems(doc, map[string]Interface{"w": callee})
-			switch {
-			case tt.want == "" && len(problems) > 0:
-				t.Fatalf("problems = %v, want none", problems)
-			case tt.want != "" && !slices.ContainsFunc(problems, func(p Problem) bool { return strings.Contains(p.Message, tt.want) }):
-				t.Fatalf("problems = %v, want one saying %q", problems, tt.want)
 			}
 		})
 	}

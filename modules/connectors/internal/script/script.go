@@ -1,31 +1,30 @@
-// Package script runs package scripts on sobek. The engine, not the package,
-// enforces every bound: sobek has no memory limit and its regular expressions
-// ignore Interrupt, so a call is stopped by a deadline, a stack cap, a match
-// timeout and a heap watchdog that core owns. Each package gets its own runtime,
-// and a runtime serves one call at a time.
+// Package script runs package scripts on QuickJS-WASI under wazero. The
+// engine enforces bounded heap memory, stack depth, wall-clock timeouts (for
+// regular expressions as well as infinite loops), and input/output JSON caps
+// per package runtime.
 package script
 
 import (
 	"context"
+	stdjson "encoding/json"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"runtime/metrics"
+	"io"
+	"runtime"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
-	"github.com/dlclark/regexp2/v2"
 	"github.com/evanw/esbuild/pkg/api"
-	"github.com/grafana/sobek"
 )
 
 // Why a call was stopped.
 var (
 	// ErrTimeout means the call passed its deadline.
 	ErrTimeout = errors.New("script call timed out")
-	// ErrHeapLimit means the process heap passed its bound while the call ran.
-	ErrHeapLimit = errors.New("script call stopped: process heap passed its bound")
+	// ErrHeapLimit means the script runtime passed its heap memory bound.
+	ErrHeapLimit = errors.New("script call stopped: heap memory passed its bound")
 	// ErrCallStack means the script's calls nested past the stack cap.
 	ErrCallStack = errors.New("script call stack too deep")
 	// ErrTooLarge means an input or output passed its size cap.
@@ -34,18 +33,22 @@ var (
 	ErrNoHandler = errors.New("script has no such handler")
 )
 
+const (
+	defaultHeapLimit  = 32 << 20
+	defaultStackLimit = 256
+	stackBytesPerSlot = 1024
+	maxQJSStackBytes  = 512 * 1024
+)
+
 // Limits are the bounds every call runs under.
 type Limits struct {
 	// CallTimeout is the deadline of one entry-point call.
 	CallTimeout time.Duration
-	// MatchTimeout bounds one regular expression match. It is process-wide.
-	MatchTimeout time.Duration
-	// MaxCallStack is the deepest call stack a script may build.
+	// MaxCallStack scales the maximum guest stack depth.
 	MaxCallStack int
 	// MaxInput and MaxOutput cap a call's JSON, in bytes.
 	MaxInput, MaxOutput int
-	// HeapLimit is the live heap, in bytes, above which calls in flight are
-	// interrupted. Zero disables the watchdog.
+	// HeapLimit caps a package runtime's guest heap in bytes. Zero uses 32 MiB.
 	HeapLimit uint64
 }
 
@@ -53,123 +56,143 @@ type Limits struct {
 // others.
 var DefaultLimits = Limits{
 	CallTimeout:  5 * time.Second,
-	MatchTimeout: 100 * time.Millisecond,
-	MaxCallStack: 256,
+	MaxCallStack: defaultStackLimit,
 	MaxInput:     1 << 20,
 	MaxOutput:    1 << 20,
+	HeapLimit:    defaultHeapLimit,
 }
 
-// Engine loads package scripts and watches the heap their calls share.
+// Engine compiles package TypeScript/JavaScript sources into isolated QuickJS
+// runtimes.
 type Engine struct {
 	limits Limits
-	mu     sync.Mutex
-	flight map[*call]struct{}
 }
 
-// call is one call in flight, so the watchdog can interrupt it.
-type call struct{ vm *sobek.Runtime }
-
-// New returns an engine. It sets the process-wide regular expression match
-// timeout, which must happen before any script compiles a pattern: without it
-// one catastrophic pattern hangs its call for good.
+// New returns an engine enforcing l on every loaded runtime.
 func New(l Limits) *Engine {
-	regexp2.DefaultMatchTimeout = l.MatchTimeout
-	return &Engine{limits: l, flight: map[*call]struct{}{}}
+	return &Engine{limits: l}
 }
 
-// Watch interrupts every call in flight whenever the live heap passes the
-// limit, until ctx ends. It can't tell which package allocated, so it stops
-// them all and each call reports ErrHeapLimit.
-func (e *Engine) Watch(ctx context.Context, every time.Duration) {
-	if e.limits.HeapLimit == 0 {
-		return
-	}
-	sample := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
-	tick := time.NewTicker(every)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-			metrics.Read(sample)
-			if sample[0].Value.Uint64() > e.limits.HeapLimit {
-				e.interruptAll(ErrHeapLimit)
-			}
-		}
-	}
+type callGuard struct {
+	done     <-chan struct{}
+	deadline time.Time
 }
 
-func (e *Engine) interruptAll(cause error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	for c := range e.flight {
-		c.vm.Interrupt(cause)
-	}
-}
+var _ io.Closer = (*Runtime)(nil)
 
-// Runtime is one package's script, loaded.
+// Runtime is one package's script loaded into its own QuickJS-WASI VM.
 type Runtime struct {
-	engine *Engine
-	name   string
-	// mu serialises calls: a sobek runtime isn't safe for concurrent use.
-	mu sync.Mutex
-	vm *sobek.Runtime
-	// current is the context of the call that is running.
-	current atomic.Pointer[context.Context]
+	engine   *Engine
+	name     string
+	mu       sync.Mutex
+	vm       *qjsVM
+	bindings map[string]func(ctx context.Context, args []any) (any, error)
+	handlers map[string]bool
+	active   *callGuard
+	closed   bool
 }
 
-// Load compiles a package's TypeScript or JavaScript source into a runtime of
-// its own and runs its top level.
+// Load compiles a package's TypeScript or JavaScript source into an isolated
+// runtime and evaluates its top level.
 func (e *Engine) Load(ctx context.Context, name, source string) (*Runtime, error) {
-	out := api.Transform(source, api.TransformOptions{Loader: api.LoaderTS, Target: api.ES2020, Sourcefile: name})
+	out := api.Transform(source, api.TransformOptions{
+		Loader:     api.LoaderTS,
+		Target:     api.ES2022,
+		Sourcefile: name,
+	})
 	if len(out.Errors) > 0 {
 		return nil, fmt.Errorf("compile %s: %s", name, out.Errors[0].Text)
 	}
-	vm := sobek.New()
-	vm.SetMaxCallStackSize(e.limits.MaxCallStack)
-	r := &Runtime{engine: e, name: name, vm: vm}
-	if _, err := r.run(ctx, func() (sobek.Value, error) { return vm.RunString(string(out.Code)) }); err != nil {
+	memLimit := e.limits.HeapLimit
+	if memLimit == 0 {
+		memLimit = defaultHeapLimit
+	}
+	stackSlots := e.limits.MaxCallStack
+	if stackSlots <= 0 {
+		stackSlots = defaultStackLimit
+	}
+	stackBytes := min(uint64(stackSlots)*stackBytesPerSlot, maxQJSStackBytes)
+
+	r := &Runtime{
+		engine:   e,
+		name:     name,
+		bindings: map[string]func(context.Context, []any) (any, error){},
+		handlers: map[string]bool{},
+	}
+	vm, err := bootQJS(ctx, memLimit, stackBytes, r)
+	if err != nil {
+		return nil, fmt.Errorf("load %s: %w", name, err)
+	}
+	r.vm = vm
+	runtime.AddCleanup(r, closeWazero, vm.rt)
+
+	if err := r.evalInitial(ctx, string(out.Code)); err != nil {
+		vm.closeWith(ctx)
+		r.closed = true
 		return nil, fmt.Errorf("load %s: %w", name, err)
 	}
 	return r, nil
+}
+
+func (r *Runtime) evalInitial(ctx context.Context, compiled string) error {
+	runCtx, cancel := r.beginCall(ctx)
+	defer cancel()
+	if _, err := r.vm.evalString(runCtx, qjsBootstrap); err != nil {
+		return r.classifyErr(runCtx, err)
+	}
+	if _, err := r.vm.evalString(runCtx, compiled); err != nil {
+		return r.classifyErr(runCtx, err)
+	}
+	raw, err := r.vm.evalString(runCtx, `JSON.stringify(Object.getOwnPropertyNames(globalThis).filter((k) => typeof globalThis[k] === "function"))`)
+	if err != nil {
+		return r.classifyErr(runCtx, err)
+	}
+	var names []string
+	if err := json.Unmarshal([]byte(raw), &names); err == nil {
+		for _, n := range names {
+			r.handlers[n] = true
+		}
+	}
+	return nil
 }
 
 // Bind makes fn callable from the script as name, which may be dotted
 // ("state.get") to place it on an object. fn gets the context of the call that
 // is running, so a blocking host function stops at the same deadline.
 func (r *Runtime) Bind(name string, fn func(ctx context.Context, args []any) (any, error)) error {
-	parts := strings.Split(name, ".")
-	holder := r.vm.GlobalObject()
-	for _, part := range parts[:len(parts)-1] {
-		next, ok := holder.Get(part).(*sobek.Object)
-		if !ok {
-			next = r.vm.NewObject()
-			if err := holder.Set(part, next); err != nil {
-				return err
-			}
-		}
-		holder = next
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return errors.New("script runtime is closed")
 	}
-	return holder.Set(parts[len(parts)-1], func(call sobek.FunctionCall) sobek.Value {
-		args := make([]any, len(call.Arguments))
-		for i, a := range call.Arguments {
-			args[i] = a.Export()
-		}
-		out, err := fn(*r.current.Load(), args)
-		if err != nil {
-			panic(r.vm.NewGoError(err))
-		}
-		return r.vm.ToValue(out)
-	})
+	r.bindings[name] = fn
+	snippet := bindSnippet(name)
+	_, err := r.vm.evalString(context.Background(), snippet) //nolint:contextcheck // Bind has no ctx parameter; creates a local JS wrapper without I/O
+	return err
 }
 
-// Has reports whether the script defines a function named handler.
+func bindSnippet(name string) string {
+	parts := strings.Split(name, ".")
+	var b strings.Builder
+	b.WriteString("(function() { let obj = globalThis;\n")
+	for _, part := range parts[:len(parts)-1] {
+		q, _ := stdjson.Marshal(part)
+		fmt.Fprintf(&b, "  if (!obj[%s] || typeof obj[%s] !== 'object') { obj[%s] = {}; }\n", q, q, q)
+		fmt.Fprintf(&b, "  obj = obj[%s];\n", q)
+	}
+	leaf, _ := stdjson.Marshal(parts[len(parts)-1])
+	full, _ := stdjson.Marshal(name)
+	fmt.Fprintf(&b, "  obj[%s] = function(...args) {\n", leaf)
+	fmt.Fprintf(&b, "    const raw = %s(%s, JSON.stringify(args.map((a) => (a === undefined ? null : a))));\n", qjsHostBridgeName, full)
+	b.WriteString("    return JSON.parse(raw);\n  };\n})();")
+	return b.String()
+}
+
+// Has reports whether the script defines a top-level function named handler.
 func (r *Runtime) Has(handler string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, ok := sobek.AssertFunction(r.vm.Get(handler))
-	return ok
+	return r.handlers[handler]
 }
 
 // Call runs the script's function handler with input, a JSON document, and
@@ -180,76 +203,118 @@ func (r *Runtime) Call(ctx context.Context, handler string, input []byte) ([]byt
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	fn, ok := sobek.AssertFunction(r.vm.Get(handler))
-	if !ok {
+	if r.closed {
+		return nil, errors.New("script runtime is closed")
+	}
+	if !r.handlers[handler] {
 		return nil, fmt.Errorf("%w: %s", ErrNoHandler, handler)
 	}
-	out, err := r.run(ctx, func() (sobek.Value, error) {
-		parsed, err := r.vm.RunString("JSON.parse")
-		if err != nil {
-			return nil, err
-		}
-		parse, _ := sobek.AssertFunction(parsed)
-		arg, err := parse(sobek.Undefined(), r.vm.ToValue(string(input)))
-		if err != nil {
-			return nil, err
-		}
-		res, err := fn(sobek.Undefined(), arg)
-		if err != nil {
-			return nil, err
-		}
-		stringify, err := r.vm.RunString("JSON.stringify")
-		if err != nil {
-			return nil, err
-		}
-		str, _ := sobek.AssertFunction(stringify)
-		return str(sobek.Undefined(), res)
-	})
+	callCtx, cancel := r.beginCall(ctx)
+	defer cancel()
+
+	text, err := r.vm.callGlobal(callCtx, qjsInvokeFuncName, handler, string(input))
 	if err != nil {
-		return nil, err
+		return nil, r.classifyErr(callCtx, err)
 	}
-	if out == nil || sobek.IsUndefined(out) {
+	if text == "" {
 		return []byte("null"), nil
 	}
-	text := out.String()
 	if len(text) > r.engine.limits.MaxOutput {
 		return nil, fmt.Errorf("%w: output is %d bytes, the cap is %d", ErrTooLarge, len(text), r.engine.limits.MaxOutput)
 	}
 	return []byte(text), nil
 }
 
-// run executes f under the call deadline, the caller's context and the heap
-// watchdog, and turns an interrupt into the reason for it.
-func (r *Runtime) run(ctx context.Context, f func() (sobek.Value, error)) (sobek.Value, error) {
-	ctx, cancel := context.WithTimeout(ctx, r.engine.limits.CallTimeout)
-	defer cancel()
-	r.current.Store(&ctx)
-	c := &call{vm: r.vm}
-	r.engine.mu.Lock()
-	r.engine.flight[c] = struct{}{}
-	r.engine.mu.Unlock()
-	stop := context.AfterFunc(ctx, func() {
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			r.vm.Interrupt(ErrTimeout)
-			return
-		}
-		r.vm.Interrupt(ctx.Err())
-	})
-	defer func() {
-		stop()
-		r.engine.mu.Lock()
-		delete(r.engine.flight, c)
-		r.engine.mu.Unlock()
-		r.vm.ClearInterrupt()
-	}()
-	v, err := f()
-	if _, ok := errors.AsType[*sobek.StackOverflowError](err); ok {
-		return nil, ErrCallStack
+// Close releases the underlying wazero runtime.
+func (r *Runtime) Close() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return nil
 	}
-	if interrupted, ok := errors.AsType[*sobek.InterruptedError](err); ok {
-		if cause, ok := interrupted.Value().(error); ok {
-			return nil, cause
+	r.closed = true
+	if r.vm != nil {
+		closeWazero(r.vm.rt)
+	}
+	return nil
+}
+
+func (r *Runtime) beginCall(ctx context.Context) (context.Context, context.CancelFunc) {
+	callCtx, cancel := context.WithTimeout(ctx, r.engine.limits.CallTimeout)
+	deadline, _ := callCtx.Deadline()
+	r.active = &callGuard{done: callCtx.Done(), deadline: deadline}
+	return callCtx, func() {
+		r.active = nil
+		cancel()
+	}
+}
+
+func (r *Runtime) isInterrupted() bool {
+	g := r.active
+	if g == nil {
+		return false
+	}
+	select {
+	case <-g.done:
+		return true
+	default:
+	}
+	return !g.deadline.IsZero() && time.Now().After(g.deadline)
+}
+
+func (r *Runtime) dispatchHost(ctx context.Context, name string, argc, argvPtr uint32) uint32 {
+	if name != qjsHostBridgeName {
+		return r.vm.throw(ctx, fmt.Sprintf("unknown host bridge %q", name))
+	}
+	bindingName := r.argString(ctx, argc, argvPtr, 0)
+	argsRaw := r.argString(ctx, argc, argvPtr, 1)
+	fn, ok := r.bindings[bindingName]
+	if !ok {
+		return r.vm.throw(ctx, fmt.Sprintf("unbound host function %q", bindingName))
+	}
+	var args []any
+	if argsRaw != "" {
+		if err := json.Unmarshal([]byte(argsRaw), &args); err != nil {
+			return r.vm.throw(ctx, fmt.Sprintf("%s arguments: %v", bindingName, err))
 		}
 	}
-	return v, err
+	out, err := fn(ctx, args)
+	if err != nil {
+		return r.vm.throw(ctx, err.Error())
+	}
+	encoded, err := json.Marshal(out)
+	if err != nil {
+		return r.vm.throw(ctx, fmt.Sprintf("%s return value: %v", bindingName, err))
+	}
+	return r.vm.newString(ctx, string(encoded))
+}
+
+func (r *Runtime) argString(ctx context.Context, argc, argvPtr uint32, i int) string {
+	if uint32(i) >= argc {
+		return ""
+	}
+	ptr, ok := r.vm.mem.ReadUint32Le(argvPtr + uint32(i)*4)
+	if !ok {
+		return ""
+	}
+	return r.vm.readString(ctx, ptr)
+}
+
+func (r *Runtime) classifyErr(ctx context.Context, err error) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return ErrTimeout
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	msg := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(msg, "out of memory"):
+		return ErrHeapLimit
+	case strings.Contains(msg, "stack"):
+		return ErrCallStack
+	case strings.Contains(msg, "interrupted"):
+		return ErrTimeout
+	}
+	return err
 }

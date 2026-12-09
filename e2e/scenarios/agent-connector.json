@@ -14,7 +14,7 @@
         "name": "e2e-sandbox-{{nonce}}",
         "owner": "e2e",
         "purpose": "Prove a sandboxed agent calls a connector.",
-        "body": "steps:\n  - id: look\n    type: agent.sandbox\n    settings:\n      tools: [${ARCHIE_E2E_CONNECTOR_TOOL}]\n      lifetime: 5m\n      mission: |\n        Call ${ARCHIE_E2E_CONNECTOR_TOOL} once with the arguments\n        ${ARCHIE_E2E_CONNECTOR_INPUT}, then reply with one sentence saying what\n        it returned.\n"
+        "body": "workflow({\n  uses: { sandbox: true },\n}, async () => {\n  await tools.sandbox({\n    id: \"look\",\n    tools: [\"${ARCHIE_E2E_CONNECTOR_TOOL}\"],\n    lifetime: \"5m\",\n    mission: \"Call ${ARCHIE_E2E_CONNECTOR_TOOL} once with the arguments \" + JSON.stringify(${ARCHIE_E2E_CONNECTOR_INPUT}) + \", then reply with one sentence saying what it returned.\",\n  });\n});\n"
       },
       "save": {
         "workflow": "id"
@@ -44,7 +44,7 @@
       "step": "expect",
       "path": "/api/runs/{{run}}",
       "where": {
-        "stages[].type": "agent.sandbox"
+        "stages[].type": "sandbox"
       },
       "check": "The step ran in a sandbox."
     },

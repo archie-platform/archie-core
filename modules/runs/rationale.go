@@ -21,18 +21,22 @@ const (
 // words, and the tool results it saw, oldest first. It reads the agent loop's
 // journal, so a resumed run shows what an earlier attempt saw.
 func (rc *Context) Rationale() (string, []judgement.Evidence) {
+	rc.mu.Lock()
 	seqs := make([]int, 0, len(rc.saved))
+	outputs := make(map[int][]byte)
 	for seq, s := range rc.saved {
 		if strings.HasPrefix(s.Name, "journal:agent:") {
 			seqs = append(seqs, seq)
+			outputs[seq] = s.Output
 		}
 	}
+	rc.mu.Unlock()
 	slices.Sort(seqs)
 	var diagnosis string
 	var evidence []judgement.Evidence
 	for _, seq := range seqs {
 		var e agentloop.Entry
-		if json.Unmarshal(rc.saved[seq].Output, &e) != nil {
+		if json.Unmarshal(outputs[seq], &e) != nil {
 			continue
 		}
 		switch {

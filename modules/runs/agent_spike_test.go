@@ -66,6 +66,26 @@ func toolCall(id, name string) chat.Response {
 	}
 }
 
+func call(ctx context.Context, box Toolbox, judge Judge, rc *Context, d connectors.Declaration, input jsontext.Value) (string, error) {
+	return callWithKey(ctx, box, judge, rc, d, input, core.IdempotencyKey(ctx))
+}
+
+func toolSet(box Toolbox, judge Judge, rc *Context, decls []connectors.Declaration) core.ToolSet {
+	set := core.ToolSet{}
+	for _, d := range decls {
+		name := toolName(d.Connector, d.Name)
+		set[name] = &core.Tool{
+			Name:        name,
+			Description: d.Description,
+			Parameters:  []byte(d.Schema),
+			Execute: func(ctx context.Context, input string) (string, error) {
+				return call(ctx, box, judge, rc, d, jsontext.Value(input))
+			},
+		}
+	}
+	return set
+}
+
 // TestInjectedInstructionOnlyProducesAJudgedAction guards 2.3's promise that
 // text a source controls can't give the model an unjudged capability: a model
 // that obeys an instruction in a tool result gets an action that judgement

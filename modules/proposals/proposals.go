@@ -350,7 +350,7 @@ func (m *Module) checkProposal(ctx context.Context, n NewProposal) (jsontext.Val
 		if !validName.MatchString(c.Name) {
 			return nil, "", fmt.Errorf("%w: name is lowercase letters, digits and hyphens, starting with a letter", ErrInvalid)
 		}
-		if _, err := runs.ParseDocument(c.Workflow); err != nil {
+		if _, err := runs.ParseDocument(ctx, c.Workflow); err != nil {
 			return nil, "", err
 		}
 		return change, NeedsOwner, nil
@@ -442,7 +442,7 @@ func (m *Module) checkRootCauseSchedule(ctx context.Context, s *rootCauseSchedul
 		return fmt.Errorf("%w: schedule end_condition must be valid JSON", ErrInvalid)
 	}
 	doc := cmp.Or(s.Workflow, runs.InvestigateDocument())
-	if _, err := runs.ParseDocument(doc); err != nil {
+	if _, err := runs.ParseDocument(ctx, doc); err != nil {
 		return err
 	}
 	if m.schedules != nil {
@@ -744,7 +744,7 @@ func (m *Module) publishRootCauseFix(ctx context.Context, p store.Proposal) erro
 		id := p.OriginRunID.UUID
 		originRun = &id
 	}
-	actionClasses, _ := runs.ActionClassesOfDocument(doc)
+	actionClasses, _ := runs.ActionClassesOfDocument(ctx, doc)
 	if m.schedules == nil {
 		return nil
 	}

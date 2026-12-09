@@ -34,31 +34,37 @@ func (d *scriptedDecider) Decide(_ context.Context, req DecisionRequest) (Decisi
 	}, nil
 }
 
-const decideDoc = `inputs: {event: {type: object}}
-steps:
-  - id: diagnose
-    type: run.notify
-    settings: {title: "disk full on {{ inputs.event.fields.host }}"}
-  - id: verdict
-    decide:
-      question: "Is this worth acting on?"
-      evidence: "{{ steps.diagnose.summary }}"
-      routes:
-        act:
-          description: the diagnosis is clear and a fix is known
-          steps:
-            - {id: acted, type: run.notify, settings: {title: "acting on {{ steps.diagnose.summary }}"}}
-        wait:
-          description: the evidence is thin
-          forward: true
-  - {type: workflow.finish, settings: {detail: "route {{ steps.verdict.result.route }}"}}
-`
+const decideDoc = `workflow({
+  inputs: { event: { type: "object" } },
+  repository: "none",
+  uses: { decide: true },
+}, async (inputs) => {
+  const diag = await tools.notify({
+    id: "diagnose",
+    title: "disk full on " + inputs.event.fields.host,
+  });
+  const verdict = await tools.decide({
+    id: "verdict",
+    question: "Is this worth acting on?",
+    evidence: diag.summary,
+    routes: {
+      act: "the diagnosis is clear and a fix is known",
+      wait: "the evidence is thin",
+    },
+  });
+  if (verdict.route === "act") {
+    await tools.notify({
+      id: "acted",
+      title: "acting on " + diag.summary,
+    });
+  }
+  await tools.finish({ detail: "route " + verdict.route });
+});`
 
-// TestDecideStepRoutesAndReplays guards the decide step on the engine: the
-// route the decider chose runs, a route that only moves forward runs nothing,
-// the exchange with the model is recorded in the trail, and a resumed run takes
-// the recorded route without asking the model again. Asking again could pick
-// another route after the first one's steps had already run.
+// TestDecideStepRoutesAndReplays guards the decide primitive on the engine:
+// the route the decider chose runs, another route moves on, the exchange with
+// the model is recorded in the trail, and a resumed run takes the recorded
+// route without asking the model again.
 func TestDecideStepRoutesAndReplays(t *testing.T) {
 	input := jsontext.Value(`{"event":{"fields":{"host":"web-1"}}}`)
 	tests := []struct {
@@ -76,7 +82,7 @@ func TestDecideStepRoutesAndReplays(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			doc, err := ParseDocument(decideDoc)
+			doc, err := ParseDocument(t.Context(), decideDoc)
 			if err != nil {
 				t.Fatalf("ParseDocument: %v", err)
 			}
@@ -154,118 +160,4 @@ func recordedDecision(t *testing.T, steps []store.Step) Decision {
 	}
 	t.Fatal("no decision was recorded")
 	return Decision{}
-}
-
-// TestSavingChecksDecideSteps guards the decide step's save-time contract: a
-// document that leaves out what the model needs, reads what it cannot see, or
-// names a route the engine can't run yet is refused when it is saved, so the
-// model is never offered a route that would fail at run time.
-func TestSavingChecksDecideSteps(t *testing.T) {
-	const head = "inputs: {kind: {type: string}}\nsteps:\n  - id: first\n    type: run.notify\n"
-	tests := []struct {
-		name string
-		step string
-		want []string
-	}{
-		{
-			name: "a decide step with a branch and a forward route is accepted",
-			step: `  - id: pick
-    decide:
-      question: "{{ inputs.kind }}?"
-      evidence: "{{ steps.first.summary }}"
-      routes:
-        a: {description: do it, steps: [{type: run.notify, settings: {title: "{{ steps.first.summary }}"}}]}
-        b: {description: skip, forward: true}
-`,
-		},
-		{
-			name: "a decide step with no question, one route and no description is refused",
-			step: `  - decide:
-      routes:
-        a: {forward: true}
-`,
-			want: []string{"a decide step needs a question", "needs at least two routes", "a route needs a description"},
-		},
-		{
-			name: "a route is either forward or has steps",
-			step: `  - decide:
-      question: q
-      routes:
-        a: {description: d, forward: true, steps: [{type: run.notify}]}
-        b: {description: d}
-`,
-			want: []string{`route "a" is either forward or has steps, not both`, `route "b" needs forward: true or steps`},
-		},
-		{
-			name: "references to steps the decide step cannot see are refused",
-			step: `  - decide:
-      question: "{{ steps.late.summary }}"
-      evidence: "{{ inputs.other }}"
-      routes:
-        a: {description: d, forward: true}
-        b: {description: d, forward: true}
-`,
-			want: []string{`no earlier step has id "late"`, `the workflow declares no input "other"`},
-		},
-		{
-			name: "a result field the decide step does not declare is refused",
-			step: `  - id: pick
-    decide:
-      question: q
-      routes:
-        a: {description: d, forward: true}
-        b: {description: d, forward: true}
-  - {type: run.notify, settings: {title: "{{ steps.pick.result.score }}"}}
-`,
-			want: []string{`step "pick"'s result has no field "score"`},
-		},
-		{
-			name: "routes the engine cannot run yet are refused",
-			step: `  - decide:
-      question: q
-      routes:
-        a: {description: d, back: first}
-        b: {description: d, parallel: {x: []}}
-        c: {description: d, fan_out: {agents: 3}}
-        d: {description: d, plan: true}
-`,
-			want: []string{
-				"returning to an earlier step is not supported yet",
-				"parallel branches are not supported yet",
-				"fanning out to several agents is not supported yet",
-				"routing to planning is not supported yet",
-			},
-		},
-		{
-			name: "a step in a route is checked like any step",
-			step: `  - decide:
-      question: q
-      routes:
-        a: {description: d, steps: [{type: nonsense}]}
-        b: {description: d, forward: true}
-`,
-			want: []string{`unknown type "nonsense"`},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := ParseDocument(head + tt.step)
-			if len(tt.want) == 0 {
-				if err != nil {
-					t.Fatalf("ParseDocument: %v", err)
-				}
-				return
-			}
-			var invalid *InvalidError
-			if !errors.As(err, &invalid) {
-				t.Fatalf("ParseDocument error = %v, want the problems %q", err, tt.want)
-			}
-			for _, want := range tt.want {
-				found := slices.ContainsFunc(invalid.Problems, func(p Problem) bool { return strings.Contains(p.String(), want) })
-				if !found {
-					t.Errorf("problems = %v, want one containing %q", invalid.Problems, want)
-				}
-			}
-		})
-	}
 }

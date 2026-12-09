@@ -3,10 +3,9 @@ package runs
 import (
 	"context"
 	"fmt"
-	"strings"
+	"strconv"
 
 	"github.com/google/uuid"
-	"gopkg.in/yaml.v3"
 
 	"github.com/archie-platform/archie-core/modules/approvals"
 	"github.com/archie-platform/archie-core/modules/judgement"
@@ -16,50 +15,19 @@ import (
 // action of the same approval stopped it.
 const stateUnrun = "not run"
 
-// sequence is one approval that covers a list of steps, with the approval each
-// step runs under and whether it has stopped.
 type sequence struct {
 	requestID uuid.UUID
 	steps     []coveredStep
-	// stopped is why no later step of the sequence runs, empty while one may.
-	stopped string
-	// counted is whether the approval has already counted for a step that ran,
-	// which leaves it unable to be discarded.
-	counted bool
+	stopped   string
+	counted   bool
 }
 
-// coveredStep is one step a sequence covers: the action judged when the person
-// was asked, and the approval that lets it run.
 type coveredStep struct {
 	name     string
 	decision judgement.Decision
 	approval judgement.Approval
 }
 
-// covered returns the approval that covers the step this name, and its place
-// in that approval's sequence.
-func (p *progress) covered(name string) (*sequence, int) {
-	for _, seq := range p.sequences {
-		for i := range seq.steps {
-			if seq.steps[i].name == name {
-				return seq, i
-			}
-		}
-	}
-	return nil, 0
-}
-
-// step returns the document step with this id.
-func (p *progress) step(id string) (Step, bool) {
-	for _, l := range flatten(p.steps) {
-		if l.step.ID == id {
-			return l.step, true
-		}
-	}
-	return Step{}, false
-}
-
-// outcomeOf is what became of one covered action.
 func outcomeOf(d judgement.Decision, state, by, why string) approvalOutcome {
 	return approvalOutcome{
 		Action: d.Action.Connector + " " + d.Action.Name,
@@ -68,44 +36,16 @@ func outcomeOf(d judgement.Decision, state, by, why string) approvalOutcome {
 	}
 }
 
-// approveCovered judges the steps covers names and asks one person to approve
-// them all, in that order. Each step then runs under that one approval, judged
-// again first. A step whose action can't be judged now is not covered: an
-// approval of something other than the action that will run is no approval.
-func (d Deps) approveCovered(rc *Context, p *progress, name string, covers []string) (StepResult, error) {
-	seq := &sequence{steps: make([]coveredStep, 0, len(covers))}
-	values := scope(p.inputs, p.results)
-	for _, id := range covers {
-		step, ok := p.step(id)
-		if !ok {
-			return StepResult{}, fmt.Errorf("no step has id %q", id)
-		}
-		if missing := unresolved(step.Settings, p.results); len(missing) > 0 {
-			return StepResult{}, fmt.Errorf("%q reads steps %s, which haven't run, so its action can't be judged yet",
-				id, strings.Join(missing, ", "))
-		}
-		var s actionSettings
-		if err := decodeSettings(renderSettings(step.Settings, values), &s); err != nil {
-			return StepResult{}, fmt.Errorf("%q: %w", id, err)
-		}
-		in, err := actionInput(s)
-		if err != nil {
-			return StepResult{}, fmt.Errorf("%q: %w", id, err)
-		}
-		decision, err := rc.Step("cover:"+id, func(ctx context.Context, key string) (judgement.Decision, error) {
-			return d.Judge.Assess(ctx, rc.request(key, s.Connector, s.Name, in))
-		})
-		if err != nil {
-			return StepResult{}, err
-		}
-		if decision.Level == judgement.Never {
-			return StepResult{}, fmt.Errorf("%q is refused: %s", id, decision.Reason)
-		}
-		seq.steps = append(seq.steps, coveredStep{name: id, decision: decision})
+// approveAndRunSequence judges every action in actions, asks one person to
+// approve them all in order, and executes each approved action after judging it
+// again. Any denial, expiry, drift, or failure stops the rest.
+func (d Deps) approveAndRunSequence(rc *Context, p *progress, name string, actions []actionSettings) (StepResult, error) {
+	if rc.Dry() {
+		return d.drySequence(rc, p, name, actions)
 	}
-	ds := make([]judgement.Decision, len(seq.steps))
-	for i, cs := range seq.steps {
-		ds[i] = cs.decision
+	seq, ds, err := d.judgeSequence(rc, name, actions)
+	if err != nil {
+		return StepResult{}, err
 	}
 	request, answer, err := askThroughPath(rc, d.Approver, d.Settings, name, ds)
 	if err != nil {
@@ -113,109 +53,128 @@ func (d Deps) approveCovered(rc *Context, p *progress, name string, covers []str
 	}
 	seq.requestID = request.ID
 	if request.State != approvals.StateApproved {
-		// A denial or an expiry stops the sequence: no step it covered runs, not
-		// even on a judgement of its own.
-		seq.stopped = "the request was " + request.State
-		if request.State == approvals.StateExpired {
-			seq.stopped = "the request expired"
-		}
-		out := make([]approvalOutcome, 0, len(seq.steps))
-		for _, cs := range seq.steps {
-			p.settled[cs.decision.Action.Digest] = true
-			out = append(out, outcomeOf(cs.decision, stateUnrun, answer.By, seq.stopped))
-		}
-		p.outcomes = append(p.outcomes, out...)
-		p.sequences = append(p.sequences, seq)
-		return StepResult{Summary: outcomeLines(out)}, nil
+		return d.unapprovedSequence(p, seq, request.State, answer.By), nil
 	}
 	approval := request.Approval(answer)
 	for i := range seq.steps {
 		p.settled[seq.steps[i].decision.Action.Digest] = true
 		seq.steps[i].approval = approval
 	}
-	p.sequences = append(p.sequences, seq)
-	return StepResult{Summary: fmt.Sprintf("%d actions approved by %s", len(seq.steps), answer.By)}, nil
+	return d.executeSequence(rc, p, seq)
 }
 
-// runCovered runs one step of an approved sequence. The step's action is judged
-// again first: a judgement that refuses it, is stricter than the one approved,
-// or names a changed target or effect stops the sequence, as does an action
-// that fails, and every action after it is reported unrun.
-func (d Deps) runCovered(rc *Context, p *progress, seq *sequence, i int) (StepResult, error) {
-	cs := seq.steps[i]
-	level := cs.decision.Level.String()
-	if why := seq.stopped; why != "" {
-		res := ranStep(level, outcomeOf(cs.decision, stateUnrun, "", why))
-		res.Summary = stateUnrun + ": " + why
-		return res, nil
+func (d Deps) drySequence(rc *Context, p *progress, name string, actions []actionSettings) (StepResult, error) {
+	for i, s := range actions {
+		if _, err := runAction(d, rc, p, fmt.Sprintf("%s:%d", name, i), s); err != nil {
+			return StepResult{}, err
+		}
 	}
-	// The steps are named after the decision's key, as one settled alone is,
-	// so the trail folds each reassessment into the action it reassessed.
-	name := cs.decision.Key
-	fresh, err := rc.Step("judge-again:"+name, func(ctx context.Context, key string) (judgement.Decision, error) {
-		return d.Judge.Assess(ctx, rc.request(key, cs.decision.Action.Connector, cs.decision.Action.Name, cs.decision.Action.Input))
-	})
+	out, err := d.settle(rc, p)
 	if err != nil {
 		return StepResult{}, err
+	}
+	return StepResult{
+		Summary: outcomeLines(out),
+		Result:  map[string]any{"approved": false, "outcomes": out},
+	}, nil
+}
+
+func (d Deps) judgeSequence(rc *Context, name string, actions []actionSettings) (*sequence, []judgement.Decision, error) {
+	seq := &sequence{steps: make([]coveredStep, 0, len(actions))}
+	ds := make([]judgement.Decision, 0, len(actions))
+	for i, s := range actions {
+		in, err := actionInput(s)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s %s: %w", s.Connector, s.Name, err)
+		}
+		stepKey := name + ":" + strconv.Itoa(i)
+		decision, err := rc.Step("cover:"+stepKey, func(ctx context.Context, key string) (judgement.Decision, error) {
+			return d.Judge.Assess(ctx, rc.request(key, s.Connector, s.Name, in))
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		if decision.Level == judgement.Never {
+			return nil, nil, fmt.Errorf("%s %s is refused: %s", s.Connector, s.Name, decision.Reason)
+		}
+		seq.steps = append(seq.steps, coveredStep{name: stepKey, decision: decision})
+		ds = append(ds, decision)
+	}
+	return seq, ds, nil
+}
+
+func (d Deps) unapprovedSequence(p *progress, seq *sequence, state, by string) StepResult {
+	seq.stopped = "the request was " + state
+	if state == approvals.StateExpired {
+		seq.stopped = "the request expired"
+	}
+	out := make([]approvalOutcome, 0, len(seq.steps))
+	for _, cs := range seq.steps {
+		p.settled[cs.decision.Action.Digest] = true
+		out = append(out, outcomeOf(cs.decision, stateUnrun, by, seq.stopped))
+	}
+	p.outcomes = append(p.outcomes, out...)
+	return StepResult{
+		Summary: outcomeLines(out),
+		Result:  map[string]any{"approved": false, "outcomes": out},
+	}
+}
+
+func (d Deps) executeSequence(rc *Context, p *progress, seq *sequence) (StepResult, error) {
+	seqOut := make([]approvalOutcome, 0, len(seq.steps))
+	for i := range seq.steps {
+		out, err := d.runCoveredStep(rc, p, seq, i)
+		if err != nil {
+			return StepResult{}, err
+		}
+		seqOut = append(seqOut, out)
+		p.outcomes = append(p.outcomes, out)
+		p.stopped = p.stopped || out.Unknown
+		if seq.stopped == "" && (out.State != EffectRan || out.Error != "" || out.Unknown) {
+			seq.stopped = firstText(out.Error, "an earlier action of the sequence did not run")
+		}
+	}
+	return StepResult{
+		Summary: outcomeLines(seqOut),
+		Result:  map[string]any{"approved": true, "outcomes": seqOut},
+	}, nil
+}
+
+func (d Deps) runCoveredStep(rc *Context, _ *progress, seq *sequence, i int) (approvalOutcome, error) {
+	cs := seq.steps[i]
+	if seq.stopped != "" {
+		return outcomeOf(cs.decision, stateUnrun, "", seq.stopped), nil
+	}
+	key := cs.decision.Key
+	fresh, err := rc.Step("judge-again:"+key, func(ctx context.Context, k string) (judgement.Decision, error) {
+		return d.Judge.Assess(ctx, rc.request(k, cs.decision.Action.Connector, cs.decision.Action.Name, cs.decision.Action.Input))
+	})
+	if err != nil {
+		return approvalOutcome{}, err
 	}
 	out := outcomeOf(cs.decision, approvals.StateApproved, cs.approval.By, "")
 	switch next, why := afterApproval(cs.decision, fresh); next {
 	case runApproval:
-		if _, err := rc.Step("count:"+name, func(ctx context.Context, _ string) (bool, error) {
+		if _, err := rc.Step("count:"+key, func(ctx context.Context, _ string) (bool, error) {
 			return true, d.Approver.Accept(ctx, seq.requestID)
 		}); err != nil {
-			return StepResult{}, err
+			return approvalOutcome{}, err
 		}
 		seq.counted = true
 		out.State = EffectRan
 		out.Result, out.Error, out.Unknown = runJudged(rc, d.Judge, cs.decision, &cs.approval)
 	case runFresh:
-		// The step no longer needs approval, so it runs on its own judgement
-		// and the approval isn't counted.
 		out.State = EffectRan
 		out.Result, out.Error, out.Unknown = runJudged(rc, d.Judge, fresh, nil)
 	default:
-		// The person approved one act, not whatever the steps become: a step
-		// that no longer matches it isn't asked about again, it stops the rest.
 		out.State, out.Error = approvals.StateDiscarded, why
 		if seq.counted {
-			// An approval that already let an action of the sequence run has
-			// counted and can't be discarded, so the step is reported unrun under
-			// it and the record keeps agreeing with the report.
 			out.State = stateUnrun
-		} else if _, err := rc.Step("discard:"+name, func(ctx context.Context, _ string) (bool, error) {
+		} else if _, err := rc.Step("discard:"+key, func(ctx context.Context, _ string) (bool, error) {
 			return true, d.Approver.Discard(ctx, seq.requestID, why)
 		}); err != nil {
-			return StepResult{}, err
+			return approvalOutcome{}, err
 		}
 	}
-	p.outcomes = append(p.outcomes, out)
-	p.stopped = p.stopped || out.Unknown
-	if out.State != EffectRan || out.Error != "" || out.Unknown {
-		p.stopSequence(seq, i, firstText(out.Error, "an earlier action of the sequence did not run"))
-	}
-	return ranStep(level, out), nil
-}
-
-// stopSequence reports the actions after the one at from as unrun, so the run
-// says what the approval covered and did not do.
-func (p *progress) stopSequence(seq *sequence, from int, why string) {
-	seq.stopped = why
-	for _, cs := range seq.steps[from+1:] {
-		p.outcomes = append(p.outcomes, outcomeOf(cs.decision, stateUnrun, "", why))
-	}
-}
-
-// unresolved lists the steps a step's settings read that have no result yet.
-// Their values render empty, so the action they belong to can't be judged now.
-// The checker refuses an approval that covers such a step, which leaves a
-// document saved before it did, or a step an earlier condition skipped.
-func unresolved(settings yaml.Node, results map[string]StepResult) []string {
-	var out []string
-	for _, id := range stepRefs(settings) {
-		if _, done := results[id]; !done {
-			out = append(out, id)
-		}
-	}
-	return out
+	return out, nil
 }

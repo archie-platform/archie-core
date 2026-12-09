@@ -82,7 +82,7 @@ var (
 
 // summarize describes in plain language what approving the trigger proposal
 // does.
-func (c triggerChange) summarize() string {
+func (c triggerChange) summarize(ctx context.Context) string {
 	var b strings.Builder
 	source := c.SourceLabel
 	if source == "" {
@@ -100,7 +100,7 @@ func (c triggerChange) summarize() string {
 		b.WriteString(" matching " + strings.Join(pairs, ", "))
 	}
 	fmt.Fprintf(&b, ", Archie runs %q.", c.Name)
-	doc, err := runs.ParseDocument(c.Workflow)
+	doc, err := runs.ParseDocument(ctx, c.Workflow)
 	if err != nil {
 		b.WriteString(" The workflow is not valid.")
 	}
@@ -163,7 +163,7 @@ func (m *Module) check(ctx context.Context, name, document, policyKind, policy s
 }
 
 func (m *Module) checkWorkflowPolicy(ctx context.Context, document, policyKind, policy string) error {
-	if _, err := runs.ParseDocument(document); err != nil {
+	if _, err := runs.ParseDocument(ctx, document); err != nil {
 		return err
 	}
 	return m.checkPolicy(ctx, policyKind, policy)
@@ -193,7 +193,7 @@ func (m *Module) validateTriggerChange(ctx context.Context, c triggerChange) ([]
 	if len(c.EndCondition) > 0 && !c.EndCondition.IsValid() {
 		return nil, fmt.Errorf("%w: end_condition must be valid JSON", ErrInvalid)
 	}
-	doc, err := runs.ParseDocument(c.Workflow)
+	doc, err := runs.ParseDocument(ctx, c.Workflow)
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +257,7 @@ func (m *Module) draftTriggerChange(ctx context.Context, g events.Group, stored 
 	name := defaultName(g)
 	when := events.BuildCELCondition(g.Filter, sampleFields)
 	workflowDoc := runs.InvestigateDocument()
-	inputs := suggestedWorkflowInputs(workflowDoc, g.Filter, sampleFields)
+	inputs := suggestedWorkflowInputs(ctx, workflowDoc, g.Filter, sampleFields)
 	owner, resolvedTargets, findings := m.lookupTriggerOwner(ctx, events.ExtractTargetCandidates(g.Filter, sampleFields))
 	reviewAt := time.Now().UTC().Add(defaultTriggerReviewDays * 24 * time.Hour)
 	change := triggerChange{
@@ -273,8 +273,8 @@ func (m *Module) draftTriggerChange(ctx context.Context, g events.Group, stored 
 	return change, resolvedTargets, eventFields, nil
 }
 
-func suggestedWorkflowInputs(workflowDoc string, filter map[string]string, sampleFields jsontext.Value) map[string]string {
-	doc, err := runs.ParseDocument(workflowDoc)
+func suggestedWorkflowInputs(ctx context.Context, workflowDoc string, filter map[string]string, sampleFields jsontext.Value) map[string]string {
+	doc, err := runs.ParseDocument(ctx, workflowDoc)
 	if err != nil || len(doc.Inputs) == 0 {
 		return nil
 	}
@@ -321,7 +321,7 @@ func (m *Module) buildTriggerProposal(ctx context.Context, g events.Group, c tri
 		ArtefactID: uuid.NullUUID{UUID: c.TriggerID, Valid: true},
 		Needs:      c.needs(),
 		Title:      "Handle " + g.DeclaredEventType + " from " + g.Source,
-		Summary:    c.summarize(),
+		Summary:    c.summarize(ctx),
 		Evidence:   evidenceRaw, Change: changeRaw, TargetKind: "event_group", TargetID: g.ID.String(),
 		PromptedBy: promptedRaw, OriginRunID: origin, ProposedByID: callerID(ctx),
 	}, nil
@@ -425,7 +425,7 @@ func (m *Module) syncTriggerDraftArtefact(ctx context.Context, c triggerChange, 
 	if err := m.artefacts.SetDependencies(ctx, m.orgID, c.TriggerID, draftedTriggerDependencies(c, targets, eventFields)); err != nil {
 		return fmt.Errorf("save trigger dependencies: %w", err)
 	}
-	if classes, err := runs.ActionClassesOfDocument(c.Workflow); err == nil {
+	if classes, err := runs.ActionClassesOfDocument(ctx, c.Workflow); err == nil {
 		if err := m.artefacts.SetConsumers(ctx, m.orgID, c.TriggerID, []artefacts.Consumer{{
 			ConsumerID:    c.TriggerID,
 			ActionClasses: classes,
@@ -506,7 +506,7 @@ func (m *Module) edit(ctx context.Context, p store.Proposal, ed triggerEdit) err
 	if err := m.store.Patch(ctx, m.orgID, p.ID, patch, c.needs()); err != nil {
 		return err
 	}
-	return m.store.Retitle(ctx, m.orgID, p.ID, p.Title, c.summarize())
+	return m.store.Retitle(ctx, m.orgID, p.ID, p.Title, c.summarize(ctx))
 }
 
 func applyTriggerEdit(c *triggerChange, ed triggerEdit) {
@@ -721,7 +721,7 @@ func (m *Module) publishTrigger(ctx context.Context, p store.Proposal) error {
 		id := p.OriginRunID.UUID
 		originRun = &id
 	}
-	actionClasses, _ := runs.ActionClassesOfDocument(c.Workflow)
+	actionClasses, _ := runs.ActionClassesOfDocument(ctx, c.Workflow)
 	groupID := c.GroupID
 	spec := events.TriggerSpec{
 		ID: c.TriggerID, Name: c.Name, Owner: owner, Purpose: purpose,

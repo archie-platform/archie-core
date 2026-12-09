@@ -178,18 +178,18 @@ func (e *Engine) checkDocument(ctx context.Context, orgID, body string) error {
 	return err
 }
 
-// resolveCalls maps each workflow name the document calls, hands off to or
-// runs after an approval onto that workflow's id.
+// resolveCalls maps each workflow name the document declares in uses.workflows
+// onto that workflow's id.
 func (e *Engine) resolveCalls(ctx context.Context, orgID string, doc Document) (store.Calls, error) {
 	calls := store.Calls{}
 	var problems []Problem
-	for _, name := range workflowsNamedIn(doc.Steps) {
+	for _, name := range doc.WorkflowTargets() {
 		if _, done := calls[name]; done {
 			continue
 		}
 		w, err := e.defs.Named(ctx, orgID, name)
 		if errors.Is(err, store.ErrNoWorkflow) {
-			problems = append(problems, Problem{Path: "steps", Message: fmt.Sprintf("no workflow is named %q", name)})
+			problems = append(problems, Problem{Path: "uses.workflows", Message: fmt.Sprintf("no workflow is named %q", name)})
 			continue
 		}
 		if err != nil {
@@ -197,31 +197,10 @@ func (e *Engine) resolveCalls(ctx context.Context, orgID string, doc Document) (
 		}
 		calls[name] = w.ID
 	}
-	if len(problems) == 0 {
-		problems = calleeProblems(doc, e.calleeInterfaces(ctx, orgID, calls))
-	}
 	if len(problems) > 0 {
 		return nil, &InvalidError{Problems: problems}
 	}
 	return calls, nil
-}
-
-// calleeInterfaces reads the declared interface of the latest version of each
-// workflow a document calls. A callee with no published version or an
-// unreadable body is left out: nothing can run it, and what it declares is
-// unknown.
-func (e *Engine) calleeInterfaces(ctx context.Context, orgID string, calls store.Calls) map[string]Interface {
-	out := make(map[string]Interface, len(calls))
-	for name, id := range calls {
-		w, err := e.defs.Workflow(ctx, orgID, id, 0)
-		if err != nil {
-			continue
-		}
-		if doc, err := ParseDocument(w.Body); err == nil {
-			out[name] = doc.Interface
-		}
-	}
-	return out
 }
 
 func (e *Engine) publish(ctx context.Context, orgID string, id uuid.UUID, body string, calls store.Calls, by string, expected *int) (int, error) {
@@ -314,32 +293,4 @@ func (e *Engine) referencesTo(ctx context.Context, orgID string, id uuid.UUID) (
 		by = append(by, fmt.Sprintf("%d runs in progress", active))
 	}
 	return by, nil
-}
-
-// workflowsNamedIn lists the workflows steps call, hand off to or run after an
-// approval, however deeply the steps are nested.
-func workflowsNamedIn(steps []Step) []string {
-	var out []string
-	for _, s := range steps {
-		if s.Type == typeCall || s.Type == typeHandoff || s.Type == typeApprove {
-			var named struct {
-				Workflow string `yaml:"workflow"`
-				Then     string `yaml:"then"`
-			}
-			if err := s.Settings.Decode(&named); err == nil {
-				for _, name := range []string{named.Workflow, named.Then} {
-					if name = strings.TrimSpace(name); name != "" {
-						out = append(out, name)
-					}
-				}
-			}
-		}
-		for _, branch := range s.Parallel {
-			out = append(out, workflowsNamedIn(branch)...)
-		}
-		for _, b := range s.branches() {
-			out = append(out, workflowsNamedIn(b.steps)...)
-		}
-	}
-	return out
 }

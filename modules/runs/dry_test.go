@@ -57,17 +57,17 @@ func TestStartDryRefusesWhatCannotStart(t *testing.T) {
 	}{
 		{
 			name: "identity",
-			doc:  "repository: none\nidentity: archie\nsteps:\n  - {type: run.notify}\n",
+			doc:  `workflow({ repository: "none", identity: "archie" }, async () => { await tools.notify(); });`,
 			want: "acts as identity",
 		},
 		{
 			name: "profile",
-			doc:  "repository: none\nprofile: build\nsteps:\n  - {type: run.notify}\n",
+			doc:  `workflow({ repository: "none", profile: "build" }, async () => { await tools.notify(); });`,
 			want: "runs under profile",
 		},
 		{
 			name: "required input",
-			doc:  "inputs: {event: {type: object, required: true}}\nrepository: none\nsteps:\n  - {type: run.notify}\n",
+			doc:  `workflow({ inputs: { event: { type: "object", required: true } }, repository: "none" }, async () => { await tools.notify(); });`,
 			want: `input "event" is required`,
 		},
 	}
