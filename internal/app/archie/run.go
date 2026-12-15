@@ -308,6 +308,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 			completeRecord: func(ctx context.Context) (int, error) {
 				return memory.Reconcile(ctx, db, cfg.StateDir)
 			},
+			starterWake: make(chan struct{}, 1),
 		},
 	}, nil
 }

@@ -62,6 +62,9 @@ type operations struct {
 	retrying map[string]bool
 	// retryStarters keeps the retry loop to one, however often Start is called.
 	retryStarters sync.Once
+	// starterWake tells the starter retry loop a connector changed, so a starter
+	// whose connector just arrived installs now rather than at the next tick.
+	starterWake chan struct{}
 
 	workers sync.WaitGroup
 }
@@ -97,7 +100,12 @@ func (o *operations) Start(ctx context.Context) error {
 	// workflows that reference it, so an update that would break them is
 	// refused instead of failing a run later.
 	o.conns.Use(func(ctx context.Context, connector string, caps connectors.Capabilities) error {
-		return o.engine.RecheckConnector(ctx, orgID, connector, caps)
+		if err := o.engine.RecheckConnector(ctx, orgID, connector, caps); err != nil {
+			return err
+		}
+		// A starter that names this connector can install now.
+		o.wakeStarters()
+		return nil
 	})
 	if err := o.conns.Start(ctx); err != nil {
 		return fmt.Errorf("read accepted connectors: %w", err)
@@ -239,11 +247,16 @@ func starters() []starterWorkflow {
 	}
 }
 
-// starterRetryEvery is how often an uninstalled starter is tried again. The
-// triage workflow names the GitHub connector, and a document naming a connector
-// the instance doesn't hold is refused, so an install that adds the connector
-// afterwards gets the workflow without a restart.
-const starterRetryEvery = time.Minute
+// starterRetryEvery is how soon an uninstalled starter is tried again after a
+// failed attempt, doubling up to starterRetryMax so a workflow that stays
+// refused costs one sweep an hour rather than one a minute. The triage
+// workflow names the GitHub connector, and a document naming a connector the
+// instance doesn't hold is refused, so an install that adds the connector
+// afterwards wakes the loop and gets the workflow without a restart.
+const (
+	starterRetryEvery = time.Minute
+	starterRetryMax   = time.Hour
+)
 
 // installStarters puts the workflows that ship with the binary in place, and
 // keeps trying the ones whose connector isn't accepted yet.
@@ -260,18 +273,31 @@ func (o *operations) installStarters(ctx context.Context) {
 // and returns once every one of them is in place.
 func (o *operations) retryStartersLoop(ctx context.Context) func() {
 	return func() {
-		ticker := time.NewTicker(starterRetryEvery)
-		defer ticker.Stop()
+		delay := starterRetryEvery
 		for {
+			timer := time.NewTimer(delay)
 			select {
 			case <-ctx.Done():
+				timer.Stop()
 				return
-			case <-ticker.C:
-				if o.installShippedStarters(ctx) == 0 {
-					return
-				}
+			case <-o.starterWake:
+				timer.Stop()
+			case <-timer.C:
 			}
+			if o.installShippedStarters(ctx) == 0 {
+				return
+			}
+			delay = min(delay*2, starterRetryMax)
 		}
+	}
+}
+
+// wakeStarters makes the retry loop try the uninstalled starters now, after a
+// connector's declarations changed.
+func (o *operations) wakeStarters() {
+	select {
+	case o.starterWake <- struct{}{}:
+	default:
 	}
 }
 
