@@ -23,8 +23,9 @@ import (
 )
 
 type fakeAuditStore struct {
-	inserted []store.EventRow
-	rows     []store.EventRow
+	inserted  []store.EventRow
+	rows      []store.EventRow
+	filterOrg string
 }
 
 func (f *fakeAuditStore) Insert(_ context.Context, row store.EventRow) error {
@@ -32,7 +33,8 @@ func (f *fakeAuditStore) Insert(_ context.Context, row store.EventRow) error {
 	return nil
 }
 
-func (f *fakeAuditStore) List(_ context.Context, _ store.Filter) ([]store.EventRow, error) {
+func (f *fakeAuditStore) List(_ context.Context, filter store.Filter) ([]store.EventRow, error) {
+	f.filterOrg = filter.OrgID
 	return f.rows, nil
 }
 
@@ -264,5 +266,37 @@ func TestAuditRoutesRequireReadAuditPermission(t *testing.T) {
 	}
 	if !strings.Contains(exportRec.Body.String(), `"category":"policy"`) {
 		t.Fatalf("export body missing event: %s", exportRec.Body.String())
+	}
+}
+
+// TestAuditListReadsTheOrganisationEventsAreRecordedUnder guards the empty
+// audit log: events are recorded under the module's organisation while a
+// signed-in principal carries the access model's organisation, so filtering
+// the list by the principal's org matched nothing.
+func TestAuditListReadsTheOrganisationEventsAreRecordedUnder(t *testing.T) {
+	st := &fakeAuditStore{
+		rows: []store.EventRow{{
+			ID: uuid.MustParse("33333333-3333-3333-3333-333333333333"), OrgID: "default",
+			At: time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC), Category: "api", Action: "put-workflow",
+			ActorID: "root", Outcome: "allowed", Detail: jsontext.Value(`{}`),
+		}},
+	}
+	m := &Module{orgID: "default", store: st, log: slog.New(slog.DiscardHandler)}
+	principal := governance.SharedTokenOwner()
+	principal.Org = "org-sys"
+	mux := http.NewServeMux()
+	m.Register(httpapi.New(mux, "test", stubAuth{principal: principal}, &stubAuthz{allow: true}, nil))
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/audit/events", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (%s)", rec.Code, rec.Body.String())
+	}
+	if st.filterOrg != "default" {
+		t.Fatalf("listed org = %q, want the organisation events are recorded under", st.filterOrg)
+	}
+	if !strings.Contains(rec.Body.String(), "put-workflow") {
+		t.Fatalf("recorded event missing from the list: %s", rec.Body.String())
 	}
 }

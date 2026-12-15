@@ -152,10 +152,11 @@ func (m *Module) exportEvents(ctx context.Context, in *exportInput) (*huma.Strea
 	}}, nil
 }
 
-func (m *Module) callerOrg(ctx context.Context) string {
-	if p, ok := governance.PrincipalFromContext(ctx); ok && p.Org != "" {
-		return string(p.Org)
-	}
+// callerOrg is the organisation audit events are recorded under: the
+// module's own, which is the one this binary writes and the one every other
+// list reads. A principal's org is the access model's key and differs from
+// it, so filtering by it matched nothing and left the audit log empty.
+func (m *Module) callerOrg(context.Context) string {
 	return m.orgID
 }
 
