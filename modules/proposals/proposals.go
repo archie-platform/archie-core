@@ -83,7 +83,7 @@ var (
 // workInterval is the fallback for approved proposals that are not yet applied:
 // with nothing to retry, the sweep is what notices a proposal approved by
 // another instance or left by a restart.
-const workInterval = 120 * time.Second
+const workInterval = 300 * time.Second
 
 // retryInterval is how soon a proposal whose apply failed is tried again.
 const retryInterval = 5 * time.Second

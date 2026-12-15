@@ -33,7 +33,7 @@ const (
 	// fallback is how long the loop waits when nothing is due. Everything that
 	// queues work pokes the loop, so this only covers a row another instance
 	// wrote or a wake that arrived while it was busy.
-	fallback = 120 * time.Second
+	fallback = 300 * time.Second
 	// retryDelay is how soon a settle step that failed is tried again.
 	retryDelay = time.Second
 )

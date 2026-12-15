@@ -44,7 +44,7 @@ const (
 	// fallback is how long the sender waits when no message is pending. Queuing
 	// a message wakes it, so this only covers a row another instance queued or a
 	// wake that arrived while it was busy.
-	fallback = 120 * time.Second
+	fallback = 300 * time.Second
 	// retryDelay is how soon a claim or next-due query that failed is tried
 	// again, so a short database outage doesn't delay a delivery by the fallback.
 	retryDelay = time.Second
