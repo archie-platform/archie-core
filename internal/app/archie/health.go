@@ -21,8 +21,9 @@ func healthSources(checks *health.Registry, conns *connectors.Module, engine *ru
 	return system.Sources{
 		Checks: func(ctx context.Context) []health.Result {
 			return slices.DeleteFunc(checks.Results(ctx), func(r health.Result) bool {
-				// The report lists each connector with its own cause.
-				return r.Name == "connectors"
+				// The report lists each connector with its own cause; setup and
+				// shutdown are the gates the probes read, not dependencies.
+				return r.Name == "connectors" || r.Name == "setup" || r.Name == "shutdown"
 			})
 		},
 		Connectors: conns.Health,

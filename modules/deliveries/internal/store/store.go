@@ -106,26 +106,29 @@ func (s *Store) Insert(ctx context.Context, m Message) (int64, bool, error) {
 }
 
 // After returns a channel's messages after seq, oldest first.
-func (s *Store) After(ctx context.Context, orgID, channel string, seq int64, limit int) ([]Message, error) {
+// After returns the messages after seq, oldest first, for a person: an
+// org-wide message and one addressed to them.
+func (s *Store) After(ctx context.Context, orgID, channel, person string, seq int64, limit int) ([]Message, error) {
 	var out []Message
 	if err := s.db.SelectContext(ctx, &out, `
 		SELECT seq, id, org_id, channel, kind, run_id, title, body, key, recipient_id, recipient, request_id, expires_at, created_at
-		FROM deliveries.messages WHERE org_id = $1 AND channel = $2 AND seq > $3
-		ORDER BY seq LIMIT $4`, orgID, channel, seq, limit); err != nil {
+		FROM deliveries.messages WHERE org_id = $1 AND channel = $2 AND seq > $3 AND (recipient_id = '' OR recipient_id = $4)
+		ORDER BY seq LIMIT $5`, orgID, channel, seq, person, limit); err != nil {
 		return nil, fmt.Errorf("list messages: %w", err)
 	}
 	return out, nil
 }
 
-// Latest returns a channel's newest messages, oldest first.
-func (s *Store) Latest(ctx context.Context, orgID, channel string, limit int) ([]Message, error) {
+// Latest returns a channel's newest messages, oldest first, for a person: an
+// org-wide message and one addressed to them.
+func (s *Store) Latest(ctx context.Context, orgID, channel, person string, limit int) ([]Message, error) {
 	var out []Message
 	if err := s.db.SelectContext(ctx, &out, `
 		SELECT * FROM (
 			SELECT seq, id, org_id, channel, kind, run_id, title, body, key, recipient_id, recipient, request_id, expires_at, created_at
-			FROM deliveries.messages WHERE org_id = $1 AND channel = $2
-			ORDER BY seq DESC LIMIT $3) latest
-		ORDER BY seq`, orgID, channel, limit); err != nil {
+			FROM deliveries.messages WHERE org_id = $1 AND channel = $2 AND (recipient_id = '' OR recipient_id = $3)
+			ORDER BY seq DESC LIMIT $4) latest
+		ORDER BY seq`, orgID, channel, person, limit); err != nil {
 		return nil, fmt.Errorf("list messages: %w", err)
 	}
 	return out, nil
