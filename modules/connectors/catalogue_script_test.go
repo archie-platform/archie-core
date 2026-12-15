@@ -247,3 +247,17 @@ func TestInstallationEgressRefusesWildcard(t *testing.T) {
 		})
 	}
 }
+
+// TestDefaultCatalogueSourceKeepsItsGeneration guards source reset: the
+// built-in catalogue replaced the stored source with generation zero, so the
+// freshness update matched no row and every read was refused as stale.
+func TestDefaultCatalogueSourceKeepsItsGeneration(t *testing.T) {
+	m := &Module{}
+	got := m.effectiveSource(store.Source{Generation: 4})
+	if got.Generation != 4 {
+		t.Fatalf("generation = %d, want the stored generation", got.Generation)
+	}
+	if got.Location == "" || got.PublicKey == "" {
+		t.Fatalf("default source = %+v, want the built-in location and key", got)
+	}
+}

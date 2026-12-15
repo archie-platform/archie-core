@@ -46,9 +46,14 @@ func (m *Module) defaultCatalogue() store.Source {
 	return store.Source{Location: archipelagoLocation, PublicKey: archipelagoKey}
 }
 
+// effectiveSource fills the built-in catalogue where the stored source names
+// none, keeping the stored generation so freshness is still recorded against
+// the row the reset left behind.
 func (m *Module) effectiveSource(src store.Source) store.Source {
 	if src.Location == "" {
-		return m.defaultCatalogue()
+		def := m.defaultCatalogue()
+		def.Generation = src.Generation
+		return def
 	}
 	return src
 }
