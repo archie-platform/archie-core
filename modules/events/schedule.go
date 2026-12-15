@@ -23,7 +23,7 @@ import (
 
 const (
 	scheduleType              = "schedule.tick"
-	scheduleFallback          = 60 * time.Second
+	scheduleFallback          = 120 * time.Second
 	scheduleDueBatch          = 50
 	schedulePruneEvery        = time.Hour
 	defaultScheduleStaleAfter = time.Hour

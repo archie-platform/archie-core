@@ -83,7 +83,7 @@ var (
 // workInterval is the fallback for approved proposals that are not yet applied:
 // with nothing to retry, the sweep is what notices a proposal approved by
 // another instance or left by a restart.
-const workInterval = 60 * time.Second
+const workInterval = 120 * time.Second
 
 // retryInterval is how soon a proposal whose apply failed is tried again.
 const retryInterval = 5 * time.Second
@@ -152,6 +152,9 @@ type Module struct {
 	models      Models
 	inventory   Inventory
 	log         *slog.Logger
+	// starterDrafted is set once the first run is claimed by someone else or
+	// finished, so a later sweep stops asking for it.
+	starterDrafted bool
 }
 
 // NewModule returns the proposals module for orgID.
@@ -821,8 +824,15 @@ func (m *Module) Work(ctx context.Context) {
 // finish applies every approved proposal not yet applied, and reports when to
 // sweep again: soon if an apply failed, else the fallback interval.
 func (m *Module) finish(ctx context.Context) time.Duration {
-	if _, err := m.DraftStarterSet(ctx, false); err != nil {
-		m.log.ErrorContext(ctx, "draft the starter set", "error", err)
+	if !m.starterDrafted {
+		claimed, err := m.DraftStarterSet(ctx, false)
+		switch {
+		case err != nil:
+			m.log.ErrorContext(ctx, "draft the starter set", "error", err)
+		case !claimed:
+			// Done, or another instance has it; there is nothing left to ask.
+			m.starterDrafted = true
+		}
 	}
 	open, err := m.store.Unfinished(ctx, m.orgID, 20)
 	if err != nil {
