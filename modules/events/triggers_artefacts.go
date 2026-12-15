@@ -235,10 +235,10 @@ func (m *Module) loadTriggerRecord(ctx context.Context, id uuid.UUID) (triggerRe
 // mappingFieldsFor reads the declared mapping fields for mappingID, returning
 // nil when no mapping is configured.
 func (m *Module) mappingFieldsFor(ctx context.Context, mappingID uuid.NullUUID) ([]mapping.Field, error) {
-	if !mappingID.Valid || m.mappingStore == nil {
+	if !mappingID.Valid || m.store == nil {
 		return nil, nil
 	}
-	row, err := m.mappingStore.Mapping(ctx, m.orgID, mappingID.UUID)
+	row, err := m.store.Mapping(ctx, m.orgID, mappingID.UUID)
 	if err != nil {
 		return nil, err
 	}

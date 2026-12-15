@@ -165,7 +165,6 @@ type Module struct {
 	// sourceLister lists the org's sources; it is the store except in tests.
 	sourceLister sourceLister
 	artefacts    *artefacts.Store
-	mappingStore mappingStore
 	reader       sourceReader
 	inserter     eventInserter
 	types        typeReader
@@ -195,22 +194,10 @@ type Module struct {
 	runsThisPass int
 }
 
-// mappingStore is the persistence surface the Events API uses for mappings and
-// their source-owned event types.
-type mappingStore interface {
-	Mappings(context.Context, string) ([]store.Mapping, error)
-	Mapping(context.Context, string, uuid.UUID) (store.Mapping, error)
-	EventTypes(context.Context, string, string) ([]store.EventType, error)
-	EventType(context.Context, string, uuid.UUID) (store.EventType, error)
-	InsertMapping(context.Context, store.Mapping) error
-	UpdateMapping(context.Context, store.Mapping) error
-	DeleteMapping(context.Context, string, uuid.UUID) error
-}
-
 // NewModule returns the events module for orgID.
 func NewModule(db *sqlx.DB, log *slog.Logger, orgID string, sealer Sealer, c Connectors, r Runs, a Answers, l Links, d Deliveries) *Module {
 	st := store.New(db)
-	m := &Module{orgID: orgID, store: st, sourceLister: st, mappingStore: st, reader: st, inserter: st, types: st, sealer: sealer, connectors: c, runs: r, answers: a, links: l, deliveries: d, log: log, scheduleWake: make(chan struct{}, 1), dispatchWake: make(chan struct{}, 1), listenerWake: make(chan struct{}, 1)}
+	m := &Module{orgID: orgID, store: st, sourceLister: st, reader: st, inserter: st, types: st, sealer: sealer, connectors: c, runs: r, answers: a, links: l, deliveries: d, log: log, scheduleWake: make(chan struct{}, 1), dispatchWake: make(chan struct{}, 1), listenerWake: make(chan struct{}, 1)}
 	m.parse = m.parseWith
 	return m
 }

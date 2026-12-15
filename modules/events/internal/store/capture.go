@@ -182,15 +182,6 @@ type Mapping struct {
 
 const mappingColumns = `id, org_id, name, source_id, event_type_id, fields, match_count, last_matched_at, created_at, updated_at`
 
-// Mappings returns the organisation's mappings, by name.
-func (s *Store) Mappings(ctx context.Context, orgID string) ([]Mapping, error) {
-	var out []Mapping
-	if err := s.db.SelectContext(ctx, &out, `SELECT `+mappingColumns+` FROM events.mappings WHERE org_id = $1 ORDER BY name`, orgID); err != nil {
-		return nil, fmt.Errorf("list mappings: %w", err)
-	}
-	return out, nil
-}
-
 // Mapping returns one mapping.
 func (s *Store) Mapping(ctx context.Context, orgID string, id uuid.UUID) (Mapping, error) {
 	var m Mapping
@@ -211,53 +202,6 @@ func MappingIn(ctx context.Context, tx *sqlx.Tx, orgID string, id uuid.UUID) (Ma
 		return Mapping{}, fmt.Errorf("read mapping: %w", err)
 	}
 	return m, nil
-}
-
-// InsertMapping stores a new mapping.
-func (s *Store) InsertMapping(ctx context.Context, m Mapping) error {
-	tg := target{orgID: m.OrgID, kind: kindMapping, id: m.ID, action: actionCreate, read: readMapping(m.OrgID, m.ID)}
-	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
-		if _, err := tx.NamedExecContext(ctx, `
-			INSERT INTO events.mappings (id, org_id, name, source_id, event_type_id, fields)
-			VALUES (:id, :org_id, :name, :source_id, :event_type_id, :fields)`, m); err != nil {
-			return fmt.Errorf("save mapping: %w", classify(err))
-		}
-		return nil
-	})
-}
-
-// UpdateMapping replaces a mapping's name, event type and fields. Its match
-// count is kept.
-func (s *Store) UpdateMapping(ctx context.Context, m Mapping) error {
-	tg := target{orgID: m.OrgID, kind: kindMapping, id: m.ID, action: actionUpdate, read: readMapping(m.OrgID, m.ID)}
-	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
-		res, err := tx.NamedExecContext(ctx, `
-			UPDATE events.mappings SET name = :name, source_id = :source_id, event_type_id = :event_type_id,
-			       fields = :fields, updated_at = now()
-			WHERE org_id = :org_id AND id = :id`, m)
-		if err != nil {
-			return fmt.Errorf("save mapping: %w", classify(err))
-		}
-		if n, err := res.RowsAffected(); err != nil || n == 0 {
-			return ErrNotFound
-		}
-		return nil
-	})
-}
-
-// DeleteMapping removes a mapping that no trigger uses.
-func (s *Store) DeleteMapping(ctx context.Context, orgID string, id uuid.UUID) error {
-	tg := target{orgID: orgID, kind: kindMapping, id: id, action: actionDelete, read: readMapping(orgID, id)}
-	return s.audited(ctx, tg, func(tx *sqlx.Tx) error {
-		res, err := tx.ExecContext(ctx, `DELETE FROM events.mappings WHERE org_id = $1 AND id = $2`, orgID, id)
-		if err != nil {
-			return fmt.Errorf("delete mapping: %w", classify(err))
-		}
-		if n, err := res.RowsAffected(); err != nil || n == 0 {
-			return ErrNotFound
-		}
-		return nil
-	})
 }
 
 // CountMatch notes that a mapping read an event a trigger started a run for.
