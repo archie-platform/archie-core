@@ -44,3 +44,21 @@ func TestCaptureViewKeepsTheSourceLabelAfterDeletion(t *testing.T) {
 		})
 	}
 }
+
+// TestUnidentifiedSkipsCapturesWhoseSourceIsGone guards the event-type
+// proposals against offering a type on a source that no longer exists, which
+// rendered as "(unknown)" with nothing to name it on.
+func TestUnidentifiedSkipsCapturesWhoseSourceIsGone(t *testing.T) {
+	live := uuid.New()
+	gone := uuid.New()
+	labels := map[uuid.UUID]string{live: "paging-check"}
+	captured := []store.Event{
+		{ID: uuid.New(), SourceID: uuid.NullUUID{UUID: live, Valid: true}},
+		{ID: uuid.New(), SourceID: uuid.NullUUID{UUID: gone, Valid: true}},
+		{ID: uuid.New()},
+	}
+	got := unidentified(nil, captured, labels)
+	if len(got) != 1 || got[0].SourceID != live.String() {
+		t.Fatalf("proposals = %+v, want only the capture of the live source", got)
+	}
+}

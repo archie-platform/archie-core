@@ -195,7 +195,7 @@ func (m *Module) eventTypes(ctx context.Context, _ *struct{}) (*httpapi.Reply[ev
 	if err != nil {
 		return nil, huma.Error500InternalServerError("couldn't list captures", err)
 	}
-	out.Proposals = eventtype.Propose(unidentified(types, captured))
+	out.Proposals = eventtype.Propose(unidentified(types, captured, labels))
 	if out.Proposals == nil {
 		out.Proposals = []eventtype.Proposal{}
 	}
@@ -203,11 +203,15 @@ func (m *Module) eventTypes(ctx context.Context, _ *struct{}) (*httpapi.Reply[ev
 }
 
 // unidentified keeps the captures that no event type was named for on arrival
-// and that no current type would identify either.
-func unidentified(types []eventtype.EventType, captured []store.Event) []eventtype.Capture {
+// and that no current type would identify either. A capture whose source is
+// gone proposes nothing: there is no source left to name a type on.
+func unidentified(types []eventtype.EventType, captured []store.Event, labels map[uuid.UUID]string) []eventtype.Capture {
 	var out []eventtype.Capture
 	for _, e := range captured {
 		if e.EventTypeID.Valid {
+			continue
+		}
+		if _, live := labels[e.SourceID.UUID]; !e.SourceID.Valid || !live {
 			continue
 		}
 		sample := eventtype.Sample{Headers: eventtype.ParseHeaders(string(e.Headers)), Body: e.Body}
