@@ -311,7 +311,7 @@ func (m *Module) deleteSource(ctx context.Context, in *sourceInput) (*struct{}, 
 	case errors.Is(err, store.ErrNotFound):
 		return nil, huma.Error404NotFound("no such source")
 	case errors.Is(err, store.ErrInUse):
-		return nil, huma.Error409Conflict("the source is still in use: " + err.Error())
+		return nil, huma.Error409Conflict("the source is still in use: " + strings.TrimPrefix(err.Error(), store.ErrInUse.Error()+": "))
 	case err != nil:
 		return nil, huma.Error500InternalServerError("couldn't delete the source", err)
 	}

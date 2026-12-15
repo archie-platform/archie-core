@@ -711,9 +711,9 @@ func (m *Module) messages(ctx context.Context, in *messagesInput) (*httpapi.Repl
 		if perr != nil || seq < 0 {
 			return nil, huma.NewError(http.StatusBadRequest, "after is a message seq")
 		}
-		rows, err = m.store.After(ctx, m.orgID, channelComposer, seq, pageSize)
+		rows, err = m.store.After(ctx, m.orgID, channelComposer, governance.CallerID(ctx), seq, pageSize)
 	} else {
-		rows, err = m.store.Latest(ctx, m.orgID, channelComposer, pageSize)
+		rows, err = m.store.Latest(ctx, m.orgID, channelComposer, governance.CallerID(ctx), pageSize)
 	}
 	if err != nil {
 		m.log.ErrorContext(ctx, "list composer messages", "error", err)
