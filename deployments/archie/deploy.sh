@@ -97,6 +97,27 @@ if [ ! -f state/age/identity.txt ] && command -v age-keygen >/dev/null; then
   chown -R 65532:65532 state/age
   echo "age secret engine recipient: $(age-keygen -y state/age/identity.txt)"
 fi
+# The extension catalogue lives on the public registry, which a stage behind a
+# host firewall may not reach from inside a container. Mirror it on the host
+# and point the instance at the local copy; a host that cannot reach the
+# upstream leaves the built-in source alone.
+if [ ! -f mirror.key ]; then
+  umask 077
+  keygen=$(bin/archie catalogue keygen)
+  printf '%s' "$(printf '%s\n' "$keygen" | sed -n 's/^private_key: //p')" > mirror.key
+  printf '%s' "$(printf '%s\n' "$keygen" | sed -n 's/^public_key: //p')" > mirror.pub
+  chmod 600 mirror.key
+fi
+if bin/archie catalogue mirror -sign-key-file mirror.key -to catalogue >/dev/null 2>&1; then
+  chown -R 65532:65532 catalogue
+  if ! grep -q '^\[catalogue\]' config.toml; then
+    printf '\n[catalogue]\nlocation = "/archie/catalogue/catalogue.json"\npublic_key = "%s"\n' \
+      "$(cat mirror.pub)" >> config.toml
+    chown 65532:65532 config.toml
+  fi
+else
+  echo "catalogue mirror skipped: the host cannot reach the upstream catalogue" >&2
+fi
 sed -i '/^ARCHIE_FRONTEND_IMAGE=/d' .env
 echo "ARCHIE_FRONTEND_IMAGE=$FRONTEND_IMAGE" >> .env
 docker compose --progress quiet up -d --remove-orphans
