@@ -36,7 +36,6 @@ const (
 	kindSource    = "source"
 	kindTrigger   = "trigger"
 	kindSchedule  = "schedule"
-	kindMapping   = "mapping"
 	kindEventType = "event_type"
 )
 
@@ -250,30 +249,6 @@ func readTrigger(orgID string, id uuid.UUID) func(context.Context, *sqlx.Tx) (sn
 			v.WithinSeconds = &t.WithinSeconds.Int64
 		}
 		return snapshot{value: v}, nil
-	}
-}
-
-type mappingView struct {
-	ID          uuid.UUID      `json:"id"`
-	Name        string         `json:"name"`
-	SourceID    *uuid.UUID     `json:"source_id,omitzero"`
-	EventTypeID uuid.UUID      `json:"event_type_id"`
-	Fields      jsontext.Value `json:"fields,omitzero"`
-}
-
-func readMapping(orgID string, id uuid.UUID) func(context.Context, *sqlx.Tx) (snapshot, error) {
-	return func(ctx context.Context, tx *sqlx.Tx) (snapshot, error) {
-		var m Mapping
-		err := tx.GetContext(ctx, &m, `SELECT `+mappingColumns+` FROM events.mappings WHERE org_id = $1 AND id = $2 FOR UPDATE`, orgID, id)
-		if errors.Is(err, sql.ErrNoRows) {
-			return snapshot{}, nil
-		}
-		if err != nil {
-			return snapshot{}, fmt.Errorf("read mapping: %w", err)
-		}
-		return snapshot{value: mappingView{
-			ID: m.ID, Name: m.Name, SourceID: nullableUUID(m.SourceID), EventTypeID: m.EventTypeID, Fields: m.Fields,
-		}}, nil
 	}
 }
 
