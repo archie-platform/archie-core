@@ -59,7 +59,7 @@ func classifySource(err error) error {
 func (s *Store) Captures(ctx context.Context, orgID, person string, limit int) ([]Event, error) {
 	var out []Event
 	if err := s.db.SelectContext(ctx, &out, `
-		SELECT id, org_id, source_id, declared_event_type, source_event_id, fields, body, headers, remote_addr,
+		SELECT id, org_id, source_id, source_label, declared_event_type, source_event_id, fields, body, headers, remote_addr,
 		       verification, event_type_id, received_at, occurred_at
 		FROM events.events
 		WHERE org_id = $1 AND headers IS NOT NULL AND `+visibleSource+`
@@ -376,6 +376,16 @@ func (s *Store) DeleteSource(ctx context.Context, orgID string, id uuid.UUID) er
 		}
 		if triggers > 0 {
 			return fmt.Errorf("%w: %d trigger(s) use it", ErrInUse, triggers)
+		}
+		var mappings int
+		if err := tx.GetContext(ctx, &mappings, `
+			SELECT count(*) FROM events.mappings m
+			JOIN events.event_types t ON t.id = m.event_type_id
+			WHERE t.org_id = $1 AND t.source_id = $2`, orgID, id); err != nil {
+			return fmt.Errorf("check mappings of source: %w", err)
+		}
+		if mappings > 0 {
+			return fmt.Errorf("%w: %d mapping(s) use its event types", ErrInUse, mappings)
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM events.event_types WHERE org_id = $1 AND source_id = $2`, orgID, id); err != nil {
 			return fmt.Errorf("delete event types of source: %w", classify(err))

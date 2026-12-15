@@ -1,6 +1,7 @@
 package events
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -100,7 +101,7 @@ func (m *Module) captures(ctx context.Context, in *capturesInput) (*httpapi.Repl
 
 func captureOf(e store.Event, labels map[uuid.UUID]string) captureView {
 	v := captureView{
-		ID: e.ID, ReceivedAt: e.ReceivedAt, Source: labels[e.SourceID.UUID], RemoteAddr: e.RemoteAddr,
+		ID: e.ID, ReceivedAt: e.ReceivedAt, Source: cmp.Or(e.SourceLabel, labels[e.SourceID.UUID]), RemoteAddr: e.RemoteAddr,
 		Headers: string(e.Headers), Body: string(e.Body), Verification: e.Verification,
 	}
 	v.ContentType = eventtype.ParseHeaders(v.Headers)["content-type"]
