@@ -130,7 +130,7 @@ url = "` + dsn + `"
 
 [catalogue]
 location = "oci://registry.internal/archie/catalogue"
-public_key = "PLouShOzvRqy1QbYaJplaM41/ulgKFN8ZQ7g1rI02Fc="
+public_key = "XWZzCz8spJ00rS+BBTErHBQHKcpwByiha+7FuIAdRno="
 disable_auto_update = true
 
 [secret_engines.age]
@@ -174,7 +174,7 @@ identity_file = "/state/age/identity.txt"
 	// Catalogue location without public_key must fail validation.
 	t.Setenv("ARCHIE_CATALOGUE_PUBLIC_KEY", "")
 	badPath := filepath.Join(dir, "bad.toml")
-	badBody := strings.ReplaceAll(tomlBody, `public_key = "PLouShOzvRqy1QbYaJplaM41/ulgKFN8ZQ7g1rI02Fc="`, "")
+	badBody := strings.ReplaceAll(tomlBody, `public_key = "XWZzCz8spJ00rS+BBTErHBQHKcpwByiha+7FuIAdRno="`, "")
 	if err := os.WriteFile(badPath, []byte(badBody), 0o600); err != nil {
 		t.Fatal(err)
 	}

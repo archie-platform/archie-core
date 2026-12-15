@@ -259,6 +259,9 @@ func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.I
 	if err := checkGrants(a, req); err != nil {
 		return nil, huma.NewError(http.StatusUnprocessableEntity, err.Error())
 	}
+	if err := checkEgress(req.Egress); err != nil {
+		return nil, err
+	}
 	a.Settings, a.Credentials, a.Tools, a.Dial = settings, slots, tools, dial
 	a.Egress, a.URL, a.Enabled = req.Egress, req.URL, req.Enabled
 	if err := checkRunnerLabel(a, req.RunnerLabel); err != nil {
@@ -325,6 +328,18 @@ func checkAccepted(a store.Installed, req InstallationRequest) error {
 	if !held.Covers(want) {
 		return huma.NewError(http.StatusUnprocessableEntity,
 			fmt.Sprintf("%s %s isn't granted %v", a.PackageName, a.Version, held.Added(want)))
+	}
+	return nil
+}
+
+// checkEgress refuses a wildcard among the hosts an installation may reach.
+// A manifest may grant "*", but the operator accepts the concrete hosts a
+// script fetches from, and the host functions refuse a wildcard host.
+func checkEgress(hosts []string) error {
+	for _, host := range hosts {
+		if strings.Contains(host, "*") {
+			return huma.NewError(http.StatusUnprocessableEntity, "name each host the extension may reach: a wildcard is not a host")
+		}
 	}
 	return nil
 }

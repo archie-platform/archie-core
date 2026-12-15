@@ -393,7 +393,11 @@ type installInput struct {
 		// Installation is what a binding calls the installation; the
 		// default is the package's name.
 		Installation string `json:"installation,omitzero"`
-		grantsRequest
+		// Egress and Env are spelled out here rather than embedded: the request
+		// schema generator does not flatten an anonymous struct, and the UI
+		// could not send the hosts an extension may reach.
+		Egress      []string             `json:"egress,omitempty" doc:"Every host the extension may reach. Omitted: the hosts the version declares"`
+		Env         []string             `json:"env,omitempty" doc:"Host environment variables the extension may see. Omitted: those the version declares"`
 		Settings    map[string]string    `json:"settings,omitzero"`
 		Dial        []pkghost.DialTarget `json:"dial,omitzero" doc:"The SSH targets granted to this installation"`
 		Credentials map[string]string    `json:"credentials,omitzero" doc:"Each credential slot and the credential, by name, that fills it"`
@@ -424,7 +428,7 @@ func (m *Module) install(ctx context.Context, in *installInput) (*httpapi.Reply[
 	if slices.ContainsFunc(installed, func(a store.Installed) bool { return a.Owner() == owner && a.Name == name }) {
 		return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("%s already has an installation named %s", owner.Scope, name))
 	}
-	pkg, ver, accepted, err := m.fetchAccepted(ctx, in.Name, req.Version, &req.grantsRequest)
+	pkg, ver, accepted, err := m.fetchAccepted(ctx, in.Name, req.Version, &grantsRequest{Egress: req.Egress, Env: req.Env})
 	if err != nil {
 		return nil, m.packageError(ctx, err)
 	}

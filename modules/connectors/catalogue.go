@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	archipelagoLocation = "git.catlow.cloud/sam/archipelago/catalogue"
-	archipelagoKey      = "PLouShOzvRqy1QbYaJplaM41/ulgKFN8ZQ7g1rI02Fc=" //nolint:gosec // public Ed25519 trust root
+	archipelagoLocation = "ghcr.io/archie-platform/archipelago/catalogue"
+	archipelagoKey      = "XWZzCz8spJ00rS+BBTErHBQHKcpwByiha+7FuIAdRno=" //nolint:gosec // public Ed25519 trust root
 )
 
 // sourceStore is where the catalogue source and its freshness mark are kept.
@@ -46,9 +46,14 @@ func (m *Module) defaultCatalogue() store.Source {
 	return store.Source{Location: archipelagoLocation, PublicKey: archipelagoKey}
 }
 
+// effectiveSource fills the built-in catalogue where the stored source names
+// none, keeping the stored generation so freshness is still recorded against
+// the row the reset left behind.
 func (m *Module) effectiveSource(src store.Source) store.Source {
 	if src.Location == "" {
-		return m.defaultCatalogue()
+		def := m.defaultCatalogue()
+		def.Generation = src.Generation
+		return def
 	}
 	return src
 }
