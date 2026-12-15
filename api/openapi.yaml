@@ -4407,8 +4407,22 @@ components:
           type:
             - array
             - "null"
+        egress:
+          description: "Every host the extension may reach. Omitted: the hosts the version declares"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         enabled:
           type: boolean
+        env:
+          description: "Host environment variables the extension may see. Omitted: those the version declares"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         installation:
           type: string
         scope:

@@ -75,8 +75,8 @@ func mustKey(encoded string) ed25519.PublicKey {
 // operator names another.
 func DefaultCatalogue() Source {
 	return Source{
-		Reference: "git.catlow.cloud/sam/archipelago/catalogue",
-		Key:       mustKey("PLouShOzvRqy1QbYaJplaM41/ulgKFN8ZQ7g1rI02Fc="),
+		Reference: "ghcr.io/archie-platform/archipelago/catalogue",
+		Key:       mustKey("XWZzCz8spJ00rS+BBTErHBQHKcpwByiha+7FuIAdRno="),
 	}
 }
 

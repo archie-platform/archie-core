@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	archipelagoLocation = "git.catlow.cloud/sam/archipelago/catalogue"
-	archipelagoKey      = "PLouShOzvRqy1QbYaJplaM41/ulgKFN8ZQ7g1rI02Fc=" //nolint:gosec // public Ed25519 trust root
+	archipelagoLocation = "ghcr.io/archie-platform/archipelago/catalogue"
+	archipelagoKey      = "XWZzCz8spJ00rS+BBTErHBQHKcpwByiha+7FuIAdRno=" //nolint:gosec // public Ed25519 trust root
 )
 
 // sourceStore is where the catalogue source and its freshness mark are kept.

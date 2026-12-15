@@ -225,3 +225,25 @@ func TestScriptInstallationRespectsAcceptedGrants(t *testing.T) {
 		})
 	}
 }
+
+// TestInstallationEgressRefusesWildcard guards the accepted-host boundary: a
+// manifest may grant "*", but an installation names the concrete hosts its
+// script fetches from, since a wildcard host never starts.
+func TestInstallationEgressRefusesWildcard(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		hosts   []string
+		wantErr bool
+	}{
+		{name: "concrete hosts", hosts: []string{"api.github.com", "hooks.example.test"}},
+		{name: "empty", hosts: nil},
+		{name: "wildcard", hosts: []string{"*"}, wantErr: true},
+		{name: "domain wildcard", hosts: []string{"*.example.test"}, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := checkEgress(tc.hosts); (err != nil) != tc.wantErr {
+				t.Fatalf("error = %v, want error %t", err, tc.wantErr)
+			}
+		})
+	}
+}
