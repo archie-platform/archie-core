@@ -21,8 +21,9 @@ func (m *Module) listExtensions(ctx context.Context, _ *struct{}) (*httpapi.Repl
 }
 
 // removePackage removes an accepted package without naming its contract
-// first. The contract is read from the package's instance installation and
-// handed to the same removal the per-kind routes use.
+// first. The contract is read from the package's instance installation, or
+// from the package itself when its last installation was already removed; an
+// accepted package left behind has to stay removable.
 func (m *Module) removePackage(ctx context.Context, in *packageNameInput) (*httpapi.Reply[packageState], error) {
 	m.pkgMu.Lock()
 	defer m.pkgMu.Unlock()
@@ -32,18 +33,27 @@ func (m *Module) removePackage(ctx context.Context, in *packageNameInput) (*http
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the installations")
 	}
 	i := slices.IndexFunc(installed, func(a store.Installed) bool { return a.Scope == store.ScopeInstance && a.Name == in.Name })
-	if i < 0 {
-		return nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("no accepted package named %s", in.Name))
+	name, contract := in.Name, ""
+	if i >= 0 {
+		name, contract = installed[i].PackageName, installed[i].Contract
+	} else {
+		pkgs, err := m.store.Packages(ctx)
+		if err != nil {
+			m.log.ErrorContext(ctx, "list accepted packages", "error", err)
+			return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the accepted packages")
+		}
+		j := slices.IndexFunc(pkgs, func(p store.Package) bool { return p.Name == in.Name })
+		if j < 0 {
+			return nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("no accepted package named %s", in.Name))
+		}
+		name, contract = pkgs[j].Name, pkgs[j].Contract
 	}
-	managed := installed[i].Managed
-	reply, err := m.removeAs(ctx, &nameInput{Name: in.Name}, installed[i].Contract)
+	reply, err := m.removeAs(ctx, &nameInput{Name: name}, contract)
 	if err != nil {
 		return nil, err
 	}
-	if managed {
-		if err := m.fetcher.Forget(in.Name); err != nil {
-			m.log.WarnContext(ctx, "keep extension artifacts", "package", in.Name, "error", err)
-		}
+	if err := m.fetcher.Forget(name); err != nil {
+		m.log.WarnContext(ctx, "keep extension artifacts", "package", name, "error", err)
 	}
 	return reply, nil
 }

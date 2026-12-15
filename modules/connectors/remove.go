@@ -73,7 +73,17 @@ func (m *Module) removalFrom(ctx context.Context, name, contract string) (string
 		return a.Scope == store.ScopeInstance && a.Name == name && a.Contract == contract
 	})
 	if i < 0 {
-		return name, nil, m.checkAcceptedPackage(ctx, name, contract)
+		if err := m.checkAcceptedPackage(ctx, name, contract); err != nil {
+			return "", nil, err
+		}
+		// A package installed under another name still has processes to stop.
+		var forgotten []uuid.UUID
+		for _, a := range installed {
+			if a.PackageName == name {
+				forgotten = append(forgotten, a.ID)
+			}
+		}
+		return name, forgotten, nil
 	}
 	if err := m.checkEngineUnused(ctx, installed[i]); err != nil {
 		return "", nil, err

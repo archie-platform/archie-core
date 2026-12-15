@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/archie-platform/archie-core/internal/platform/seal"
+	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 )
 
@@ -210,4 +211,18 @@ func statusOf(err error) (int, string) {
 		return se.GetStatus(), se.Error()
 	}
 	return http.StatusInternalServerError, err.Error()
+}
+
+// TestRemovePackageWithoutAnInstallation guards the package route after its
+// last installation was removed: the accepted package stayed behind and the
+// route answered 404 because it looked for an installation named after it.
+func TestRemovePackageWithoutAnInstallation(t *testing.T) {
+	reg := &fakeRegistry{pkgs: []store.Package{{Name: "prometheus", Contract: store.ContractConnector}}}
+	m := &Module{store: reg, log: slog.New(slog.DiscardHandler), fetcher: catalogue.NewFetcher(t.TempDir())}
+	if _, err := m.removePackage(t.Context(), &packageNameInput{Name: "prometheus"}); err != nil {
+		t.Fatalf("removePackage: %v", err)
+	}
+	if len(reg.pkgs) != 0 {
+		t.Fatalf("packages left = %+v", reg.pkgs)
+	}
 }
