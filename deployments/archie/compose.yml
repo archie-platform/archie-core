@@ -15,9 +15,12 @@ services:
     networks: [internal]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U archie_owner -d archie"]
-      interval: 5s
+      # Each probe opens a database session, and the probe alone was a fifth
+      # of an idle transaction a second. The stack starts from a healthy
+      # database, so half a minute is still quick enough to order it.
+      interval: 30s
       timeout: 3s
-      retries: 20
+      retries: 4
 
   archie:
     image: gcr.io/distroless/static-debian12:nonroot
