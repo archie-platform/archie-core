@@ -33,7 +33,7 @@ func (m *Module) removePackage(ctx context.Context, in *packageNameInput) (*http
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the installations")
 	}
 	i := slices.IndexFunc(installed, func(a store.Installed) bool { return a.Scope == store.ScopeInstance && a.Name == in.Name })
-	name, contract := in.Name, ""
+	var name, contract string
 	if i >= 0 {
 		name, contract = installed[i].PackageName, installed[i].Contract
 	} else {
