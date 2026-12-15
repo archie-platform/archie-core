@@ -19,7 +19,7 @@ const MaxRunConcurrency = 64
 const (
 	// idleFallback is how long the sweep waits when nothing is due. It covers a
 	// run that became claimable in a way no in-process poke announced.
-	idleFallback = 30 * time.Second
+	idleFallback = 60 * time.Second
 	// dueRetry is how soon the sweep looks again when a run is due but nothing
 	// claimed it, which happens while another run holds its repository.
 	dueRetry = time.Second
