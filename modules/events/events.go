@@ -123,7 +123,7 @@ const intakePerPass = 20
 // nothing to claim, and the listener check. Every producer of their work wakes
 // them, so this only covers a wake that arrived while the loop was busy, and a
 // source whose connector comes up after boot.
-const fallback = 60 * time.Second
+const fallback = 120 * time.Second
 
 // retryDelay is how soon a query that failed is tried again, so a short
 // database outage costs a second rather than the fallback.
