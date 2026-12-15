@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -224,6 +225,28 @@ func pinVersion(a store.Installed, pv packageVersions, version string) (store.In
 	return withVersion(a, v, true), nil
 }
 
+// installationTools returns the tools record an installation stores, and
+// refuses a settings map or a url on whatever contract does not take it.
+func installationTools(contract string, req InstallationRequest) (jsontext.Value, error) {
+	if contract != store.ContractMCP {
+		if req.URL != "" || len(req.Tools) > 0 {
+			return nil, errors.New("only an MCP server takes a url or tools")
+		}
+		return jsontext.Value(`[]`), nil
+	}
+	if len(req.Settings) > 0 {
+		return nil, errors.New("an MCP server takes no settings: it has no configuration channel of its own")
+	}
+	if err := (mcpRequest{URL: req.URL, Tools: req.Tools}).check(); err != nil {
+		return nil, err
+	}
+	tools, err := json.Marshal(req.Tools)
+	if err != nil {
+		return nil, err
+	}
+	return tools, nil
+}
+
 // saveInstallation applies req to a, checks it, starts it and stores it.
 func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.Installed, req InstallationRequest, hadPrevious bool, previous store.Installed) (*httpapi.Reply[ExtensionView], error) {
 	if err := checkAccepted(a, req); err != nil {
@@ -237,20 +260,9 @@ func (m *Module) saveInstallation(ctx context.Context, auth authority, a store.I
 	if err != nil {
 		return nil, huma.NewError(http.StatusBadRequest, err.Error())
 	}
-	tools := jsontext.Value(`[]`)
-	if a.Contract == store.ContractMCP {
-		if len(req.Settings) > 0 {
-			return nil, huma.NewError(http.StatusBadRequest, "an MCP server takes no settings: it has no configuration channel of its own")
-		}
-		check := mcpRequest{URL: req.URL, Tools: req.Tools}
-		if err := check.check(); err != nil {
-			return nil, huma.NewError(http.StatusBadRequest, err.Error())
-		}
-		if tools, err = json.Marshal(req.Tools); err != nil {
-			return nil, huma.NewError(http.StatusBadRequest, err.Error())
-		}
-	} else if req.URL != "" || len(req.Tools) > 0 {
-		return nil, huma.NewError(http.StatusBadRequest, "only an MCP server takes a url or tools")
+	tools, err := installationTools(a.Contract, req)
+	if err != nil {
+		return nil, huma.NewError(http.StatusBadRequest, err.Error())
 	}
 	dial, err := acceptedDial(req.Dial)
 	if err != nil {
