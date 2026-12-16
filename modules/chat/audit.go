@@ -66,6 +66,6 @@ func (m *Module) note(ctx context.Context, t store.Turn, action, outcome string,
 // noteTool records what came of one tool call: allowed, refused or held for
 // approval. The reason is left out on purpose, since a tool's error can quote
 // what the model sent.
-func (m *Module) noteTool(ctx context.Context, t store.Turn, name string, outcome string) {
+func (m *Module) noteTool(ctx context.Context, t store.Turn, name, outcome string) {
 	m.note(ctx, t, auditActionTool, outcome, map[string]any{"tool": name})
 }

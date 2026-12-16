@@ -112,6 +112,7 @@ func (s *Store) Vocabulary(ctx context.Context, orgID string) ([]VocabularyRow, 
 	}
 	return out, nil
 }
+
 func nullTime(t time.Time) *time.Time {
 	if t.IsZero() {
 		return nil

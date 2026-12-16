@@ -466,7 +466,7 @@ func (f *fakeStore) DisabledTools(_ context.Context, _ string) ([]store.Disabled
 	return out, nil
 }
 
-func (f *fakeStore) SetToolDisabled(_ context.Context, _ string, tool string, disabled bool, by string) (store.DisabledTool, error) {
+func (f *fakeStore) SetToolDisabled(_ context.Context, _, tool string, disabled bool, by string) (store.DisabledTool, error) {
 	if f.disabled == nil {
 		f.disabled = map[string]string{}
 	}
