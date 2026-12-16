@@ -62,10 +62,18 @@ tasks:
         set -eu
         name="archie-migrate-$$"
         docker run -d --rm --name "$name" -e POSTGRES_USER=owner -e POSTGRES_PASSWORD=owner -e POSTGRES_DB=archie -p 127.0.0.1:55439:5432 postgres:18-alpine >/dev/null
-        for i in $(seq 1 30); do
-          if docker exec "$name" pg_isready -U owner -d archie >/dev/null 2>&1; then break; fi
+        # pg_isready answers while the image is still creating the database, so
+        # wait for a query against it to succeed instead.
+        rc=1
+        for i in $(seq 1 60); do
+          if docker exec "$name" psql -q -U owner -d archie -c 'SELECT 1' >/dev/null 2>&1; then rc=0; break; fi
           sleep 1
         done
+        if [ "$rc" -ne 0 ]; then
+          echo "the throwaway postgres never answered on its database" >&2
+          docker rm -f "$name" >/dev/null 2>&1 || true
+          exit "$rc"
+        fi
         docker exec "$name" psql -q -U owner -d archie -c 'CREATE ROLE archie_runtime LOGIN' >/dev/null
         rc=0
         for run in 1 2; do
