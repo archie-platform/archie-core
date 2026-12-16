@@ -1,6 +1,6 @@
 {
   "name": "github",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "display_name": "GitHub",
   "description": "Issue deliveries as events, and a comment, a set of labels or closing as actions on the issue they name. Deliveries are verified with the repository webhook's own signature before intake sees them.",
   "settings": [
@@ -15,7 +15,7 @@
     }
   ],
   "grants": {
-    "hosts": ["api.github.com", "*"],
+    "hosts": ["api.github.com", "github.com", "codeload.github.com", "*"],
     "secrets": ["api.token", "webhook.secret"]
   },
   "webhook": {
