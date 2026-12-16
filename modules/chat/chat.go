@@ -172,9 +172,12 @@ type Module struct {
 	// audited is the store's hook for recording changes; nil in tests that
 	// replace the store.
 	audited interface{ UseAudit(audit.TxRecorder) }
-	log     *slog.Logger
-	hub     *hub.Hub
-	wake    chan struct{}
+	// events records the chat decisions that change no stored row; nil when
+	// none is wired.
+	events audit.Recorder
+	log    *slog.Logger
+	hub    *hub.Hub
+	wake   chan struct{}
 	// metrics is where the turn queue is reported; nil in tests.
 	metrics QueueMetrics
 	// depth reads the turn queue's depth for the metrics; it is the store

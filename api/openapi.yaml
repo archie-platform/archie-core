@@ -466,6 +466,21 @@ components:
         - kind
         - ref
       type: object
+    AuditCategoryActions:
+      additionalProperties: false
+      properties:
+        actions:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        category:
+          type: string
+      required:
+        - category
+        - actions
+      type: object
     AuditEvent:
       additionalProperties: false
       properties:
@@ -517,6 +532,18 @@ components:
       required:
         - events
         - more
+      type: object
+    AuditVocabularyBody:
+      additionalProperties: false
+      properties:
+        categories:
+          items:
+            $ref: "#/components/schemas/AuditCategoryActions"
+          type:
+            - array
+            - "null"
+      required:
+        - categories
       type: object
     AuditjsonPayload:
       additionalProperties: false
@@ -7991,6 +8018,25 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Export append-only audit events as JSONL or CSV
+      tags:
+        - Audit
+  /api/audit/vocabulary:
+    get:
+      operationId: list-audit-vocabulary
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditVocabularyBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List the categories and actions recorded in the audit log, for building filters
       tags:
         - Audit
   /api/auth/login:

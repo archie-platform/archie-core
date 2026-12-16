@@ -23,9 +23,10 @@ import (
 )
 
 type fakeAuditStore struct {
-	inserted  []store.EventRow
-	rows      []store.EventRow
-	filterOrg string
+	inserted   []store.EventRow
+	rows       []store.EventRow
+	vocabulary []store.VocabularyRow
+	filterOrg  string
 }
 
 func (f *fakeAuditStore) Insert(_ context.Context, row store.EventRow) error {
@@ -40,6 +41,10 @@ func (f *fakeAuditStore) List(_ context.Context, filter store.Filter) ([]store.E
 
 func (f *fakeAuditStore) Prune(_ context.Context, _ string, _ map[string]time.Time) (int64, error) {
 	return 0, nil
+}
+
+func (f *fakeAuditStore) Vocabulary(_ context.Context, _ string) ([]store.VocabularyRow, error) {
+	return f.vocabulary, nil
 }
 
 // TestRecordRedactsDetailAndEmitsAuditLog guards that Record strips credentials
