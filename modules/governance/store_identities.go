@@ -705,6 +705,8 @@ func (m *Module) AuthenticationSettings(ctx context.Context) (AuthenticationSett
 		SSOOnly:             row.SSOOnly,
 		SessionIdleTimeoutS: row.SessionIdleTimeoutS,
 		SessionMaxLifetimeS: row.SessionMaxLifetimeS,
+		UpdatedBy:           row.UpdatedBy,
+		UpdatedAt:           row.UpdatedAt,
 	}, nil
 }
 
@@ -765,6 +767,7 @@ func (m *Module) SaveAuthenticationSettings(ctx context.Context, value Authentic
 		SSOOnly:                value.SSOOnly,
 		SessionIdleTimeoutS:    value.SessionIdleTimeoutS,
 		SessionMaxLifetimeS:    value.SessionMaxLifetimeS,
+		UpdatedBy:              CallerID(ctx),
 	})
 	if err != nil {
 		return err
