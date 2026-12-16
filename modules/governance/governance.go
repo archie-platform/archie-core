@@ -150,6 +150,10 @@ type Settings struct {
 	SandboxAgentsPerRun int
 	// RunConcurrency is how many runs the engine executes at once.
 	RunConcurrency int
+	// UpdatedBy is the identity that last saved the settings, empty until
+	// someone did. UpdatedAt is when they saved them.
+	UpdatedBy string
+	UpdatedAt time.Time
 }
 
 // Step is one stop on the escalation path: a member and how long an unanswered
@@ -189,6 +193,10 @@ type settingsRequest struct {
 	ActionsPerDay        int           `json:"actions_per_day"`
 	SandboxAgentsPerRun  int           `json:"sandbox_agents_per_run"`
 	RunConcurrency       int           `json:"run_concurrency"`
+	// UpdatedBy is the identity that last saved the settings, and UpdatedAt
+	// when. Both are read-only: a change records the caller that made it.
+	UpdatedBy string    `json:"updated_by,omitzero" doc:"The identity that last changed the settings. Empty until someone does"`
+	UpdatedAt time.Time `json:"updated_at,omitzero" doc:"When the settings were last changed"`
 }
 
 func (s Settings) request() settingsRequest {
@@ -198,6 +206,7 @@ func (s Settings) request() settingsRequest {
 		DefaultOwner: s.DefaultOwner, Escalation: stepRequests(s.Escalation),
 		Timing: s.Timing, ActionsPerRun: s.ActionsPerRun, ActionsPerDay: s.ActionsPerDay,
 		SandboxAgentsPerRun: s.SandboxAgentsPerRun, RunConcurrency: s.RunConcurrency,
+		UpdatedBy: s.UpdatedBy, UpdatedAt: s.UpdatedAt,
 	}
 }
 
@@ -475,6 +484,8 @@ func (m *Module) Settings(ctx context.Context) (Settings, error) {
 		AttemptsPerRun:       row.AttemptsPerRun,
 		DefaultOwner:         row.DefaultOwner,
 		Escalation:           escalation,
+		UpdatedBy:            row.UpdatedBy,
+		UpdatedAt:            row.UpdatedAt,
 	}, nil
 }
 
@@ -634,12 +645,18 @@ func (m *Module) putSettings(ctx context.Context, in *struct{ Body settingsReque
 		AttemptsPerRun: set.AttemptsPerRun, DefaultOwner: set.DefaultOwner, Escalation: string(escalation),
 		Timing: string(timing), ActionsPerRun: set.ActionsPerRun, ActionsPerDay: set.ActionsPerDay,
 		SandboxAgentsPerRun: set.SandboxAgentsPerRun, RunConcurrency: set.RunConcurrency,
+		UpdatedBy: CallerID(ctx),
 	}); err != nil {
 		m.log.ErrorContext(ctx, "put settings", "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the settings")
 	}
 	m.auditSetting(ctx, "settings.update", "settings", m.orgID, map[string]any{"frozen": set.Frozen})
-	return httpapi.OK(set.request()), nil
+	saved, err := m.Settings(ctx)
+	if err != nil {
+		m.log.ErrorContext(ctx, "read settings", "error", err)
+		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the settings")
+	}
+	return httpapi.OK(saved.request()), nil
 }
 
 // validate keeps a deadline inside the range an answer can be given in, the
