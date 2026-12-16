@@ -37,6 +37,10 @@ type AuthSettingsRow struct {
 	SessionMaxLifetimeS    int    `db:"session_max_lifetime_s"`
 	// TrustedProxies is a JSON array of addresses and CIDR ranges.
 	TrustedProxies []byte `db:"trusted_proxies"`
+	// UpdatedBy is the identity that last saved the settings, empty until
+	// someone did. UpdatedAt is when they saved them.
+	UpdatedBy string    `db:"updated_by"`
+	UpdatedAt time.Time `db:"updated_at"`
 }
 
 // AccountSessionRow joins a session's lifecycle timestamps with its identity.
@@ -381,7 +385,7 @@ func (s *Store) AuthenticationSettings(ctx context.Context) (AuthSettingsRow, er
 		SELECT public_url, oidc_issuer, oidc_audience, oidc_client_id,
 		       oidc_client_secret_sealed, oidc_groups_claim, oidc_role_map,
 		       sso_only, session_idle_timeout_s, session_max_lifetime_s,
-		       trusted_proxies
+		       trusted_proxies, updated_by, updated_at
 		FROM governance.authentication_settings WHERE singleton`)
 	if errors.Is(err, sql.ErrNoRows) {
 		return AuthSettingsRow{}, nil
@@ -414,10 +418,12 @@ func (s *Store) SaveAuthenticationSettings(ctx context.Context, row AuthSettings
 		    oidc_role_map = $8::jsonb,
 		    sso_only = $9,
 		    session_idle_timeout_s = $10,
-		    session_max_lifetime_s = $11
+		    session_max_lifetime_s = $11,
+		    updated_by = $12,
+		    updated_at = now()
 		WHERE singleton AND (public_url = $1 OR NOT EXISTS (SELECT 1 FROM governance.passkeys))`,
 		row.PublicURL, row.OIDCIssuer, row.OIDCAudience, row.OIDCClientID, string(row.TrustedProxies),
-		secretArg, row.OIDCGroupsClaim, roleMap, row.SSOOnly, row.SessionIdleTimeoutS, row.SessionMaxLifetimeS)
+		secretArg, row.OIDCGroupsClaim, roleMap, row.SSOOnly, row.SessionIdleTimeoutS, row.SessionMaxLifetimeS, row.UpdatedBy)
 	if err != nil {
 		return false, fmt.Errorf("save authentication settings: %w", err)
 	}
