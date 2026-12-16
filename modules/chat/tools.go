@@ -30,7 +30,7 @@ const principal = judgement.ChatWorkflow
 // actingAs is ctx carrying the principal of owner, the person whose
 // conversation it is, as a request they made would carry it. It is read from
 // the owner's current memberships, so a turn never acts with access its owner
-// has since lost.
+// has since lost. A suspended or retired owner has no turn acting for them.
 func (m *Module) actingAs(ctx context.Context, d Deps, owner string) (context.Context, error) {
 	if owner == "" {
 		return nil, errors.New("the conversation has no owner to act as")
@@ -39,7 +39,40 @@ func (m *Module) actingAs(ctx context.Context, d Deps, owner string) (context.Co
 	if err != nil {
 		return nil, fmt.Errorf("read who the conversation acts as: %w", err)
 	}
-	return governance.WithActor(governance.WithOrg(governance.WithPrincipal(ctx, p), p.Org), owner), nil
+	ctx = governance.WithActor(governance.WithOrg(governance.WithPrincipal(ctx, p), p.Org), owner)
+	if err := m.mayAct(ctx, d); err != nil {
+		return nil, err
+	}
+	return ctx, nil
+}
+
+// identityLookup reads an identity, which carries its lifecycle. The
+// governance module is this source; a Deps whose People only resolves
+// principals skips the lifecycle check.
+type identityLookup interface {
+	Get(context.Context, governance.IdentityID) (governance.Identity, error)
+}
+
+// mayAct refuses when the person ctx acts for has been suspended or retired
+// since the turn began, so an in-flight turn stops at its next step instead of
+// reaching tools on their behalf.
+func (m *Module) mayAct(ctx context.Context, d Deps) error {
+	p, ok := governance.PrincipalFromContext(ctx)
+	if !ok || p.IdentityID == "" {
+		return nil
+	}
+	who, ok := d.People.(identityLookup)
+	if !ok {
+		return nil
+	}
+	identity, err := who.Get(ctx, p.IdentityID)
+	if err != nil {
+		return fmt.Errorf("read whether the account may still act: %w", err)
+	}
+	if !identity.CanAct() {
+		return fmt.Errorf("this account is %s, so the conversation can't act for it", identity.Lifecycle)
+	}
+	return nil
 }
 
 // allowed refuses what the principal in ctx may not do through the
@@ -64,6 +97,9 @@ func (m *Module) allowed(ctx context.Context, d Deps, action governance.Action, 
 func (m *Module) guarded(d Deps, action governance.Action, kind governance.ResourceKind, tool *core.Tool) *core.Tool {
 	run := tool.Execute
 	tool.Execute = func(ctx context.Context, input string) (string, error) {
+		if err := m.mayAct(ctx, d); err != nil {
+			return "", err
+		}
 		if err := m.allowed(ctx, d, action, kind, ""); err != nil {
 			return "", err
 		}
@@ -173,6 +209,9 @@ func (m *Module) call(ctx context.Context, d Deps, t store.Turn, decl connectors
 	need := governance.ActionRun
 	if decl.Kind == connectors.KindLookup {
 		need = governance.ActionRead
+	}
+	if err := m.mayAct(ctx, d); err != nil {
+		return "", err
 	}
 	if err := m.allowed(ctx, d, need, governance.KindConnector, decl.Connector); err != nil {
 		return "", err
