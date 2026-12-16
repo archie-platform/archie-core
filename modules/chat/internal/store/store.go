@@ -596,6 +596,61 @@ func (s *Store) Escalated(ctx context.Context, id uuid.UUID, step int, due time.
 	return nil
 }
 
+// DisabledTool is a chat tool an administrator switched off.
+type DisabledTool struct {
+	Tool       string    `db:"tool"`
+	DisabledBy string    `db:"disabled_by"`
+	DisabledAt time.Time `db:"disabled_at"`
+}
+
+// DisabledTools lists the tools switched off for chat in org, by name.
+func (s *Store) DisabledTools(ctx context.Context, orgID string) ([]DisabledTool, error) {
+	var out []DisabledTool
+	if err := s.db.SelectContext(ctx, &out, `
+		SELECT tool, disabled_by, disabled_at FROM chat.disabled_tools WHERE org_id = $1 ORDER BY tool`, orgID); err != nil {
+		return nil, fmt.Errorf("list disabled chat tools: %w", err)
+	}
+	return out, nil
+}
+
+// SetToolDisabled switches a chat tool off or back on and returns its state
+// after. The change is written with its audit row in one transaction.
+func (s *Store) SetToolDisabled(ctx context.Context, orgID, tool string, disabled bool, by string) (DisabledTool, error) {
+	var out DisabledTool
+	err := audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
+		if !disabled {
+			if _, err := tx.ExecContext(ctx, `
+				DELETE FROM chat.disabled_tools WHERE org_id = $1 AND tool = $2`, orgID, tool); err != nil {
+				return fmt.Errorf("enable chat tool: %w", err)
+			}
+			out = DisabledTool{Tool: tool}
+			return b.Record(ctx, tx, toolAuditEvent(ctx, "enable", orgID, out))
+		}
+		if err := tx.GetContext(ctx, &out, `
+			INSERT INTO chat.disabled_tools (org_id, tool, disabled_by) VALUES ($1, $2, $3)
+			ON CONFLICT (org_id, tool) DO UPDATE SET disabled_by = EXCLUDED.disabled_by, disabled_at = now()
+			RETURNING tool, disabled_by, disabled_at`, orgID, tool, by); err != nil {
+			return fmt.Errorf("disable chat tool: %w", err)
+		}
+		return b.Record(ctx, tx, toolAuditEvent(ctx, "disable", orgID, out))
+	})
+	if err != nil {
+		return DisabledTool{}, err
+	}
+	return out, nil
+}
+
+// toolAuditEvent is the audit row for a chat tool being switched off or on. It
+// names the tool and its new state, never a conversation.
+func toolAuditEvent(ctx context.Context, action, orgID string, tool DisabledTool) audit.Event {
+	actor, kind := audit.ActorOf(ctx)
+	return audit.Event{
+		OrgID: orgID, Category: auditCategory, Action: "tool." + action, ActorID: actor, ActorKind: kind,
+		ResourceKind: "chat_tool", ResourceID: tool.Tool, Outcome: "success",
+		Detail: map[string]any{"tool": tool.Tool, "disabled": action == "disable", "disabled_by": tool.DisabledBy},
+	}
+}
+
 func affected(res sql.Result, err error, what string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", what, err)

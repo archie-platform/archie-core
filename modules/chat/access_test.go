@@ -455,6 +455,27 @@ type fakeStore struct {
 	events   map[uuid.UUID][]store.Event
 	tainted  map[uuid.UUID]bool
 	actions  map[string]store.Action
+	disabled map[string]string
+}
+
+func (f *fakeStore) DisabledTools(_ context.Context, _ string) ([]store.DisabledTool, error) {
+	out := make([]store.DisabledTool, 0, len(f.disabled))
+	for name, by := range f.disabled {
+		out = append(out, store.DisabledTool{Tool: name, DisabledBy: by})
+	}
+	return out, nil
+}
+
+func (f *fakeStore) SetToolDisabled(_ context.Context, _ string, tool string, disabled bool, by string) (store.DisabledTool, error) {
+	if f.disabled == nil {
+		f.disabled = map[string]string{}
+	}
+	if !disabled {
+		delete(f.disabled, tool)
+		return store.DisabledTool{Tool: tool}, nil
+	}
+	f.disabled[tool] = by
+	return store.DisabledTool{Tool: tool, DisabledBy: by}, nil
 }
 
 func (f *fakeStore) Taint(_ context.Context, _, _ string, id uuid.UUID) error {

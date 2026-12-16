@@ -97,6 +97,9 @@ func (m *Module) allowed(ctx context.Context, d Deps, action governance.Action, 
 func (m *Module) guarded(d Deps, action governance.Action, kind governance.ResourceKind, tool *core.Tool) *core.Tool {
 	run := tool.Execute
 	tool.Execute = func(ctx context.Context, input string) (string, error) {
+		if m.disabledChatTools(ctx)[tool.Name] {
+			return "", errToolDisabled
+		}
 		if err := m.mayAct(ctx, d); err != nil {
 			return "", err
 		}
@@ -121,6 +124,7 @@ func toolName(connector, name string) string {
 // may not use is never described to the model.
 func (m *Module) tools(ctx context.Context, d Deps, t store.Turn) core.ToolSet {
 	set := core.ToolSet{}
+	disabled := m.disabledChatTools(ctx)
 	// A connector and an MCP server can declare names that collapse to the same
 	// tool name. Offering one of them would make the model's call ambiguous, so
 	// the name is withheld from both.
@@ -137,7 +141,7 @@ func (m *Module) tools(ctx context.Context, d Deps, t store.Turn) core.ToolSet {
 			continue
 		}
 		name := toolName(decl.Connector, decl.Name)
-		if ambiguous[name] {
+		if disabled[name] || ambiguous[name] {
 			continue
 		}
 		if _, taken := set[name]; taken {
@@ -158,7 +162,7 @@ func (m *Module) tools(ctx context.Context, d Deps, t store.Turn) core.ToolSet {
 				continue
 			}
 		}
-		if ambiguous[b.tool.Name] {
+		if disabled[b.tool.Name] || ambiguous[b.tool.Name] {
 			continue
 		}
 		if _, taken := set[b.tool.Name]; taken {
@@ -185,6 +189,29 @@ func toolSummaries(set core.ToolSet) []prompts.ChatTool {
 // else exists.
 var errToolUnavailable = errors.New("that tool isn't available right now")
 
+// errToolDisabled refuses a call to a tool an administrator switched off for
+// chat, however the model came to call it.
+var errToolDisabled = errors.New("that tool is switched off for chat")
+
+// disabledChatTools is the set of tools an administrator switched off for
+// chat. A store that can't answer reads as nothing disabled, since the kill
+// switch is a control and not a dependency of every turn.
+func (m *Module) disabledChatTools(ctx context.Context) map[string]bool {
+	if m.store == nil {
+		return nil
+	}
+	rows, err := m.store.DisabledTools(ctx, m.orgID)
+	if err != nil {
+		m.log.ErrorContext(ctx, "read disabled chat tools", "error", err)
+		return nil
+	}
+	out := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		out[row.Tool] = true
+	}
+	return out
+}
+
 // errToolProhibited refuses a call to a tool chat never runs: one that changes
 // privileges, accesses secrets or doesn't declare its effects.
 var errToolProhibited = errors.New("chat can't run that tool: it changes privileges, accesses secrets or doesn't declare its effects. Use the dashboard")
@@ -209,6 +236,9 @@ func (m *Module) call(ctx context.Context, d Deps, t store.Turn, decl connectors
 	need := governance.ActionRun
 	if decl.Kind == connectors.KindLookup {
 		need = governance.ActionRead
+	}
+	if m.disabledChatTools(ctx)[toolName(decl.Connector, decl.Name)] {
+		return "", errToolDisabled
 	}
 	if err := m.mayAct(ctx, d); err != nil {
 		return "", err

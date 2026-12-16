@@ -119,6 +119,13 @@ type conversations interface {
 	turnStore
 	eventStore
 	actionStore
+	toolStore
+}
+
+// toolStore holds the tools an administrator switched off for chat.
+type toolStore interface {
+	DisabledTools(ctx context.Context, orgID string) ([]store.DisabledTool, error)
+	SetToolDisabled(ctx context.Context, orgID, tool string, disabled bool, by string) (store.DisabledTool, error)
 }
 
 type sessionStore interface {
