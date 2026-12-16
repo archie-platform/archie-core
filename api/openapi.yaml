@@ -3221,6 +3221,13 @@ components:
           type:
             - array
             - "null"
+        updated_at:
+          description: When the settings were last changed
+          format: date-time
+          type: string
+        updated_by:
+          description: The identity that last changed the settings. Empty until someone does
+          type: string
       required:
         - public_url
         - oidc_issuer
@@ -3410,6 +3417,13 @@ components:
         text:
           description: Standing instructions given to every agent in the organisation
           maxLength: 8192
+          type: string
+        updated_at:
+          description: When the instructions were last changed
+          format: date-time
+          type: string
+        updated_by:
+          description: The identity that last changed the instructions. Empty until someone does
           type: string
       required:
         - text
@@ -3601,6 +3615,13 @@ components:
           type:
             - array
             - "null"
+        updated_at:
+          description: When the policy was last changed
+          format: date-time
+          type: string
+        updated_by:
+          description: The identity that last changed the policy. Empty until someone does
+          type: string
         workflow_aliases:
           description: Aliases workflows may name; null lets them use any
           items:

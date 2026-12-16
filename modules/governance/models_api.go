@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -115,6 +116,10 @@ type ModelClass struct {
 type ModelPolicy struct {
 	WorkflowAliases []string `json:"workflow_aliases" doc:"Aliases workflows may name; null lets them use any"`
 	ChatAliases     []string `json:"chat_aliases" doc:"Aliases chat may use; null lets it use any"`
+	// UpdatedBy is the identity that last changed the policy, and UpdatedAt
+	// when. Both are read-only.
+	UpdatedBy string    `json:"updated_by,omitzero" doc:"The identity that last changed the policy. Empty until someone does"`
+	UpdatedAt time.Time `json:"updated_at,omitzero" doc:"When the policy was last changed"`
 }
 
 // modelOf returns the model a request names with its provider's endpoint.
@@ -158,7 +163,9 @@ func (m *Module) ModelPolicy(ctx context.Context) (ModelPolicy, error) {
 	if err != nil {
 		return ModelPolicy{}, err
 	}
-	return ModelPolicy{WorkflowAliases: workflow, ChatAliases: chat}, nil
+	return ModelPolicy{
+		WorkflowAliases: workflow, ChatAliases: chat, UpdatedBy: row.UpdatedBy, UpdatedAt: row.UpdatedAt,
+	}, nil
 }
 
 // WorkflowModelForAlias resolves a model a workflow named, refusing one the
@@ -370,14 +377,19 @@ func (m *Module) putModelPolicy(ctx context.Context, in *struct{ Body ModelPolic
 		return nil, huma.NewError(http.StatusBadRequest, err.Error())
 	}
 	if err := m.store.PutPolicy(ctx, store.ModelPolicy{
-		OrgID: m.orgID, WorkflowAliases: workflow, ChatAliases: chat,
+		OrgID: m.orgID, WorkflowAliases: workflow, ChatAliases: chat, UpdatedBy: CallerID(ctx),
 	}); err != nil {
 		m.log.ErrorContext(ctx, "put the model policy", "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the model policy")
 	}
 	m.auditSetting(ctx, "settings.model_policy.update", "model_policy", m.orgID,
 		map[string]any{"workflow_aliases": in.Body.WorkflowAliases, "chat_aliases": in.Body.ChatAliases})
-	return httpapi.OK(in.Body), nil
+	policy, err := m.ModelPolicy(ctx)
+	if err != nil {
+		m.log.ErrorContext(ctx, "read the model policy", "error", err)
+		return nil, huma.NewError(http.StatusInternalServerError, "couldn't read the model policy")
+	}
+	return httpapi.OK(policy), nil
 }
 
 // aliasOf returns the dashboard's name for a stored role.

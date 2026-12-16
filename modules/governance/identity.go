@@ -474,6 +474,10 @@ type AuthenticationSettings struct {
 	// TrustedProxies are the addresses and CIDR ranges of reverse proxies whose
 	// X-Forwarded-For header webhook intake uses as the client address.
 	TrustedProxies []string `json:"trusted_proxies"`
+	// UpdatedBy is the identity that last changed the settings, and UpdatedAt
+	// when. Both are read-only.
+	UpdatedBy string    `json:"updated_by,omitzero" doc:"The identity that last changed the settings. Empty until someone does"`
+	UpdatedAt time.Time `json:"updated_at,omitzero" doc:"When the settings were last changed"`
 }
 
 // Validate checks that PublicURL is a valid origin, the trusted proxies are

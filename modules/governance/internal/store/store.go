@@ -207,6 +207,10 @@ type ModelPolicy struct {
 	// WorkflowAliases and ChatAliases are JSON arrays, or nil for no limit.
 	WorkflowAliases []byte `db:"workflow_aliases"`
 	ChatAliases     []byte `db:"chat_aliases"`
+	// UpdatedBy is the identity that last saved the policy, empty until
+	// someone did. UpdatedAt is when they saved it.
+	UpdatedBy string    `db:"updated_by"`
+	UpdatedAt time.Time `db:"updated_at"`
 }
 
 // Policy returns the organisation's model policy; ok is false when none was
@@ -214,7 +218,8 @@ type ModelPolicy struct {
 func (s *Store) Policy(ctx context.Context, orgID string) (ModelPolicy, bool, error) {
 	var out ModelPolicy
 	err := s.db.GetContext(ctx, &out, `
-		SELECT org_id, workflow_aliases, chat_aliases FROM governance.model_policy WHERE org_id = $1`, orgID)
+		SELECT org_id, workflow_aliases, chat_aliases, updated_by, updated_at
+		FROM governance.model_policy WHERE org_id = $1`, orgID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ModelPolicy{}, false, nil
 	}
@@ -235,11 +240,12 @@ func (s *Store) PutPolicy(ctx context.Context, p ModelPolicy) error {
 		chat = string(p.ChatAliases)
 	}
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO governance.model_policy (org_id, workflow_aliases, chat_aliases)
-		VALUES ($1, $2::jsonb, $3::jsonb)
+		INSERT INTO governance.model_policy (org_id, workflow_aliases, chat_aliases, updated_by)
+		VALUES ($1, $2::jsonb, $3::jsonb, $4)
 		ON CONFLICT (org_id) DO UPDATE
-		SET workflow_aliases = EXCLUDED.workflow_aliases, chat_aliases = EXCLUDED.chat_aliases, updated_at = now()`,
-		p.OrgID, workflow, chat); err != nil {
+		SET workflow_aliases = EXCLUDED.workflow_aliases, chat_aliases = EXCLUDED.chat_aliases,
+			updated_by = EXCLUDED.updated_by, updated_at = now()`,
+		p.OrgID, workflow, chat, p.UpdatedBy); err != nil {
 		return fmt.Errorf("put model policy: %w", err)
 	}
 	return nil
@@ -339,25 +345,34 @@ func (s *Store) PutSettings(ctx context.Context, set Settings) error {
 	return nil
 }
 
+// Instructions is an organisation's standing instructions and the last change
+// to them. An organisation that never saved any has an empty body.
+type Instructions struct {
+	Body      string    `db:"body"`
+	UpdatedBy string    `db:"updated_by"`
+	UpdatedAt time.Time `db:"updated_at"`
+}
+
 // Instructions returns the organisation's standing instructions, empty when
 // none were saved.
-func (s *Store) Instructions(ctx context.Context, orgID string) (string, error) {
-	var body string
-	err := s.db.GetContext(ctx, &body, `SELECT body FROM governance.instructions WHERE org_id = $1`, orgID)
+func (s *Store) Instructions(ctx context.Context, orgID string) (Instructions, error) {
+	var out Instructions
+	err := s.db.GetContext(ctx, &out, `SELECT body, updated_by, updated_at FROM governance.instructions WHERE org_id = $1`, orgID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
+		return Instructions{}, nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("read instructions: %w", err)
+		return Instructions{}, fmt.Errorf("read instructions: %w", err)
 	}
-	return body, nil
+	return out, nil
 }
 
 // PutInstructions records the organisation's standing instructions.
-func (s *Store) PutInstructions(ctx context.Context, orgID, body string) error {
+func (s *Store) PutInstructions(ctx context.Context, orgID, body, updatedBy string) error {
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO governance.instructions (org_id, body) VALUES ($1, $2)
-		ON CONFLICT (org_id) DO UPDATE SET body = EXCLUDED.body, updated_at = now()`, orgID, body); err != nil {
+		INSERT INTO governance.instructions (org_id, body, updated_by) VALUES ($1, $2, $3)
+		ON CONFLICT (org_id) DO UPDATE
+		SET body = EXCLUDED.body, updated_by = EXCLUDED.updated_by, updated_at = now()`, orgID, body, updatedBy); err != nil {
 		return fmt.Errorf("put instructions: %w", err)
 	}
 	return nil
