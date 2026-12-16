@@ -6403,11 +6403,25 @@ components:
         - id
         - name
         - version
-        - body
         - created_by
         - created_at
         - steps
         - enabled
+      type: object
+    RunsWorkflowsBody:
+      additionalProperties: false
+      properties:
+        more:
+          type: boolean
+        workflows:
+          items:
+            $ref: "#/components/schemas/RunsWorkflowView"
+          type:
+            - array
+            - "null"
+      required:
+        - workflows
+        - more
       type: object
     SandboxActiveSandbox:
       additionalProperties: false
@@ -13408,16 +13422,33 @@ paths:
           schema:
             description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"
             type: string
+        - description: How many workflows to return
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            description: How many workflows to return
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: How many workflows to skip
+          explode: false
+          in: query
+          name: offset
+          schema:
+            default: 0
+            description: How many workflows to skip
+            format: int64
+            minimum: 0
+            type: integer
       responses:
         "200":
           content:
             application/json:
               schema:
-                items:
-                  $ref: "#/components/schemas/RunsWorkflowView"
-                type:
-                  - array
-                  - "null"
+                $ref: "#/components/schemas/RunsWorkflowsBody"
           description: OK
         default:
           content:

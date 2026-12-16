@@ -21,12 +21,14 @@ import (
 
 // WorkflowView is one stored version of a workflow.
 type WorkflowView struct {
-	ID          uuid.UUID             `json:"id"`
-	Name        string                `json:"name"`
-	Owner       string                `json:"owner,omitzero"`
-	Purpose     string                `json:"purpose,omitzero"`
-	Version     int                   `json:"version"`
-	Body        string                `json:"body"`
+	ID      uuid.UUID `json:"id"`
+	Name    string    `json:"name"`
+	Owner   string    `json:"owner,omitzero"`
+	Purpose string    `json:"purpose,omitzero"`
+	Version int       `json:"version"`
+	// Body is the workflow document. A list returns summaries without it; read one
+	// workflow for the document.
+	Body        string                `json:"body,omitzero"`
 	CreatedBy   string                `json:"created_by"`
 	CreatedAt   time.Time             `json:"created_at"`
 	Description string                `json:"description,omitzero"`
@@ -196,6 +198,15 @@ func (a *workflowAPI) fail(ctx context.Context, what string, err error) error {
 
 type listWorkflowsInput struct {
 	SysQuery string `query:"sys_query" doc:"Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"`
+	Limit    int    `query:"limit" default:"100" minimum:"1" maximum:"200" doc:"How many workflows to return"`
+	Offset   int    `query:"offset" default:"0" minimum:"0" doc:"How many workflows to skip"`
+}
+
+// workflowsBody is a page of workflow summaries and whether more follow. A
+// summary carries the workflow's metadata and steps but not its document.
+type workflowsBody struct {
+	Workflows []WorkflowView `json:"workflows"`
+	More      bool           `json:"more"`
 }
 
 // workflowFilterFields are what a workflow list's filter may compare.
@@ -207,20 +218,30 @@ var workflowFilterFields = httpapi.Fields[WorkflowView]{
 	"version":    func(v WorkflowView) string { return strconv.Itoa(v.Version) },
 }
 
-func (a *workflowAPI) list(ctx context.Context, in *listWorkflowsInput) (*httpapi.Reply[[]WorkflowView], error) {
+func (a *workflowAPI) list(ctx context.Context, in *listWorkflowsInput) (*httpapi.Reply[workflowsBody], error) {
 	stored, err := a.e.wf.Workflows(ctx, a.orgID)
 	if err != nil {
 		return nil, a.fail(ctx, "list the workflows", err)
 	}
 	out := make([]WorkflowView, 0, len(stored))
 	for _, w := range stored {
-		out = append(out, workflowView(ctx, w))
+		view := workflowView(ctx, w)
+		view.Body = ""
+		out = append(out, view)
 	}
 	filtered, err := httpapi.Filter(in.SysQuery, workflowFilterFields, out)
 	if err != nil {
 		return nil, huma.Error400BadRequest(err.Error())
 	}
-	return httpapi.OK(filtered), nil
+	if in.Offset >= len(filtered) {
+		return httpapi.OK(workflowsBody{Workflows: []WorkflowView{}, More: false}), nil
+	}
+	page := filtered[in.Offset:]
+	more := len(page) > in.Limit
+	if more {
+		page = page[:in.Limit]
+	}
+	return httpapi.OK(workflowsBody{Workflows: page, More: more}), nil
 }
 
 // idInput is a workflow's id in the path.
