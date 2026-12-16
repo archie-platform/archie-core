@@ -1638,6 +1638,8 @@ components:
     ConnectorsSetting:
       additionalProperties: false
       properties:
+        default:
+          type: string
         description:
           type: string
         example:
@@ -4358,7 +4360,7 @@ components:
             - array
             - "null"
         egress:
-          description: "Every host the extension may reach. Omitted: the hosts the version declares"
+          description: "Every host the extension may reach. Omitted: the concrete hosts the version declares, so a package that asks for any host needs them named"
           items:
             type: string
           type:

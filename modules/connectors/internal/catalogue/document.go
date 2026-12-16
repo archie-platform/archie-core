@@ -99,6 +99,8 @@ type Setting struct {
 	Items       *SettingItem `json:"items,omitempty"`
 	Fields      []Setting    `json:"fields,omitempty"`
 	Example     string       `json:"example,omitempty"`
+	// Default is the value a blank field takes. A secret setting has none.
+	Default string `json:"default,omitempty"`
 }
 
 // SettingItem is one item in a list. Only its object fields have keys and labels.
