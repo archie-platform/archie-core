@@ -73,6 +73,40 @@ func TestCatalogueRegistersScript(t *testing.T) {
 	}
 }
 
+// TestDefaultEgressUsesConcreteDeclaredHosts guards the marketplace install
+// path: an operator who names no host gets the hosts the version declares,
+// and a package granting only "*" has to be asked for one, since a wildcard is
+// never an installation's grant.
+func TestDefaultEgressUsesConcreteDeclaredHosts(t *testing.T) {
+	tests := []struct {
+		name    string
+		granted []string
+		want    []string
+		wantErr bool
+	}{
+		{name: "concrete hosts become the default", granted: []string{"api.example.test", "*"}, want: []string{"api.example.test"}},
+		{name: "a wildcard alone needs the operator", granted: []string{"*"}, wantErr: true},
+		{name: "no granted host grants no network", granted: nil, want: []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := defaultEgress(catalogue.Grants{Egress: tt.granted})
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("defaultEgress(%v) = %v, want an error naming the hosts", tt.granted, got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("defaultEgress(%v) error = %v", tt.granted, err)
+			}
+			if len(got) != len(tt.want) || (len(got) > 0 && got[0] != tt.want[0]) {
+				t.Fatalf("defaultEgress(%v) = %v, want %v", tt.granted, got, tt.want)
+			}
+		})
+	}
+}
+
 // TestCatalogueRegistersSecretEngine ensures the scripted secret engine can
 // be installed without allowing the legacy executable contract.
 func TestCatalogueRegistersSecretEngine(t *testing.T) {

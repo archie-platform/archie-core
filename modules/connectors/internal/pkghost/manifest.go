@@ -99,6 +99,8 @@ type Setting struct {
 	Items       *SettingItem `json:"items,omitzero"`
 	Fields      []Setting    `json:"fields,omitzero"`
 	Example     string       `json:"example,omitzero"`
+	// Default is the value a blank field takes. A secret setting has none.
+	Default string `json:"default,omitzero"`
 }
 
 // SettingItem is one typed-list item schema; only object children have keys
@@ -294,6 +296,9 @@ func validateManifestSetting(s Setting, nested bool) error {
 	}
 	if s.Required && s.Type == SettingBoolean {
 		return fmt.Errorf("setting %q: a boolean cannot be required, false counts as filled", s.Key)
+	}
+	if s.Default != "" && s.Secret {
+		return fmt.Errorf("setting %q: a secret setting has no default, since a package is public", s.Key)
 	}
 	return validateManifestType(s)
 }

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -396,7 +397,7 @@ type installInput struct {
 		// Egress and Env are spelled out here rather than embedded: the request
 		// schema generator does not flatten an anonymous struct, and the UI
 		// could not send the hosts an extension may reach.
-		Egress      []string             `json:"egress,omitempty" doc:"Every host the extension may reach. Omitted: the hosts the version declares"`
+		Egress      []string             `json:"egress,omitempty" doc:"Every host the extension may reach. Omitted: the concrete hosts the version declares, so a package that asks for any host needs them named"`
 		Env         []string             `json:"env,omitempty" doc:"Host environment variables the extension may see. Omitted: those the version declares"`
 		Settings    map[string]string    `json:"settings,omitzero"`
 		Dial        []pkghost.DialTarget `json:"dial,omitzero" doc:"The SSH targets granted to this installation"`
@@ -437,12 +438,34 @@ func (m *Module) install(ctx context.Context, in *installInput) (*httpapi.Reply[
 		PackageName: pkg.Name, Contract: pkg.Contract, Managed: true, DisplayName: pkg.DisplayName, Description: pkg.Description,
 	}, ver, pkg.DefaultVersion.UUID != ver.ID)
 	egress := req.Egress
-	if egress == nil {
-		egress = accepted.Egress
+	if len(egress) == 0 {
+		if egress, err = defaultEgress(accepted); err != nil {
+			return nil, err
+		}
 	}
 	return m.saveInstallation(ctx, auth, a, InstallationRequest{
 		Settings: req.Settings, Egress: egress, Dial: req.Dial, Credentials: req.Credentials, Enabled: req.Enabled,
 	}, false, store.Installed{})
+}
+
+// defaultEgress is the egress an installation gets when the operator names no
+// host: the concrete hosts the version declared. A package that grants any
+// host needs the operator to name one, since a wildcard is never an
+// installation's grant.
+func defaultEgress(held catalogue.Grants) ([]string, error) {
+	out := make([]string, 0, len(held.Egress))
+	for _, host := range held.Egress {
+		if host != "" && !strings.Contains(host, "*") {
+			out = append(out, host)
+		}
+	}
+	if len(out) > 0 {
+		return out, nil
+	}
+	if slices.Contains(held.Egress, "*") {
+		return nil, huma.NewError(http.StatusUnprocessableEntity, "name each host the extension may reach: the package asks for any host")
+	}
+	return []string{}, nil
 }
 
 // fetchAccepted fetches a catalogue version of name and accepts it with want

@@ -25,6 +25,9 @@ type Setting struct {
 	Fields      []Setting    `json:"fields,omitempty"`
 	// Example is a sample value the dashboard shows beside the field.
 	Example string `json:"example,omitempty"`
+	// Default is the value a blank field takes, so the common case installs
+	// without the operator typing it. A secret setting has none.
+	Default string `json:"default,omitempty"`
 }
 
 // SettingItem describes one item in a typed list. It has no key or label;
@@ -101,6 +104,14 @@ func (s Setting) validateTypeAt(nested bool) error {
 	}
 	if s.Required && s.kind() == SettingBoolean {
 		return fmt.Errorf("setting %q: a boolean cannot be required, false counts as filled", s.Key)
+	}
+	if s.Default != "" {
+		if s.Secret {
+			return fmt.Errorf("setting %q: a secret setting has no default, since a package is public", s.Key)
+		}
+		if _, err := typedValue(s, s.Default); err != nil {
+			return fmt.Errorf("setting %q default: %w", s.Key, err)
+		}
 	}
 	if err := s.validateOptions(); err != nil {
 		return err
@@ -208,6 +219,11 @@ func checkSettings(schema []Setting, values map[string]string) (map[string]strin
 			return nil, err
 		}
 		out[key] = checked
+	}
+	for _, s := range schema {
+		if out[s.Key] == "" && s.Default != "" {
+			out[s.Key] = s.Default
+		}
 	}
 	for _, s := range schema {
 		if s.Required && out[s.Key] == "" {

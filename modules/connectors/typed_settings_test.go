@@ -190,6 +190,43 @@ func TestTopLevelSecretReferenceStillResolvesToManifestKey(t *testing.T) {
 	}
 }
 
+// TestSettingDefaultsFillBlankFields guards the marketplace install path: a
+// package that declares a default for a required setting installs without the
+// operator typing it, while a secret setting may not carry one, since a
+// package manifest is public.
+func TestSettingDefaultsFillBlankFields(t *testing.T) {
+	schema := []Setting{{Key: "api_url", Label: "API URL", Required: true, Default: "https://api.example.test"}}
+	filled, err := checkSettings(schema, nil)
+	if err != nil {
+		t.Fatalf("checkSettings() error = %v", err)
+	}
+	if filled["api_url"] != "https://api.example.test" {
+		t.Fatalf("checked settings = %#v, want the declared default", filled)
+	}
+	chosen, err := checkSettings(schema, map[string]string{"api_url": "https://ghe.example.test/api/v3"})
+	if err != nil {
+		t.Fatalf("checkSettings() error = %v", err)
+	}
+	if chosen["api_url"] != "https://ghe.example.test/api/v3" {
+		t.Fatalf("checked settings = %#v, want the operator's value", chosen)
+	}
+	tests := []struct {
+		name    string
+		setting Setting
+		wantErr string
+	}{
+		{name: "a secret setting has no default", setting: Setting{Key: "token_ref", Label: "Token", Secret: true, Default: "value"}, wantErr: "no default"},
+		{name: "a default must match the setting type", setting: Setting{Key: "count", Label: "Count", Type: SettingNumber, Default: "many"}, wantErr: "default"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := validateSettingsSchema([]Setting{tt.setting}); err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("validateSettingsSchema() error = %v, want one containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
 type settingsFixtureEngine string
 
 func (e settingsFixtureEngine) Name() string { return "vault" }

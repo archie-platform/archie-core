@@ -10,11 +10,12 @@
       "description": "The base URL of the GitHub API. Use https://api.github.com for github.com, or your installation's /api/v3 for GitHub Enterprise.",
       "type": "string",
       "required": true,
-      "example": "https://api.github.com"
+      "example": "https://api.github.com",
+      "default": "https://api.github.com"
     }
   ],
   "grants": {
-    "hosts": ["*"],
+    "hosts": ["api.github.com", "*"],
     "secrets": ["api.token", "webhook.secret"]
   },
   "webhook": {

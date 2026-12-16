@@ -79,7 +79,7 @@ func runtimeSetting(s pkghost.Setting, root bool) Setting {
 	}
 	out := Setting{
 		Key: key, Label: s.Label, Description: s.Description, Secret: s.Secret, Required: s.Required,
-		Type: settingType(s.Type), Options: s.Options, Example: s.Example,
+		Type: settingType(s.Type), Options: s.Options, Example: s.Example, Default: s.Default,
 	}
 	if s.Items != nil {
 		item := runtimeSettingItem(*s.Items)

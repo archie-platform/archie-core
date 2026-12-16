@@ -670,9 +670,11 @@ func (m *Module) processSpec(ctx context.Context, a store.Installed) (Spec, erro
 		if err := validateSettingsSchema(schema); err != nil {
 			return Spec{}, fmt.Errorf("manifest settings: %w", err)
 		}
-		if err := checkSettingValues(schema, a.Settings); err != nil {
+		checked, err := checkSettings(schema, settings)
+		if err != nil {
 			return Spec{}, err
 		}
+		settings = checked
 	}
 	settings, secretSettings, err := m.splitSecretSettings(ctx, a, settings)
 	if err != nil {
