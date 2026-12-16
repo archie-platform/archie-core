@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -289,6 +290,11 @@ type Settings struct {
 	SandboxAgentsPerRun int `db:"sandbox_agents_per_run"`
 	// RunConcurrency is how many runs the engine executes at once.
 	RunConcurrency int `db:"run_concurrency"`
+	// UpdatedBy is the identity that last saved the settings, empty until
+	// someone did.
+	UpdatedBy string `db:"updated_by"`
+	// UpdatedAt is when the settings were last saved.
+	UpdatedAt time.Time `db:"updated_at"`
 }
 
 // Settings returns the organisation's settings; ok is false when none were
@@ -299,7 +305,7 @@ func (s *Store) Settings(ctx context.Context, orgID string) (Settings, bool, err
 		SELECT org_id, approval_deadline_ms, propose_autonomy_after, frozen, recurrence_threshold,
 			default_owner, escalation::text AS escalation, attempts_per_run,
 			timing::text AS timing, actions_per_run, actions_per_day, sandbox_agents_per_run,
-			run_concurrency
+			run_concurrency, updated_by, updated_at
 		FROM governance.settings WHERE org_id = $1`, orgID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Settings{}, false, nil
@@ -315,11 +321,11 @@ func (s *Store) PutSettings(ctx context.Context, set Settings) error {
 	if _, err := s.db.NamedExecContext(ctx, `
 		INSERT INTO governance.settings (org_id, approval_deadline_ms, propose_autonomy_after, frozen, recurrence_threshold,
 			default_owner, escalation, attempts_per_run, timing, actions_per_run, actions_per_day, sandbox_agents_per_run,
-			run_concurrency)
+			run_concurrency, updated_by, updated_at)
 		VALUES (:org_id, :approval_deadline_ms, :propose_autonomy_after, :frozen, :recurrence_threshold,
 			:default_owner, CAST(:escalation AS jsonb), :attempts_per_run,
 			CAST(:timing AS jsonb), :actions_per_run, :actions_per_day, :sandbox_agents_per_run,
-			:run_concurrency)
+			:run_concurrency, :updated_by, now())
 		ON CONFLICT (org_id) DO UPDATE
 		SET approval_deadline_ms = EXCLUDED.approval_deadline_ms, propose_autonomy_after = EXCLUDED.propose_autonomy_after,
 			frozen = EXCLUDED.frozen, recurrence_threshold = EXCLUDED.recurrence_threshold,
@@ -327,7 +333,7 @@ func (s *Store) PutSettings(ctx context.Context, set Settings) error {
 			attempts_per_run = EXCLUDED.attempts_per_run, timing = EXCLUDED.timing,
 			actions_per_run = EXCLUDED.actions_per_run, actions_per_day = EXCLUDED.actions_per_day,
 			sandbox_agents_per_run = EXCLUDED.sandbox_agents_per_run,
-			run_concurrency = EXCLUDED.run_concurrency, updated_at = now()`, set); err != nil {
+			run_concurrency = EXCLUDED.run_concurrency, updated_by = EXCLUDED.updated_by, updated_at = now()`, set); err != nil {
 		return fmt.Errorf("put settings: %w", err)
 	}
 	return nil

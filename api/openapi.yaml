@@ -3979,6 +3979,13 @@ components:
           type: integer
         timing:
           $ref: "#/components/schemas/GovernanceTiming"
+        updated_at:
+          description: When the settings were last changed
+          format: date-time
+          type: string
+        updated_by:
+          description: The identity that last changed the settings. Empty until someone does
+          type: string
       required:
         - approval_deadline
         - propose_autonomy_after
