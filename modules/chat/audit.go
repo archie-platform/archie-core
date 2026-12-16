@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"maps"
 
 	"github.com/archie-platform/archie-core/modules/audit"
 	"github.com/archie-platform/archie-core/modules/chat/internal/store"
@@ -49,9 +50,7 @@ func (m *Module) note(ctx context.Context, t store.Turn, action, outcome string,
 		return
 	}
 	row := make(map[string]any, len(detail)+2)
-	for k, v := range detail {
-		row[k] = v
-	}
+	maps.Copy(row, detail)
 	row["session_id"], row["turn_id"] = t.SessionID.String(), t.ID.String()
 	actor, kind := audit.ActorOf(ctx)
 	if actor == string(governance.SystemID) && t.Owner != "" {
