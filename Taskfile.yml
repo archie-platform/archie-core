@@ -55,6 +55,26 @@ tasks:
       - task: db:generate
       - git diff --exit-code -- internal/infrastructure/postgres/postgresdb
 
+  db:migrate:check:
+    desc: Apply every migration to a fresh PostgreSQL and reject one that fails
+    cmds:
+      - |
+        set -eu
+        name="archie-migrate-$$"
+        docker run -d --rm --name "$name" -e POSTGRES_USER=owner -e POSTGRES_PASSWORD=owner -e POSTGRES_DB=archie -p 127.0.0.1:55439:5432 postgres:18-alpine >/dev/null
+        for i in $(seq 1 30); do
+          if docker exec "$name" pg_isready -U owner -d archie >/dev/null 2>&1; then break; fi
+          sleep 1
+        done
+        docker exec "$name" psql -q -U owner -d archie -c 'CREATE ROLE archie_runtime LOGIN' >/dev/null
+        rc=0
+        for run in 1 2; do
+          ARCHIE_DATABASE_URL='postgres://archie_runtime@127.0.0.1:55439/archie?sslmode=disable'           ARCHIE_DATABASE_OWNER_URL='postgres://owner:owner@127.0.0.1:55439/archie?sslmode=disable'             go run ./cmd/archie migrate -config "" || rc=$?
+          if [ "$rc" -ne 0 ]; then break; fi
+        done
+        docker rm -f "$name" >/dev/null 2>&1 || true
+        exit "$rc"
+
   openapi:generate:
     desc: Write the API's OpenAPI document to api/openapi.yaml
     cmds:
@@ -230,6 +250,7 @@ tasks:
     cmds:
       - task: proto:check
       - task: db:check
+      - task: db:migrate:check
       - task: openapi:check
       # Compile once before the parallel checks, so that with a cold build
       # cache they don't each compile the same packages at the same time.
