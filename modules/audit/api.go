@@ -73,6 +73,48 @@ func (m *Module) Register(api huma.API) {
 			},
 		}},
 	}, m.exportEvents)
+	httpapi.Register(api, httpapi.Authorized(governance.ActionReadAudit, governance.KindAudit), huma.Operation{
+		OperationID: "list-audit-vocabulary",
+		Method:      http.MethodGet,
+		Path:        "/api/audit/vocabulary",
+		Summary:     "List the categories and actions recorded in the audit log, for building filters",
+		Tags:        tags,
+	}, m.listVocabulary)
+}
+
+// categoryActions is one audit category with the actions recorded under it.
+type categoryActions struct {
+	Category string   `json:"category"`
+	Actions  []string `json:"actions"`
+}
+
+type vocabularyBody struct {
+	Categories []categoryActions `json:"categories"`
+}
+
+// listVocabulary lists the categories and actions the organisation's audit log
+// actually holds, so a client builds its filter from the server rather than
+// from a hardcoded list.
+func (m *Module) listVocabulary(ctx context.Context, _ *struct{}) (*httpapi.Reply[vocabularyBody], error) {
+	if m.store == nil {
+		return nil, huma.Error503ServiceUnavailable("audit store is unavailable")
+	}
+	rows, err := m.store.Vocabulary(ctx, m.callerOrg(ctx))
+	if err != nil {
+		if m.log != nil {
+			m.log.ErrorContext(ctx, "list audit vocabulary", "error", err)
+		}
+		return nil, huma.Error500InternalServerError("could not list audit vocabulary")
+	}
+	out := make([]categoryActions, 0, len(rows))
+	for _, row := range rows {
+		if len(out) == 0 || out[len(out)-1].Category != row.Category {
+			out = append(out, categoryActions{Category: row.Category, Actions: []string{}})
+		}
+		last := &out[len(out)-1]
+		last.Actions = append(last.Actions, row.Action)
+	}
+	return httpapi.OK(vocabularyBody{Categories: out}), nil
 }
 
 func (m *Module) listEvents(ctx context.Context, in *eventsInput) (*httpapi.Reply[eventsBody], error) {

@@ -546,6 +546,7 @@ func wireProposalsAndAudit(auditLog *audit.Module, engine *runs.Engine, talk *ch
 	remember.UseProposals(proposed)
 	engine.UseAudit(auditLog)
 	talk.UseAudit(auditLog)
+	talk.UseAuditEvents(auditLog)
 	proposed.UseAudit(auditLog)
 	remember.UseAudit(auditLog)
 }

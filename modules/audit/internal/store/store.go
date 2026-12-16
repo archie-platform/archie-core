@@ -96,6 +96,23 @@ func (s *Store) List(ctx context.Context, f Filter) ([]EventRow, error) {
 	return out, nil
 }
 
+// VocabularyRow is one category and action recorded in the audit log.
+type VocabularyRow struct {
+	Category string `db:"category"`
+	Action   string `db:"action"`
+}
+
+// Vocabulary returns the distinct categories and actions recorded for org,
+// ordered by category then action.
+func (s *Store) Vocabulary(ctx context.Context, orgID string) ([]VocabularyRow, error) {
+	var out []VocabularyRow
+	if err := s.db.SelectContext(ctx, &out, `
+		SELECT DISTINCT category, action FROM audit.events WHERE org_id = $1 ORDER BY category, action`, orgID); err != nil {
+		return nil, fmt.Errorf("read audit vocabulary: %w", err)
+	}
+	return out, nil
+}
+
 func nullTime(t time.Time) *time.Time {
 	if t.IsZero() {
 		return nil

@@ -71,6 +71,14 @@ func (m *Module) Register(api huma.API) {
 			Content: map[string]*huma.MediaType{"text/event-stream": {Schema: &huma.Schema{Type: huma.TypeString}}},
 		}},
 	}, m.streamTurn)
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSettings), huma.Operation{
+		OperationID: "list-chat-tools", Method: http.MethodGet, Path: "/api/chat/tools",
+		Summary: "List the tools chat can offer, with whether each is switched off", Tags: tags,
+	}, m.listChatTools)
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindSettings), huma.Operation{
+		OperationID: "set-chat-tool", Method: http.MethodPut, Path: "/api/chat/tools/{name}",
+		Summary: "Switch a tool off for chat, or offer it again", Tags: tags,
+	}, m.setChatTool)
 }
 
 // Sessions is the conversation list with the model that answers turns.

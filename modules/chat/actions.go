@@ -45,12 +45,18 @@ func (m *Module) Signal(ctx context.Context, id uuid.UUID, key string, payload j
 		return true, fmt.Errorf("decode approval answer: %w", err)
 	}
 	state := actionDenied
+	outcome := auditRefused
 	if answer.Approved {
-		state = actionApproved
+		state, outcome = actionApproved, auditAllowed
 	}
 	answered, err := m.store.Answer(ctx, id, key, state, payload)
 	if err != nil || !answered {
 		return true, err
+	}
+	if t, err := m.store.Turn(ctx, m.orgID, owner, id); err == nil {
+		m.note(ctx, t, auditActionApproval, outcome, map[string]any{
+			"request_id": answer.RequestID.String(), "approved": answer.Approved,
+		})
 	}
 	if !answer.Approved {
 		m.record(ctx, id, kindAction, ActionDone{RequestID: answer.RequestID, State: actionDenied})
@@ -240,6 +246,15 @@ func (m *Module) settled(ctx context.Context, d Deps, a store.Action, from, to, 
 	moved, err := m.store.Move(ctx, a.ID, from, to, result)
 	if err != nil || !moved {
 		return err
+	}
+	outcome := auditRefused
+	if to == actionSucceeded {
+		outcome = auditAllowed
+	}
+	if t, terr := m.store.Turn(ctx, m.orgID, a.Owner, a.TurnID); terr == nil {
+		m.note(ctx, t, auditActionApproval, outcome, map[string]any{
+			"request_id": a.RequestID.String(), "state": to,
+		})
 	}
 	done := ActionDone{RequestID: a.RequestID, State: to, Result: truncateRunes(result, outputMaxRunes)}
 	m.record(ctx, a.TurnID, kindAction, done)

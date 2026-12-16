@@ -466,6 +466,21 @@ components:
         - kind
         - ref
       type: object
+    AuditCategoryActions:
+      additionalProperties: false
+      properties:
+        actions:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        category:
+          type: string
+      required:
+        - category
+        - actions
+      type: object
     AuditEvent:
       additionalProperties: false
       properties:
@@ -517,6 +532,18 @@ components:
       required:
         - events
         - more
+      type: object
+    AuditVocabularyBody:
+      additionalProperties: false
+      properties:
+        categories:
+          items:
+            $ref: "#/components/schemas/AuditCategoryActions"
+          type:
+            - array
+            - "null"
+      required:
+        - categories
       type: object
     AuditjsonPayload:
       additionalProperties: false
@@ -697,6 +724,41 @@ components:
         - summary
         - level
         - deadline
+      type: object
+    ChatChatTool:
+      additionalProperties: false
+      properties:
+        description:
+          type: string
+        disabled:
+          type: boolean
+        disabled_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        disabled_by:
+          type: string
+        editable:
+          type: boolean
+        name:
+          type: string
+      required:
+        - name
+        - disabled
+        - editable
+      type: object
+    ChatChatToolsBody:
+      additionalProperties: false
+      properties:
+        tools:
+          items:
+            $ref: "#/components/schemas/ChatChatTool"
+          type:
+            - array
+            - "null"
+      required:
+        - tools
       type: object
     ChatNavigation:
       additionalProperties: false
@@ -6582,6 +6644,15 @@ components:
       required:
         - text
       type: object
+    SetChatToolInputBody:
+      additionalProperties: false
+      properties:
+        disabled:
+          description: True switches the tool off for chat; false offers it again
+          type: boolean
+      required:
+        - disabled
+      type: object
     SetEnabledInputBody:
       additionalProperties: false
       properties:
@@ -7949,6 +8020,25 @@ paths:
       summary: Export append-only audit events as JSONL or CSV
       tags:
         - Audit
+  /api/audit/vocabulary:
+    get:
+      operationId: list-audit-vocabulary
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditVocabularyBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List the categories and actions recorded in the audit log, for building filters
+      tags:
+        - Audit
   /api/auth/login:
     post:
       operationId: sign-in
@@ -8510,6 +8600,57 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Send a message; it is stored, then answered after the turns before it
+      tags:
+        - Chat
+  /api/chat/tools:
+    get:
+      operationId: list-chat-tools
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatChatToolsBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List the tools chat can offer, with whether each is switched off
+      tags:
+        - Chat
+  /api/chat/tools/{name}:
+    put:
+      operationId: set-chat-tool
+      parameters:
+        - in: path
+          name: name
+          required: true
+          schema:
+            maxLength: 120
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetChatToolInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatChatTool"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Switch a tool off for chat, or offer it again
       tags:
         - Chat
   /api/chat/turns/{id}:
