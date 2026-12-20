@@ -74,8 +74,25 @@ type DraftView struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// DraftSummaryView is a draft without its document. The list returns
+// summaries; read one draft for the document.
+type DraftSummaryView struct {
+	WorkflowID uuid.UUID `json:"workflow_id"`
+	Name       string    `json:"name"`
+	// BaseVersion is the published version the draft began from, 0 for a
+	// workflow not yet published.
+	BaseVersion int       `json:"base_version"`
+	Revision    int       `json:"revision"`
+	UpdatedBy   string    `json:"updated_by"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
 func draftView(d store.Draft) DraftView {
 	return DraftView{WorkflowID: d.WorkflowID, Name: d.Name, Body: d.Body, BaseVersion: d.BaseVersion, Revision: d.Revision, UpdatedBy: d.UpdatedBy, UpdatedAt: d.UpdatedAt}
+}
+
+func draftSummaryView(d store.Draft) DraftSummaryView {
+	return DraftSummaryView{WorkflowID: d.WorkflowID, Name: d.Name, BaseVersion: d.BaseVersion, Revision: d.Revision, UpdatedBy: d.UpdatedBy, UpdatedAt: d.UpdatedAt}
 }
 
 // WorkflowStats is what one workflow's runs add up to. Test runs are not
@@ -161,7 +178,7 @@ func (e *Engine) registerWorkflows(api huma.API, orgID string) {
 	}, a.run)
 	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
 		OperationID: "list-workflow-drafts", Method: http.MethodGet, Path: "/api/workflow-drafts",
-		Summary: "List every workflow's unpublished draft", Tags: tags,
+		Summary: "List workflow draft summaries, without their documents", Tags: tags,
 	}, a.drafts)
 	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindWorkflow), huma.Operation{
 		OperationID: "get-workflow-draft", Method: http.MethodGet, Path: "/api/workflows/{id}/draft",
@@ -537,16 +554,36 @@ func (a *workflowAPI) startError(ctx context.Context, err error) error {
 	return a.fail(ctx, "start the run", err)
 }
 
-func (a *workflowAPI) drafts(ctx context.Context, _ *emptyInput) (*httpapi.Reply[[]DraftView], error) {
+type listDraftsInput struct {
+	Limit  int `query:"limit" default:"100" minimum:"1" maximum:"200" doc:"How many drafts to return"`
+	Offset int `query:"offset" default:"0" minimum:"0" doc:"How many drafts to skip"`
+}
+
+// draftsBody is a page of draft summaries and whether more follow. A summary
+// carries the draft's metadata but not its document.
+type draftsBody struct {
+	Drafts []DraftSummaryView `json:"drafts"`
+	More   bool               `json:"more"`
+}
+
+func (a *workflowAPI) drafts(ctx context.Context, in *listDraftsInput) (*httpapi.Reply[draftsBody], error) {
 	stored, err := a.e.wf.Drafts(ctx, a.orgID)
 	if err != nil {
 		return nil, a.fail(ctx, "list the drafts", err)
 	}
-	out := make([]DraftView, 0, len(stored))
+	out := make([]DraftSummaryView, 0, len(stored))
 	for _, d := range stored {
-		out = append(out, draftView(d))
+		out = append(out, draftSummaryView(d))
 	}
-	return httpapi.OK(out), nil
+	if in.Offset >= len(out) {
+		return httpapi.OK(draftsBody{Drafts: []DraftSummaryView{}, More: false}), nil
+	}
+	page := out[in.Offset:]
+	more := len(page) > in.Limit
+	if more {
+		page = page[:in.Limit]
+	}
+	return httpapi.OK(draftsBody{Drafts: page, More: more}), nil
 }
 
 func (a *workflowAPI) draft(ctx context.Context, in *idInput) (*httpapi.Reply[DraftView], error) {

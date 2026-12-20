@@ -5846,6 +5846,32 @@ components:
       required:
         - decision
       type: object
+    RunsDraftSummaryView:
+      additionalProperties: false
+      properties:
+        base_version:
+          format: int64
+          type: integer
+        name:
+          type: string
+        revision:
+          format: int64
+          type: integer
+        updated_at:
+          format: date-time
+          type: string
+        updated_by:
+          type: string
+        workflow_id:
+          type: string
+      required:
+        - workflow_id
+        - name
+        - base_version
+        - revision
+        - updated_by
+        - updated_at
+      type: object
     RunsDraftView:
       additionalProperties: false
       properties:
@@ -5874,6 +5900,21 @@ components:
         - revision
         - updated_by
         - updated_at
+      type: object
+    RunsDraftsBody:
+      additionalProperties: false
+      properties:
+        drafts:
+          items:
+            $ref: "#/components/schemas/RunsDraftSummaryView"
+          type:
+            - array
+            - "null"
+        more:
+          type: boolean
+      required:
+        - drafts
+        - more
       type: object
     RunsDryAction:
       additionalProperties: false
@@ -13349,16 +13390,34 @@ paths:
   /api/workflow-drafts:
     get:
       operationId: list-workflow-drafts
+      parameters:
+        - description: How many drafts to return
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            description: How many drafts to return
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: How many drafts to skip
+          explode: false
+          in: query
+          name: offset
+          schema:
+            default: 0
+            description: How many drafts to skip
+            format: int64
+            minimum: 0
+            type: integer
       responses:
         "200":
           content:
             application/json:
               schema:
-                items:
-                  $ref: "#/components/schemas/RunsDraftView"
-                type:
-                  - array
-                  - "null"
+                $ref: "#/components/schemas/RunsDraftsBody"
           description: OK
         default:
           content:
@@ -13366,7 +13425,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: List every workflow's unpublished draft
+      summary: List workflow draft summaries, without their documents
       tags:
         - Workflows
   /api/workflow-primitives:
