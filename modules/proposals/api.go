@@ -98,8 +98,9 @@ type View struct {
 	State      string     `json:"state" enum:"pending,approved,rejected,published,superseded,withdrawn"`
 	// Needs is who must approve: the owner, or a person with authority over
 	// policies.
-	Needs    string         `json:"needs" enum:"owner,authority"`
-	Title    string         `json:"title"`
+	Needs      string         `json:"needs" enum:"owner,authority"`
+	CanApprove bool           `json:"can_approve"`
+	Title      string         `json:"title"`
 	Summary  string         `json:"summary"`
 	Evidence jsontext.Value `json:"evidence"`
 	// Change is what approving the proposal writes. A trigger proposal reports
@@ -228,6 +229,9 @@ func (m *Module) view(ctx context.Context, p store.Proposal, actions []store.Act
 			av.Level, av.Reason, av.RefusedBy, av.Verdicts = d.Level.String(), d.Reason, d.RefusedBy, d.Verdicts
 		}
 		v.Actions = append(v.Actions, av)
+	}
+	if _, err := m.mayAnswer(ctx, p, decisions); err == nil && p.State == StatePending {
+		v.CanApprove = true
 	}
 	return v, nil
 }

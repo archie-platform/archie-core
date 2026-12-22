@@ -5265,6 +5265,8 @@ components:
           type: string
         artefact_id:
           type: string
+        can_approve:
+          type: boolean
         change: {}
         created_at:
           format: date-time
@@ -5325,6 +5327,7 @@ components:
         - kind
         - state
         - needs
+        - can_approve
         - title
         - summary
         - evidence
