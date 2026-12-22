@@ -4533,6 +4533,9 @@ components:
             - "null"
         target_kind:
           type: string
+        threshold:
+          format: int64
+          type: integer
         tightened_at:
           format: date-time
           type:
@@ -4587,6 +4590,9 @@ components:
             - "null"
         target_kind:
           type: string
+        threshold:
+          format: int64
+          type: integer
         tightened_at:
           format: date-time
           type:
@@ -5271,6 +5277,8 @@ components:
         created_at:
           format: date-time
           type: string
+        current_policy:
+          type: string
         evidence: {}
         id:
           type: string
@@ -5301,6 +5309,8 @@ components:
           type:
             - string
             - "null"
+        required_role:
+          type: string
         run_id:
           type: string
         state:
@@ -6703,6 +6713,20 @@ components:
       required:
         - enabled
       type: object
+    SetLevelInputBody:
+      additionalProperties: false
+      properties:
+        level:
+          enum:
+            - act_quietly
+            - act_and_tell
+            - propose_and_wait
+            - escalate
+            - never
+          type: string
+      required:
+        - level
+      type: object
     SetMemberInputBody:
       additionalProperties: false
       properties:
@@ -7528,6 +7552,38 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Get an action type with its history and outcomes
+      tags:
+        - Controls
+  /api/action-types/{id}/level:
+    put:
+      operationId: set-action-type-level
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetLevelInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgementActionTypeView"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Set an action type's autonomy level directly
       tags:
         - Controls
   /api/action-types/{id}/reset:

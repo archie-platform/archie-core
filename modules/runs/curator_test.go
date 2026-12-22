@@ -1,7 +1,6 @@
 package runs
 
 import (
-	json "encoding/json/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -21,11 +20,8 @@ func TestCuratorDocumentParses(t *testing.T) {
 	if !slices.Equal(doc.Uses.ReadOnlyAgents, []string{"default"}) || doc.Repository != RepositoryNone {
 		t.Fatalf("uses = %+v, repository = %q, want read_only_agents=[default] and repository=none", doc.Uses, doc.Repository)
 	}
-	wantLiteral, err := json.Marshal(strings.TrimSpace(prompts.CuratorPass()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(body, string(wantLiteral)) {
+	want := strings.NewReplacer(`\`, `\\`, "`", "\\`", "${", `\${`).Replace(strings.TrimSpace(prompts.CuratorPass()))
+	if !strings.Contains(body, want) {
 		t.Fatal("the review step's mission does not contain the curator pass prompt")
 	}
 }

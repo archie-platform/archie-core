@@ -3,6 +3,7 @@ package proposals
 import (
 	"context"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"net/http"
 	"time"
@@ -98,11 +99,13 @@ type View struct {
 	State      string     `json:"state" enum:"pending,approved,rejected,published,superseded,withdrawn"`
 	// Needs is who must approve: the owner, or a person with authority over
 	// policies.
-	Needs      string         `json:"needs" enum:"owner,authority"`
-	CanApprove bool           `json:"can_approve"`
-	Title      string         `json:"title"`
-	Summary  string         `json:"summary"`
-	Evidence jsontext.Value `json:"evidence"`
+	Needs         string         `json:"needs" enum:"owner,authority"`
+	RequiredRole  string         `json:"required_role,omitzero"`
+	CanApprove    bool           `json:"can_approve"`
+	CurrentPolicy string         `json:"current_policy,omitzero"`
+	Title         string         `json:"title"`
+	Summary       string         `json:"summary"`
+	Evidence      jsontext.Value `json:"evidence"`
 	// Change is what approving the proposal writes. A trigger proposal reports
 	// it as Trigger instead.
 	Change     jsontext.Value `json:"change,omitzero"`
@@ -230,10 +233,44 @@ func (m *Module) view(ctx context.Context, p store.Proposal, actions []store.Act
 		}
 		v.Actions = append(v.Actions, av)
 	}
+	v.RequiredRole = requiredRole(p.Needs)
 	if _, err := m.mayAnswer(ctx, p, decisions); err == nil && p.State == StatePending {
 		v.CanApprove = true
 	}
+	v.CurrentPolicy = m.currentPolicyText(ctx, p)
 	return v, nil
+}
+
+func requiredRole(needs string) string {
+	if needs == NeedsAuthority {
+		return "admin"
+	}
+	return "owner"
+}
+
+type policyViewer interface {
+	View(ctx context.Context, kind string, version int) (judgement.PolicySetView, error)
+}
+
+func (m *Module) currentPolicyText(ctx context.Context, p store.Proposal) string {
+	if p.Kind != KindPolicyChange {
+		return ""
+	}
+	viewer, ok := m.policies.(policyViewer)
+	if !ok {
+		return ""
+	}
+	var c struct {
+		PolicyKind string `json:"policy_kind"`
+	}
+	if err := json.Unmarshal(p.Change, &c); err != nil || c.PolicyKind == "" {
+		return ""
+	}
+	set, err := viewer.View(ctx, c.PolicyKind, 0)
+	if err != nil {
+		return ""
+	}
+	return set.Body
 }
 
 func (m *Module) triggerView(ctx context.Context, p store.Proposal) (Trigger, error) {

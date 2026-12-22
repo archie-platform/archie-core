@@ -212,6 +212,12 @@ func linkSettings(settings *governance.Module, conns *connectors.Module, stateDi
 	settings.UseModelCatalogue(filepath.Join(stateDir, "model-catalogue.json"))
 }
 
+func newActionTypes(db *sqlx.DB, log *slog.Logger, orgID string, settings *governance.Module) *judgement.ActionTypes {
+	at := judgement.NewActionTypes(db, log.With("module", "judgement"), orgID)
+	at.UseProposeAfter(settings.ProposeAutonomyAfter)
+	return at
+}
+
 // wire builds every module and registers its routes. Nothing operational
 // starts here: the routes are wired on a mux the gate holds back, and Start
 // brings them up once owner setup has committed.
@@ -249,7 +255,6 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 
 	runnerHub := newRunners(db, log, conns)
 	engine := runs.New(db, log.With("module", "runs"), runs.Options{Owner: owner(), Metrics: metrics})
-	// Composer messages carry the workflow name of the run they came from.
 	tell.UseRuns(engine)
 	// A run that starts, moves or ends tells every open dashboard to re-read.
 	engine.UseLive(live)
@@ -261,7 +266,7 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 	talk := chat.NewModule(db, log.With("module", "chat"), orgID, live)
 	// A workflow takes its context from the run handle, as a handler takes it
 	// from the request.
-	actionTypes := judgement.NewActionTypes(db, log.With("module", "judgement"), orgID)
+	actionTypes := newActionTypes(db, log, orgID, settings)
 	// An approval request is carried by deliveries, and its answer wakes the run
 	// that is waiting on it.
 	allow := approvals.NewModule(db, log.With("module", "approvals"), orgID, tell, answers{chat: talk, runs: engine}, actionTypes, settings, settings)

@@ -52,15 +52,34 @@ type Outcomes interface {
 // ActionTypes owns one organisation's action types: the level each stands at and
 // the history behind it.
 type ActionTypes struct {
-	orgID string
-	store *store.Store
-	log   *slog.Logger
-	now   func() time.Time
+	orgID        string
+	store        *store.Store
+	log          *slog.Logger
+	now          func() time.Time
+	proposeAfter func(ctx context.Context) (int, error)
 }
 
 // NewActionTypes returns the action types of orgID.
 func NewActionTypes(db *sqlx.DB, log *slog.Logger, orgID string) *ActionTypes {
 	return &ActionTypes{orgID: orgID, store: store.New(db), log: log, now: time.Now}
+}
+
+// UseProposeAfter supplies the organisation's approval-streak threshold so the
+// API can report how many approvals earn a loosening proposal.
+func (c *ActionTypes) UseProposeAfter(fn func(ctx context.Context) (int, error)) {
+	c.proposeAfter = fn
+}
+
+func (c *ActionTypes) threshold(ctx context.Context) int {
+	if c.proposeAfter == nil {
+		return 0
+	}
+	n, err := c.proposeAfter(ctx)
+	if err != nil {
+		c.log.WarnContext(ctx, "read autonomy proposal threshold", "error", err)
+		return 0
+	}
+	return n
 }
 
 // Level returns the level and id of actionType, creating it at its default
@@ -105,6 +124,9 @@ type ActionTypeView struct {
 	// Count is the approvals in a row since the action type was last tightened or
 	// raised.
 	Count int `json:"count"`
+	// Threshold is how many approvals in a row earn a proposal to loosen the
+	// action type by one level.
+	Threshold int `json:"threshold,omitzero"`
 	// TightenedAt and TightenedBecause say when and why the action type last lost
 	// autonomy.
 	TightenedAt      *time.Time `json:"tightened_at,omitzero"`
@@ -168,12 +190,13 @@ func (c *ActionTypes) List(ctx context.Context) ([]ActionTypeView, error) {
 		return nil, err
 	}
 	out := make([]ActionTypeView, 0, len(rows))
+	threshold := c.threshold(ctx)
 	for _, r := range rows {
 		v, err := viewOf(r.ActionType)
 		if err != nil {
 			return nil, err
 		}
-		v.Decisions, v.Count = r.Decisions, r.Streak
+		v.Decisions, v.Count, v.Threshold = r.Decisions, r.Streak, threshold
 		if r.LastAt.Valid {
 			v.LastDecidedAt = &r.LastAt.Time
 		}
@@ -222,6 +245,7 @@ func (c *ActionTypes) Detail(ctx context.Context, id uuid.UUID, outcomes Outcome
 	if view.Count, err = c.store.ActionTypeCount(ctx, id); err != nil {
 		return ActionTypeDetail{}, err
 	}
+	view.Threshold = c.threshold(ctx)
 	proposals, err := c.store.ActionTypeProposals(ctx, id)
 	if err != nil {
 		return ActionTypeDetail{}, err
@@ -323,7 +347,27 @@ func (c *ActionTypes) Reset(ctx context.Context, id uuid.UUID, by string) (Actio
 	if err != nil {
 		return ActionTypeView{}, err
 	}
-	return viewOf(row)
+	v, err := viewOf(row)
+	if err != nil {
+		return ActionTypeView{}, err
+	}
+	v.Threshold = c.threshold(ctx)
+	return v, nil
+}
+
+// SetLevel updates an action type's autonomy level directly and records the
+// change in the reset history.
+func (c *ActionTypes) SetLevel(ctx context.Context, id uuid.UUID, level Level, by string) (ActionTypeView, error) {
+	row, err := c.store.ResetActionType(ctx, c.orgID, id, level.String(), by, c.now().UTC())
+	if err != nil {
+		return ActionTypeView{}, err
+	}
+	v, err := viewOf(row)
+	if err != nil {
+		return ActionTypeView{}, err
+	}
+	v.Threshold = c.threshold(ctx)
+	return v, nil
 }
 
 // Register adds the action types API.
@@ -341,6 +385,37 @@ func (c *ActionTypes) Register(api huma.API, outcomes Outcomes) {
 		OperationID: "reset-action-type", Method: http.MethodPost, Path: "/api/action-types/{id}/reset",
 		Summary: "Reset an action type to its default level", Tags: tags,
 	}, c.reset)
+	httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindActionType), huma.Operation{
+		OperationID: "set-action-type-level", Method: http.MethodPut, Path: "/api/action-types/{id}/level",
+		Summary: "Set an action type's autonomy level directly", Tags: tags,
+	}, c.setLevel)
+}
+
+type setLevelInput struct {
+	ID   string `path:"id" format:"uuid"`
+	Body struct {
+		Level string `json:"level" enum:"act_quietly,act_and_tell,propose_and_wait,escalate,never"`
+	}
+}
+
+func (c *ActionTypes) setLevel(ctx context.Context, in *setLevelInput) (*httpapi.Reply[ActionTypeView], error) {
+	id, err := uuid.Parse(in.ID)
+	if err != nil {
+		return nil, huma.Error400BadRequest("id must be a UUID")
+	}
+	level, err := parseLevel(in.Body.Level)
+	if err != nil {
+		return nil, huma.Error400BadRequest(err.Error())
+	}
+	v, err := c.SetLevel(ctx, id, level, governance.CallerID(ctx))
+	if errors.Is(err, ErrNoActionType) {
+		return nil, huma.Error404NotFound("no such action type")
+	}
+	if err != nil {
+		c.log.ErrorContext(ctx, "set action type level", "error", err)
+		return nil, huma.Error500InternalServerError("couldn't update the action type")
+	}
+	return httpapi.OK(v), nil
 }
 
 type listActionTypesInput struct {
