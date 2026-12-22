@@ -2,7 +2,6 @@ package runs
 
 import (
 	_ "embed" // the curator pass workflow document
-	json "encoding/json/v2"
 	"strings"
 
 	"github.com/archie-platform/archie-core/internal/platform/prompts"
@@ -22,6 +21,7 @@ var curatorDocument string
 func CuratorDocument() string { return curatorDocumentWithPrompt() }
 
 func curatorDocumentWithPrompt() string {
-	raw, _ := json.Marshal(strings.TrimSpace(prompts.CuratorPass()))
-	return strings.Replace(curatorDocument, `"__CURATOR_MISSION__"`, string(raw), 1)
+	text := strings.TrimSpace(prompts.CuratorPass())
+	escaped := strings.NewReplacer(`\`, `\\`, "`", "\\`", "${", `\${`).Replace(text)
+	return strings.Replace(curatorDocument, `"__CURATOR_MISSION__"`, "`"+escaped+"`", 1)
 }

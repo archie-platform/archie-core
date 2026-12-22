@@ -838,6 +838,28 @@ func (s *Store) Recent(ctx context.Context, orgID string, f RunFilter) ([]Summar
 	return out, nil
 }
 
+// RunWorkflowIDs returns the workflow_id for each run in ids belonging to orgID.
+func (s *Store) RunWorkflowIDs(ctx context.Context, orgID string, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	if len(ids) == 0 {
+		return map[uuid.UUID]uuid.UUID{}, nil
+	}
+	var rows []struct {
+		ID         uuid.UUID     `db:"id"`
+		WorkflowID uuid.NullUUID `db:"workflow_id"`
+	}
+	if err := s.db.SelectContext(ctx, &rows, `
+		SELECT id, workflow_id FROM runs.runs WHERE org_id = $1 AND id = ANY($2)`, orgID, ids); err != nil {
+		return nil, fmt.Errorf("list run workflows: %w", err)
+	}
+	out := make(map[uuid.UUID]uuid.UUID, len(rows))
+	for _, r := range rows {
+		if r.WorkflowID.Valid {
+			out[r.ID] = r.WorkflowID.UUID
+		}
+	}
+	return out, nil
+}
+
 // Detail returns one of an organisation's runs; ok is false when it has none
 // with that id.
 func (s *Store) Detail(ctx context.Context, orgID string, id uuid.UUID) (Detail, bool, error) {

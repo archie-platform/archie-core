@@ -134,6 +134,47 @@ func (s *Store) Latest(ctx context.Context, orgID, channel, person string, limit
 	return out, nil
 }
 
+// ReadCursor returns the highest composer message seq person has marked read,
+// or 0 when they have never marked any message read.
+func (s *Store) ReadCursor(ctx context.Context, orgID, person string) (int64, error) {
+	var seq int64
+	err := s.db.GetContext(ctx, &seq, `
+		SELECT read_seq FROM deliveries.composer_reads WHERE org_id = $1 AND person_id = $2`, orgID, person)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("read composer cursor: %w", err)
+	}
+	return seq, nil
+}
+
+// MarkRead advances person's composer read cursor to at least seq and returns
+// the resulting cursor. When seq is 0, it marks every current message visible
+// to person on channel read.
+func (s *Store) MarkRead(ctx context.Context, orgID, channel, person string, seq int64) (int64, error) {
+	target := seq
+	if target == 0 {
+		if err := s.db.GetContext(ctx, &target, `
+			SELECT coalesce(max(seq), 0) FROM deliveries.messages
+			WHERE org_id = $1 AND channel = $2 AND (recipient_id = '' OR recipient_id = $3)`,
+			orgID, channel, person); err != nil {
+			return 0, fmt.Errorf("read latest composer seq: %w", err)
+		}
+	}
+	var out int64
+	if err := s.db.GetContext(ctx, &out, `
+		INSERT INTO deliveries.composer_reads (org_id, person_id, read_seq, updated_at)
+		VALUES ($1, $2, $3, now())
+		ON CONFLICT (org_id, person_id) DO UPDATE
+		SET read_seq = GREATEST(deliveries.composer_reads.read_seq, EXCLUDED.read_seq),
+		    updated_at = now()
+		RETURNING read_seq`, orgID, person, target); err != nil {
+		return 0, fmt.Errorf("update composer cursor: %w", err)
+	}
+	return out, nil
+}
+
 // dueMessages is the predicate that makes a message claimable now. Claim and
 // QueueDepth both read it, so the queue's depth counts exactly what a claim
 // would take.

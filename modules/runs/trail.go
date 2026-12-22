@@ -616,3 +616,26 @@ func (e *Engine) fillRunWorkflowName(ctx context.Context, orgID string, s *store
 		s.Workflow = name
 	}
 }
+
+// WorkflowNamesForRuns returns the workflow name for each run in ids belonging
+// to orgID. Runs without a workflow or whose workflow is missing are omitted.
+func (e *Engine) WorkflowNamesForRuns(ctx context.Context, orgID string, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	if len(ids) == 0 {
+		return map[uuid.UUID]string{}, nil
+	}
+	wfIDs, err := e.db.RunWorkflowIDs(ctx, orgID, ids)
+	if err != nil {
+		return nil, err
+	}
+	names, err := e.wf.WorkflowNames(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]string, len(wfIDs))
+	for runID, wfID := range wfIDs {
+		if name := names[wfID]; name != "" {
+			out[runID] = name
+		}
+	}
+	return out, nil
+}

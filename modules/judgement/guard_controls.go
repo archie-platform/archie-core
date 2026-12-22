@@ -23,6 +23,7 @@ const guardScanLimit = 200
 // configuration and the last model judgement recorded for it.
 type GuardControl struct {
 	Name           string               `json:"name"`
+	Description    string               `json:"description,omitempty"`
 	InstallationID string               `json:"installation_id,omitempty"`
 	Package        string               `json:"package,omitempty"`
 	Scope          string               `json:"scope,omitempty"`
@@ -63,20 +64,24 @@ func (m *Module) Guards(ctx context.Context) ([]GuardControl, error) {
 		if err != nil {
 			return nil, err
 		}
-		var version, digest string
+		var version, digest, description string
 		if id, ok := g.(identified); ok {
 			version, digest = id.Version(), id.Digest()
 		}
+		if d, ok := g.(described); ok {
+			description = d.Description()
+		}
 		out = append(out, GuardControl{
-			Name:     g.Name(),
-			BuiltIn:  true,
-			Version:  version,
-			Digest:   digest,
-			Advisory: g.Advisory(),
-			Enabled:  true,
-			State:    "running",
-			Settings: map[string]string{},
-			Latest:   latest,
+			Name:        g.Name(),
+			Description: description,
+			BuiltIn:     true,
+			Version:     version,
+			Digest:      digest,
+			Advisory:    g.Advisory(),
+			Enabled:     true,
+			State:       "running",
+			Settings:    map[string]string{},
+			Latest:      latest,
 		})
 	}
 	if m.extensions != nil {
@@ -137,6 +142,7 @@ func (m *Module) viewsToGuards(ctx context.Context, views []connectors.Extension
 		}
 		out = append(out, GuardControl{
 			Name:           v.Name,
+			Description:    v.Description,
 			InstallationID: v.ID.String(),
 			Package:        v.Package,
 			Scope:          v.Scope,

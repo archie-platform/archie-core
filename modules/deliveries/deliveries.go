@@ -109,17 +109,24 @@ type ChangeRequest struct {
 // attempts recorded on the connector rows that carry the same message, one per
 // channel.
 type Message struct {
-	Seq         int64      `json:"seq"`
-	ID          uuid.UUID  `json:"id"`
-	Kind        string     `json:"kind"`
-	RunID       *uuid.UUID `json:"run_id,omitzero"`
-	RequestID   *uuid.UUID `json:"request_id,omitzero"`
-	RecipientID string     `json:"recipient_id,omitzero"`
-	Title       string     `json:"title"`
-	Body        string     `json:"body"`
-	ExpiresAt   *time.Time `json:"expires_at,omitzero"`
-	CreatedAt   time.Time  `json:"created_at"`
-	Attempts    []Attempt  `json:"attempts,omitzero"`
+	Seq          int64      `json:"seq"`
+	ID           uuid.UUID  `json:"id"`
+	Kind         string     `json:"kind"`
+	RunID        *uuid.UUID `json:"run_id,omitzero"`
+	WorkflowName string     `json:"workflow_name,omitzero"`
+	RequestID    *uuid.UUID `json:"request_id,omitzero"`
+	RecipientID  string     `json:"recipient_id,omitzero"`
+	Title        string     `json:"title"`
+	Body         string     `json:"body"`
+	Read         bool       `json:"read"`
+	ExpiresAt    *time.Time `json:"expires_at,omitzero"`
+	CreatedAt    time.Time  `json:"created_at"`
+	Attempts     []Attempt  `json:"attempts,omitzero"`
+}
+
+// ReadCursor is the caller's server-side composer read position.
+type ReadCursor struct {
+	ReadSeq int64 `json:"read_seq"`
 }
 
 // Attempt is one delivery attempt on one channel.
@@ -146,6 +153,11 @@ type ChannelLinks interface {
 	LinkedChannels(ctx context.Context, accountID string, connectors ...string) ([]governance.ChannelLink, error)
 }
 
+// RunWorkflows resolves run IDs to their workflow names for composer messages.
+type RunWorkflows interface {
+	WorkflowNamesForRuns(ctx context.Context, orgID string, ids []uuid.UUID) (map[uuid.UUID]string, error)
+}
+
 // Module delivers one organisation's notifications, approval requests and
 // answers.
 type Module struct {
@@ -155,6 +167,7 @@ type Module struct {
 	outcomes outcomes
 	access   governance.Authorizer
 	links    ChannelLinks
+	runs     RunWorkflows
 	hub      *hub.Hub
 	channels Channels
 	sender   channelSender
@@ -225,6 +238,9 @@ func (m *Module) UseAccess(a governance.Authorizer) { m.access = a }
 // identities. Without it, addressed messages land only in the composer and are
 // never broadcast.
 func (m *Module) UseLinks(l ChannelLinks) { m.links = l }
+
+// UseRuns sets the lookup that fills workflow_name on composer messages.
+func (m *Module) UseRuns(r RunWorkflows) { m.runs = r }
 
 // QueueMetrics is where the module reports the deliveries queue.
 type QueueMetrics interface {
@@ -687,6 +703,10 @@ func (m *Module) Register(api huma.API) {
 		Summary: "List composer messages with their delivery attempts", Tags: tags,
 	}, m.messages)
 	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindDelivery), huma.Operation{
+		OperationID: "mark-composer-read", Method: http.MethodPost, Path: "/api/composer/read",
+		Summary: "Mark composer messages read for the caller", Tags: tags,
+	}, m.markRead)
+	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindDelivery), huma.Operation{
 		OperationID: "stream-composer", Method: http.MethodGet, Path: "/api/composer/stream",
 		Summary: "Stream the seq of each new composer message", Tags: tags,
 		Responses: map[string]*huma.Response{"200": {
@@ -694,6 +714,21 @@ func (m *Module) Register(api huma.API) {
 			Content:     map[string]*huma.MediaType{"text/event-stream": {Schema: &huma.Schema{Type: huma.TypeString}}},
 		}},
 	}, m.stream)
+}
+
+type markReadInput struct {
+	Body struct {
+		Seq int64 `json:"seq,omitzero" minimum:"0" doc:"Highest message seq to mark read; when omitted, marks every current message read"`
+	}
+}
+
+func (m *Module) markRead(ctx context.Context, in *markReadInput) (*httpapi.Reply[ReadCursor], error) {
+	readSeq, err := m.store.MarkRead(ctx, m.orgID, channelComposer, governance.CallerID(ctx), in.Body.Seq)
+	if err != nil {
+		m.log.ErrorContext(ctx, "mark composer read", "error", err)
+		return nil, huma.NewError(http.StatusInternalServerError, "couldn't update read status")
+	}
+	return httpapi.OK(ReadCursor{ReadSeq: readSeq}), nil
 }
 
 type messagesInput struct {
@@ -706,23 +741,29 @@ func (m *Module) messages(ctx context.Context, in *messagesInput) (*httpapi.Repl
 		rows []store.Message
 		err  error
 	)
+	caller := governance.CallerID(ctx)
 	if in.After != "" {
 		seq, perr := strconv.ParseInt(in.After, 10, 64)
 		if perr != nil || seq < 0 {
 			return nil, huma.NewError(http.StatusBadRequest, "after is a message seq")
 		}
-		rows, err = m.store.After(ctx, m.orgID, channelComposer, governance.CallerID(ctx), seq, pageSize)
+		rows, err = m.store.After(ctx, m.orgID, channelComposer, caller, seq, pageSize)
 	} else {
-		rows, err = m.store.Latest(ctx, m.orgID, channelComposer, governance.CallerID(ctx), pageSize)
+		rows, err = m.store.Latest(ctx, m.orgID, channelComposer, caller, pageSize)
 	}
 	if err != nil {
 		m.log.ErrorContext(ctx, "list composer messages", "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't list messages")
 	}
+	readSeq, err := m.store.ReadCursor(ctx, m.orgID, caller)
+	if err != nil {
+		m.log.WarnContext(ctx, "read composer cursor", "error", err)
+	}
 	keys := make([]string, 0, len(rows))
 	for _, row := range rows {
 		keys = append(keys, row.Key)
 	}
+	wfNames := m.workflowNamesFor(ctx, rows)
 	attempts, err := m.store.AttemptsFor(ctx, m.orgID, keys)
 	if err != nil {
 		m.log.ErrorContext(ctx, "list delivery attempts", "error", err)
@@ -739,10 +780,12 @@ func (m *Module) messages(ctx context.Context, in *messagesInput) (*httpapi.Repl
 	for _, row := range rows {
 		msg := Message{
 			Seq: row.Seq, ID: row.ID, Kind: row.Kind, RecipientID: row.RecipientID,
-			Title: row.Title, Body: row.Body, CreatedAt: row.CreatedAt, Attempts: byKey[row.Key],
+			Title: row.Title, Body: row.Body, Read: row.Seq <= readSeq,
+			CreatedAt: row.CreatedAt, Attempts: byKey[row.Key],
 		}
 		if row.RunID.Valid {
 			msg.RunID = &row.RunID.UUID
+			msg.WorkflowName = wfNames[row.RunID.UUID]
 		}
 		if row.RequestID.Valid {
 			msg.RequestID = &row.RequestID.UUID
@@ -753,6 +796,33 @@ func (m *Module) messages(ctx context.Context, in *messagesInput) (*httpapi.Repl
 		out = append(out, msg)
 	}
 	return httpapi.OK(out), nil
+}
+
+func (m *Module) workflowNamesFor(ctx context.Context, rows []store.Message) map[uuid.UUID]string {
+	if m.runs == nil {
+		return nil
+	}
+	seen := make(map[uuid.UUID]struct{})
+	var runIDs []uuid.UUID
+	for _, row := range rows {
+		if !row.RunID.Valid {
+			continue
+		}
+		if _, ok := seen[row.RunID.UUID]; ok {
+			continue
+		}
+		seen[row.RunID.UUID] = struct{}{}
+		runIDs = append(runIDs, row.RunID.UUID)
+	}
+	if len(runIDs) == 0 {
+		return nil
+	}
+	names, err := m.runs.WorkflowNamesForRuns(ctx, m.orgID, runIDs)
+	if err != nil {
+		m.log.WarnContext(ctx, "resolve composer workflow names", "error", err)
+		return nil
+	}
+	return names
 }
 
 // stream sends a server-sent event each time a composer message lands. It

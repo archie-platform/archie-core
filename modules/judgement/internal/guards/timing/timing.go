@@ -27,6 +27,10 @@ type Guard struct {
 
 func (Guard) Name() string { return Name }
 
+func (Guard) Description() string {
+	return "Holds changing actions outside business hours and during blackout windows."
+}
+
 // Advisory is false.
 func (Guard) Advisory() bool { return false }
 

@@ -36,6 +36,10 @@ type Guard struct {
 
 func (Guard) Name() string { return Name }
 
+func (Guard) Description() string {
+	return "Holds changing actions once the per-run or daily action budget is exhausted."
+}
+
 // Advisory is false.
 func (Guard) Advisory() bool { return false }
 
