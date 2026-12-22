@@ -54,6 +54,10 @@ type Guard struct {
 
 func (Guard) Name() string { return Name }
 
+func (Guard) Description() string {
+	return "Judges each action against the organisation's plain-language policy rules."
+}
+
 // Advisory is true until the recorded evaluation passes for the chosen model:
 // the whole guard is a model's opinion, so there is nothing else to count.
 func (g Guard) Advisory() bool { return !g.standing().Trusted }

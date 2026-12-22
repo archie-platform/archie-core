@@ -60,6 +60,10 @@ type Guard struct {
 
 func (Guard) Name() string { return Name }
 
+func (Guard) Description() string {
+	return "Sets a ceiling from the target's environment, count, data class, and owner."
+}
+
 // Advisory is false.
 func (Guard) Advisory() bool { return false }
 

@@ -22,6 +22,11 @@ type identified interface {
 	Digest() string
 }
 
+// described is a guard that explains what it checks.
+type described interface {
+	Description() string
+}
+
 // RunContext is the run an action belongs to, passed to guards that want it.
 type RunContext struct {
 	RunID    uuid.UUID

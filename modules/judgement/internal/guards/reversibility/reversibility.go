@@ -16,6 +16,10 @@ type Guard struct{}
 
 func (Guard) Name() string { return Name }
 
+func (Guard) Description() string {
+	return "Sets a ceiling from whether the declared action can be undone."
+}
+
 // Advisory is false: the declaration is data, not a model's opinion.
 func (Guard) Advisory() bool { return false }
 

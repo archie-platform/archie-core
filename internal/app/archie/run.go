@@ -249,6 +249,8 @@ func wire(log *slog.Logger, cfg Config, db *sqlx.DB, draining *atomic.Bool, metr
 
 	runnerHub := newRunners(db, log, conns)
 	engine := runs.New(db, log.With("module", "runs"), runs.Options{Owner: owner(), Metrics: metrics})
+	// Composer messages carry the workflow name of the run they came from.
+	tell.UseRuns(engine)
 	// A run that starts, moves or ends tells every open dashboard to re-read.
 	engine.UseLive(live)
 	// The organisation sets how many runs execute at once; the engine applies a

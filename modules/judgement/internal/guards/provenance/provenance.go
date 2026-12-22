@@ -32,6 +32,10 @@ type Guard struct {
 
 func (Guard) Name() string { return Name }
 
+func (Guard) Description() string {
+	return "Holds changing actions from unverified sources or with untrusted input text."
+}
+
 // Advisory is false.
 func (Guard) Advisory() bool { return false }
 

@@ -141,7 +141,11 @@ func buildIdentity() (version, digest string) {
 		}
 	}
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\n")))
-	return info.Main.Version, hex.EncodeToString(sum[:])
+	version = info.Main.Version
+	if version == "(devel)" {
+		version = ""
+	}
+	return version, hex.EncodeToString(sum[:])
 }
 
 // CompiledGuards returns the guards compiled into core, in the order they are

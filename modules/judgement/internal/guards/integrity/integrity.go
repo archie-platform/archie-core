@@ -44,6 +44,10 @@ var lens = sync.OnceValues(func() (*Auditor, error) {
 
 func (Guard) Name() string { return Name }
 
+func (Guard) Description() string {
+	return "Audits each action with integrity lens rules and an optional judge model."
+}
+
 // Advisory is false: the lens always decides. Only the judge's answer can be
 // advisory, and that is handled inside Judge.
 func (Guard) Advisory() bool { return false }

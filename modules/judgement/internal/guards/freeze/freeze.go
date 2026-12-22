@@ -24,6 +24,10 @@ type Guard struct {
 
 func (Guard) Name() string { return Name }
 
+func (Guard) Description() string {
+	return "Holds changing actions while the organisation is frozen."
+}
+
 // Advisory is false.
 func (Guard) Advisory() bool { return false }
 
