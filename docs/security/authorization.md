@@ -69,6 +69,10 @@ Evidence: `TestAuthorizeWithoutOrgPolicies`, `TestPendingChainRefusesUntilLoaded
 
 Every decision, allowed or refused, is recorded with the principal, action,
 resource kind and resource ID, and `list-access-decisions` reads that record.
+Each deciding policy carries the level that evaluated it, and the decision's
+own `level` is the deciding level, so an instance action names an instance
+policy rather than an org role. `list-access-vocabulary` maps every policy ID
+a decision names to a label and description, alongside the role vocabulary.
 
 ## What the shipped policies grant
 
@@ -86,6 +90,12 @@ Seeded per organisation with reserved IDs, so a reset restores them:
 Reading a secret's value is `read_secret`, a separate action, so a viewer can see
 that a credential exists without seeing it. `TestReadAuditRoleBoundary`,
 `TestSeedShippedPolicies`.
+
+The instance level has its own shipped policy, `instance-admin`. It grants the
+owner of the default operating organisation, the instance administrator,
+actions on instance-level resources. An instance resource is decided by the
+instance level alone, so an org role never grants or explains instance access.
+`TestInstanceResourcesAreDecidedAtInstanceLevel`.
 
 ## Identity and sign-in
 

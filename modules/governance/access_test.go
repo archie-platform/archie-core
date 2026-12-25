@@ -48,6 +48,35 @@ func TestInvalidInstancePolicy(t *testing.T) {
 	}
 }
 
+// TestInstanceResourcesAreDecidedAtInstanceLevel guards that an instance-level
+// resource is attributed to the shipped instance policy rather than an org
+// role, and that an organisation owner who is not the instance administrator
+// gets no instance access from their org role.
+func TestInstanceResourcesAreDecidedAtInstanceLevel(t *testing.T) {
+	policies := append(ShippedOrgPolicies(DefaultOrgID), ShippedOrgPolicies("acme")...)
+	policies = append(policies, ShippedInstancePolicies()...)
+	engine := NewEngine(policies)
+	admin := Principal{
+		IdentityID: "root", Org: DefaultOrgID,
+		Memberships: []Membership{{IdentityID: "root", OrgID: DefaultOrgID, Role: RoleOwner}},
+	}
+	otherOwner := Principal{
+		IdentityID: "pat", Org: "acme",
+		Memberships: []Membership{{IdentityID: "pat", OrgID: "acme", Role: RoleOwner}},
+	}
+	allowed := engine.Authorize(t.Context(), admin, ActionRead, Resource{Kind: KindInstance}, AccessContext{})
+	if !allowed.Allowed || allowed.Level != LevelInstance {
+		t.Fatalf("instance admin decision = %+v, want allowed at instance level", allowed)
+	}
+	want := []PolicyDecider{{ID: PolicyInstanceAdmin, Level: LevelInstance}}
+	if !slices.Equal(allowed.Deciders, want) {
+		t.Fatalf("deciders = %+v, want %+v", allowed.Deciders, want)
+	}
+	if denied := engine.Authorize(t.Context(), otherOwner, ActionRead, Resource{Kind: KindInstance}, AccessContext{}); denied.Allowed {
+		t.Fatalf("another org's owner decision = %+v, want denied", denied)
+	}
+}
+
 // TestReadAuditRoleBoundary pins that the audit feed is an administrator's
 // read: the dashboard's broad read grant (viewer and developer) must not open
 // the instance's settings, access and identity history.
@@ -454,6 +483,8 @@ type fakePolicySeed struct {
 	err   error
 	// later holds the policy IDs of every seed after the first.
 	later []string
+	// instanceIDs holds the IDs of the instance policies seeded.
+	instanceIDs []string
 }
 
 func (f *fakePolicySeed) SeedOrgPolicies(_ context.Context, _ string, shippedIDs []string, rows []store.PolicyRow) error {
@@ -463,6 +494,11 @@ func (f *fakePolicySeed) SeedOrgPolicies(_ context.Context, _ string, shippedIDs
 	} else {
 		f.later = append(f.later, shippedIDs...)
 	}
+	return f.err
+}
+
+func (f *fakePolicySeed) SeedInstancePolicies(_ context.Context, shippedIDs []string, _ []store.PolicyRow) error {
+	f.instanceIDs = shippedIDs
 	return f.err
 }
 
@@ -493,6 +529,15 @@ func TestSeedShippedPolicies(t *testing.T) {
 	for i, p := range shipped {
 		if seeder.rows[i].PolicyID != p.ID || seeder.ids[i] != p.ID {
 			t.Fatalf("row %d = %s, want %s", i, seeder.rows[i].PolicyID, p.ID)
+		}
+	}
+	instance := ShippedInstancePolicies()
+	if len(seeder.instanceIDs) != len(instance) {
+		t.Fatalf("seeded %d instance policies, want %d", len(seeder.instanceIDs), len(instance))
+	}
+	for i, p := range instance {
+		if seeder.instanceIDs[i] != p.ID {
+			t.Fatalf("instance seed %d = %s, want %s", i, seeder.instanceIDs[i], p.ID)
 		}
 	}
 	if err := seedShippedPolicies(t.Context(), &fakePolicySeed{err: errors.New("connection reset by peer")}, DefaultOrgID); err == nil {

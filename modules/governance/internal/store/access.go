@@ -64,19 +64,20 @@ type PolicyRow struct {
 
 // DecisionRow is a coalesced authorisation decision in governance.access_decisions.
 type DecisionRow struct {
-	ID           int64     `db:"id"`
-	OrgID        string    `db:"org_id"`
-	Principal    string    `db:"principal"`
-	Action       string    `db:"action"`
-	ResourceKind string    `db:"resource_kind"`
-	ResourceID   string    `db:"resource_id"`
-	Outcome      string    `db:"outcome"`
-	Level        string    `db:"level"`
-	Policies     []string  `db:"policies"`
-	MinuteAt     time.Time `db:"minute_at"`
-	Count        int64     `db:"count"`
-	CreatedAt    time.Time `db:"created_at"`
-	UpdatedAt    time.Time `db:"updated_at"`
+	ID            int64     `db:"id"`
+	OrgID         string    `db:"org_id"`
+	Principal     string    `db:"principal"`
+	Action        string    `db:"action"`
+	ResourceKind  string    `db:"resource_kind"`
+	ResourceID    string    `db:"resource_id"`
+	Outcome       string    `db:"outcome"`
+	Level         string    `db:"level"`
+	Policies      []string  `db:"policies"`
+	DeciderLevels []string  `db:"decider_levels"`
+	MinuteAt      time.Time `db:"minute_at"`
+	Count         int64     `db:"count"`
+	CreatedAt     time.Time `db:"created_at"`
+	UpdatedAt     time.Time `db:"updated_at"`
 }
 
 func policyLockKey(p PolicyRow) string {
@@ -205,18 +206,28 @@ func (s *Store) DeleteAccessPolicy(ctx context.Context, p PolicyRow) (found bool
 // the check, so a second seed waits for the first to commit and then finds its
 // rows: it writes nothing, and an edit or a deletion made in between stands.
 func (s *Store) SeedOrgPolicies(ctx context.Context, orgID string, shippedIDs []string, rows []PolicyRow) error {
+	return s.seedPolicies(ctx, "org", orgID, shippedIDs, rows)
+}
+
+// SeedInstancePolicies stores the instance's shipped policies, unless it
+// already has any of them.
+func (s *Store) SeedInstancePolicies(ctx context.Context, shippedIDs []string, rows []PolicyRow) error {
+	return s.seedPolicies(ctx, "instance", "", shippedIDs, rows)
+}
+
+func (s *Store) seedPolicies(ctx context.Context, level, orgID string, shippedIDs []string, rows []PolicyRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
 	err := s.withTx(ctx, func(tx *sqlx.Tx) error {
-		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, seedLockKey(orgID)); err != nil {
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, seedLockKey(level, orgID)); err != nil {
 			return err
 		}
 		var present int64
 		if err := tx.GetContext(ctx, &present, `
 			SELECT count(*) FROM governance.access_policies
-			WHERE level = 'org' AND org_id = $1 AND policy_id = ANY($2::text[])`,
-			orgID, shippedIDs); err != nil {
+			WHERE level = $1 AND org_id = $2 AND policy_id = ANY($3::text[])`,
+			level, orgID, shippedIDs); err != nil {
 			return err
 		}
 		if present > 0 {
@@ -246,14 +257,14 @@ func (s *Store) SeedOrgPolicies(ctx context.Context, orgID string, shippedIDs []
 		return bumpPolicyRevision(ctx, tx)
 	})
 	if err != nil {
-		return fmt.Errorf("seed org policies: %w", err)
+		return fmt.Errorf("seed %s policies: %w", level, err)
 	}
 	return nil
 }
 
 // seedLockKey is the advisory lock key a seed takes before it reads whether the
-// org has policies, distinct from the per-policy keys.
-func seedLockKey(orgID string) string { return "seed/" + orgID }
+// scope has policies, distinct from the per-policy keys.
+func seedLockKey(level, orgID string) string { return "seed/" + level + "/" + orgID }
 
 // DeleteOrgPoliciesNotShipped removes non-shipped org policies and bumps revision.
 func (s *Store) DeleteOrgPoliciesNotShipped(ctx context.Context, orgID string, shippedIDs []string) error {
@@ -271,10 +282,14 @@ func (s *Store) DeleteOrgPoliciesNotShipped(ctx context.Context, orgID string, s
 	})
 }
 
-// ResetInstancePolicies deletes every stored instance-level policy and bumps revision.
-func (s *Store) ResetInstancePolicies(ctx context.Context) error {
+// DeleteInstancePoliciesNotShipped removes non-shipped instance policies and
+// bumps revision.
+func (s *Store) DeleteInstancePoliciesNotShipped(ctx context.Context, shippedIDs []string) error {
 	return s.withTx(ctx, func(tx *sqlx.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM governance.access_policies WHERE level = 'instance'`); err != nil {
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM governance.access_policies
+			WHERE level = 'instance' AND NOT (policy_id = ANY($1::text[]))`,
+			shippedIDs); err != nil {
 			return err
 		}
 		if err := cleanEmptyPolicyVersion(ctx, tx, "instance", "", ""); err != nil {
@@ -290,12 +305,16 @@ func (s *Store) RecordDecision(ctx context.Context, d DecisionRow) error {
 	if policies == nil {
 		policies = []string{}
 	}
+	levels := d.DeciderLevels
+	if levels == nil {
+		levels = []string{}
+	}
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO governance.access_decisions (org_id, principal, action, resource_kind, resource_id, outcome, level, policies)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		ON CONFLICT (org_id, principal, action, resource_kind, resource_id, outcome, level, policies, minute_at)
+		INSERT INTO governance.access_decisions (org_id, principal, action, resource_kind, resource_id, outcome, level, policies, decider_levels)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		ON CONFLICT (org_id, principal, action, resource_kind, resource_id, outcome, level, policies, decider_levels, minute_at)
 		DO UPDATE SET count = governance.access_decisions.count + 1, updated_at = now()`,
-		d.OrgID, d.Principal, d.Action, d.ResourceKind, d.ResourceID, d.Outcome, d.Level, policies); err != nil {
+		d.OrgID, d.Principal, d.Action, d.ResourceKind, d.ResourceID, d.Outcome, d.Level, policies, levels); err != nil {
 		return fmt.Errorf("record decision: %w", err)
 	}
 	return nil
@@ -305,7 +324,7 @@ func (s *Store) RecordDecision(ctx context.Context, d DecisionRow) error {
 func (s *Store) ListDecisions(ctx context.Context, orgID string, limit int) ([]DecisionRow, error) {
 	var out []DecisionRow
 	if err := s.db.SelectContext(ctx, &out, `
-		SELECT id, org_id, principal, action, resource_kind, resource_id, outcome, level, policies, minute_at, count, created_at, updated_at
+		SELECT id, org_id, principal, action, resource_kind, resource_id, outcome, level, policies, decider_levels, minute_at, count, created_at, updated_at
 		FROM governance.access_decisions WHERE org_id = $1 ORDER BY id DESC LIMIT $2`, orgID, limit); err != nil {
 		return nil, fmt.Errorf("list decisions: %w", err)
 	}
@@ -328,7 +347,7 @@ type DecisionFilter struct {
 func (s *Store) SearchDecisions(ctx context.Context, f DecisionFilter) ([]DecisionRow, error) {
 	var out []DecisionRow
 	if err := s.db.SelectContext(ctx, &out, `
-		SELECT id, org_id, principal, action, resource_kind, resource_id, outcome, level, policies, minute_at, count, created_at, updated_at
+		SELECT id, org_id, principal, action, resource_kind, resource_id, outcome, level, policies, decider_levels, minute_at, count, created_at, updated_at
 		FROM governance.access_decisions
 		WHERE org_id = $1
 		  AND ($2 = '' OR principal = $2)

@@ -3240,6 +3240,25 @@ components:
             type: string
           type: object
       type: object
+    GovernanceAccessVocabularyBody:
+      additionalProperties: false
+      properties:
+        policies:
+          items:
+            $ref: "#/components/schemas/GovernancePolicyTerm"
+          type:
+            - array
+            - "null"
+        roles:
+          items:
+            $ref: "#/components/schemas/GovernanceRoleTerm"
+          type:
+            - array
+            - "null"
+      required:
+        - policies
+        - roles
+      type: object
     GovernanceAuthStatusBody:
       additionalProperties: false
       properties:
@@ -3418,14 +3437,16 @@ components:
         kind:
           type: string
         level:
+          description: "The deciding level: the deepest level whose policies allowed the request, or for a denial the level that refused it. Each decider in policies also carries the level that evaluated it"
           type: string
         org:
           type: string
         outcome:
           type: string
         policies:
+          description: The policies that decided the request, each with the level that evaluated it. A permit lists every policy that granted at any level; a denial lists the refusing policy, or every policy at the refusing level when none matched
           items:
-            type: string
+            $ref: "#/components/schemas/GovernancePolicyDecider"
           type:
             - array
             - "null"
@@ -3965,7 +3986,7 @@ components:
             - array
             - "null"
         shipped:
-          description: IDs of the org policies Archie ships. They can be edited but not deleted, and a reset restores them
+          description: IDs of the policies Archie ships. They can be edited but not deleted, and a reset restores them
           items:
             type: string
           type:
@@ -3996,6 +4017,44 @@ components:
         - id
         - level
         - text
+      type: object
+    GovernancePolicyDecider:
+      additionalProperties: false
+      properties:
+        id:
+          description: The policy ID, which the access vocabulary describes
+          type: string
+        level:
+          description: "The level whose policy set evaluated this policy: instance, org, workspace or object"
+          type: string
+      required:
+        - id
+        - level
+      type: object
+    GovernancePolicyTerm:
+      additionalProperties: false
+      properties:
+        description:
+          description: What the policy grants or refuses
+          type: string
+        id:
+          description: The policy ID a decision lists
+          type: string
+        label:
+          description: A short name for the policy
+          type: string
+        level:
+          description: "The level the policy applies at: instance, org, workspace or object"
+          type: string
+        shipped:
+          description: "Whether Archie provides the policy: shipped and restored on reset, or enforced structurally"
+          type: boolean
+      required:
+        - id
+        - label
+        - description
+        - level
+        - shipped
       type: object
     GovernancePolicyVersionBody:
       additionalProperties: false
@@ -4061,6 +4120,23 @@ components:
         - email
         - display_name
         - password
+      type: object
+    GovernanceRoleTerm:
+      additionalProperties: false
+      properties:
+        description:
+          description: What the role grants
+          type: string
+        id:
+          description: The role identifier a membership carries
+          type: string
+        label:
+          description: A short name for the role
+          type: string
+      required:
+        - id
+        - label
+        - description
       type: object
     GovernanceSecurityAdminState:
       additionalProperties: false
@@ -7320,6 +7396,25 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Create or replace an access policy
+      tags:
+        - Access
+  /api/access/vocabulary:
+    get:
+      operationId: list-access-vocabulary
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceAccessVocabularyBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List the policies and roles an access decision names, with their labels and descriptions
       tags:
         - Access
   /api/account/channels:

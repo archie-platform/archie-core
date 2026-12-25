@@ -21,7 +21,10 @@ const (
 	// PolicyOrgSelfService lets every member manage their own account,
 	// conversations and notes.
 	PolicyOrgSelfService = "org-self-service"
-	PolicyCrossOrgID     = "instance-cross-org"
+	// PolicyInstanceAdmin grants the instance administrator actions on
+	// instance-level resources.
+	PolicyInstanceAdmin = "instance-admin"
+	PolicyCrossOrgID    = "instance-cross-org"
 )
 
 const orgReadPolicy = `permit(principal, action, resource) when {
@@ -64,6 +67,21 @@ const orgSelfServicePolicy = `permit(principal, action, resource) when {
     ["` + string(KindAccount) + `", "` + string(KindChatSession) + `", "` + string(KindNote) + `"].contains(resource.kind) &&
     action in [Archie::Action::"read", Archie::Action::"create", Archie::Action::"update", Archie::Action::"delete"]
 };`
+
+// instanceAdminPolicy grants the owner of the default operating organisation,
+// which is what makes a principal the instance administrator.
+const instanceAdminPolicy = `permit(principal, action, resource) when {
+    resource.kind == "instance" &&
+    principal.org == "` + string(DefaultOrgID) + `" &&
+    principal.role == "` + roleOwner + `"
+};`
+
+// ShippedInstancePolicies returns the shipped policies at the instance level.
+func ShippedInstancePolicies() []Policy {
+	return []Policy{
+		{ID: PolicyInstanceAdmin, Level: LevelInstance, Text: instanceAdminPolicy},
+	}
+}
 
 // ShippedRolePolicies returns the four shipped role policies for one org.
 func ShippedRolePolicies(orgID OrgID) []Policy {

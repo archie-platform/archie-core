@@ -40,7 +40,7 @@ func (m *Module) access() *accessAPI {
 
 type policiesBody struct {
 	Policies []Policy `json:"policies"`
-	Shipped  []string `json:"shipped" doc:"IDs of the org policies Archie ships. They can be edited but not deleted, and a reset restores them"`
+	Shipped  []string `json:"shipped" doc:"IDs of the policies Archie ships. They can be edited but not deleted, and a reset restores them"`
 }
 
 type policyVersionBody struct {
@@ -72,6 +72,7 @@ func (m *Module) registerPolicies(api huma.API, op func(id, method, path, summar
 	httpapi.Register(api, httpapi.Authorized(ActionRead, KindPolicy), op("list-access-policies", http.MethodGet, "/api/access/policies", "List the organisation's access policies", 0), a.listPolicies)
 	httpapi.Register(api, httpapi.Authorized(ActionManagePolicies, KindPolicy), op("put-access-policy", http.MethodPut, "/api/access/policies", "Create or replace an access policy", 0), a.putPolicy)
 	httpapi.Register(api, httpapi.Authorized(ActionManagePolicies, KindPolicy), op("delete-access-policy", http.MethodDelete, "/api/access/policies", "Delete an access policy", http.StatusNoContent), a.deletePolicy)
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindPolicy), op("list-access-vocabulary", http.MethodGet, "/api/access/vocabulary", "List the policies and roles an access decision names, with their labels and descriptions", 0), a.listVocabulary)
 }
 
 func (m *Module) registerDecisions(api huma.API, op func(id, method, path, summary string, status int) huma.Operation) {
@@ -94,7 +95,7 @@ func (a *accessAPI) listPolicies(ctx context.Context, _ *struct{}) (*httpapi.Rep
 			out = append(out, s)
 		}
 	}
-	return httpapi.OK(policiesBody{Policies: out, Shipped: shippedOrgPolicyIDs()}), nil
+	return httpapi.OK(policiesBody{Policies: out, Shipped: shippedPolicyIDs()}), nil
 }
 
 func (a *accessAPI) putPolicy(ctx context.Context, in *policyInput) (*httpapi.Reply[policyVersionBody], error) {

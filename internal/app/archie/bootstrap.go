@@ -141,7 +141,7 @@ func Bootstrap(ctx context.Context, configPath, specPath string) error {
 	} else {
 		log.InfoContext(ctx, "owner setup already complete; skipping owner creation")
 	}
-	if err := settings.EnsureShippedOrgPolicies(ctx, governance.DefaultOrgID); err != nil {
+	if err := settings.EnsureShippedPolicies(ctx, governance.DefaultOrgID); err != nil {
 		return fmt.Errorf("seed role policies: %w", err)
 	}
 	if spec.OIDC.Issuer != "" || len(spec.TrustedProxies) > 0 {

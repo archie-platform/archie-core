@@ -86,14 +86,14 @@ func recordDecision(ctx context.Context, records DecisionRecorder, log *slog.Log
 	if d.Allowed {
 		rec.Outcome = OutcomeAllowed
 	}
-	rec.Level, rec.Policies, rec.At, rec.Count = d.Level, d.Policies, time.Now(), 1
+	rec.Level, rec.Policies, rec.At, rec.Count = d.Level, d.Deciders, time.Now(), 1
 	err := records.RecordDecision(context.WithoutCancel(ctx), rec)
 	if err == nil {
 		return d
 	}
 	log.ErrorContext(ctx, "record access decision", "principal", rec.Principal, "action", rec.Action, "kind", rec.Kind, "outcome", rec.Outcome, "error", err)
 	if d.Allowed {
-		return Decision{Level: d.Level, Policies: d.Policies, Err: ErrChainUnavailable}
+		return Decision{Level: d.Level, Deciders: d.Deciders, Err: ErrChainUnavailable}
 	}
 	return d
 }

@@ -415,7 +415,7 @@ func (m *Module) admit(ctx context.Context, src store.Source, addr string) (admi
 		m.log.WarnContext(ctx, "delivery policy unavailable", "source", src.ID)
 		return admission{}, http.StatusServiceUnavailable, errDeliveryUnavailable
 	}
-	m.log.WarnContext(ctx, "refused delivery", "source", src.ID, "reason", "delivery policy", "level", d.Level, "policies", d.Policies)
+	m.log.WarnContext(ctx, "refused delivery", "source", src.ID, "reason", "delivery policy", "level", d.Level, "policies", d.Deciders)
 	return admission{}, http.StatusForbidden, errDeliveryDenied
 }
 

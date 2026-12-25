@@ -46,7 +46,7 @@ func TestEveryDecisionIsRecorded(t *testing.T) {
 	chain := DecisionRecord{Principal: SystemID, Org: DefaultOrgID, Action: ActionRun, Kind: KindWorkflow, ResourceID: "triage", Level: LevelOrg}
 	delivery := DecisionRecord{Principal: SenderID, Org: DefaultOrgID, Action: ActionDeliver, Kind: KindSource, ResourceID: "alerts", Level: LevelInstance}
 	with := func(d DecisionRecord, outcome Outcome, policy string) DecisionRecord {
-		d.Outcome, d.Policies = outcome, []string{policy}
+		d.Outcome, d.Policies = outcome, []PolicyDecider{{ID: policy, Level: d.Level}}
 		return d
 	}
 	tests := []struct {
