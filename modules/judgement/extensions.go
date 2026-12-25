@@ -22,6 +22,11 @@ type identified interface {
 	Digest() string
 }
 
+// stableID is a guard that carries its own stable UUID.
+type stableID interface {
+	ID() uuid.UUID
+}
+
 // described is a guard that explains what it checks.
 type described interface {
 	Description() string

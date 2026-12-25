@@ -572,17 +572,17 @@ func (s *Store) SaveInstalled(ctx context.Context, in Installed, by string, capa
 	return in, nil
 }
 
-// SaveInstallation records an installation of an accepted package, replacing
-// the earlier installation of that name at the same owner. Nil capabilities
-// leave the package's stored declarations unchanged. It returns the stored
-// row, with its ID.
+// SaveInstallation records an installation of an accepted package, updating an
+// existing row in place by its ID so renaming keeps the installation's ID. Nil
+// capabilities leave the package's stored declarations unchanged. It returns
+// the stored row, with its ID.
 func (s *Store) SaveInstallation(ctx context.Context, in Installed, capabilities jsontext.Value) (Installed, error) {
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return Installed{}, fmt.Errorf("save %q: %w", in.Name, err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if in.ID, err = upsertInstallation(ctx, tx, in); err != nil {
+	if in.ID, err = saveInstallation(ctx, tx, in); err != nil {
 		return Installed{}, err
 	}
 	if capabilities != nil {
@@ -594,6 +594,29 @@ func (s *Store) SaveInstallation(ctx context.Context, in Installed, capabilities
 		return Installed{}, fmt.Errorf("save %q: %w", in.Name, err)
 	}
 	return in, nil
+}
+
+func saveInstallation(ctx context.Context, tx *sqlx.Tx, in Installed) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := tx.GetContext(ctx, &id, `
+		INSERT INTO connectors.installations
+			(id, package_id, scope, org_id, person_id, name, settings, egress, dial, credentials, url, tools, enabled,
+			 package_version_id, runner_label)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $14, $9, $10, $11, $12, $13, $15)
+		ON CONFLICT (id) DO UPDATE
+		SET name = EXCLUDED.name, package_id = EXCLUDED.package_id, package_version_id = EXCLUDED.package_version_id,
+		    settings = EXCLUDED.settings, egress = EXCLUDED.egress, dial = EXCLUDED.dial,
+		    credentials = EXCLUDED.credentials, url = EXCLUDED.url,
+		    tools = EXCLUDED.tools, enabled = EXCLUDED.enabled,
+		    runner_label = EXCLUDED.runner_label, updated_at = now()
+		RETURNING id`,
+		cmp.Or(in.ID, uuid.New()), in.PackageID, in.Scope, in.OrgID, in.PersonID, in.Name, orDefault(in.Settings, "{}"), in.Egress,
+		orDefault(in.Credentials, "{}"), in.URL, orDefault(in.Tools, "[]"), in.Enabled, in.PinnedVersion,
+		orDefault(in.Dial, "[]"), in.RunnerLabel)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("save installation %q: %w", in.Name, err)
+	}
+	return id, nil
 }
 
 func upsertInstallation(ctx context.Context, tx *sqlx.Tx, in Installed) (uuid.UUID, error) {

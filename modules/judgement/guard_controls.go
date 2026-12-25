@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
 
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/modules/connectors"
@@ -22,6 +23,7 @@ const guardScanLimit = 200
 // every guard extension installation (running, disabled, or failed), with its
 // configuration and the last model judgement recorded for it.
 type GuardControl struct {
+	ID             uuid.UUID            `json:"id"`
 	Name           string               `json:"name"`
 	Description    string               `json:"description,omitempty"`
 	InstallationID string               `json:"installation_id,omitempty"`
@@ -55,6 +57,13 @@ type JudgeStanding struct {
 	At             time.Time `json:"at"`
 }
 
+func guardID(g Guard) uuid.UUID {
+	if s, ok := g.(stableID); ok && s.ID() != uuid.Nil {
+		return s.ID()
+	}
+	return builtInGuardID(g.Name())
+}
+
 // Guards returns each built-in guard and every guard extension installation with
 // its configuration and the last model judgement recorded for it.
 func (m *Module) Guards(ctx context.Context) ([]GuardControl, error) {
@@ -72,6 +81,7 @@ func (m *Module) Guards(ctx context.Context) ([]GuardControl, error) {
 			description = d.Description()
 		}
 		out = append(out, GuardControl{
+			ID:          guardID(g),
 			Name:        g.Name(),
 			Description: description,
 			BuiltIn:     true,
@@ -98,14 +108,19 @@ func (m *Module) Guards(ctx context.Context) ([]GuardControl, error) {
 }
 
 func (m *Module) extensionGuards(ctx context.Context) ([]GuardControl, error) {
-	running := map[string]*connectors.Guard{}
-	for _, g := range m.extensions.Guards(ctx) {
-		running[g.Name()] = g
+	runningByID := map[uuid.UUID]*connectors.Guard{}
+	runningByName := map[string]*connectors.Guard{}
+	running := m.extensions.Guards(ctx)
+	for _, g := range running {
+		if id := g.ID(); id != uuid.Nil {
+			runningByID[id] = g
+		}
+		runningByName[g.Name()] = g
 	}
 	if lister, ok := m.extensions.(guardInstallationLister); ok {
 		views, err := lister.GuardInstallations(ctx)
 		if err == nil && views != nil {
-			return m.viewsToGuards(ctx, views, running)
+			return m.viewsToGuards(ctx, views, runningByID, runningByName)
 		}
 	}
 	out := make([]GuardControl, 0, len(running))
@@ -114,8 +129,17 @@ func (m *Module) extensionGuards(ctx context.Context) ([]GuardControl, error) {
 		if err != nil {
 			return nil, err
 		}
+		id := g.ID()
+		var instID string
+		if id != uuid.Nil {
+			instID = id.String()
+		} else {
+			id = builtInGuardID(g.Name())
+		}
 		out = append(out, GuardControl{
+			ID:             id,
 			Name:           g.Name(),
+			InstallationID: instID,
 			Version:        g.Version(),
 			Digest:         g.Digest(),
 			Advisory:       g.Advisory(),
@@ -129,11 +153,13 @@ func (m *Module) extensionGuards(ctx context.Context) ([]GuardControl, error) {
 	return out, nil
 }
 
-func (m *Module) viewsToGuards(ctx context.Context, views []connectors.ExtensionView, running map[string]*connectors.Guard) ([]GuardControl, error) {
+func (m *Module) viewsToGuards(ctx context.Context, views []connectors.ExtensionView, runningByID map[uuid.UUID]*connectors.Guard, runningByName map[string]*connectors.Guard) ([]GuardControl, error) {
 	out := make([]GuardControl, 0, len(views))
 	for _, v := range views {
 		advisory := false
-		if g := running[v.Name]; g != nil {
+		if g := runningByID[v.ID]; g != nil {
+			advisory = g.Advisory()
+		} else if g := runningByName[v.Name]; g != nil {
 			advisory = g.Advisory()
 		}
 		latest, err := m.latestJudge(ctx, v.Name)
@@ -141,6 +167,7 @@ func (m *Module) viewsToGuards(ctx context.Context, views []connectors.Extension
 			return nil, err
 		}
 		out = append(out, GuardControl{
+			ID:             v.ID,
 			Name:           v.Name,
 			Description:    v.Description,
 			InstallationID: v.ID.String(),
@@ -162,6 +189,9 @@ func (m *Module) viewsToGuards(ctx context.Context, views []connectors.Extension
 
 // latestJudge finds the newest verdict a guard recorded with a model judge.
 func (m *Module) latestJudge(ctx context.Context, guard string) (*JudgeStanding, error) {
+	if m.queries == nil {
+		return nil, nil
+	}
 	recent, err := m.queries.RecentBodies(ctx, m.orgID, guardScanLimit)
 	if err != nil {
 		return nil, err
@@ -187,18 +217,28 @@ func (m *Module) latestJudge(ctx context.Context, guard string) (*JudgeStanding,
 
 // Register adds the guards API.
 func (m *Module) Register(api huma.API) {
-	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindGuard).Sensitive(), huma.Operation{
+	read := httpapi.Authorized(governance.ActionRead, governance.KindGuard).Sensitive()
+	httpapi.Register(api, read, huma.Operation{
 		OperationID: "list-guard-controls", Method: http.MethodGet, Path: "/api/controls/guards",
 		Summary: "List each guard with its last recorded judgement", Tags: []string{"Controls"},
 	}, m.listGuards)
+	httpapi.Register(api, read, huma.Operation{
+		OperationID: "get-guard-control", Method: http.MethodGet, Path: "/api/controls/guards/{id}",
+		Summary: "Get one guard with its last recorded judgement", Tags: []string{"Controls"},
+	}, m.getGuard)
 }
 
 type listGuardsInput struct {
 	SysQuery string `query:"sys_query" doc:"Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"`
 }
 
+type guardControlInput struct {
+	ID string `path:"id" doc:"The guard's stable id, or its name as a deprecated alias"`
+}
+
 // guardFilterFields are what a guard list's filter may compare.
 var guardFilterFields = httpapi.Fields[GuardControl]{
+	"id":       func(v GuardControl) string { return v.ID.String() },
 	"name":     func(v GuardControl) string { return v.Name },
 	"package":  func(v GuardControl) string { return v.Package },
 	"scope":    func(v GuardControl) string { return v.Scope },
@@ -244,4 +284,26 @@ func (m *Module) listGuards(ctx context.Context, in *listGuardsInput) (*httpapi.
 		return nil, huma.Error400BadRequest(err.Error())
 	}
 	return httpapi.OKList(filtered, httpapi.FieldNames(guardFilterFields), guardStatuses), nil
+}
+
+func (m *Module) getGuard(ctx context.Context, in *guardControlInput) (*httpapi.Reply[GuardControl], error) {
+	guards, err := m.Guards(ctx)
+	if err != nil {
+		m.log.ErrorContext(ctx, "get guard", "error", err)
+		return nil, huma.Error500InternalServerError("couldn't read the guards")
+	}
+	if uid, err := uuid.Parse(in.ID); err == nil {
+		for _, g := range guards {
+			if g.ID == uid {
+				return httpapi.OK(g), nil
+			}
+		}
+		return nil, huma.Error404NotFound("no such guard")
+	}
+	for _, g := range guards {
+		if g.Name == in.ID {
+			return httpapi.OK(g), nil
+		}
+	}
+	return nil, huma.Error404NotFound("no such guard")
 }

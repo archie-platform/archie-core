@@ -65,10 +65,17 @@ func (m *Module) Register(api huma.API) {
 			OperationID: "list-" + k.noun + "s", Method: http.MethodGet, Path: k.path,
 			Summary: "List the " + k.plural + " the caller can use", Tags: tags,
 		}, m.list(k.contract))
-		httpapi.Register(api, httpapi.Authorized(governance.ActionDelete, governance.KindConnector), huma.Operation{
-			OperationID: "remove-" + k.noun, Method: http.MethodDelete, Path: k.path + "/{name}",
-			Summary: "Remove an accepted package", Tags: tags,
-		}, m.remove(k.contract))
+		if k.contract == store.ContractGuard {
+			httpapi.Register(api, httpapi.Authorized(governance.ActionDelete, governance.KindConnector), huma.Operation{
+				OperationID: "remove-" + k.noun, Method: http.MethodDelete, Path: k.path + "/{id}",
+				Summary: "Remove an accepted package", Tags: tags,
+			}, m.removeByID(k.contract))
+		} else {
+			httpapi.Register(api, httpapi.Authorized(governance.ActionDelete, governance.KindConnector), huma.Operation{
+				OperationID: "remove-" + k.noun, Method: http.MethodDelete, Path: k.path + "/{name}",
+				Summary: "Remove an accepted package", Tags: tags,
+			}, m.remove(k.contract))
+		}
 		if k.contract == store.ContractMCP {
 			httpapi.Register(api, httpapi.Authorized(governance.ActionUpdate, governance.KindMCPServer), huma.Operation{
 				OperationID: "accept-mcp-server", Method: http.MethodPut, Path: k.path + "/{name}",
@@ -106,6 +113,10 @@ func (m *Module) Register(api huma.API) {
 
 type nameInput struct {
 	Name string `path:"name"`
+}
+
+type idOrNameInput struct {
+	ID string `path:"id" doc:"The guard's stable id, or its name as a deprecated alias"`
 }
 
 // packageState is an accepted package's name and state after a change.

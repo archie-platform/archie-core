@@ -1481,6 +1481,9 @@ components:
             - "null"
         enabled:
           type: boolean
+        name:
+          description: What a binding calls the installation. On create, defaults to the package's name; on update, omit to keep the current name
+          type: string
         runner_label:
           description: The label of the remote runners that run this installation's judged actions. Empty runs them in the archie process
           type: string
@@ -1913,7 +1916,7 @@ components:
         enabled:
           type: boolean
         name:
-          description: "What a binding calls the installation. Default: the package's name"
+          description: What a binding calls the installation. On create, defaults to the package's name; on update, omit to keep the current name
           type: string
         package:
           description: The accepted package to install
@@ -4721,6 +4724,8 @@ components:
           type: boolean
         error:
           type: string
+        id:
+          type: string
         installation_id:
           type: string
         latest:
@@ -4748,6 +4753,7 @@ components:
         version:
           type: string
       required:
+        - id
         - name
         - advisory
         - enabled
@@ -9027,6 +9033,33 @@ paths:
       summary: List each guard with its last recorded judgement
       tags:
         - Controls
+  /api/controls/guards/{id}:
+    get:
+      operationId: get-guard-control
+      parameters:
+        - description: The guard's stable id, or its name as a deprecated alias
+          in: path
+          name: id
+          required: true
+          schema:
+            description: The guard's stable id, or its name as a deprecated alias
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JudgementGuardControl"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get one guard with its last recorded judgement
+      tags:
+        - Controls
   /api/credential-kinds:
     get:
       operationId: list-credential-kinds
@@ -9623,14 +9656,16 @@ paths:
       summary: List the guards the caller can use
       tags:
         - Guards
-  /api/guards/{name}:
+  /api/guards/{id}:
     delete:
       operationId: remove-guard
       parameters:
-        - in: path
-          name: name
+        - description: The guard's stable id, or its name as a deprecated alias
+          in: path
+          name: id
           required: true
           schema:
+            description: The guard's stable id, or its name as a deprecated alias
             type: string
       responses:
         "200":

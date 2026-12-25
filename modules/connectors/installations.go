@@ -104,6 +104,7 @@ func (m *Module) listPackages(ctx context.Context, _ *struct{}) (*httpapi.Reply[
 
 // InstallationRequest is the configuration of one installation.
 type InstallationRequest struct {
+	Name        string               `json:"name,omitzero" doc:"What a binding calls the installation. On create, defaults to the package's name; on update, omit to keep the current name"`
 	Settings    map[string]string    `json:"settings,omitzero"`
 	Egress      []string             `json:"egress,omitzero" doc:"Every host the extension may reach. An empty list grants no egress"`
 	Dial        []pkghost.DialTarget `json:"dial,omitzero" doc:"SSH targets with pinned host keys. Only the instance grants them. Omit on update to keep existing targets; an empty list clears them"`
@@ -124,7 +125,6 @@ type InstallationRequest struct {
 type createInstallationInput struct {
 	Body struct {
 		Package string `json:"package" doc:"The accepted package to install"`
-		Name    string `json:"name,omitzero" doc:"What a binding calls the installation. Default: the package's name"`
 		Scope   string `json:"scope" enum:"instance,org,person" doc:"Who owns the installation: the instance, the caller's organisation or the caller"`
 		InstallationRequest
 	}
@@ -202,6 +202,9 @@ func (m *Module) updateInstallation(ctx context.Context, in *updateInstallationI
 	if err != nil {
 		return nil, err
 	}
+	if err := m.renameInstallation(ctx, &next, previous, in.Body.Name); err != nil {
+		return nil, err
+	}
 	req := in.Body
 	if req.Dial == nil && len(previous.Dial) > 0 {
 		if err := json.Unmarshal(previous.Dial, &req.Dial); err != nil {
@@ -210,6 +213,35 @@ func (m *Module) updateInstallation(ctx context.Context, in *updateInstallationI
 		}
 	}
 	return m.saveInstallation(ctx, auth, next, req, true, previous)
+}
+
+// renameInstallation validates and applies a new installation name while
+// keeping the installation's ID. An empty or unchanged name is a no-op.
+func (m *Module) renameInstallation(ctx context.Context, next *store.Installed, previous store.Installed, name string) error {
+	if name == "" || name == previous.Name {
+		return nil
+	}
+	if name == SandboxToolName {
+		return huma.NewError(http.StatusBadRequest, "sandbox is a reserved core host name")
+	}
+	if !validName.MatchString(name) {
+		return huma.NewError(http.StatusBadRequest, "an installation needs a lowercase name")
+	}
+	installed, err := m.store.List(ctx)
+	if err != nil {
+		m.log.ErrorContext(ctx, "list installations", "error", err)
+		return huma.NewError(http.StatusInternalServerError, "couldn't read the installations")
+	}
+	if slices.ContainsFunc(installed, func(a store.Installed) bool {
+		return a.ID != previous.ID && a.Owner() == previous.Owner() && a.Name == name
+	}) {
+		return huma.NewError(http.StatusConflict, fmt.Sprintf("%s already has an installation named %s", previous.Owner().Scope, name))
+	}
+	if err := m.checkEngineUnused(ctx, previous); err != nil {
+		return err
+	}
+	next.Name = name
+	return nil
 }
 
 // pinVersion points a at the named version of its package, or leaves it on the

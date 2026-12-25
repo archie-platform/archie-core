@@ -68,9 +68,11 @@ func (f *fakeRegistry) DeletePackage(_ context.Context, name string) (bool, erro
 			break
 		}
 	}
-	if _, ok := f.installed[name]; ok {
-		delete(f.installed, name)
-		found = true
+	for k, a := range f.installed {
+		if a.PackageName == name {
+			delete(f.installed, k)
+			found = true
+		}
 	}
 	return found, nil
 }
@@ -134,10 +136,23 @@ func TestRemovingAPackage(t *testing.T) {
 		}
 		return store.Credential{Scope: store.ScopeInstance, Name: name, Kind: "bearer", Sealed: sealed}
 	}
+	ids := map[string]uuid.UUID{
+		"vault":        uuid.New(),
+		"idle-engine":  uuid.New(),
+		"chat":         uuid.New(),
+		"gone":         uuid.New(),
+		"hours":        uuid.New(),
+		"org-guard":    uuid.New(),
+		"orphan-guard": uuid.New(),
+	}
+	hoursPkgID := uuid.New()
+	orgGuardPkgID := uuid.New()
 	tests := []struct {
 		name       string
 		contract   string
 		target     string
+		instKey    string
+		pkgName    string
 		wantStatus int
 		wantBody   string
 		wantKept   bool
@@ -153,19 +168,34 @@ func TestRemovingAPackage(t *testing.T) {
 		{name: "accepted engine with no installation is refused while a credential names it", contract: store.ContractSecretEngine, target: "orphan-engine", wantStatus: 409, wantBody: "orphan-token", wantPackageKept: true},
 		{name: "wrong route on an accepted package with no installation is a 404", contract: store.ContractMCP, target: "orphan", wantStatus: 404, wantPackageKept: true},
 		{name: "wrong route is a 404 and keeps the package", contract: store.ContractMCP, target: "chat", wantStatus: 404, wantKept: true},
+		{name: "guard removed by installation id", contract: store.ContractGuard, target: ids["hours"].String(), instKey: "hours", wantStatus: 200},
+		{name: "guard removed by deprecated name alias", contract: store.ContractGuard, target: "business-hours", instKey: "hours", wantStatus: 200},
+		{name: "guard removed by package id when no installation exists", contract: store.ContractGuard, target: ids["orphan-guard"].String(), pkgName: "orphan-guard", wantStatus: 200},
+		{name: "guard id on wrong contract route is a 404", contract: store.ContractConnector, target: ids["hours"].String(), instKey: "hours", wantStatus: 404, wantKept: true},
+		{name: "org-scoped guard id is refused with 409", contract: store.ContractGuard, target: ids["org-guard"].String(), instKey: "org-guard", wantStatus: 409, wantKept: true},
 	}
-	ids := map[string]uuid.UUID{"vault": uuid.New(), "idle-engine": uuid.New(), "chat": uuid.New(), "gone": uuid.New()}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			instKey := tt.instKey
+			if instKey == "" {
+				instKey = tt.target
+			}
+			pkgName := tt.pkgName
+			if pkgName == "" {
+				pkgName = tt.target
+			}
 			reg := &fakeRegistry{
 				installed: map[string]store.Installed{
 					"vault":       {ID: ids["vault"], Scope: store.ScopeInstance, Name: "vault", PackageName: "vault", Contract: store.ContractSecretEngine},
 					"idle-engine": {ID: ids["idle-engine"], Scope: store.ScopeInstance, Name: "idle-engine", PackageName: "idle-engine", Contract: store.ContractSecretEngine},
 					"chat":        {ID: ids["chat"], Scope: store.ScopeInstance, Name: "chat", PackageName: "chat", Contract: store.ContractConnector},
+					"hours":       {ID: ids["hours"], PackageID: hoursPkgID, Scope: store.ScopeInstance, Name: "business-hours", PackageName: "hours", Contract: store.ContractGuard},
+					"org-guard":   {ID: ids["org-guard"], PackageID: orgGuardPkgID, Scope: store.ScopeOrg, OrgID: "org-1", Name: "org-guard", PackageName: "org-guard", Contract: store.ContractGuard},
 				},
 				pkgs: []store.Package{
 					{Name: "orphan", Contract: store.ContractConnector},
 					{Name: "orphan-engine", Contract: store.ContractSecretEngine},
+					{ID: ids["orphan-guard"], Name: "orphan-guard", Contract: store.ContractGuard},
 				},
 				creds: []store.Credential{
 					credential("api-token", map[string]Field{"token": {Engine: "vault", Key: "k"}}),
@@ -175,7 +205,7 @@ func TestRemovingAPackage(t *testing.T) {
 				},
 			}
 			m.store = reg
-			m.failed[ids[tt.target].String()] = "boom"
+			m.failed[ids[instKey].String()] = "boom"
 			_, err := m.removeAs(t.Context(), &nameInput{Name: tt.target}, tt.contract)
 			status, body := statusOf(err)
 			if status != tt.wantStatus {
@@ -184,17 +214,17 @@ func TestRemovingAPackage(t *testing.T) {
 			if !strings.Contains(body, tt.wantBody) {
 				t.Errorf("body %q lacks %q", body, tt.wantBody)
 			}
-			if _, kept := reg.installed[tt.target]; kept != tt.wantKept {
+			if _, kept := reg.installed[instKey]; kept != tt.wantKept {
 				t.Errorf("package kept = %v, want %v", kept, tt.wantKept)
 			}
 			// A name with no installation of its own never had a readiness entry
 			// to clear, so there is nothing to forget.
-			if id := ids[tt.target]; id != uuid.Nil {
+			if id := ids[instKey]; id != uuid.Nil {
 				if _, stillFailed := m.failed[id.String()]; tt.wantStatus == http.StatusOK && stillFailed {
 					t.Error("readiness still reports the removed package")
 				}
 			}
-			keptPackage := slices.ContainsFunc(reg.pkgs, func(p store.Package) bool { return p.Name == tt.target })
+			keptPackage := slices.ContainsFunc(reg.pkgs, func(p store.Package) bool { return p.Name == pkgName })
 			if keptPackage != tt.wantPackageKept {
 				t.Errorf("package kept = %v, want %v", keptPackage, tt.wantPackageKept)
 			}

@@ -3,9 +3,12 @@ package judgement
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
+	"net/http"
 	"testing"
 	"time"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
 	"github.com/archie-platform/archie-core/modules/connectors"
@@ -185,6 +188,104 @@ func TestGuardStatusIsOneOfTheReportedValues(t *testing.T) {
 			}
 			if !reported[got] {
 				t.Fatalf("guardStatus answered %q, which the list does not report", got)
+			}
+		})
+	}
+}
+
+type fakeGuardExtensions struct {
+	views  []connectors.ExtensionView
+	guards []*connectors.Guard
+}
+
+func (f *fakeGuardExtensions) Guards(context.Context) []*connectors.Guard { return f.guards }
+
+func (f *fakeGuardExtensions) GuardInstallations(context.Context) ([]connectors.ExtensionView, error) {
+	return f.views, nil
+}
+
+// TestGuardControlsCarryStableIDs guards stable guard identity: every guard
+// row (built-in and installed) carries a stable unique UUID matching
+// GET /api/guards for installed guards, renaming an installed guard keeps its
+// ID, and get-guard-control resolves by ID or deprecated name alias.
+func TestGuardControlsCarryStableIDs(t *testing.T) {
+	installedID := uuid.New()
+	ext := &fakeGuardExtensions{
+		views: []connectors.ExtensionView{{
+			ID: installedID, Name: "hours", Package: "hours", Scope: connectors.ScopeInstance,
+			Enabled: true, State: "running",
+		}},
+	}
+	m := &Module{guards: CompiledGuards(Lookups{}), extensions: ext}
+
+	first, err := m.Guards(t.Context())
+	if err != nil {
+		t.Fatalf("Guards: %v", err)
+	}
+	second, err := m.Guards(t.Context())
+	if err != nil {
+		t.Fatalf("Guards (second): %v", err)
+	}
+	seen := map[uuid.UUID]string{}
+	var impactID uuid.UUID
+	for i, g := range first {
+		if g.ID == uuid.Nil {
+			t.Fatalf("guard %q has nil ID", g.Name)
+		}
+		if prev, dup := seen[g.ID]; dup {
+			t.Fatalf("guard %q duplicates ID %s of %q", g.Name, g.ID, prev)
+		}
+		seen[g.ID] = g.Name
+		if second[i].ID != g.ID {
+			t.Fatalf("guard %q ID changed between calls: %s vs %s", g.Name, g.ID, second[i].ID)
+		}
+		if g.Name == "impact" {
+			impactID = g.ID
+		}
+		if g.Name == "hours" && g.ID != installedID {
+			t.Fatalf("installed guard ID = %s, want %s", g.ID, installedID)
+		}
+	}
+	if impactID == uuid.Nil {
+		t.Fatal("impact guard missing from CompiledGuards")
+	}
+
+	// Renaming the installed guard keeps its ID and remains reachable by ID.
+	ext.views[0].Name = "business-hours"
+
+	tests := []struct {
+		name       string
+		ref        string
+		wantID     uuid.UUID
+		wantName   string
+		wantStatus int
+	}{
+		{name: "built-in guard by id", ref: impactID.String(), wantID: impactID, wantName: "impact", wantStatus: http.StatusOK},
+		{name: "built-in guard by deprecated name alias", ref: "impact", wantID: impactID, wantName: "impact", wantStatus: http.StatusOK},
+		{name: "renamed installed guard by id", ref: installedID.String(), wantID: installedID, wantName: "business-hours", wantStatus: http.StatusOK},
+		{name: "renamed installed guard by new name alias", ref: "business-hours", wantID: installedID, wantName: "business-hours", wantStatus: http.StatusOK},
+		{name: "unknown uuid is 404", ref: uuid.New().String(), wantStatus: http.StatusNotFound},
+		{name: "unknown name is 404", ref: "missing-guard", wantStatus: http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reply, err := m.getGuard(t.Context(), &guardControlInput{ID: tt.ref})
+			status := http.StatusOK
+			if err != nil {
+				if se, ok := errors.AsType[huma.StatusError](err); ok {
+					status = se.GetStatus()
+				} else {
+					t.Fatalf("unexpected non-status error: %v", err)
+				}
+			}
+			if status != tt.wantStatus {
+				t.Fatalf("status = %d, want %d (err=%v)", status, tt.wantStatus, err)
+			}
+			if tt.wantStatus != http.StatusOK {
+				return
+			}
+			if reply.Body.ID != tt.wantID || reply.Body.Name != tt.wantName {
+				t.Fatalf("got (%s, %q), want (%s, %q)", reply.Body.ID, reply.Body.Name, tt.wantID, tt.wantName)
 			}
 		})
 	}
