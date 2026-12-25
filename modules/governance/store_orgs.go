@@ -254,6 +254,52 @@ func (m *Module) ListMembers(ctx context.Context, id OrgID) ([]Member, error) {
 	return out, nil
 }
 
+// GetMember returns one identity's full membership detail in org id, or
+// ErrMemberNotFound when the identity holds no membership in id.
+func (m *Module) GetMember(ctx context.Context, id OrgID, identity IdentityID) (MemberDetail, error) {
+	rows, err := m.store.GetMember(ctx, string(id), string(identity))
+	if err != nil {
+		return MemberDetail{}, err
+	}
+	return memberDetailFromRows(rows)
+}
+
+func memberDetailFromRows(rows []store.MemberDetailRow) (MemberDetail, error) {
+	if len(rows) == 0 {
+		return MemberDetail{}, ErrMemberNotFound
+	}
+	first := rows[0]
+	detail := MemberDetail{
+		IdentityID:    IdentityID(first.IdentityID),
+		Kind:          Kind(first.Kind),
+		DisplayName:   first.DisplayName,
+		Workspaces:    []WorkspaceMembership{},
+		Status:        Lifecycle(first.Lifecycle),
+		SecurityAdmin: first.SecurityAdmin,
+		JoinedAt:      first.CreatedAt,
+	}
+	if first.LastSignIn.Valid {
+		t := first.LastSignIn.Time
+		detail.LastSignIn = &t
+	}
+	for _, r := range rows {
+		if r.CreatedAt.Before(detail.JoinedAt) {
+			detail.JoinedAt = r.CreatedAt
+		}
+		if !r.WorkspaceID.Valid || r.WorkspaceID.String == "" {
+			detail.Role = Role(r.Role)
+			continue
+		}
+		detail.Workspaces = append(detail.Workspaces, WorkspaceMembership{
+			WorkspaceID:   WorkspaceID(r.WorkspaceID.String),
+			WorkspaceName: r.WorkspaceName.String,
+			Role:          Role(r.Role),
+			JoinedAt:      r.CreatedAt,
+		})
+	}
+	return detail, nil
+}
+
 // RemoveMembership revokes a membership while keeping at least one active owner.
 func (m *Module) RemoveMembership(ctx context.Context, value Membership) error {
 	if value.IdentityID == "" || value.OrgID == "" {

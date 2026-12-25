@@ -65,6 +65,22 @@ type MemberRow struct {
 	LastSignIn  sql.NullTime   `db:"last_sign_in_at"`
 }
 
+// MemberDetailRow is one membership row for a single identity in an
+// organisation, joined with its identity metadata, workspace name, account
+// activity and security administration grant.
+type MemberDetailRow struct {
+	IdentityID    string         `db:"identity_id"`
+	Kind          string         `db:"kind"`
+	DisplayName   string         `db:"display_name"`
+	WorkspaceID   sql.NullString `db:"workspace_id"`
+	WorkspaceName sql.NullString `db:"workspace_name"`
+	Role          string         `db:"role"`
+	Lifecycle     string         `db:"lifecycle"`
+	LastSignIn    sql.NullTime   `db:"last_sign_in_at"`
+	CreatedAt     time.Time      `db:"created_at"`
+	SecurityAdmin bool           `db:"security_admin"`
+}
+
 // AgentAssignmentRow is an agent's owning org in governance.org_agents.
 type AgentAssignmentRow struct {
 	IdentityID string `db:"identity_id"`
@@ -318,6 +334,28 @@ func (s *Store) ListMembers(ctx context.Context, orgID string) ([]MemberRow, err
 		WHERE m.org_id = $1
 		ORDER BY m.created_at, m.identity_id, m.workspace_id`, orgID); err != nil {
 		return nil, fmt.Errorf("list members: %w", err)
+	}
+	return out, nil
+}
+
+// GetMember returns every membership row identityID holds in orgID, ordered
+// oldest first. An empty slice means identityID is not a member of orgID.
+func (s *Store) GetMember(ctx context.Context, orgID, identityID string) ([]MemberDetailRow, error) {
+	var out []MemberDetailRow
+	if err := s.db.SelectContext(ctx, &out, `
+		SELECT m.identity_id, i.kind, i.display_name, m.workspace_id,
+		       w.name AS workspace_name, m.role, i.lifecycle, a.last_sign_in_at, m.created_at,
+		       EXISTS (
+		           SELECT 1 FROM governance.security_admin_grants g
+		           WHERE g.org_id = m.org_id AND g.identity_id = m.identity_id
+		       ) AS security_admin
+		FROM governance.memberships m
+		JOIN governance.identities i ON i.id = m.identity_id
+		LEFT JOIN governance.workspaces w ON w.org_id = m.org_id AND w.id = m.workspace_id
+		LEFT JOIN governance.accounts a ON a.identity_id = m.identity_id
+		WHERE m.org_id = $1 AND m.identity_id = $2
+		ORDER BY m.created_at, m.workspace_id NULLS FIRST`, orgID, identityID); err != nil {
+		return nil, fmt.Errorf("read member: %w", err)
 	}
 	return out, nil
 }

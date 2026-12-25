@@ -32,6 +32,7 @@ var (
 	ErrInvalidWorkspace  = errors.New("org: invalid workspace")
 	ErrInvalidAssignment = errors.New("org: invalid agent assignment")
 	ErrOrgNotFound       = errors.New("org: org not found")
+	ErrMemberNotFound    = errors.New("org: member not found")
 	ErrWorkspaceNotFound = errors.New("org: workspace not found")
 	ErrOrgExists         = errors.New("org: org already exists")
 	ErrWorkspaceExists   = errors.New("org: workspace already exists")
@@ -181,6 +182,30 @@ type Member struct {
 	Status Lifecycle `json:"status"`
 	// LastSignIn is nil for a member without an account or who never signed in.
 	LastSignIn *time.Time `json:"last_sign_in,omitempty"`
+}
+
+// WorkspaceMembership is a member's role in one workspace of an organisation.
+type WorkspaceMembership struct {
+	WorkspaceID   WorkspaceID `json:"workspace_id"`
+	WorkspaceName string      `json:"workspace_name,omitempty"`
+	Role          Role        `json:"role"`
+	JoinedAt      time.Time   `json:"joined_at"`
+}
+
+// MemberDetail is one identity's membership record in an organisation,
+// combining its org-wide role, workspace memberships, lifecycle status and
+// account activity.
+type MemberDetail struct {
+	IdentityID    IdentityID            `json:"identity_id"`
+	Kind          Kind                  `json:"kind"`
+	DisplayName   string                `json:"display_name"`
+	Role          Role                  `json:"role,omitempty"`
+	Workspaces    []WorkspaceMembership `json:"workspaces"`
+	Status        Lifecycle             `json:"status"`
+	SecurityAdmin bool                  `json:"security_admin"`
+	// LastSignIn is nil for a member without an account or who never signed in.
+	LastSignIn *time.Time `json:"last_sign_in,omitempty"`
+	JoinedAt   time.Time  `json:"joined_at"`
 }
 
 // AgentAssignment records the one org an agent or service identity serves.

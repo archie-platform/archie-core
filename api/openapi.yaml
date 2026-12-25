@@ -3561,6 +3561,42 @@ components:
         - kind
         - display_name
       type: object
+    GovernanceMemberDetail:
+      additionalProperties: false
+      properties:
+        display_name:
+          type: string
+        identity_id:
+          type: string
+        joined_at:
+          format: date-time
+          type: string
+        kind:
+          type: string
+        last_sign_in:
+          format: date-time
+          type: string
+        role:
+          type: string
+        security_admin:
+          type: boolean
+        status:
+          type: string
+        workspaces:
+          items:
+            $ref: "#/components/schemas/GovernanceWorkspaceMembership"
+          type:
+            - array
+            - "null"
+      required:
+        - identity_id
+        - kind
+        - display_name
+        - workspaces
+        - status
+        - security_admin
+        - joined_at
+      type: object
     GovernanceMemberSecurityAdminBody:
       additionalProperties: false
       properties:
@@ -4191,6 +4227,23 @@ components:
           $ref: "#/components/schemas/GovernanceWorkspace"
       required:
         - workspace
+      type: object
+    GovernanceWorkspaceMembership:
+      additionalProperties: false
+      properties:
+        joined_at:
+          format: date-time
+          type: string
+        role:
+          type: string
+        workspace_id:
+          type: string
+        workspace_name:
+          type: string
+      required:
+        - workspace_id
+        - role
+        - joined_at
       type: object
     GovernanceWorkspacesBody:
       additionalProperties: false
@@ -10459,6 +10512,39 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Remove a membership
+      tags:
+        - Access
+    get:
+      operationId: get-org-member
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+        - description: Identity ID of the member
+          in: path
+          name: identity
+          required: true
+          schema:
+            description: Identity ID of the member
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceMemberDetail"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get one member's detail in an organisation
       tags:
         - Access
     put:
