@@ -17,6 +17,7 @@ import (
 // memberDirectory is what the members routes read and change.
 type memberDirectory interface {
 	ListMembers(context.Context, OrgID) ([]Member, error)
+	GetMember(context.Context, OrgID, IdentityID) (MemberDetail, error)
 	EnsureMembership(context.Context, Membership) error
 	RemoveMembership(context.Context, Membership) error
 	Get(context.Context, IdentityID) (Identity, error)
@@ -124,6 +125,7 @@ func (m *Module) RegisterAccess(api huma.API) {
 	}
 	a := m.members()
 	httpapi.Register(api, httpapi.Authorized(ActionRead, KindMember).Sensitive(), op("list-org-members", http.MethodGet, "/api/orgs/{id}/members", "List an organisation's members", 0), a.list)
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindMember).Sensitive(), op("get-org-member", http.MethodGet, "/api/orgs/{id}/members/{identity}", "Get one member's detail in an organisation", 0), a.get)
 	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember).Sensitive(), op("list-org-member-candidates", http.MethodGet, "/api/orgs/{id}/member-candidates", "List active identities that can be added as members", 0), a.candidates)
 	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("add-org-member", http.MethodPost, "/api/orgs/{id}/members", "Add a person by email or provider subject", http.StatusCreated), a.add)
 	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("set-org-member", http.MethodPut, "/api/orgs/{id}/members/{identity}", "Give a member a role", 0), a.set)
@@ -144,6 +146,18 @@ func (a *memberAPI) list(ctx context.Context, in *orgPath) (*httpapi.Reply[membe
 		return nil, a.failed(ctx, "read the members", err)
 	}
 	return httpapi.OK(membersBody{Members: values}), nil
+}
+
+func (a *memberAPI) get(ctx context.Context, in *memberPath) (*httpapi.Reply[MemberDetail], error) {
+	org, target := OrgID(in.ID), IdentityID(in.Identity)
+	if _, err := actingOrg(ctx, org); err != nil {
+		return nil, err
+	}
+	detail, err := a.dir.GetMember(ctx, org, target)
+	if err != nil {
+		return nil, a.failed(ctx, "read the member", err)
+	}
+	return httpapi.OK(detail), nil
 }
 
 // candidates lists the instance's active identities that have no
@@ -465,7 +479,7 @@ func (a *memberAPI) failed(ctx context.Context, what string, err error) error {
 	switch {
 	case errors.Is(err, ErrLastOwner):
 		return huma.Error409Conflict("This is the organisation's last active owner. Make another member an owner first.")
-	case errors.Is(err, ErrIdentityNotFound), errors.Is(err, ErrOrgNotFound):
+	case errors.Is(err, ErrIdentityNotFound), errors.Is(err, ErrOrgNotFound), errors.Is(err, ErrMemberNotFound):
 		return huma.Error404NotFound("That person or organisation was not found.")
 	case errors.Is(err, ErrSystemImmutable):
 		return huma.Error400BadRequest("The system identity can't be changed.")

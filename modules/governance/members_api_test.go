@@ -2,26 +2,37 @@ package governance
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
+	"github.com/archie-platform/archie-core/modules/governance/internal/store"
 )
 
 // fakeDirectory records the changes a member route lets through.
 type fakeDirectory struct {
 	members    []Member
+	details    map[IdentityID]MemberDetail
 	identities []Identity
 	changes    []string
 }
 
 func (f *fakeDirectory) ListMembers(context.Context, OrgID) ([]Member, error) { return f.members, nil }
+
+func (f *fakeDirectory) GetMember(_ context.Context, _ OrgID, id IdentityID) (MemberDetail, error) {
+	if d, ok := f.details[id]; ok {
+		return d, nil
+	}
+	return MemberDetail{}, ErrMemberNotFound
+}
 
 func (f *fakeDirectory) EnsureMembership(_ context.Context, m Membership) error {
 	f.changes = append(f.changes, "ensure "+string(m.IdentityID)+" "+string(m.Role))
@@ -341,6 +352,76 @@ func TestInviteByEmailNeedsNoProvider(t *testing.T) {
 			}
 			if tt.want == http.StatusOK && people.bound[0] != tt.wantBound {
 				t.Fatalf("bound %v, want %v", people.bound[0], tt.wantBound)
+			}
+		})
+	}
+}
+
+// TestGetMemberDetail guards the org member detail route and row folding:
+// members return their org role, workspace memberships, earliest joined date,
+// last sign-in and security_admin state; non-members and foreign orgs return
+// 404; unauthenticated callers return 401.
+func TestGetMemberDetail(t *testing.T) {
+	joined := time.Date(2026, 1, 10, 9, 0, 0, 0, time.UTC)
+	wsJoined := time.Date(2026, 2, 15, 14, 30, 0, 0, time.UTC)
+	lastSignIn := time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)
+
+	alice, err := memberDetailFromRows([]store.MemberDetailRow{
+		{
+			IdentityID: "alice", Kind: string(KindUser), DisplayName: "Alice",
+			WorkspaceID:   sql.NullString{String: "prod", Valid: true},
+			WorkspaceName: sql.NullString{String: "Production", Valid: true},
+			Role:          string(RoleDeveloper), Lifecycle: string(LifecycleActive),
+			LastSignIn: sql.NullTime{Time: lastSignIn, Valid: true}, CreatedAt: wsJoined, SecurityAdmin: true,
+		},
+		{
+			IdentityID: "alice", Kind: string(KindUser), DisplayName: "Alice",
+			Role: string(RoleAdmin), Lifecycle: string(LifecycleActive),
+			LastSignIn: sql.NullTime{Time: lastSignIn, Valid: true}, CreatedAt: joined, SecurityAdmin: true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("memberDetailFromRows: %v", err)
+	}
+	if alice.Role != RoleAdmin || !alice.JoinedAt.Equal(joined) || alice.LastSignIn == nil || !alice.LastSignIn.Equal(lastSignIn) || !alice.SecurityAdmin {
+		t.Fatalf("folded detail = %+v, want admin joined %v signed in %v security_admin=true", alice, joined, lastSignIn)
+	}
+	if len(alice.Workspaces) != 1 || alice.Workspaces[0].WorkspaceID != "prod" || alice.Workspaces[0].WorkspaceName != "Production" || alice.Workspaces[0].Role != RoleDeveloper {
+		t.Fatalf("workspaces = %+v, want single prod developer membership", alice.Workspaces)
+	}
+	if _, err := memberDetailFromRows(nil); !errors.Is(err, ErrMemberNotFound) {
+		t.Fatalf("empty rows err = %v, want ErrMemberNotFound", err)
+	}
+
+	foreign := actor("outsider", RoleOwner)
+	foreign.Org = "other"
+	foreign.Memberships = []Membership{{IdentityID: "outsider", OrgID: "other", Role: RoleOwner}}
+
+	tests := []struct {
+		name     string
+		by       *Principal
+		org      OrgID
+		identity IdentityID
+		want     int
+	}{
+		{name: "member returns detail", by: new(actor("viewer", RoleViewer)), org: DefaultOrgID, identity: "alice", want: http.StatusOK},
+		{name: "non-member returns 404", by: new(actor("viewer", RoleViewer)), org: DefaultOrgID, identity: "stranger", want: http.StatusNotFound},
+		{name: "caller from another org gets 404", by: &foreign, org: DefaultOrgID, identity: "alice", want: http.StatusNotFound},
+		{name: "unauthenticated caller gets 401", by: nil, org: DefaultOrgID, identity: "alice", want: http.StatusUnauthorized},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := &fakeDirectory{details: map[IdentityID]MemberDetail{"alice": alice}}
+			ctx := t.Context()
+			if tt.by != nil {
+				ctx = signedIn(ctx, *tt.by)
+			}
+			reply, err := memberRoutes(dir).get(ctx, &memberPath{ID: string(tt.org), Identity: string(tt.identity)})
+			if got := status(t, err); got != tt.want {
+				t.Fatalf("status = %d (%v), want %d", got, err, tt.want)
+			}
+			if tt.want == http.StatusOK && (reply.Body.IdentityID != "alice" || reply.Body.DisplayName != "Alice") {
+				t.Fatalf("body = %+v, want alice", reply.Body)
 			}
 		})
 	}
