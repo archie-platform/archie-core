@@ -23,6 +23,14 @@ func (m *Module) remove(contract string) func(context.Context, *nameInput) (*htt
 	}
 }
 
+func (m *Module) removeByID(contract string) func(context.Context, *idOrNameInput) (*httpapi.Reply[packageState], error) {
+	return func(ctx context.Context, in *idOrNameInput) (*httpapi.Reply[packageState], error) {
+		m.pkgMu.Lock()
+		defer m.pkgMu.Unlock()
+		return m.removeAs(ctx, &nameInput{Name: in.ID}, contract)
+	}
+}
+
 // removeAs retires an accepted package: the package and its instance
 // installations are deleted, and their processes stopped. A name that isn't an
 // accepted package of this route's contract is a 404, which keeps a repeated
@@ -53,37 +61,39 @@ func (m *Module) removeAs(ctx context.Context, in *nameInput, contract string) (
 	}
 	// There is no audit trail module yet, so the removal is a structured log
 	// line.
-	m.log.InfoContext(ctx, "accepted package removed", "audit", true, "action", "package.remove", "contract", contract, "package", name)
-	m.emitAudit(ctx, "package.remove", "package", name, map[string]any{"contract": contract})
-	return httpapi.OK(packageState{Name: name, State: "removed"}), nil
+	m.log.InfoContext(ctx, "accepted package removed", "audit", true, "action", "package.remove", "contract", contract, "package", pkgName)
+	m.emitAudit(ctx, "package.remove", "package", pkgName, map[string]any{"contract": contract})
+	return httpapi.OK(packageState{Name: pkgName, State: "removed"}), nil
 }
 
-// removalFrom resolves what a removal by name takes away: the package's own
-// name and the installations whose processes must stop. A name with no instance
-// installation is a package on its own, left by an install that failed part way
-// or by one whose last installation was removed, and the name given is then the
-// package's.
-func (m *Module) removalFrom(ctx context.Context, name, contract string) (string, []uuid.UUID, error) {
+// removalFrom resolves what a removal by id or name takes away: the package's
+// own name and the installations whose processes must stop. A UUID matches an
+// installation id or accepted package id of this route's contract; a name
+// matches an instance installation or accepted package of this contract.
+func (m *Module) removalFrom(ctx context.Context, ref, contract string) (string, []uuid.UUID, error) {
 	installed, err := m.store.List(ctx)
 	if err != nil {
 		m.log.ErrorContext(ctx, "list installations", "error", err)
 		return "", nil, huma.NewError(http.StatusInternalServerError, "couldn't read the installations")
 	}
+	if id, err := uuid.Parse(ref); err == nil {
+		return m.removalFromID(ctx, installed, id, contract)
+	}
 	i := slices.IndexFunc(installed, func(a store.Installed) bool {
-		return a.Scope == store.ScopeInstance && a.Name == name && a.Contract == contract
+		return a.Scope == store.ScopeInstance && a.Name == ref && a.Contract == contract
 	})
 	if i < 0 {
-		if err := m.checkAcceptedPackage(ctx, name, contract); err != nil {
+		if err := m.checkAcceptedPackage(ctx, ref, contract); err != nil {
 			return "", nil, err
 		}
 		// A package installed under another name still has processes to stop.
 		var forgotten []uuid.UUID
 		for _, a := range installed {
-			if a.PackageName == name {
+			if a.PackageName == ref {
 				forgotten = append(forgotten, a.ID)
 			}
 		}
-		return name, forgotten, nil
+		return ref, forgotten, nil
 	}
 	if err := m.checkEngineUnused(ctx, installed[i]); err != nil {
 		return "", nil, err
@@ -95,6 +105,47 @@ func (m *Module) removalFrom(ctx context.Context, name, contract string) (string
 		}
 	}
 	return installed[i].PackageName, forgotten, nil
+}
+
+func (m *Module) removalFromID(ctx context.Context, installed []store.Installed, id uuid.UUID, contract string) (string, []uuid.UUID, error) {
+	if i := slices.IndexFunc(installed, func(a store.Installed) bool {
+		return a.ID == id && a.Contract == contract
+	}); i >= 0 {
+		inst := installed[i]
+		if inst.Scope != store.ScopeInstance {
+			return "", nil, huma.NewError(http.StatusConflict, fmt.Sprintf("%s is still installed by an organisation or a person", inst.Name))
+		}
+		if err := m.checkEngineUnused(ctx, inst); err != nil {
+			return "", nil, err
+		}
+		var forgotten []uuid.UUID
+		for _, a := range installed {
+			if a.PackageID == inst.PackageID {
+				forgotten = append(forgotten, a.ID)
+			}
+		}
+		return inst.PackageName, forgotten, nil
+	}
+	pkgs, err := m.store.Packages(ctx)
+	if err != nil {
+		m.log.ErrorContext(ctx, "list accepted packages", "error", err)
+		return "", nil, huma.NewError(http.StatusInternalServerError, "couldn't read the accepted packages")
+	}
+	j := slices.IndexFunc(pkgs, func(p store.Package) bool { return p.ID == id && p.Contract == contract })
+	if j < 0 {
+		return "", nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("no accepted %s with id %s", contract, id))
+	}
+	pkg := pkgs[j]
+	if err := m.checkAcceptedEngineUnused(ctx, pkg.Name, contract); err != nil {
+		return "", nil, err
+	}
+	var forgotten []uuid.UUID
+	for _, a := range installed {
+		if a.PackageID == pkg.ID {
+			forgotten = append(forgotten, a.ID)
+		}
+	}
+	return pkg.Name, forgotten, nil
 }
 
 // checkAcceptedPackage refuses a name that is not an accepted package of the

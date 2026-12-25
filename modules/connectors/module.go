@@ -405,7 +405,8 @@ func (m *Module) Guards(ctx context.Context) []*Guard {
 		}
 		g := m.guards[id]
 		if g == nil {
-			g = &Guard{name: mem.name, digest: mem.digest}
+			uid, _ := uuid.Parse(id)
+			g = &Guard{id: uid, name: mem.name, digest: mem.digest}
 		}
 		if !g.Advisory() || !m.idx.hidden(scope, mem) {
 			out = append(out, g)

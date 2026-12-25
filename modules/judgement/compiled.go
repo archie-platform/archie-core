@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/google/uuid"
+
 	"github.com/archie-platform/archie-core/internal/platform/prompts"
 	"github.com/archie-platform/archie-core/modules/connectors"
 	"github.com/archie-platform/archie-core/modules/judgement/internal/guards/confidence"
@@ -116,13 +118,23 @@ type guardPrompts struct{}
 
 func (guardPrompts) Prompt(name string) ([]byte, error) { return prompts.Guard(name) }
 
+// builtInGuardNamespace is the UUID v5 namespace for compiled guards' stable
+// IDs. Each compiled guard's key is permanent so renaming a guard keeps its ID.
+var builtInGuardNamespace = uuid.MustParse("9f7e1c4a-5b2d-4c8e-9a10-3d6f8b2c4e71")
+
+func builtInGuardID(key string) uuid.UUID {
+	return uuid.NewSHA1(builtInGuardNamespace, []byte(key))
+}
+
 // builtGuard records which build of core answered, as an extension records its
-// package digest.
+// package digest, and carries the compiled guard's stable ID.
 type builtGuard struct {
 	Guard
+	id              uuid.UUID
 	version, digest string
 }
 
+func (b builtGuard) ID() uuid.UUID   { return b.id }
 func (b builtGuard) Version() string { return b.version }
 func (b builtGuard) Digest() string  { return b.digest }
 
@@ -156,21 +168,25 @@ func CompiledGuards(l Lookups) []Guard {
 	if facts != nil {
 		facts = recordingFacts{inner: facts}
 	}
-	guards := []Guard{
-		impact.Guard{Lookup: facts, Defaults: l.Defaults},
-		reversibility.Guard{},
-		precedent.Guard{ActionTypes: l.ActionTypes},
-		provenance.Guard{Events: l.Events},
-		timing.Guard{Calendar: l.Calendar, Clock: l.Clock},
-		cost.Guard{Budgets: l.Budgets, Counts: l.Counts, Clock: l.Clock},
-		freeze.Guard{Freezes: l.Freezes},
-		integrity.Guard{Model: l.Judge, Assets: guardPrompts{}, Clock: l.Clock},
-		policy.Guard{Policy: l.Policy, Model: l.Judge, Assets: guardPrompts{}, Clock: l.Clock},
-		confidence.Guard{Model: l.Judge, Assets: guardPrompts{}, Clock: l.Clock},
+	entries := []struct {
+		key   string
+		guard Guard
+	}{
+		{"impact", impact.Guard{Lookup: facts, Defaults: l.Defaults}},
+		{"reversibility", reversibility.Guard{}},
+		{"precedent", precedent.Guard{ActionTypes: l.ActionTypes}},
+		{"provenance", provenance.Guard{Events: l.Events}},
+		{"timing", timing.Guard{Calendar: l.Calendar, Clock: l.Clock}},
+		{"cost", cost.Guard{Budgets: l.Budgets, Counts: l.Counts, Clock: l.Clock}},
+		{"freeze", freeze.Guard{Freezes: l.Freezes}},
+		{"integrity", integrity.Guard{Model: l.Judge, Assets: guardPrompts{}, Clock: l.Clock}},
+		{"policy", policy.Guard{Policy: l.Policy, Model: l.Judge, Assets: guardPrompts{}, Clock: l.Clock}},
+		{"confidence", confidence.Guard{Model: l.Judge, Assets: guardPrompts{}, Clock: l.Clock}},
 	}
 	version, digest := buildIdentity()
-	for i, g := range guards {
-		guards[i] = builtGuard{Guard: g, version: version, digest: digest}
+	guards := make([]Guard, len(entries))
+	for i, e := range entries {
+		guards[i] = builtGuard{Guard: e.guard, id: builtInGuardID(e.key), version: version, digest: digest}
 	}
 	return guards
 }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // GuardRequest is one concrete action put to a guard.
@@ -53,6 +55,7 @@ type GuardClient interface {
 
 // Guard is a running guard package.
 type Guard struct {
+	id       uuid.UUID
 	name     string
 	version  string
 	digest   string
@@ -70,6 +73,10 @@ func NewGuard(name, version, digest string, advisory bool, values map[string]str
 		values: values, settings: settings, client: client,
 	}
 }
+
+// ID is the guard installation's stable UUID, or uuid.Nil when constructed
+// without an installation.
+func (g *Guard) ID() uuid.UUID { return g.id }
 
 // Name is the guard's name in verdicts.
 func (g *Guard) Name() string { return g.name }

@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -68,7 +69,8 @@ func (m *Module) startScriptedGuard(ctx context.Context, a store.Installed, spec
 	if err := validateSettingsSchema(settings); err != nil {
 		return nil, fmt.Errorf("guard %q: %w", a.PackageName, err)
 	}
-	g := NewGuard(a.PackageName, man.Version, a.SHA256, man.Capabilities.Advisory, spec.Settings, settings, &scriptedGuardClient{pkg: client.pkg})
+	g := NewGuard(cmp.Or(a.Name, a.PackageName), man.Version, a.SHA256, man.Capabilities.Advisory, spec.Settings, settings, &scriptedGuardClient{pkg: client.pkg})
+	g.id = a.ID
 	return g, nil
 }
 
