@@ -314,13 +314,39 @@ components:
         - target_kind
         - environment
       type: object
-    ArchieBundleApplyReply:
+    ArchiePackageVersionChange:
+      additionalProperties: false
+      properties:
+        from:
+          type: string
+        name:
+          type: string
+        op:
+          type: string
+        to:
+          type: string
+      required:
+        - op
+        - name
+      type: object
+    ArchieRuleChange:
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        op:
+          type: string
+      required:
+        - op
+        - kind
+      type: object
+    ArchieUpdateSetApplyReply:
       additionalProperties: false
       properties:
         applied:
           type: boolean
         diff:
-          $ref: "#/components/schemas/ArchieBundleDiff"
+          $ref: "#/components/schemas/ArchieUpdateSetDiff"
         digest:
           type: string
         dry_run:
@@ -339,7 +365,7 @@ components:
         - formatted
         - diff
       type: object
-    ArchieBundleDiff:
+    ArchieUpdateSetDiff:
       additionalProperties: false
       properties:
         access_policies:
@@ -373,11 +399,11 @@ components:
             - array
             - "null"
       type: object
-    ArchieBundleDiffReply:
+    ArchieUpdateSetDiffReply:
       additionalProperties: false
       properties:
         diff:
-          $ref: "#/components/schemas/ArchieBundleDiff"
+          $ref: "#/components/schemas/ArchieUpdateSetDiff"
         digest:
           type: string
         empty:
@@ -390,10 +416,12 @@ components:
         - formatted
         - diff
       type: object
-    ArchieBundleExportReply:
+    ArchieUpdateSetExportReply:
       additionalProperties: false
       properties:
         bundle_yaml:
+          deprecated: true
+          description: Deprecated alias for update_set_yaml
           type: string
         digest:
           type: string
@@ -402,37 +430,14 @@ components:
           type: string
         schema_version:
           type: string
+        update_set_yaml:
+          description: Portable update set YAML
+          type: string
       required:
         - schema_version
         - exported_at
         - digest
-        - bundle_yaml
-      type: object
-    ArchiePackageVersionChange:
-      additionalProperties: false
-      properties:
-        from:
-          type: string
-        name:
-          type: string
-        op:
-          type: string
-        to:
-          type: string
-      required:
-        - op
-        - name
-      type: object
-    ArchieRuleChange:
-      additionalProperties: false
-      properties:
-        kind:
-          type: string
-        op:
-          type: string
-      required:
-        - op
-        - kind
+        - update_set_yaml
       type: object
     ArchieWorkflowChange:
       additionalProperties: false
@@ -594,33 +599,6 @@ components:
             - "null"
       required:
         - public_url
-      type: object
-    BundleApplyInputBody:
-      additionalProperties: false
-      properties:
-        bindings_yaml:
-          description: Optional stage-local bindings YAML
-          type: string
-        bundle_yaml:
-          description: Portable promotion bundle YAML
-          type: string
-        dry_run:
-          description: Validate and compute diff without mutating state
-          type: boolean
-        expect_digest:
-          description: Expected canonical bundle SHA-256 digest
-          type: string
-      required:
-        - bundle_yaml
-      type: object
-    BundleDiffInputBody:
-      additionalProperties: false
-      properties:
-        bundle_yaml:
-          description: Portable promotion bundle YAML
-          type: string
-      required:
-        - bundle_yaml
       type: object
     CaptureInputBody:
       additionalProperties: false
@@ -7133,6 +7111,37 @@ components:
       required:
         - policy
       type: object
+    UpdateSetApplyInputBody:
+      additionalProperties: false
+      properties:
+        bindings_yaml:
+          description: Optional stage-local bindings YAML
+          type: string
+        bundle_yaml:
+          deprecated: true
+          description: Deprecated alias for update_set_yaml
+          type: string
+        dry_run:
+          description: Validate and compute diff without mutating state
+          type: boolean
+        expect_digest:
+          description: Expected canonical update set SHA-256 digest
+          type: string
+        update_set_yaml:
+          description: Portable update set YAML
+          type: string
+      type: object
+    UpdateSetDiffInputBody:
+      additionalProperties: false
+      properties:
+        bundle_yaml:
+          deprecated: true
+          description: Deprecated alias for update_set_yaml
+          type: string
+        update_set_yaml:
+          description: Portable update set YAML
+          type: string
+      type: object
     Usage:
       additionalProperties: false
       properties:
@@ -8504,19 +8513,20 @@ paths:
         - Accounts
   /api/bundles/apply:
     post:
+      deprecated: true
       operationId: apply-bundle
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/BundleApplyInputBody"
+              $ref: "#/components/schemas/UpdateSetApplyInputBody"
         required: true
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ArchieBundleApplyReply"
+                $ref: "#/components/schemas/ArchieUpdateSetApplyReply"
           description: OK
         default:
           content:
@@ -8524,24 +8534,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Apply a promotion bundle atomically
+      summary: Apply an update set atomically (deprecated; use POST /api/update-sets/apply)
       tags:
-        - Bundles
+        - Update sets
   /api/bundles/diff:
     post:
+      deprecated: true
       operationId: diff-bundle
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/BundleDiffInputBody"
+              $ref: "#/components/schemas/UpdateSetDiffInputBody"
         required: true
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ArchieBundleDiffReply"
+                $ref: "#/components/schemas/ArchieUpdateSetDiffReply"
           description: OK
         default:
           content:
@@ -8549,18 +8560,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Diff a promotion bundle against the active stage
+      summary: Diff an update set against the active stage (deprecated; use POST /api/update-sets/diff)
       tags:
-        - Bundles
+        - Update sets
   /api/bundles/export:
     get:
+      deprecated: true
       operationId: export-bundle
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ArchieBundleExportReply"
+                $ref: "#/components/schemas/ArchieUpdateSetExportReply"
           description: OK
         default:
           content:
@@ -8568,9 +8580,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Export a deterministic promotion bundle
+      summary: Export a deterministic update set (deprecated; use GET /api/update-sets/export)
       tags:
-        - Bundles
+        - Update sets
   /api/capabilities:
     get:
       operationId: get-capabilities
@@ -13617,6 +13629,75 @@ paths:
       summary: Publish a new trigger version reverted from an earlier version
       tags:
         - Events
+  /api/update-sets/apply:
+    post:
+      operationId: apply-update-set
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSetApplyInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArchieUpdateSetApplyReply"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Apply an update set atomically
+      tags:
+        - Update sets
+  /api/update-sets/diff:
+    post:
+      operationId: diff-update-set
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSetDiffInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArchieUpdateSetDiffReply"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Diff an update set against the active stage
+      tags:
+        - Update sets
+  /api/update-sets/export:
+    get:
+      operationId: export-update-set
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArchieUpdateSetExportReply"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Export a deterministic update set
+      tags:
+        - Update sets
   /api/workflow-drafts:
     get:
       operationId: list-workflow-drafts

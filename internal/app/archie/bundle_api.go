@@ -2,6 +2,7 @@ package archie
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	json "encoding/json/v2"
 	"errors"
@@ -25,34 +26,43 @@ import (
 	"github.com/archie-platform/archie-core/modules/governance"
 )
 
-// BundleExportReply is the JSON response returned by GET /api/bundles/export.
-type BundleExportReply struct {
+// UpdateSetExportReply is the JSON response returned by GET /api/update-sets/export.
+type UpdateSetExportReply struct {
 	SchemaVersion string    `json:"schema_version"`
 	ExportedAt    time.Time `json:"exported_at"`
 	Digest        string    `json:"digest"`
-	BundleYAML    string    `json:"bundle_yaml"`
+	UpdateSetYAML string    `json:"update_set_yaml" doc:"Portable update set YAML"`
+	// BundleYAML is a deprecated alias for UpdateSetYAML, kept for one release.
+	BundleYAML string `json:"bundle_yaml,omitempty" deprecated:"true" doc:"Deprecated alias for update_set_yaml"`
 }
 
-// BundleDiffReply is the JSON response returned by POST /api/bundles/diff.
-type BundleDiffReply struct {
-	Digest    string     `json:"digest"`
-	Empty     bool       `json:"empty"`
-	Formatted string     `json:"formatted"`
-	Diff      BundleDiff `json:"diff"`
+// UpdateSetDiffReply is the JSON response returned by POST /api/update-sets/diff.
+type UpdateSetDiffReply struct {
+	Digest    string        `json:"digest"`
+	Empty     bool          `json:"empty"`
+	Formatted string        `json:"formatted"`
+	Diff      UpdateSetDiff `json:"diff"`
 }
 
-// BundleApplyReply is the JSON response returned by POST /api/bundles/apply.
-type BundleApplyReply struct {
-	Digest    string     `json:"digest"`
-	DryRun    bool       `json:"dry_run"`
-	Applied   bool       `json:"applied"`
-	Empty     bool       `json:"empty"`
-	Formatted string     `json:"formatted"`
-	Diff      BundleDiff `json:"diff"`
+// UpdateSetApplyReply is the JSON response returned by POST /api/update-sets/apply.
+type UpdateSetApplyReply struct {
+	Digest    string        `json:"digest"`
+	DryRun    bool          `json:"dry_run"`
+	Applied   bool          `json:"applied"`
+	Empty     bool          `json:"empty"`
+	Formatted string        `json:"formatted"`
+	Diff      UpdateSetDiff `json:"diff"`
 	// RestartError reports extensions that didn't restart on a version the
 	// apply recorded. The apply itself committed.
 	RestartError string `json:"restart_error,omitzero"`
 }
+
+// Deprecated reply aliases kept while callers migrate from bundle to update set names.
+type (
+	BundleExportReply = UpdateSetExportReply
+	BundleDiffReply   = UpdateSetDiffReply
+	BundleApplyReply  = UpdateSetApplyReply
+)
 
 type bundleStore interface {
 	ReadBundle(ctx context.Context) (Bundle, error)
@@ -108,68 +118,107 @@ func RegisterBundleAPI(api huma.API, db *sqlx.DB, conns *connectors.Module, log 
 
 func registerBundleRoutes(api huma.API, store bundleStore, promoter defaultPromoter, log *slog.Logger, guard policyGuard) {
 	a := &bundleAPI{store: store, promoter: promoter, guard: guard, log: log}
-	tags := []string{"Bundles"}
-	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSettings).Sensitive(), huma.Operation{
-		OperationID: "export-bundle", Method: http.MethodGet, Path: "/api/bundles/export",
-		Summary: "Export a deterministic promotion bundle", Tags: tags,
+	tags := []string{"Update sets"}
+	readExport := httpapi.Authorized(governance.ActionRead, governance.KindSettings).Sensitive()
+	readDiff := httpapi.Authorized(governance.ActionRead, governance.KindSettings)
+	writeApply := httpapi.Authorized(governance.ActionManagePolicies, governance.KindSettings)
+
+	httpapi.Register(api, readExport, huma.Operation{
+		OperationID: "export-update-set", Method: http.MethodGet, Path: "/api/update-sets/export",
+		Summary: "Export a deterministic update set", Tags: tags,
 	}, a.export)
-	httpapi.Register(api, httpapi.Authorized(governance.ActionRead, governance.KindSettings), huma.Operation{
-		OperationID: "diff-bundle", Method: http.MethodPost, Path: "/api/bundles/diff",
-		Summary: "Diff a promotion bundle against the active stage", Tags: tags,
+	httpapi.Register(api, readDiff, huma.Operation{
+		OperationID: "diff-update-set", Method: http.MethodPost, Path: "/api/update-sets/diff",
+		Summary: "Diff an update set against the active stage", Tags: tags,
 	}, a.diff)
-	httpapi.Register(api, httpapi.Authorized(governance.ActionManagePolicies, governance.KindSettings), huma.Operation{
+	httpapi.Register(api, writeApply, huma.Operation{
+		OperationID: "apply-update-set", Method: http.MethodPost, Path: "/api/update-sets/apply",
+		Summary: "Apply an update set atomically", Tags: tags,
+	}, a.apply)
+
+	// Deprecated aliases kept for one release.
+	httpapi.Register(api, readExport, huma.Operation{
+		OperationID: "export-bundle", Method: http.MethodGet, Path: "/api/bundles/export",
+		Summary: "Export a deterministic update set (deprecated; use GET /api/update-sets/export)", Tags: tags, Deprecated: true,
+	}, a.export)
+	httpapi.Register(api, readDiff, huma.Operation{
+		OperationID: "diff-bundle", Method: http.MethodPost, Path: "/api/bundles/diff",
+		Summary: "Diff an update set against the active stage (deprecated; use POST /api/update-sets/diff)", Tags: tags, Deprecated: true,
+	}, a.diff)
+	httpapi.Register(api, writeApply, huma.Operation{
 		OperationID: "apply-bundle", Method: http.MethodPost, Path: "/api/bundles/apply",
-		Summary: "Apply a promotion bundle atomically", Tags: tags,
+		Summary: "Apply an update set atomically (deprecated; use POST /api/update-sets/apply)", Tags: tags, Deprecated: true,
 	}, a.apply)
 }
 
-type bundleDiffInput struct {
+type updateSetDiffInput struct {
 	Body struct {
-		BundleYAML string `json:"bundle_yaml" doc:"Portable promotion bundle YAML"`
+		UpdateSetYAML string `json:"update_set_yaml,omitempty" doc:"Portable update set YAML"`
+		BundleYAML    string `json:"bundle_yaml,omitempty" deprecated:"true" doc:"Deprecated alias for update_set_yaml"`
 	}
 }
 
-type bundleApplyInput struct {
+type updateSetApplyInput struct {
 	Body struct {
-		BundleYAML   string `json:"bundle_yaml" doc:"Portable promotion bundle YAML"`
-		BindingsYAML string `json:"bindings_yaml,omitempty" doc:"Optional stage-local bindings YAML"`
-		DryRun       bool   `json:"dry_run,omitempty" doc:"Validate and compute diff without mutating state"`
-		ExpectDigest string `json:"expect_digest,omitempty" doc:"Expected canonical bundle SHA-256 digest"`
+		UpdateSetYAML string `json:"update_set_yaml,omitempty" doc:"Portable update set YAML"`
+		BundleYAML    string `json:"bundle_yaml,omitempty" deprecated:"true" doc:"Deprecated alias for update_set_yaml"`
+		BindingsYAML  string `json:"bindings_yaml,omitempty" doc:"Optional stage-local bindings YAML"`
+		DryRun        bool   `json:"dry_run,omitempty" doc:"Validate and compute diff without mutating state"`
+		ExpectDigest  string `json:"expect_digest,omitempty" doc:"Expected canonical update set SHA-256 digest"`
 	}
 }
 
-func (a *bundleAPI) export(ctx context.Context, _ *struct{}) (*httpapi.Reply[BundleExportReply], error) {
+func resolveUpdateSetYAML(updateSetYAML, bundleYAML string) (string, error) {
+	switch {
+	case updateSetYAML != "" && bundleYAML != "" && updateSetYAML != bundleYAML:
+		return "", errors.New("specify either update_set_yaml or bundle_yaml, not conflicting values")
+	case updateSetYAML != "":
+		return updateSetYAML, nil
+	case bundleYAML != "":
+		return bundleYAML, nil
+	default:
+		return "", errors.New("update_set_yaml is required")
+	}
+}
+
+func (a *bundleAPI) export(ctx context.Context, _ *struct{}) (*httpapi.Reply[UpdateSetExportReply], error) {
 	if a.store == nil {
-		return nil, huma.Error503ServiceUnavailable("bundle store unavailable")
+		return nil, huma.Error503ServiceUnavailable("update set store unavailable")
 	}
 	b, err := a.store.ReadBundle(ctx)
 	if err != nil {
-		a.log.ErrorContext(ctx, "export bundle", "error", err)
-		return nil, huma.Error500InternalServerError("couldn't export bundle")
+		a.log.ErrorContext(ctx, "export update set", "error", err)
+		return nil, huma.Error500InternalServerError("couldn't export update set")
 	}
 	b.ExportedAt = time.Now().UTC()
 	canon := b.Canonical()
 	digest, err := canon.Digest()
 	if err != nil {
-		return nil, huma.Error500InternalServerError("couldn't digest bundle")
+		return nil, huma.Error500InternalServerError("couldn't digest update set")
 	}
 	raw, err := yaml.Marshal(canon)
 	if err != nil {
-		return nil, huma.Error500InternalServerError("couldn't encode bundle")
+		return nil, huma.Error500InternalServerError("couldn't encode update set")
 	}
-	return httpapi.OK(BundleExportReply{
+	body := string(raw)
+	return httpapi.OK(UpdateSetExportReply{
 		SchemaVersion: canon.SchemaVersion,
 		ExportedAt:    canon.ExportedAt,
 		Digest:        digest,
-		BundleYAML:    string(raw),
+		UpdateSetYAML: body,
+		BundleYAML:    body,
 	}), nil
 }
 
-func (a *bundleAPI) diff(ctx context.Context, in *bundleDiffInput) (*httpapi.Reply[BundleDiffReply], error) {
+func (a *bundleAPI) diff(ctx context.Context, in *updateSetDiffInput) (*httpapi.Reply[UpdateSetDiffReply], error) {
 	if a.store == nil {
-		return nil, huma.Error503ServiceUnavailable("bundle store unavailable")
+		return nil, huma.Error503ServiceUnavailable("update set store unavailable")
 	}
-	desired, err := ParseBundle(ctx, []byte(in.Body.BundleYAML))
+	rawYAML, err := resolveUpdateSetYAML(in.Body.UpdateSetYAML, in.Body.BundleYAML)
+	if err != nil {
+		return nil, huma.Error400BadRequest(err.Error())
+	}
+	desired, err := ParseBundle(ctx, []byte(rawYAML))
 	if err != nil {
 		return nil, huma.Error400BadRequest(err.Error())
 	}
@@ -179,11 +228,11 @@ func (a *bundleAPI) diff(ctx context.Context, in *bundleDiffInput) (*httpapi.Rep
 	}
 	current, err := a.store.ReadBundle(ctx)
 	if err != nil {
-		a.log.ErrorContext(ctx, "diff bundle read", "error", err)
-		return nil, huma.Error500InternalServerError("couldn't read current bundle state")
+		a.log.ErrorContext(ctx, "diff update set read", "error", err)
+		return nil, huma.Error500InternalServerError("couldn't read current update set state")
 	}
 	d := DiffBundle(current, desired)
-	return httpapi.OK(BundleDiffReply{
+	return httpapi.OK(UpdateSetDiffReply{
 		Digest:    digest,
 		Empty:     d.Empty(),
 		Formatted: d.Format(),
@@ -191,16 +240,20 @@ func (a *bundleAPI) diff(ctx context.Context, in *bundleDiffInput) (*httpapi.Rep
 	}), nil
 }
 
-func (a *bundleAPI) apply(ctx context.Context, in *bundleApplyInput) (*httpapi.Reply[BundleApplyReply], error) {
+func (a *bundleAPI) apply(ctx context.Context, in *updateSetApplyInput) (*httpapi.Reply[UpdateSetApplyReply], error) {
 	if a.store == nil {
-		return nil, huma.Error503ServiceUnavailable("bundle store unavailable")
+		return nil, huma.Error503ServiceUnavailable("update set store unavailable")
 	}
 	if a.guard != nil {
 		if err := a.guard(ctx); err != nil {
 			return nil, err
 		}
 	}
-	desired, stage, err := validateApplyInput(ctx, in.Body.BundleYAML, in.Body.BindingsYAML)
+	rawYAML, err := resolveUpdateSetYAML(in.Body.UpdateSetYAML, in.Body.BundleYAML)
+	if err != nil {
+		return nil, huma.Error400BadRequest(err.Error())
+	}
+	desired, stage, err := validateApplyInput(ctx, rawYAML, in.Body.BindingsYAML)
 	if err != nil {
 		return nil, huma.Error400BadRequest(err.Error())
 	}
@@ -219,10 +272,10 @@ func (a *bundleAPI) apply(ctx context.Context, in *bundleApplyInput) (*httpapi.R
 		case errors.Is(err, errExtensionsRefused):
 			return nil, huma.Error422UnprocessableEntity(err.Error())
 		}
-		a.log.ErrorContext(ctx, "apply bundle", "error", err)
-		return nil, huma.Error500InternalServerError("couldn't apply bundle")
+		a.log.ErrorContext(ctx, "apply update set", "error", err)
+		return nil, huma.Error500InternalServerError("couldn't apply update set")
 	}
-	reply := BundleApplyReply{
+	reply := UpdateSetApplyReply{
 		Digest:    digest,
 		DryRun:    in.Body.DryRun,
 		Applied:   !in.Body.DryRun && !d.Empty(),
@@ -246,7 +299,7 @@ func (a *bundleAPI) restartExtensions(ctx context.Context, names []string) strin
 	// The apply already committed: a caller hanging up must not leave half the
 	// extensions on their old version.
 	if err := a.promoter.PromoteDefaults(context.WithoutCancel(ctx), names); err != nil {
-		a.log.ErrorContext(ctx, "restart extensions on the version the bundle recorded", "error", err)
+		a.log.ErrorContext(ctx, "restart extensions on the version the update set recorded", "error", err)
 		return err.Error()
 	}
 	return ""
@@ -306,36 +359,36 @@ func LoadBundleClient(baseURLOverride string) (BundleClient, bool, error) {
 	}, true, nil
 }
 
-// Export fetches the stage's bundle YAML from GET /api/bundles/export.
-func (c BundleClient) Export(ctx context.Context) (BundleExportReply, error) {
-	var out BundleExportReply
-	if err := c.doJSON(ctx, http.MethodGet, "/api/bundles/export", nil, &out); err != nil {
-		return BundleExportReply{}, err
+// Export fetches the stage's update set YAML from GET /api/update-sets/export.
+func (c BundleClient) Export(ctx context.Context) (UpdateSetExportReply, error) {
+	var out UpdateSetExportReply
+	if err := c.doJSON(ctx, http.MethodGet, "/api/update-sets/export", nil, &out); err != nil {
+		return UpdateSetExportReply{}, err
 	}
 	return out, nil
 }
 
-// Diff posts bundleYAML to POST /api/bundles/diff.
-func (c BundleClient) Diff(ctx context.Context, bundleYAML string) (BundleDiffReply, error) {
-	reqBody := map[string]any{"bundle_yaml": bundleYAML}
-	var out BundleDiffReply
-	if err := c.doJSON(ctx, http.MethodPost, "/api/bundles/diff", reqBody, &out); err != nil {
-		return BundleDiffReply{}, err
+// Diff posts updateSetYAML to POST /api/update-sets/diff.
+func (c BundleClient) Diff(ctx context.Context, updateSetYAML string) (UpdateSetDiffReply, error) {
+	reqBody := map[string]any{"update_set_yaml": updateSetYAML}
+	var out UpdateSetDiffReply
+	if err := c.doJSON(ctx, http.MethodPost, "/api/update-sets/diff", reqBody, &out); err != nil {
+		return UpdateSetDiffReply{}, err
 	}
 	return out, nil
 }
 
-// Apply posts a bundle apply request to POST /api/bundles/apply.
-func (c BundleClient) Apply(ctx context.Context, bundleYAML, bindingsYAML, expectDigest string, dryRun bool) (BundleApplyReply, error) {
+// Apply posts an update set apply request to POST /api/update-sets/apply.
+func (c BundleClient) Apply(ctx context.Context, updateSetYAML, bindingsYAML, expectDigest string, dryRun bool) (UpdateSetApplyReply, error) {
 	reqBody := map[string]any{
-		"bundle_yaml":   bundleYAML,
-		"bindings_yaml": bindingsYAML,
-		"dry_run":       dryRun,
-		"expect_digest": expectDigest,
+		"update_set_yaml": updateSetYAML,
+		"bindings_yaml":   bindingsYAML,
+		"dry_run":         dryRun,
+		"expect_digest":   expectDigest,
 	}
-	var out BundleApplyReply
-	if err := c.doJSON(ctx, http.MethodPost, "/api/bundles/apply", reqBody, &out); err != nil {
-		return BundleApplyReply{}, err
+	var out UpdateSetApplyReply
+	if err := c.doJSON(ctx, http.MethodPost, "/api/update-sets/apply", reqBody, &out); err != nil {
+		return UpdateSetApplyReply{}, err
 	}
 	return out, nil
 }
@@ -426,14 +479,15 @@ func runBundleExportCLI(ctx context.Context, configPath string, args []string, s
 	if err != nil {
 		return 1, err
 	}
+	exportedYAML := cmp.Or(reply.UpdateSetYAML, reply.BundleYAML)
 	if *outPath == "" || *outPath == "-" {
-		_, err := io.WriteString(stdout, reply.BundleYAML)
+		_, err := io.WriteString(stdout, exportedYAML)
 		if err != nil {
 			return 1, err
 		}
 		return 0, nil
 	}
-	if err := writeFileAtomic(*outPath, []byte(reply.BundleYAML)); err != nil {
+	if err := writeFileAtomic(*outPath, []byte(exportedYAML)); err != nil {
 		return 1, err
 	}
 	return 0, nil

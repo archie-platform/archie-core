@@ -105,7 +105,10 @@ func TestBundleAPIRoutesAuthzAndRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Export: %v", err)
 	}
-	parsed, err := ParseBundle(t.Context(), []byte(exported.BundleYAML))
+	if exported.UpdateSetYAML == "" || exported.BundleYAML != exported.UpdateSetYAML {
+		t.Fatalf("exported update_set_yaml and deprecated bundle_yaml should match")
+	}
+	parsed, err := ParseBundle(t.Context(), []byte(exported.UpdateSetYAML))
 	if err != nil {
 		t.Fatalf("ParseBundle(exported): %v", err)
 	}
@@ -265,8 +268,8 @@ func TestRegisterBundleAPINilStoreAndAuthorizedActions(t *testing.T) {
 	RegisterBundleAPI(api, nil, nil, slog.New(slog.DiscardHandler), nil)
 
 	routes := httpapi.Routes(api)
-	if len(routes) != 3 {
-		t.Fatalf("got %d bundle routes, want 3", len(routes))
+	if len(routes) != 6 {
+		t.Fatalf("got %d update set routes, want 6", len(routes))
 	}
 	for _, r := range routes {
 		action, kind, ok := r.Access.Declared()
@@ -278,13 +281,141 @@ func TestRegisterBundleAPINilStoreAndAuthorizedActions(t *testing.T) {
 		}
 	}
 
-	// With nil store and allowing authorizer, export returns 503 instead of panicking.
+	// With nil store and allowing authorizer, both canonical and deprecated export return 503 instead of panicking.
 	probe.err = nil
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/bundles/export", nil)
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("GET /api/bundles/export with nil store = %d, want 503", rec.Code)
+	for _, path := range []string{"/api/update-sets/export", "/api/bundles/export"} {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("GET %s with nil store = %d, want 503", path, rec.Code)
+		}
+		if strings.Contains(strings.ToLower(rec.Body.String()), "bundle") {
+			t.Fatalf("GET %s error leaked old vocabulary: %s", path, rec.Body.String())
+		}
+	}
+}
+
+// TestUpdateSetDeprecationAliasesAndErrorLanguage guards the deprecation window
+// for /api/bundles/* and bundle_yaml and ensures API error messages use the
+// update set vocabulary instead of leaking "bundle".
+func TestUpdateSetDeprecationAliasesAndErrorLanguage(t *testing.T) {
+	initial := Bundle{
+		SchemaVersion: BundleSchemaVersion,
+		Workflows:     []BundleWorkflow{{Name: "triage.alert", Body: validWorkflowJS, Enabled: true}},
+	}
+	desired := Bundle{
+		SchemaVersion: BundleSchemaVersion,
+		Workflows: []BundleWorkflow{
+			{Name: "triage.alert", Body: validWorkflowJS, Enabled: true},
+			{Name: "notify.only", Body: notifyOnlyWorkflowJS, Enabled: true},
+		},
+	}
+	desiredRaw, err := yaml.Marshal(desired)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := &fakeBundleStore{current: initial}
+	srv, _, _ := newTestBundleServer(t, st, nil)
+
+	post := func(path string, payload map[string]any) (int, string) {
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+path, bytes.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		var buf bytes.Buffer
+		_, _ = buf.ReadFrom(resp.Body)
+		return resp.StatusCode, buf.String()
+	}
+
+	// Deprecated export route still responds with both update_set_yaml and bundle_yaml.
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/api/bundles/export", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var exported UpdateSetExportReply
+	if err := json.UnmarshalRead(resp.Body, &exported); err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || exported.UpdateSetYAML == "" || exported.BundleYAML != exported.UpdateSetYAML {
+		t.Fatalf("GET /api/bundles/export = %d, %+v", resp.StatusCode, exported)
+	}
+
+	// Deprecated routes and deprecated bundle_yaml field still succeed.
+	if code, body := post("/api/bundles/diff", map[string]any{"bundle_yaml": string(desiredRaw)}); code != http.StatusOK {
+		t.Fatalf("POST /api/bundles/diff with bundle_yaml = %d: %s", code, body)
+	}
+	if code, body := post("/api/update-sets/diff", map[string]any{"bundle_yaml": string(desiredRaw)}); code != http.StatusOK {
+		t.Fatalf("POST /api/update-sets/diff with bundle_yaml alias = %d: %s", code, body)
+	}
+	if code, body := post("/api/bundles/apply", map[string]any{"bundle_yaml": string(desiredRaw), "dry_run": true}); code != http.StatusOK {
+		t.Fatalf("POST /api/bundles/apply with bundle_yaml = %d: %s", code, body)
+	}
+
+	// Error messages use "update set" and never leak "bundle".
+	for _, tc := range []struct {
+		name     string
+		path     string
+		payload  map[string]any
+		wantCode int
+		wantText string
+	}{
+		{
+			name:     "missing yaml",
+			path:     "/api/update-sets/diff",
+			payload:  map[string]any{},
+			wantCode: http.StatusBadRequest,
+			wantText: "update_set_yaml is required",
+		},
+		{
+			name:     "conflicting yaml fields",
+			path:     "/api/update-sets/diff",
+			payload:  map[string]any{"update_set_yaml": "a", "bundle_yaml": "b"},
+			wantCode: http.StatusBadRequest,
+			wantText: "conflicting",
+		},
+		{
+			name:     "digest mismatch uses update set wording",
+			path:     "/api/update-sets/apply",
+			payload:  map[string]any{"update_set_yaml": string(desiredRaw), "expect_digest": "sha256:" + strings.Repeat("0", 64)},
+			wantCode: http.StatusConflict,
+			wantText: "update set digest",
+		},
+		{
+			name:     "bad schema version uses update set wording",
+			path:     "/api/update-sets/diff",
+			payload:  map[string]any{"update_set_yaml": "schema_version: archie.bundle/v99\n"},
+			wantCode: http.StatusBadRequest,
+			wantText: "unsupported update set schema_version",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, body := post(tc.path, tc.payload)
+			if code != tc.wantCode {
+				t.Fatalf("status = %d, want %d (%s)", code, tc.wantCode, body)
+			}
+			if !strings.Contains(body, tc.wantText) {
+				t.Fatalf("body %q lacks %q", body, tc.wantText)
+			}
+			if tc.name != "conflicting yaml fields" && tc.name != "bad schema version uses update set wording" && strings.Contains(strings.ToLower(body), "bundle") {
+				t.Fatalf("body leaked old vocabulary: %q", body)
+			}
+		})
 	}
 }
 
