@@ -143,9 +143,9 @@ type PackageVersionChange struct {
 	To   string `json:"to,omitzero"`
 }
 
-// BundleDiff describes the changes required to reach a desired Bundle from the
+// UpdateSetDiff describes the changes required to reach a desired Bundle from the
 // current Bundle.
-type BundleDiff struct {
+type UpdateSetDiff struct {
 	Extensions     []PackageVersionChange `json:"extensions,omitzero"`
 	Workflows      []WorkflowChange       `json:"workflows,omitzero"`
 	AccessPolicies []AccessPolicyChange   `json:"access_policies,omitzero"`
@@ -153,8 +153,11 @@ type BundleDiff struct {
 	ActionTypes    []ActionTypeChange     `json:"action_types,omitzero"`
 }
 
+// BundleDiff is a deprecated alias for UpdateSetDiff.
+type BundleDiff = UpdateSetDiff
+
 // Empty reports whether d contains no changes.
-func (d BundleDiff) Empty() bool {
+func (d UpdateSetDiff) Empty() bool {
 	return len(d.Extensions) == 0 &&
 		len(d.Workflows) == 0 &&
 		len(d.AccessPolicies) == 0 &&
@@ -163,7 +166,7 @@ func (d BundleDiff) Empty() bool {
 }
 
 // Format renders d as a deterministic human-readable summary.
-func (d BundleDiff) Format() string {
+func (d UpdateSetDiff) Format() string {
 	if d.Empty() {
 		return "no changes\n"
 	}
@@ -264,7 +267,7 @@ func (b Bundle) Digest() (string, error) {
 
 	raw, err := json.Marshal(canon, json.Deterministic(true))
 	if err != nil {
-		return "", fmt.Errorf("canonicalise bundle for digest: %w", err)
+		return "", fmt.Errorf("canonicalise update set for digest: %w", err)
 	}
 	sum := sha256.Sum256(raw)
 	return "sha256:" + hex.EncodeToString(sum[:]), nil
@@ -281,7 +284,7 @@ func verifyBundleDigest(b Bundle, expect string) error {
 	}
 	gotHex := normaliseDigest(got)
 	if len(want) != len(gotHex) || subtle.ConstantTimeCompare([]byte(want), []byte(gotHex)) != 1 {
-		return fmt.Errorf("bundle digest %s does not match expected %s", got, expect)
+		return fmt.Errorf("update set digest %s does not match expected %s", got, expect)
 	}
 	return nil
 }
@@ -296,7 +299,7 @@ func normaliseDigest(raw string) string {
 func ParseBundle(ctx context.Context, raw []byte) (Bundle, error) {
 	var b Bundle
 	if err := decodeStrictYAML(raw, &b); err != nil {
-		return Bundle{}, fmt.Errorf("decode bundle: %w", err)
+		return Bundle{}, fmt.Errorf("decode update set: %w", err)
 	}
 	if err := ValidateBundle(ctx, b); err != nil {
 		return Bundle{}, err
@@ -331,7 +334,7 @@ func decodeStrictYAML(raw []byte, target any) error {
 // ValidateBundle validates b without touching the database.
 func ValidateBundle(ctx context.Context, b Bundle) error {
 	if b.SchemaVersion != BundleSchemaVersion {
-		return fmt.Errorf("unsupported bundle schema_version %q (want %q): export the bundle again with this version of archie", b.SchemaVersion, BundleSchemaVersion)
+		return fmt.Errorf("unsupported update set schema_version %q (want %q): export the update set again with this version of archie", b.SchemaVersion, BundleSchemaVersion)
 	}
 	if err := validateBundleExtensions(b.Extensions); err != nil {
 		return err
@@ -374,7 +377,7 @@ func validateBundleExtensions(packages []BundlePackage) error {
 			return fmt.Errorf("extension %q: name, version and digest are required", p.Name)
 		}
 		if seen[p.Name] {
-			return fmt.Errorf("extension %q: duplicate package in bundle", p.Name)
+			return fmt.Errorf("extension %q: duplicate package in update set", p.Name)
 		}
 		seen[p.Name] = true
 	}
@@ -388,7 +391,7 @@ func validateBundleWorkflows(ctx context.Context, workflows []BundleWorkflow) er
 			return fmt.Errorf("workflow %q: invalid name (must match %s)", w.Name, stableid.Pattern)
 		}
 		if seen[w.Name] {
-			return fmt.Errorf("workflow %q: duplicate workflow in bundle", w.Name)
+			return fmt.Errorf("workflow %q: duplicate workflow in update set", w.Name)
 		}
 		seen[w.Name] = true
 		if _, err := runs.ParseDocument(ctx, w.Body); err != nil {
@@ -403,17 +406,17 @@ func validateBundlePolicies(policies []governance.Policy) error {
 	seen := make(map[string]bool, len(policies))
 	for _, p := range policies {
 		if p.Level != governance.LevelOrg {
-			return fmt.Errorf("access policy %q: level %q is not allowed in bundles (org level only)", p.ID, p.Level)
+			return fmt.Errorf("access policy %q: level %q is not allowed in update sets (org level only)", p.ID, p.Level)
 		}
 		if governance.IsShippedPolicy(p) {
-			return fmt.Errorf("access policy %q: shipped policy cannot be included in a bundle", p.ID)
+			return fmt.Errorf("access policy %q: shipped policy cannot be included in an update set", p.ID)
 		}
 		if p.OrgID != "" && p.OrgID != governance.DefaultOrgID {
 			return fmt.Errorf("access policy %q: org_id %q does not match %q", p.ID, p.OrgID, governance.DefaultOrgID)
 		}
 		p.OrgID = governance.DefaultOrgID
 		if seen[p.ID] {
-			return fmt.Errorf("access policy %q: duplicate policy in bundle", p.ID)
+			return fmt.Errorf("access policy %q: duplicate policy in update set", p.ID)
 		}
 		seen[p.ID] = true
 		if err := engine.Validate(p); err != nil {
@@ -471,7 +474,7 @@ func validateBundleActionTypes(types []BundleActionType) error {
 		}
 		k := keyForActionType(t)
 		if seen[k] {
-			return fmt.Errorf("action type %s/%s (%s, %s): duplicate entry in bundle", t.Connector, t.Action, t.TargetKind, t.Environment)
+			return fmt.Errorf("action type %s/%s (%s, %s): duplicate entry in update set", t.Connector, t.Action, t.TargetKind, t.Environment)
 		}
 		seen[k] = true
 	}
@@ -753,7 +756,7 @@ func ExportBundle(ctx context.Context, configPath, outPath string) error {
 	bundle.ExportedAt = time.Now().UTC()
 	raw, err := yaml.Marshal(bundle.Canonical())
 	if err != nil {
-		return fmt.Errorf("marshal bundle: %w", err)
+		return fmt.Errorf("marshal update set: %w", err)
 	}
 	if outPath == "" || outPath == "-" {
 		_, err := os.Stdout.Write(raw)
@@ -823,12 +826,12 @@ func ApplyBundlePinned(ctx context.Context, configPath, bundlePath, bindingsPath
 func applyBundleDB(ctx context.Context, db *sqlx.DB, log *slog.Logger, desired Bundle, stage string, dryRun bool) (BundleDiff, error) {
 	tx, err := db.BeginTxx(ctx, nil)
 	if err != nil {
-		return BundleDiff{}, fmt.Errorf("begin bundle transaction: %w", err)
+		return BundleDiff{}, fmt.Errorf("begin update set transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, bundleAdvisoryLockKey); err != nil {
-		return BundleDiff{}, fmt.Errorf("acquire bundle lock: %w", err)
+		return BundleDiff{}, fmt.Errorf("acquire update set lock: %w", err)
 	}
 
 	current, err := readBundle(ctx, tx)
@@ -846,14 +849,14 @@ func applyBundleDB(ctx context.Context, db *sqlx.DB, log *slog.Logger, desired B
 			return BundleDiff{}, err
 		}
 		if err := tx.Commit(); err != nil {
-			return BundleDiff{}, fmt.Errorf("commit bundle: %w", err)
+			return BundleDiff{}, fmt.Errorf("commit update set: %w", err)
 		}
 		digest, _ := desired.Digest()
 		audit.Emit(ctx, audit.NewModule(db, log, orgID), log, audit.Event{
 			Category:     "promotion",
-			Action:       "bundle.apply",
+			Action:       "update_set.apply",
 			ActorID:      governance.CallerID(ctx),
-			ResourceKind: "bundle",
+			ResourceKind: "update_set",
 			ResourceID:   digest,
 			Outcome:      "success",
 			Detail: map[string]any{
@@ -890,7 +893,7 @@ func openVerifiedRuntimeDB(ctx context.Context, configPath string) (*sqlx.DB, er
 func loadBundleFile(ctx context.Context, path string) (Bundle, error) {
 	raw, err := os.ReadFile(path) //nolint:gosec // operator-supplied bundle path
 	if err != nil {
-		return Bundle{}, fmt.Errorf("read bundle %s: %w", path, err)
+		return Bundle{}, fmt.Errorf("read update set %s: %w", path, err)
 	}
 	return ParseBundle(ctx, raw)
 }
@@ -1108,7 +1111,7 @@ func applyWorkflowsTx(ctx context.Context, tx *sqlx.Tx, org string, workflows []
 			INSERT INTO proposals.artefacts (id, org_id, scope, kind, name, owner, purpose, active)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 			id, org, artefacts.ScopeOrg, artefacts.KindWorkflow, w.Name,
-			string(governance.SystemID), "Managed by configuration bundle", w.Enabled); err != nil {
+			string(governance.SystemID), "Managed by update set", w.Enabled); err != nil {
 			return fmt.Errorf("create workflow %q: %w", w.Name, err)
 		}
 		if _, err := tx.ExecContext(ctx, `
@@ -1337,7 +1340,7 @@ func applyActionTypesTx(ctx context.Context, tx *sqlx.Tx, org string, types []Bu
 }
 
 func logBundleApply(ctx context.Context, log *slog.Logger, stage string, dryRun bool, diff BundleDiff) {
-	log.InfoContext(ctx, "bundle apply",
+	log.InfoContext(ctx, "update set apply",
 		"audit", true,
 		"stage", stage,
 		"dry_run", dryRun,

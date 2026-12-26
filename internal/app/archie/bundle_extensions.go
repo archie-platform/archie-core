@@ -34,9 +34,9 @@ func (t txExtensions) SetDefaultVersions(ctx context.Context, want []connectors.
 	return connectors.SetDefaultVersions(ctx, t.q, want)
 }
 
-// errExtensionsRefused marks a bundle whose recorded extension versions this
-// instance can't run. The error lists every one.
-var errExtensionsRefused = errors.New("the bundle records extension versions this instance can't run")
+// errExtensionsRefused marks an update set whose recorded extension versions
+// this instance can't run. The error lists every one.
+var errExtensionsRefused = errors.New("the update set records extension versions this instance can't run")
 
 // applyExtensions makes the instance run the versions a bundle records. It
 // refuses everything the instance can't run before it moves any default, so a
@@ -77,7 +77,7 @@ func checkExtensions(held []connectors.PackageVersion, want []BundlePackage) err
 		case !v.Accepted:
 			problems = append(problems, fmt.Errorf("%s %s is not accepted here", w.Name, w.Version))
 		case normaliseDigest(v.Digest) != normaliseDigest(w.Digest):
-			problems = append(problems, fmt.Errorf("%s %s is %s here, and the bundle records %s", w.Name, w.Version, v.Digest, w.Digest))
+			problems = append(problems, fmt.Errorf("%s %s is %s here, and the update set records %s", w.Name, w.Version, v.Digest, w.Digest))
 		}
 	}
 	if len(problems) == 0 {
