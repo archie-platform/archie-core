@@ -326,7 +326,7 @@ func (o *operations) installShippedStarters(ctx context.Context) int {
 // startAccess seeds the operating org's shipped role policies and returns the
 // access policy chain, kept current as policies change.
 func startAccess(ctx context.Context, log *slog.Logger, settings *governance.Module) (*governance.Live, error) {
-	if err := settings.EnsureShippedOrgPolicies(ctx, governance.DefaultOrgID); err != nil {
+	if err := settings.EnsureShippedPolicies(ctx, governance.DefaultOrgID); err != nil {
 		return nil, fmt.Errorf("seed the role policies: %w", err)
 	}
 	return governance.StartLive(ctx, settings.ListPolicies, settings.PoliciesVersion, log.With("module", "governance")), nil

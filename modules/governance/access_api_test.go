@@ -36,6 +36,54 @@ func (f *fakePolicies) DeletePolicy(_ context.Context, p Policy) error {
 	return nil
 }
 
+// TestAccessVocabularyResolvesEveryDecisionDecider guards that every policy ID
+// the shipped chain puts in a decision resolves to a label and description in
+// the vocabulary, and that a custom stored policy appears there too.
+func TestAccessVocabularyResolvesEveryDecisionDecider(t *testing.T) {
+	owner := actor("root", RoleOwner)
+	custom := Policy{ID: "dev-approve", Level: LevelOrg, OrgID: DefaultOrgID, Text: `permit(principal, action == Archie::Action::"approve", resource);`}
+	stored := append(ShippedOrgPolicies(DefaultOrgID), ShippedOrgPolicies("acme")...)
+	stored = append(stored, ShippedInstancePolicies()...)
+	stored = append(stored, custom)
+	f := &fakePolicies{stored: stored, org: []Principal{owner}}
+	reply, err := policyRoutes(f).listVocabulary(signedIn(t.Context(), owner), nil)
+	if err != nil {
+		t.Fatalf("list vocabulary: %v", err)
+	}
+	terms := map[policyTermKey]policyTerm{}
+	for _, term := range reply.Body.Policies {
+		if term.Label == "" || term.Description == "" {
+			t.Errorf("term %q has no label or description: %+v", term.ID, term)
+		}
+		terms[policyTermKey{term.ID, term.Level}] = term
+	}
+	if _, ok := terms[policyTermKey{custom.ID, custom.Level}]; !ok {
+		t.Fatalf("custom policy %q is missing from the vocabulary", custom.ID)
+	}
+	engine := NewEngine(stored)
+	admin := Principal{
+		IdentityID: "root", Org: DefaultOrgID,
+		Memberships: []Membership{{IdentityID: "root", OrgID: DefaultOrgID, Role: RoleOwner}},
+	}
+	otherOwner := Principal{
+		IdentityID: "pat", Org: "acme",
+		Memberships: []Membership{{IdentityID: "pat", OrgID: "acme", Role: RoleOwner}},
+	}
+	decisions := []Decision{
+		engine.Authorize(t.Context(), admin, ActionRead, Resource{Kind: KindInstance}, AccessContext{}),
+		engine.Authorize(t.Context(), admin, ActionReadAudit, Resource{Kind: KindAudit, Org: DefaultOrgID}, AccessContext{}),
+		engine.Authorize(t.Context(), admin, ActionApprove, Resource{Kind: KindApproval, Org: DefaultOrgID}, AccessContext{}),
+		engine.Authorize(t.Context(), otherOwner, ActionRead, Resource{Kind: KindWorkflow, Org: "acme"}, AccessContext{}),
+	}
+	for _, d := range decisions {
+		for _, dec := range d.Deciders {
+			if _, ok := terms[policyTermKey{dec.ID, dec.Level}]; !ok {
+				t.Errorf("decision decider %q at %s is missing from the vocabulary", dec.ID, dec.Level)
+			}
+		}
+	}
+}
+
 func policyRoutes(f *fakePolicies) *accessAPI {
 	sec := elevatedCapability("root", "pat")
 	return &accessAPI{policies: f, sec: newSecurityAdmin(sec, fakeConfirmer{}, nil, slog.New(slog.DiscardHandler)), log: slog.New(slog.DiscardHandler)}
@@ -102,6 +150,7 @@ func TestShippedPolicyDeletion(t *testing.T) {
 	owner := actor("root", RoleOwner)
 	const harmless = `permit(principal, action == Archie::Action::"read", resource);`
 	shipped := ShippedRolePolicies(DefaultOrgID)[0]
+	instanceShipped := ShippedInstancePolicies()[0]
 	custom := Policy{ID: "custom", Level: LevelOrg, OrgID: DefaultOrgID, Text: harmless}
 	sameIDInstance := Policy{ID: shipped.ID, Level: LevelInstance, Text: harmless}
 	edited := shipped
@@ -117,7 +166,8 @@ func TestShippedPolicyDeletion(t *testing.T) {
 	}{
 		{name: "delete a shipped policy", delete: &shipped, want: http.StatusConflict},
 		{name: "delete an operator policy", delete: &custom, want: http.StatusOK, wantDeleted: true},
-		{name: "delete an instance policy that reuses a shipped ID", delete: &sameIDInstance, want: http.StatusOK, wantDeleted: true},
+		{name: "delete an instance policy that reuses an org shipped ID", delete: &sameIDInstance, want: http.StatusOK, wantDeleted: true},
+		{name: "delete a shipped instance policy", delete: &instanceShipped, want: http.StatusConflict},
 		{name: "edit a shipped policy", put: &edited, want: http.StatusOK, wantPut: true},
 	}
 	for _, tt := range tests {

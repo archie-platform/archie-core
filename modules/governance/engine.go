@@ -180,6 +180,15 @@ func (e *Engine) Authorize(_ context.Context, p Principal, a Action, r Resource,
 	if p.Org == "" || resOrg != p.Org {
 		return DeniedAt(LevelInstance, []string{CrossOrgForbidID})
 	}
+	// An instance-level resource is decided only by the instance policies. Org
+	// policies govern an organisation's resources, so they never attribute an
+	// instance action to an org role.
+	if r.Kind == KindInstance {
+		if !e.instance.active() {
+			return DeniedAt(LevelInstance, nil)
+		}
+		return evaluate([]*levelSet{e.instance}, buildEntities(p, r), buildRequest(p, a, r, c))
+	}
 	// Only org-level policies grant access within an org. evaluate skips empty
 	// levels, so without this check an org with no org-level policies would be
 	// allowed.
@@ -221,7 +230,7 @@ func evaluate(levels []*levelSet, entities types.EntityMap, request types.Reques
 		}
 		if decision == cedar.Allow {
 			granted.Level = lvl.at
-			granted.Policies = append(granted.Policies, ids...)
+			granted.Deciders = append(granted.Deciders, decidersAt(lvl.at, ids)...)
 			continue
 		}
 		if len(ids) == 0 {

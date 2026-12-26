@@ -328,11 +328,18 @@ type AccessContext struct {
 	Step      string
 }
 
+// PolicyDecider is one policy that decided a request and the level it was
+// evaluated at.
+type PolicyDecider struct {
+	ID    string `json:"id" doc:"The policy ID, which the access vocabulary describes"`
+	Level Level  `json:"level" doc:"The level whose policy set evaluated this policy: instance, org, workspace or object"`
+}
+
 // Decision is the outcome of one Authorize call.
 type Decision struct {
 	Allowed  bool
 	Level    Level
-	Policies []string
+	Deciders []PolicyDecider
 	Err      error
 }
 
@@ -341,7 +348,7 @@ func Allowed() Decision { return Decision{Allowed: true} }
 
 // AllowedAt returns a permit decision granted at level by the named policies.
 func AllowedAt(level Level, policies []string) Decision {
-	return Decision{Allowed: true, Level: level, Policies: policies}
+	return Decision{Allowed: true, Level: level, Deciders: decidersAt(level, policies)}
 }
 
 // Unavailable returns an availability refusal when the policy chain is not loaded.
@@ -351,7 +358,18 @@ func Unavailable() Decision {
 
 // DeniedAt returns a denial decided at level by the named policies.
 func DeniedAt(level Level, policies []string) Decision {
-	return Decision{Level: level, Policies: policies}
+	return Decision{Level: level, Deciders: decidersAt(level, policies)}
+}
+
+func decidersAt(level Level, ids []string) []PolicyDecider {
+	if len(ids) == 0 {
+		return nil
+	}
+	out := make([]PolicyDecider, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, PolicyDecider{ID: id, Level: level})
+	}
+	return out
 }
 
 // PrincipalSource assembles the Principal for an identity.
@@ -378,10 +396,18 @@ type DecisionRecord struct {
 	Kind       ResourceKind `json:"kind"`
 	ResourceID string       `json:"resource"`
 	Outcome    Outcome      `json:"outcome"`
-	Level      Level        `json:"level"`
-	Policies   []string     `json:"policies"`
-	At         time.Time    `json:"at"`
-	Count      int64        `json:"count"`
+	// Level is the deciding level: the deepest level whose policies allowed the
+	// request, or for a denial the level that refused it. It does not name the
+	// resource's own scope. Each decider in Policies carries the level that
+	// evaluated it.
+	Level Level `json:"level" doc:"The deciding level: the deepest level whose policies allowed the request, or for a denial the level that refused it. Each decider in policies also carries the level that evaluated it"`
+	// Policies lists the policies that decided the request, each with the level
+	// that evaluated it. A permit lists every policy that granted at any level;
+	// a denial lists the refusing policy, or every policy at the refusing level
+	// when none matched.
+	Policies []PolicyDecider `json:"policies" doc:"The policies that decided the request, each with the level that evaluated it. A permit lists every policy that granted at any level; a denial lists the refusing policy, or every policy at the refusing level when none matched"`
+	At       time.Time       `json:"at"`
+	Count    int64           `json:"count"`
 }
 
 // Authorizer evaluates the policy chain for a request.
@@ -408,7 +434,7 @@ type PolicyStore interface {
 	PoliciesVersion(ctx context.Context) (int64, error)
 	PutPolicy(ctx context.Context, p Policy) (int64, error)
 	DeletePolicy(ctx context.Context, p Policy) error
-	EnsureShippedOrgPolicies(ctx context.Context, orgID OrgID) error
+	EnsureShippedPolicies(ctx context.Context, orgID OrgID) error
 }
 
 // Resetter restores access for a locked-out org or broken instance policy.

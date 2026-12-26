@@ -32,11 +32,30 @@ func shippedOrgPolicyIDs() []string {
 	return ids
 }
 
-// IsShippedPolicy reports whether p is one of the org policies Archie ships.
+func shippedInstancePolicyIDs() []string {
+	shipped := ShippedInstancePolicies()
+	ids := make([]string, 0, len(shipped))
+	for _, p := range shipped {
+		ids = append(ids, p.ID)
+	}
+	return ids
+}
+
+func shippedPolicyIDs() []string {
+	return slices.Concat(shippedOrgPolicyIDs(), shippedInstancePolicyIDs())
+}
+
+// IsShippedPolicy reports whether p is one of the policies Archie ships.
 // Shipped policies are the base the system runs on, and an org with no active
 // org policy denies every request, so they are edited and never deleted.
 func IsShippedPolicy(p Policy) bool {
-	return p.Level == LevelOrg && slices.Contains(shippedOrgPolicyIDs(), p.ID)
+	switch p.Level {
+	case LevelOrg:
+		return slices.Contains(shippedOrgPolicyIDs(), p.ID)
+	case LevelInstance:
+		return slices.Contains(shippedInstancePolicyIDs(), p.ID)
+	}
+	return false
 }
 
 func policyToRow(p Policy) store.PolicyRow {
@@ -138,15 +157,16 @@ func (m *Module) DeletePolicy(ctx context.Context, p Policy) error {
 	return nil
 }
 
-// EnsureShippedOrgPolicies seeds the shipped role policies when the org has none
-// of them.
-func (m *Module) EnsureShippedOrgPolicies(ctx context.Context, orgID OrgID) error {
+// EnsureShippedPolicies seeds the shipped org role policies when the org has
+// none of them, and the shipped instance policies when the instance has none.
+func (m *Module) EnsureShippedPolicies(ctx context.Context, orgID OrgID) error {
 	return seedShippedPolicies(ctx, m.store, orgID)
 }
 
 // policySeedStore is the part of the store that seeds the shipped policies.
 type policySeedStore interface {
 	SeedOrgPolicies(context.Context, string, []string, []store.PolicyRow) error
+	SeedInstancePolicies(context.Context, []string, []store.PolicyRow) error
 }
 
 // seedShippedPolicies writes the whole shipped set in one call, so a failure
@@ -173,7 +193,14 @@ func seedShippedPolicies(ctx context.Context, s policySeedStore, orgID OrgID) er
 			return err
 		}
 	}
-	return nil
+	instance := ShippedInstancePolicies()
+	instanceRows := make([]store.PolicyRow, 0, len(instance))
+	instanceIDs := make([]string, 0, len(instance))
+	for _, p := range instance {
+		instanceRows = append(instanceRows, policyToRow(p))
+		instanceIDs = append(instanceIDs, p.ID)
+	}
+	return s.SeedInstancePolicies(ctx, instanceIDs, instanceRows)
 }
 
 // ResetOrgPolicies removes non-shipped org policies and restores the shipped role policies.
@@ -277,9 +304,18 @@ func samePolicy(a, b Policy) bool {
 		a.WorkspaceID == b.WorkspaceID && a.ObjectKind == b.ObjectKind && a.ObjectID == b.ObjectID
 }
 
-// ResetInstancePolicies deletes every stored instance policy.
+// ResetInstancePolicies removes non-shipped instance policies and restores the
+// shipped instance policies.
 func (m *Module) ResetInstancePolicies(ctx context.Context) error {
-	return m.store.ResetInstancePolicies(ctx)
+	if err := m.store.DeleteInstancePoliciesNotShipped(ctx, shippedInstancePolicyIDs()); err != nil {
+		return err
+	}
+	for _, p := range ShippedInstancePolicies() {
+		if _, err := m.store.PutAccessPolicy(ctx, policyToRow(p)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // RecordDecision persists one coalesced access decision, allowed or denied.
@@ -290,15 +326,22 @@ func (m *Module) RecordDecision(ctx context.Context, d DecisionRecord) error {
 	if d.Outcome != OutcomeAllowed && d.Outcome != OutcomeDenied {
 		return fmt.Errorf("%w: unknown outcome %q", ErrInvalidPolicy, d.Outcome)
 	}
+	policies := make([]string, 0, len(d.Policies))
+	levels := make([]string, 0, len(d.Policies))
+	for _, decider := range d.Policies {
+		policies = append(policies, decider.ID)
+		levels = append(levels, string(decider.Level))
+	}
 	return m.store.RecordDecision(ctx, store.DecisionRow{
-		OrgID:        string(d.Org),
-		Principal:    string(d.Principal),
-		Action:       string(d.Action),
-		ResourceKind: string(d.Kind),
-		ResourceID:   d.ResourceID,
-		Outcome:      string(d.Outcome),
-		Level:        string(d.Level),
-		Policies:     d.Policies,
+		OrgID:         string(d.Org),
+		Principal:     string(d.Principal),
+		Action:        string(d.Action),
+		ResourceKind:  string(d.Kind),
+		ResourceID:    d.ResourceID,
+		Outcome:       string(d.Outcome),
+		Level:         string(d.Level),
+		Policies:      policies,
+		DeciderLevels: levels,
 	})
 }
 
@@ -341,6 +384,14 @@ func (m *Module) SearchDecisions(ctx context.Context, q DecisionQuery) ([]Decisi
 func decisionsFromRows(rows []store.DecisionRow) []DecisionRecord {
 	out := make([]DecisionRecord, 0, len(rows))
 	for _, r := range rows {
+		deciders := make([]PolicyDecider, 0, len(r.Policies))
+		for i, id := range r.Policies {
+			level := Level(r.Level)
+			if i < len(r.DeciderLevels) && r.DeciderLevels[i] != "" {
+				level = Level(r.DeciderLevels[i])
+			}
+			deciders = append(deciders, PolicyDecider{ID: id, Level: level})
+		}
 		out = append(out, DecisionRecord{
 			Principal:  IdentityID(r.Principal),
 			Org:        OrgID(r.OrgID),
@@ -349,7 +400,7 @@ func decisionsFromRows(rows []store.DecisionRow) []DecisionRecord {
 			ResourceID: r.ResourceID,
 			Outcome:    Outcome(r.Outcome),
 			Level:      Level(r.Level),
-			Policies:   r.Policies,
+			Policies:   deciders,
 			At:         r.CreatedAt,
 			Count:      r.Count,
 		})
