@@ -133,8 +133,8 @@ func TestAccessWritesNeedTheirGrant(t *testing.T) {
 			}
 		}
 	}
-	if writes != 8 {
-		t.Errorf("%d write routes registered, want 8", writes)
+	if writes != 10 {
+		t.Errorf("%d write routes registered, want 10", writes)
 	}
 }
 

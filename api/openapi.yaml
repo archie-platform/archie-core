@@ -3237,6 +3237,29 @@ components:
         - policies
         - roles
       type: object
+    GovernanceAgentAssignmentBody:
+      additionalProperties: false
+      properties:
+        agent:
+          $ref: "#/components/schemas/GovernanceIdentity"
+        assigned:
+          type: boolean
+      required:
+        - assigned
+        - agent
+      type: object
+    GovernanceAgentsBody:
+      additionalProperties: false
+      properties:
+        agents:
+          items:
+            $ref: "#/components/schemas/GovernanceIdentity"
+          type:
+            - array
+            - "null"
+      required:
+        - agents
+      type: object
     GovernanceAuthStatusBody:
       additionalProperties: false
       properties:
@@ -10483,6 +10506,96 @@ paths:
       summary: Rename an organisation
       tags:
         - Organisations
+  /api/orgs/{id}/agents:
+    get:
+      operationId: list-org-agents
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceAgentsBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List agent identities assigned to an organisation
+      tags:
+        - Access
+  /api/orgs/{id}/agents/{identity}:
+    delete:
+      operationId: remove-org-agent
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+        - description: Identity ID of the member
+          in: path
+          name: identity
+          required: true
+          schema:
+            description: Identity ID of the member
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Remove an agent identity from an organisation
+      tags:
+        - Access
+    put:
+      operationId: assign-org-agent
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+        - description: Identity ID of the member
+          in: path
+          name: identity
+          required: true
+          schema:
+            description: Identity ID of the member
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceAgentAssignmentBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Assign an agent identity to an organisation
+      tags:
+        - Access
   /api/orgs/{id}/history:
     get:
       operationId: list-org-events

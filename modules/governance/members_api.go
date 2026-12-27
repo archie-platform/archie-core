@@ -133,6 +133,7 @@ func (m *Module) RegisterAccess(api huma.API) {
 	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("set-org-member-security-admin", http.MethodPut, "/api/orgs/{id}/members/{identity}/security-admin", "Grant or revoke security administration", 0), a.setSecurityAdmin)
 	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("suspend-org-member", http.MethodPost, "/api/orgs/{id}/members/{identity}/suspend", "Suspend a member's identity", http.StatusNoContent), a.suspend)
 	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("reactivate-org-member", http.MethodPost, "/api/orgs/{id}/members/{identity}/reactivate", "Reactivate a member's identity", http.StatusNoContent), a.reactivate)
+	m.registerOrgAgents(api, a, op)
 	m.registerPolicies(api, op)
 	m.registerDecisions(api, op)
 }
@@ -479,8 +480,8 @@ func (a *memberAPI) failed(ctx context.Context, what string, err error) error {
 	switch {
 	case errors.Is(err, ErrLastOwner):
 		return huma.Error409Conflict("This is the organisation's last active owner. Make another member an owner first.")
-	case errors.Is(err, ErrIdentityNotFound), errors.Is(err, ErrOrgNotFound), errors.Is(err, ErrMemberNotFound):
-		return huma.Error404NotFound("That person or organisation was not found.")
+	case errors.Is(err, ErrIdentityNotFound), errors.Is(err, ErrOrgNotFound), errors.Is(err, ErrMemberNotFound), errors.Is(err, ErrAgentNotAssigned):
+		return huma.Error404NotFound("That person, agent or organisation was not found.")
 	case errors.Is(err, ErrSystemImmutable):
 		return huma.Error400BadRequest("The system identity can't be changed.")
 	case errors.Is(err, ErrIllegalTransition):

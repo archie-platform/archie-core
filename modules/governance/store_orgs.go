@@ -337,6 +337,18 @@ func (m *Module) AssignAgent(ctx context.Context, value AgentAssignment) error {
 	return err
 }
 
+// RemoveOrgAgent removes an agent identity's assignment from an organisation.
+func (m *Module) RemoveOrgAgent(ctx context.Context, value AgentAssignment) error {
+	if err := value.Validate(); err != nil {
+		return err
+	}
+	err := m.store.RemoveOrgAgent(ctx, string(value.IdentityID), string(value.OrgID))
+	if errors.Is(err, store.ErrNotFound) {
+		return ErrAgentNotAssigned
+	}
+	return err
+}
+
 // OrgForIdentity resolves the organisation an identity serves.
 func (m *Module) OrgForIdentity(ctx context.Context, id IdentityID) (OrgID, error) {
 	resolved, err := m.store.ResolveIdentityOrg(ctx, string(id), string(DefaultOrgID))

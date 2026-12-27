@@ -647,6 +647,7 @@ func (m *Module) capabilities(ctx context.Context, _ *struct{}) (*httpapi.Reply[
 	sections["organisations"] = false
 	// The access pages are offered to those the policy chain lets use them.
 	sections["org_members"] = m.mayUse(ctx, p, ActionManageMembers, KindMember)
+	sections["org_agents"] = m.mayUse(ctx, p, ActionManageMembers, KindMember)
 	sections["org_policies"] = m.mayUse(ctx, p, ActionManagePolicies, KindPolicy)
 	sections["org_decisions"] = m.mayUse(ctx, p, ActionReadAudit, KindAudit)
 	// Every member reads the organisation they belong to and its workspaces.

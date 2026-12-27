@@ -31,6 +31,7 @@ var (
 	ErrInvalidMembership = errors.New("org: invalid membership")
 	ErrInvalidWorkspace  = errors.New("org: invalid workspace")
 	ErrInvalidAssignment = errors.New("org: invalid agent assignment")
+	ErrAgentNotAssigned  = errors.New("org: agent not assigned")
 	ErrOrgNotFound       = errors.New("org: org not found")
 	ErrMemberNotFound    = errors.New("org: member not found")
 	ErrWorkspaceNotFound = errors.New("org: workspace not found")
@@ -275,6 +276,7 @@ type OrgRepository interface { //nolint:interfacebloat // one tenant-boundary st
 	RemoveMembership(context.Context, Membership) error
 	ListOrgAgents(context.Context, OrgID) ([]AgentAssignment, error)
 	AssignAgent(context.Context, AgentAssignment) error
+	RemoveOrgAgent(context.Context, AgentAssignment) error
 	OrgForIdentity(context.Context, IdentityID) (OrgID, error)
 }
 
@@ -292,6 +294,7 @@ type OrgAPI interface { //nolint:interfacebloat // one tenant-boundary API: orgs
 	EnsureMembership(context.Context, Membership) error
 	RemoveMembership(context.Context, Membership) error
 	AssignAgent(context.Context, AgentAssignment) error
+	RemoveOrgAgent(context.Context, AgentAssignment) error
 }
 
 // OrgCreator creates an org with its default workspace and first owner.

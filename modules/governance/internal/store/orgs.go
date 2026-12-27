@@ -419,6 +419,31 @@ func (s *Store) AssignAgent(ctx context.Context, identityID, orgID string) error
 	})
 }
 
+// RemoveOrgAgent removes an agent identity's assignment from orgID along with
+// its org-wide non-owner membership.
+func (s *Store) RemoveOrgAgent(ctx context.Context, identityID, orgID string) error {
+	return s.withTx(ctx, func(tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			DELETE FROM governance.org_agents WHERE identity_id = $1 AND org_id = $2`, identityID, orgID)
+		if err != nil {
+			return fmt.Errorf("remove org agent: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("remove org agent: %w", err)
+		}
+		if n == 0 {
+			return ErrNotFound
+		}
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM governance.memberships
+			WHERE identity_id = $1 AND org_id = $2 AND workspace_id IS NULL AND role <> 'owner'`, identityID, orgID); err != nil {
+			return fmt.Errorf("remove org agent membership: %w", err)
+		}
+		return nil
+	})
+}
+
 // EnsureAgentOrgMembership grants every assigned agent a developer membership if missing.
 func (s *Store) EnsureAgentOrgMembership(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `
