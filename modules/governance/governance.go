@@ -681,7 +681,6 @@ func (m *Module) Register(api huma.API) {
 	}, m.testAgentModel)
 	m.registerDecisionModel(api)
 	m.registerModels(api)
-	m.registerInstructions(api)
 }
 
 func (m *Module) getSettings(ctx context.Context, _ *struct{}) (*httpapi.Reply[settingsRequest], error) {

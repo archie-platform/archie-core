@@ -369,36 +369,3 @@ func (s *Store) PutSettings(ctx context.Context, set Settings) error {
 	}
 	return nil
 }
-
-// Instructions is an organisation's standing instructions and the last change
-// to them. An organisation that never saved any has an empty body.
-type Instructions struct {
-	Body      string    `db:"body"`
-	UpdatedBy string    `db:"updated_by"`
-	UpdatedAt time.Time `db:"updated_at"`
-}
-
-// Instructions returns the organisation's standing instructions, empty when
-// none were saved.
-func (s *Store) Instructions(ctx context.Context, orgID string) (Instructions, error) {
-	var out Instructions
-	err := s.db.GetContext(ctx, &out, `SELECT body, updated_by, updated_at FROM governance.instructions WHERE org_id = $1`, orgID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Instructions{}, nil
-	}
-	if err != nil {
-		return Instructions{}, fmt.Errorf("read instructions: %w", err)
-	}
-	return out, nil
-}
-
-// PutInstructions records the organisation's standing instructions.
-func (s *Store) PutInstructions(ctx context.Context, orgID, body, updatedBy string) error {
-	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO governance.instructions (org_id, body, updated_by) VALUES ($1, $2, $3)
-		ON CONFLICT (org_id) DO UPDATE
-		SET body = EXCLUDED.body, updated_by = EXCLUDED.updated_by, updated_at = now()`, orgID, body, updatedBy); err != nil {
-		return fmt.Errorf("put instructions: %w", err)
-	}
-	return nil
-}
