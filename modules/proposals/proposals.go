@@ -456,6 +456,32 @@ func (m *Module) checkRootCauseSchedule(ctx context.Context, s *rootCauseSchedul
 	return nil
 }
 
+// FileProposal records a proposal submitted by a workflow run through the
+// judged platform tool, using the same validation and action judgement path as
+// operator-submitted proposals.
+func (m *Module) FileProposal(ctx context.Context, draft runs.ProposalDraft) (runs.FiledProposal, error) {
+	actions := make([]NewAction, 0, len(draft.Actions))
+	for _, a := range draft.Actions {
+		actions = append(actions, NewAction{Connector: a.Connector, Action: a.Action, Input: a.Input})
+	}
+	view, err := m.Propose(ctx, NewProposal{
+		Kind:         draft.Kind,
+		Title:        draft.Title,
+		Summary:      draft.Summary,
+		Evidence:     draft.Evidence,
+		Change:       draft.Change,
+		TargetKind:   draft.TargetKind,
+		TargetID:     draft.TargetID,
+		OriginRunID:  draft.OriginRunID,
+		ProposedByID: string(governance.SystemID),
+		Actions:      actions,
+	})
+	if err != nil {
+		return runs.FiledProposal{}, err
+	}
+	return runs.FiledProposal{ID: view.ID, Kind: view.Kind, State: view.State, Title: view.Title}, nil
+}
+
 // ProposeRootCause proposes a root-cause fix for a cause that keeps recurring
 // on a target, including an hourly verification schedule carrying an end
 // condition and review date. There is at most one open proposal per target and

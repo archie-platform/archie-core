@@ -23,6 +23,9 @@ import (
 )
 
 const (
+	// PlatformToolName is the reserved tool name under which core's own
+	// self-inspection and proposal actions are judged and invoked.
+	PlatformToolName = "archie"
 	// SandboxToolName is the reserved tool name under which core's sandbox
 	// host is judged and invoked.
 	SandboxToolName = "sandbox"
@@ -36,6 +39,10 @@ const (
 // SandboxInstallationID is the immutable instance-scoped installation ID
 // recorded on judgement decisions for starting a sandbox in core.
 var SandboxInstallationID = uuid.MustParse("01960000-0000-7000-8000-000000000116")
+
+// PlatformInstallationID is the immutable instance-scoped installation ID
+// recorded on judgement decisions for core platform actions.
+var PlatformInstallationID = uuid.MustParse("01960000-0000-7000-8000-000000000177")
 
 // OpenShellConfig configures the OpenShell gateway client for core's sandbox
 // host without exposing OpenShell SDK types outside the backend.

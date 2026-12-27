@@ -225,7 +225,11 @@ func (d Deps) pin(rc *Context, p *progress, aliases []string, withMemory bool) e
 	}
 	p.pin.instructions = instructions
 	decls, err := rc.Step("agent-tools", func(ctx context.Context, _ string) ([]connectors.Declaration, error) {
-		return d.Toolbox.Declarations(ctx), nil
+		out := d.Toolbox.Declarations(ctx)
+		if pt, ok := d.Toolbox.(platformToolSource); ok {
+			out = append(out, pt.PlatformDeclarations()...)
+		}
+		return out, nil
 	})
 	if err != nil {
 		return err
@@ -921,6 +925,7 @@ func callWithKey(ctx context.Context, box Toolbox, judge Judge, rc *Context, d c
 // callConnector runs one declaration and reports how it went, for the span:
 // lookups answer ok or not-found, actions run, are held, end unknown or fail.
 func callConnector(ctx context.Context, box Toolbox, judge Judge, rc *Context, d connectors.Declaration, input jsontext.Value, key string) (string, string, error) {
+	ctx = withRunMeta(ctx, rc.RunID(), rc.Dry())
 	tool, ok := box.Tool(ctx, d.Ref())
 	if !ok {
 		return "", "failed", fmt.Errorf("%q isn't running", d.Connector)

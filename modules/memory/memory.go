@@ -47,6 +47,8 @@ type Action struct {
 
 // Incident is one investigation of a target.
 type Incident struct {
+	RunID   uuid.UUID `json:"run_id,omitzero"`
+	Target  Target    `json:"target,omitzero"`
 	At      time.Time `json:"at"`
 	Cause   string    `json:"cause"`
 	Summary string    `json:"summary"`
@@ -85,6 +87,7 @@ type ledger interface {
 	SetActions(ctx context.Context, orgID string, runID uuid.UUID, actions []byte) error
 	Incident(ctx context.Context, orgID string, runID uuid.UUID) (store.Incident, bool, error)
 	ByTarget(ctx context.Context, orgID, kind, id string, limit int) ([]store.Incident, error)
+	Recent(ctx context.Context, orgID string, limit int) ([]store.Incident, error)
 }
 
 // FixRequest asks for a root-cause fix to a cause that keeps recurring on a
@@ -197,6 +200,29 @@ func (m *Module) Past(ctx context.Context, runID uuid.UUID, t Target) ([]Inciden
 	return out, nil
 }
 
+// Recent returns the organisation's recent incidents across all targets,
+// newest first. A limit outside 1..maxHistory defaults to 20 (or caps at
+// maxHistory).
+func (m *Module) Recent(ctx context.Context, limit int) ([]Incident, error) {
+	if limit <= 0 {
+		limit = 20
+	}
+	limit = min(limit, maxHistory)
+	rows, err := m.ledger.Recent(ctx, m.orgID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Incident, 0, len(rows))
+	for _, r := range rows {
+		in, err := incident(r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, in)
+	}
+	return out, nil
+}
+
 // Finish records action outcomes. It requests a root-cause fix if at least
 // threshold incidents in the target's recent history share the current cause,
 // regardless of their action outcomes. A run with no recorded incident is ignored.
@@ -241,7 +267,13 @@ func (m *Module) Finish(ctx context.Context, runID uuid.UUID, actions []Action, 
 }
 
 func incident(r store.Incident) (Incident, error) {
-	out := Incident{At: r.At, Cause: r.Cause, Summary: r.Summary}
+	out := Incident{
+		RunID:   r.RunID,
+		Target:  Target{Kind: r.TargetKind, ID: r.TargetID},
+		At:      r.At,
+		Cause:   r.Cause,
+		Summary: r.Summary,
+	}
 	if len(r.Actions) > 0 {
 		if err := json.Unmarshal(r.Actions, &out.Actions); err != nil {
 			return Incident{}, fmt.Errorf("decode actions of incident %s: %w", r.ID, err)

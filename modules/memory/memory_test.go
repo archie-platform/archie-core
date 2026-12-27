@@ -40,6 +40,10 @@ func (f *fakeLedger) ByTarget(context.Context, string, string, string, int) ([]s
 	return f.rows, nil
 }
 
+func (f *fakeLedger) Recent(_ context.Context, _ string, limit int) ([]store.Incident, error) {
+	return f.rows[:min(len(f.rows), limit)], nil
+}
+
 // TestFinishProposesOnRecurrence checks that only incidents with the same
 // cause count towards the configured threshold, even if an action was denied.
 func TestFinishProposesOnRecurrence(t *testing.T) {

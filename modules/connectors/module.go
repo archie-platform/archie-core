@@ -86,6 +86,10 @@ type Module struct {
 	recheck Recheck
 	// remote carries the judged actions of installations that run on a runner.
 	remote Remote
+	// platformTool and platformDecls hold core's self-inspection and proposal
+	// tool registered by the composition root for runs to invoke through judgement.
+	platformTool  Tool
+	platformDecls []Declaration
 }
 
 // launchedInfo is what health says about an installation that was launched.
@@ -329,6 +333,9 @@ func (m *Module) Tool(ctx context.Context, ref string) (Tool, bool) {
 	if ref == SandboxToolName {
 		return m.sandboxAsTool()
 	}
+	if ref == PlatformToolName || ref == PlatformInstallationID.String() {
+		return m.platformAsTool()
+	}
 	mem, ok := m.resolve(ctx, ref)
 	if !ok {
 		return nil, false
@@ -343,6 +350,9 @@ func (m *Module) Installed(id string) (Tool, bool) {
 	if id == SandboxInstallationID.String() {
 		return m.sandboxAsTool()
 	}
+	if id == PlatformInstallationID.String() {
+		return m.platformAsTool()
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if c, ok := m.running[id]; ok {
@@ -350,6 +360,32 @@ func (m *Module) Installed(id string) (Tool, bool) {
 	}
 	s, ok := m.servers[id]
 	return s, ok
+}
+
+// UsePlatformTool registers core's judged platform tool and its run-visible
+// declarations. Unlike installed extensions, its declarations are exposed to
+// runs via PlatformDeclarations rather than chat's Declarations.
+func (m *Module) UsePlatformTool(tool Tool, decls []Declaration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.platformTool = tool
+	m.platformDecls = slices.Clone(decls)
+}
+
+// PlatformDeclarations returns the judged platform actions exposed to runs.
+func (m *Module) PlatformDeclarations() []Declaration {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return slices.Clone(m.platformDecls)
+}
+
+func (m *Module) platformAsTool() (Tool, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.platformTool == nil {
+		return nil, false
+	}
+	return m.platformTool, true
 }
 
 // TargetFacts asks every connector the caller can use that serves target facts

@@ -84,3 +84,16 @@ func (s *Store) ByTarget(ctx context.Context, orgID, kind, id string, limit int)
 	}
 	return out, nil
 }
+
+// Recent returns an organisation's incidents across all targets, newest first,
+// up to limit.
+func (s *Store) Recent(ctx context.Context, orgID string, limit int) ([]Incident, error) {
+	var out []Incident
+	if err := s.db.SelectContext(ctx, &out, `
+		SELECT id, run_id, target_kind, target_id, cause, summary, event, actions, at
+		FROM memory.incidents WHERE org_id = $1
+		ORDER BY at DESC LIMIT $2`, orgID, limit); err != nil {
+		return nil, fmt.Errorf("list recent incidents: %w", err)
+	}
+	return out, nil
+}
