@@ -174,9 +174,9 @@ func TestOrgAgentAssignmentBoundaries(t *testing.T) {
 				ctx := signedIn(t.Context(), tc.by)
 				var err error
 				if tc.remove {
-					_, err = api.remove(ctx, &memberPath{ID: string(tc.org), Identity: string(tc.target)})
+					_, err = api.remove(ctx, &agentPath{ID: string(tc.org), Identity: string(tc.target)})
 				} else {
-					_, err = api.assign(ctx, &memberPath{ID: string(tc.org), Identity: string(tc.target)})
+					_, err = api.assign(ctx, &agentPath{ID: string(tc.org), Identity: string(tc.target)})
 				}
 				if got := status(t, err); got != tc.want {
 					t.Fatalf("status = %d (%v), want %d", got, err, tc.want)

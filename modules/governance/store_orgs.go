@@ -254,26 +254,26 @@ func (m *Module) ListMembers(ctx context.Context, id OrgID) ([]Member, error) {
 	return out, nil
 }
 
-// GetMember returns one identity's full membership detail in org id, or
-// ErrMemberNotFound when the identity holds no membership in id.
-func (m *Module) GetMember(ctx context.Context, id OrgID, identity IdentityID) (MemberDetail, error) {
+// GetUser returns one user's full detail in org id, or ErrMemberNotFound when
+// the identity holds no role in id.
+func (m *Module) GetUser(ctx context.Context, id OrgID, identity IdentityID) (UserDetail, error) {
 	rows, err := m.store.GetMember(ctx, string(id), string(identity))
 	if err != nil {
-		return MemberDetail{}, err
+		return UserDetail{}, err
 	}
-	return memberDetailFromRows(rows)
+	return userDetailFromRows(rows)
 }
 
-func memberDetailFromRows(rows []store.MemberDetailRow) (MemberDetail, error) {
+func userDetailFromRows(rows []store.MemberDetailRow) (UserDetail, error) {
 	if len(rows) == 0 {
-		return MemberDetail{}, ErrMemberNotFound
+		return UserDetail{}, ErrMemberNotFound
 	}
 	first := rows[0]
-	detail := MemberDetail{
+	detail := UserDetail{
 		IdentityID:    IdentityID(first.IdentityID),
 		Kind:          Kind(first.Kind),
 		DisplayName:   first.DisplayName,
-		Workspaces:    []WorkspaceMembership{},
+		Workspaces:    []WorkspaceRole{},
 		Status:        Lifecycle(first.Lifecycle),
 		SecurityAdmin: first.SecurityAdmin,
 		JoinedAt:      first.CreatedAt,
@@ -290,7 +290,7 @@ func memberDetailFromRows(rows []store.MemberDetailRow) (MemberDetail, error) {
 			detail.Role = Role(r.Role)
 			continue
 		}
-		detail.Workspaces = append(detail.Workspaces, WorkspaceMembership{
+		detail.Workspaces = append(detail.Workspaces, WorkspaceRole{
 			WorkspaceID:   WorkspaceID(r.WorkspaceID.String),
 			WorkspaceName: r.WorkspaceName.String,
 			Role:          Role(r.Role),

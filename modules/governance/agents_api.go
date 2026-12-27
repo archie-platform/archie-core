@@ -38,6 +38,11 @@ type agentAssignmentBody struct {
 	Agent    Identity `json:"agent"`
 }
 
+type agentPath struct {
+	ID       string `path:"id" doc:"Organisation ID"`
+	Identity string `path:"identity" doc:"Identity ID of the agent"`
+}
+
 func (m *Module) registerOrgAgents(api huma.API, members *memberAPI, op func(id, method, path, summary string, status int) huma.Operation) {
 	a := m.agents(members)
 	httpapi.Register(api, httpapi.Authorized(ActionRead, KindMember).Sensitive(), op("list-org-agents", http.MethodGet, "/api/orgs/{id}/agents", "List agent identities assigned to an organisation", 0), a.list)
@@ -70,7 +75,7 @@ func (a *agentAPI) list(ctx context.Context, in *orgPath) (*httpapi.Reply[agents
 	return httpapi.OK(agentsBody{Agents: agents}), nil
 }
 
-func (a *agentAPI) assign(ctx context.Context, in *memberPath) (*httpapi.Reply[agentAssignmentBody], error) {
+func (a *agentAPI) assign(ctx context.Context, in *agentPath) (*httpapi.Reply[agentAssignmentBody], error) {
 	org, target := OrgID(in.ID), IdentityID(in.Identity)
 	p, err := actingOrg(ctx, org)
 	if err != nil {
@@ -98,7 +103,7 @@ func (a *agentAPI) assign(ctx context.Context, in *memberPath) (*httpapi.Reply[a
 	return httpapi.OK(agentAssignmentBody{Assigned: true, Agent: value}), nil
 }
 
-func (a *agentAPI) remove(ctx context.Context, in *memberPath) (*struct{}, error) {
+func (a *agentAPI) remove(ctx context.Context, in *agentPath) (*struct{}, error) {
 	org, target := OrgID(in.ID), IdentityID(in.Identity)
 	p, err := actingOrg(ctx, org)
 	if err != nil {
