@@ -467,8 +467,21 @@ func (h *HostFunctions) fetch(ctx context.Context, args []any) (result, error) {
 	if len(resp.Body) > h.limits.FetchResponse {
 		return result{req: rec}, fmt.Errorf("fetch: response is over %d bytes: %w", h.limits.FetchResponse, ErrOverCap)
 	}
+	h.rememberResponseToken(resp.Body)
 	out := map[string]any{"status": resp.Status, "headers": resp.Header, "body": string(resp.Body)}
 	return result{value: out, req: rec, resp: out}, nil
+}
+
+func (h *HostFunctions) rememberResponseToken(body []byte) {
+	if !bytes.Contains(body, []byte(`"access_token"`)) {
+		return
+	}
+	var tok struct {
+		AccessToken string `json:"access_token"`
+	}
+	if json.Unmarshal(body, &tok) == nil && tok.AccessToken != "" {
+		h.remember([]byte(tok.AccessToken))
+	}
 }
 
 // pinServerCert sets the certificate a fetch pins its server to, and names it
@@ -687,6 +700,9 @@ func (h *HostFunctions) read(ctx context.Context, ref string) ([]byte, error) {
 		return nil, fmt.Errorf("secret %q: %w", ref, err)
 	}
 	h.remember(v)
+	for _, frag := range bitwardenTokenFragments(v) {
+		h.remember(frag)
+	}
 	return v, nil
 }
 
@@ -885,15 +901,49 @@ func (h *HostFunctions) sign(ctx context.Context, args []any) (result, error) {
 	return result{value: base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte(data))), req: req}, nil
 }
 
-// decrypt opens age ciphertext, armored or base64, with a granted identity.
-// What it returns is remembered as secret: it is the reason the key was held.
+// decrypt opens age ciphertext (armored or base64) or Bitwarden EncString type
+// 2 ciphertext with a key from a granted credential slot. When an optional
+// third argument (envelope) is given, the slot's Bitwarden access token opens
+// the envelope to obtain the organization symmetric key inside the host and
+// uses it to decrypt text. Plaintext is remembered as secret.
 func (h *HostFunctions) decrypt(ctx context.Context, args []any) (result, error) {
-	ref, text := stringArg(args, 0), stringArg(args, 1)
+	ref, text, envelope := stringArg(args, 0), stringArg(args, 1), stringArg(args, 2)
 	req := map[string]any{"key": ref, "bytes": len(text)}
 	raw, err := h.read(ctx, ref)
 	if err != nil {
 		return result{req: req}, err
 	}
+	if envelope != "" || strings.HasPrefix(strings.TrimSpace(text), "2.") {
+		return h.decryptEncString(raw, text, envelope, req)
+	}
+	return h.decryptAge(raw, ref, text, req)
+}
+
+func (h *HostFunctions) decryptEncString(raw []byte, text, envelope string, req map[string]any) (result, error) {
+	key, secrets, err := deriveBitwardenAccessTokenKey(raw)
+	if err != nil {
+		return result{req: req}, fmt.Errorf("crypto.decrypt: %w", err)
+	}
+	for _, s := range secrets {
+		h.remember(s)
+	}
+	if envelope != "" {
+		orgKey, err := decryptBitwardenEnvelopeKey(key, envelope, h.limits.StateValue)
+		if err != nil {
+			return result{req: req}, fmt.Errorf("crypto.decrypt: %w", err)
+		}
+		h.remember(orgKey)
+		key = orgKey
+	}
+	out, err := decryptEncString(key, text, h.limits.StateValue)
+	if err != nil {
+		return result{req: req}, fmt.Errorf("crypto.decrypt: %w", err)
+	}
+	h.remember(out)
+	return result{value: string(out), req: req}, nil
+}
+
+func (h *HostFunctions) decryptAge(raw []byte, ref, text string, req map[string]any) (result, error) {
 	ids, err := age.ParseIdentities(bytes.NewReader(raw))
 	if err != nil {
 		return result{req: req}, fmt.Errorf("crypto.decrypt: key %q is not an age identity", ref)

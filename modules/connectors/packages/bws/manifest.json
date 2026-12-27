@@ -1,0 +1,49 @@
+{
+  "name": "bws",
+  "version": "0.1.0",
+  "display_name": "Bitwarden Secrets Manager",
+  "description": "Resolves a secret reference from Bitwarden Secrets Manager over its API, decrypting the organization key and secret locally with the machine account access token from a credential slot.",
+  "settings": [
+    {
+      "key": "base_url",
+      "label": "Server URL",
+      "description": "The Bitwarden base URL (https://vault.bitwarden.com, https://vault.bitwarden.eu, or a self-hosted base URL).",
+      "type": "string",
+      "required": true,
+      "example": "https://vault.bitwarden.com"
+    },
+    {
+      "key": "organization_id",
+      "label": "Organization ID",
+      "description": "The UUID of the Bitwarden organization that holds the secrets.",
+      "type": "string",
+      "required": true,
+      "example": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "grants": {
+    "hosts": ["*"],
+    "secrets": ["bws.access_token"]
+  },
+  "operations": [
+    {
+      "name": "read",
+      "description": "Resolve one secret key name to its decrypted plaintext value. A missing key or failed API request is an error, never an empty value.",
+      "class": "secret",
+      "input": {
+        "type": "object",
+        "required": ["key"],
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The secret key name in Bitwarden Secrets Manager, with its bws: scheme removed."
+          }
+        }
+      },
+      "effect": {"read_only": true, "secret_access": true, "summary": "reads a secret from Bitwarden Secrets Manager"}
+    }
+  ]
+}
