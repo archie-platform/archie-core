@@ -122,26 +122,28 @@ func issue(number int) row {
 }
 
 // TestIssueDeliveriesBecomeEvents guards what an issue webhook means to a
-// trigger: the three issue actions carry the fields a workflow maps, and the
-// other event kinds a repository sends to the same endpoint carry none, so a
-// source doesn't fail every unrelated delivery.
+// trigger: the issue actions carry the fields a workflow maps, closing or
+// unassigning an issue also emits issue.withdrawn so open runs are cancelled,
+// and unrelated deliveries carry none.
 func TestIssueDeliveriesBecomeEvents(t *testing.T) {
 	tests := []struct {
-		name   string
-		body   string
-		want   string
-		fields row
-		wantNo bool
+		name      string
+		body      string
+		wantTypes []string
+		fields    row
 	}{
-		{name: "opened", body: delivery("opened", issue(7)), want: "issue.opened", fields: row{
+		{name: "opened", body: delivery("opened", issue(7)), wantTypes: []string{"issue.opened"}, fields: row{
 			"owner": "acme", "repo": "app", "number": 7.0, "title": "checkout drops the cart",
 			"author": "sam", "url": "https://github.test/acme/app/issues/7",
 		}},
-		{name: "reopened", body: delivery("reopened", issue(7)), want: "issue.reopened"},
-		{name: "closed", body: delivery("closed", issue(7)), want: "issue.closed"},
-		{name: "an edited issue", body: delivery("edited", issue(7)), wantNo: true},
-		{name: "a pull request", body: `{"action":"opened","pull_request":{"number":3},"repository":{"name":"app","owner":{"login":"acme"}}}`, wantNo: true},
-		{name: "a comment", body: `{"action":"created","issue":{"number":7},"comment":{"id":1},"repository":{"name":"app","owner":{"login":"acme"}}}`, wantNo: true},
+		{name: "reopened", body: delivery("reopened", issue(7)), wantTypes: []string{"issue.reopened"}},
+		{name: "closed emits closed and withdrawn", body: delivery("closed", issue(7)), wantTypes: []string{"issue.closed", "issue.withdrawn"}},
+		{name: "unassigned emits withdrawn", body: delivery("unassigned", issue(7)), wantTypes: []string{"issue.withdrawn"}, fields: row{
+			"owner": "acme", "repo": "app", "number": 7.0, "reason": "unassigned",
+		}},
+		{name: "an edited issue", body: delivery("edited", issue(7))},
+		{name: "a pull request", body: `{"action":"opened","pull_request":{"number":3},"repository":{"name":"app","owner":{"login":"acme"}}}`},
+		{name: "a comment", body: `{"action":"created","issue":{"number":7},"comment":{"id":1},"repository":{"name":"app","owner":{"login":"acme"}}}`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -150,14 +152,13 @@ func TestIssueDeliveriesBecomeEvents(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tc.wantNo {
-				if len(got) != 0 {
-					t.Fatalf("%d events, want none: %+v", len(got), got)
-				}
-				return
+			if len(got) != len(tc.wantTypes) {
+				t.Fatalf("got %d events (%+v), want %v", len(got), got, tc.wantTypes)
 			}
-			if len(got) != 1 || got[0].Type != tc.want {
-				t.Fatalf("events = %+v, want one %s", got, tc.want)
+			for i, wantType := range tc.wantTypes {
+				if got[i].Type != wantType {
+					t.Fatalf("event[%d].Type = %q, want %q", i, got[i].Type, wantType)
+				}
 			}
 			if tc.fields == nil {
 				return
@@ -176,6 +177,17 @@ func TestIssueDeliveriesBecomeEvents(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("manifest declares issue key_fields for subject withdrawal", func(t *testing.T) {
+		m, err := pkghost.ParseManifest(github.Manifest())
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"owner", "repo", "number"}
+		if len(m.KeyFields) != len(want) || m.KeyFields[0] != want[0] || m.KeyFields[1] != want[1] || m.KeyFields[2] != want[2] {
+			t.Fatalf("manifest key_fields = %v, want %v", m.KeyFields, want)
+		}
+	})
 }
 
 // TestACommentIsPostedOncePerKey guards idempotent dispatch: core may repeat a

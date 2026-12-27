@@ -71,9 +71,12 @@ func TestANewSourceTakesTheWebhookItsConnectorDeclares(t *testing.T) {
 	m := &Module{
 		orgID: "org", sealer: sealer, log: slog.New(slog.DiscardHandler),
 		connectors: declaredEvents{caps: map[string]connectors.Capabilities{
-			"github": {Webhook: &connectors.Webhook{
-				Scheme: connectors.WebhookHMAC, Header: "X-Hub-Signature-256", Prefix: "sha256=",
-			}},
+			"github": {
+				Webhook: &connectors.Webhook{
+					Scheme: connectors.WebhookHMAC, Header: "X-Hub-Signature-256", Prefix: "sha256=",
+				},
+				KeyFields: []string{"owner", "repo", "number"},
+			},
 		}},
 	}
 
@@ -86,6 +89,9 @@ func TestANewSourceTakesTheWebhookItsConnectorDeclares(t *testing.T) {
 	}
 	if src.HMACHeader != "X-Hub-Signature-256" || src.HMACPrefix != "sha256=" {
 		t.Errorf("signature = %q %q, want the declared header and prefix", src.HMACHeader, src.HMACPrefix)
+	}
+	if got := string(src.KeyFields); got != `["owner","repo","number"]` {
+		t.Errorf("key_fields = %s, want the declared key fields", got)
 	}
 	if issued.secret == "" || len(src.HMACSecretSealed) == 0 {
 		t.Error("no signing secret was generated and sealed")

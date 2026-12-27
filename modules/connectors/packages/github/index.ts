@@ -133,9 +133,11 @@ function intake(req: { payload: string }) {
     throw new Error("not a GitHub delivery");
   }
   if (!body || typeof body !== "object") throw new Error("not a GitHub delivery");
-  const type = EVENT_ACTIONS[String(body.action || "")];
+  const action = String(body.action || "");
+  const type = EVENT_ACTIONS[action];
+  const withdraws = action === "closed" || action === "unassigned";
   const issue = body.issue as Row | undefined;
-  if (!type || !issue || body.pull_request || body.comment) return [];
+  if ((!type && !withdraws) || !issue || body.pull_request || body.comment) return [];
   const repo = body.repository as Row | undefined;
   const owner = String((repo && repo.owner && repo.owner.login) || "");
   const name = String((repo && repo.name) || "");
@@ -147,26 +149,39 @@ function intake(req: { payload: string }) {
     .map((l: any) => String((l && l.name) || l || ""))
     .filter((l: string) => l !== "");
   const updated = String(issue.updated_at || "");
-  return [
-    {
+  const linkKey = `${owner}/${name}#${number}`;
+  const fields: Row = {
+    owner,
+    repo: name,
+    number,
+    title: String(issue.title || ""),
+    body: String(issue.body || ""),
+    author: String((issue.user && issue.user.login) || ""),
+    labels,
+    url: String(issue.html_url || ""),
+  };
+  const out: Row[] = [];
+  if (type) {
+    out.push({
       type,
       // The same delivery repeated by a retry, and the same state of an issue
       // heard twice, carry one id and are stored once.
-      source_event_id: `${owner}/${name}#${number}:${String(body.action)}:${updated}`,
-      link_key: `${owner}/${name}#${number}`,
+      source_event_id: `${linkKey}:${action}:${updated}`,
+      link_key: linkKey,
       occurred_at: updated || undefined,
-      fields: {
-        owner,
-        repo: name,
-        number,
-        title: String(issue.title || ""),
-        body: String(issue.body || ""),
-        author: String((issue.user && issue.user.login) || ""),
-        labels,
-        url: String(issue.html_url || ""),
-      },
-    },
-  ];
+      fields,
+    });
+  }
+  if (withdraws) {
+    out.push({
+      type: "issue.withdrawn",
+      source_event_id: `${linkKey}:withdrawn:${action}:${updated}`,
+      link_key: linkKey,
+      occurred_at: updated || undefined,
+      fields: { ...fields, reason: action },
+    });
+  }
+  return out;
 }
 
 // ---- entry points ----
