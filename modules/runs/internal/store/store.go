@@ -10,12 +10,14 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/internal/platform/notify"
 	"github.com/archie-platform/archie-core/modules/audit"
 )
@@ -811,6 +813,14 @@ type Recorded struct {
 type RunFilter struct {
 	// Workflow, when valid, keeps only that workflow's runs.
 	Workflow uuid.NullUUID
+	// WorkflowIDsSet, when true, restricts runs to WorkflowIDs (plus runs with
+	// no workflow when MatchNoWorkflow is true). Used for sys_query filters on
+	// workflow names resolved before SQL pagination.
+	WorkflowIDsSet  bool
+	WorkflowIDs     []uuid.UUID
+	MatchNoWorkflow bool
+	// Conditions holds parsed sys_query predicates pushed into SQL before LIMIT.
+	Conditions []httpapi.Condition
 	// Dry keeps only dry runs when true and only live ones when false. A nil
 	// keeps both.
 	Dry   *bool
@@ -819,20 +829,51 @@ type RunFilter struct {
 	Limit int
 }
 
-// Recent returns the runs that match filter, newest first. The window applies
-// before the limit, so a limit inside a window counts the runs the window
-// holds.
+var runSQLColumns = httpapi.SQLColumns{
+	"id":    "r.id::text",
+	"state": "r.state",
+	"error": "coalesce(r.error, '')",
+}
+
+// Recent returns the runs that match filter, newest first. Every predicate
+// applies before the limit, so a limit counts matching rows rather than rows
+// discarded after reading.
 func (s *Store) Recent(ctx context.Context, orgID string, f RunFilter) ([]Summary, error) {
+	if f.WorkflowIDsSet && !f.MatchNoWorkflow && len(f.WorkflowIDs) == 0 {
+		return []Summary{}, nil
+	}
+	clauses := []string{
+		"r.org_id = $1",
+		"($2::uuid IS NULL OR r.workflow_id = $2)",
+		"($3::boolean IS NULL OR r.dry = $3)",
+		"($4::timestamptz IS NULL OR r.created_at >= $4)",
+		"($5::timestamptz IS NULL OR r.created_at <= $5)",
+	}
+	args := []any{orgID, f.Workflow, f.Dry, f.Since, f.Until}
+	if f.WorkflowIDsSet {
+		switch {
+		case f.MatchNoWorkflow && len(f.WorkflowIDs) == 0:
+			clauses = append(clauses, "r.workflow_id IS NULL")
+		case f.MatchNoWorkflow:
+			clauses = append(clauses, fmt.Sprintf("(r.workflow_id IS NULL OR r.workflow_id = ANY($%d))", len(args)+1))
+			args = append(args, f.WorkflowIDs)
+		default:
+			clauses = append(clauses, fmt.Sprintf("r.workflow_id = ANY($%d)", len(args)+1))
+			args = append(args, f.WorkflowIDs)
+		}
+	}
+	sqlClauses, sqlArgs, err := httpapi.SQLWhere(f.Conditions, runSQLColumns, len(args)+1)
+	if err != nil {
+		return nil, fmt.Errorf("list runs: %w", err)
+	}
+	clauses = append(clauses, sqlClauses...)
+	args = append(args, sqlArgs...)
+	args = append(args, f.Limit)
+	query := `SELECT r.id, r.workflow_id, '' AS workflow, r.workflow_version, r.state, r.attempts, r.error, r.detail, r.created_at, r.finished_at, r.dry
+		FROM runs.runs r
+		WHERE ` + strings.Join(clauses, " AND ") + fmt.Sprintf(" ORDER BY r.created_at DESC LIMIT $%d", len(args))
 	var out []Summary
-	if err := s.db.SelectContext(ctx, &out, `
-		SELECT r.id, r.workflow_id, '' AS workflow, r.workflow_version, r.state, r.attempts, r.error, r.detail, r.created_at, r.finished_at, r.dry FROM runs.runs r
-		WHERE r.org_id = $1
-		  AND ($2::uuid IS NULL OR r.workflow_id = $2)
-		  AND ($3::boolean IS NULL OR r.dry = $3)
-		  AND ($4::timestamptz IS NULL OR r.created_at >= $4)
-		  AND ($5::timestamptz IS NULL OR r.created_at <= $5)
-		ORDER BY r.created_at DESC LIMIT $6`,
-		orgID, f.Workflow, f.Dry, f.Since, f.Until, f.Limit); err != nil {
+	if err := s.db.SelectContext(ctx, &out, query, args...); err != nil {
 		return nil, fmt.Errorf("list runs: %w", err)
 	}
 	return out, nil

@@ -316,24 +316,18 @@ type idInput struct {
 
 type listInput struct {
 	State    string `query:"state" enum:"pending,approved,rejected,published,superseded,withdrawn" doc:"Only proposals in this state"`
-	SysQuery string `query:"sys_query" doc:"Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"`
+	SysQuery string `query:"sys_query" doc:"Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"`
 }
 
-// proposalFilterFields are what a proposal list's filter may compare. The
-// store applies a state from its own parameter, so a state condition here
-// narrows that answer rather than replacing it.
-var proposalFilterFields = httpapi.Fields[View]{
-	"id":          func(v View) string { return v.ID.String() },
-	"kind":        func(v View) string { return v.Kind },
-	"state":       func(v View) string { return v.State },
-	"needs":       func(v View) string { return v.Needs },
-	"title":       func(v View) string { return v.Title },
-	"target_kind": func(v View) string { return v.TargetKind },
-	"target_id":   func(v View) string { return v.TargetID },
-}
+// proposalFilterFieldNames are the fields a proposal list's sys_query may compare.
+var proposalFilterFieldNames = []string{"id", "kind", "needs", "state", "target_id", "target_kind", "title"}
 
 func (m *Module) list(ctx context.Context, in *listInput) (*httpapi.Reply[[]View], error) {
-	rows, err := m.store.List(ctx, m.orgID, in.State)
+	conds, err := httpapi.ParseQuery(in.SysQuery, proposalFilterFieldNames)
+	if err != nil {
+		return nil, huma.Error400BadRequest(err.Error())
+	}
+	rows, err := m.store.List(ctx, m.orgID, in.State, conds...)
 	if err != nil {
 		return nil, m.fail(ctx, "list proposals", err)
 	}
@@ -349,11 +343,7 @@ func (m *Module) list(ctx context.Context, in *listInput) (*httpapi.Reply[[]View
 		}
 		out = append(out, v)
 	}
-	filtered, err := httpapi.Filter(in.SysQuery, proposalFilterFields, out)
-	if err != nil {
-		return nil, huma.Error400BadRequest(err.Error())
-	}
-	return httpapi.OK(filtered), nil
+	return httpapi.OK(out), nil
 }
 
 type proposeInput struct {

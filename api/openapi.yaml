@@ -7749,12 +7749,12 @@ paths:
     get:
       operationId: list-action-types
       parameters:
-        - description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"
+        - description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"
           explode: false
           in: query
           name: sys_query
           schema:
-            description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"
+            description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"
             type: string
       responses:
         "200":
@@ -11433,12 +11433,12 @@ paths:
               - superseded
               - withdrawn
             type: string
-        - description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"
+        - description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"
           explode: false
           in: query
           name: sys_query
           schema:
-            description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"
+            description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"
             type: string
       responses:
         "200":
@@ -11914,12 +11914,12 @@ paths:
             description: Only runs created at or before this time, as RFC 3339
             format: date-time
             type: string
-        - description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"
+        - description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"
           explode: false
           in: query
           name: sys_query
           schema:
-            description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"
+            description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"
             type: string
       responses:
         "200":
@@ -14014,12 +14014,12 @@ paths:
     get:
       operationId: list-workflows
       parameters:
-        - description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"
+        - description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"
           explode: false
           in: query
           name: sys_query
           schema:
-            description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"
+            description: "Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"
             type: string
         - description: How many workflows to return
           explode: false

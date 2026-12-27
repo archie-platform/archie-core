@@ -5,9 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 )
 
 // ErrNoActionType means no action type has that id.
@@ -69,20 +72,47 @@ func (s *Store) EnsureActionType(ctx context.Context, c ActionType) (ActionType,
 	return out, nil
 }
 
-// ActionTypes returns every action type, most recently decided first.
-func (s *Store) ActionTypes(ctx context.Context, orgID string) ([]ActionTypeSummary, error) {
-	var out []ActionTypeSummary
-	err := s.db.SelectContext(ctx, &out, `
-		SELECT c.id, c.org_id, c.connector, c.action, c.target_kind, c.environment, c.read_only, c.level,
-			c.created_at, c.reset_at, c.tightened_at, c.tightened_because,
-			count(d.id) AS decisions, max(d.created_at) AS last_at,
-			(SELECT count(*) FROM judgement.action_type_approvals a WHERE a.action_type_id = c.id AND a.counted) AS streak
-		FROM judgement.action_types c
-		LEFT JOIN judgement.decisions d ON d.org_id = c.org_id AND d.action_type_id = c.id AND NOT d.dry
-		WHERE c.org_id = $1
-		GROUP BY c.id
-		ORDER BY coalesce(max(d.created_at), c.created_at) DESC, c.id`, orgID)
+var actionTypeSQLColumns = httpapi.SQLColumns{
+	"connector":   "connector",
+	"action":      "action",
+	"target_kind": "target_kind",
+	"environment": "environment",
+	"level":       "level",
+	"default":     "CASE WHEN read_only THEN 'act_quietly' ELSE 'propose_and_wait' END",
+	"decisions":   "decisions::text",
+	"count":       "streak::text",
+}
+
+// ActionTypes returns every matching action type, most recently decided first.
+func (s *Store) ActionTypes(ctx context.Context, orgID string, conds ...httpapi.Condition) ([]ActionTypeSummary, error) {
+	sqlClauses, sqlArgs, err := httpapi.SQLWhere(conds, actionTypeSQLColumns, 2)
 	if err != nil {
+		return nil, fmt.Errorf("list action types: %w", err)
+	}
+	where := ""
+	if len(sqlClauses) > 0 {
+		where = " WHERE " + strings.Join(sqlClauses, " AND ")
+	}
+	args := make([]any, 0, 1+len(sqlArgs))
+	args = append(args, orgID)
+	args = append(args, sqlArgs...)
+	query := `
+		WITH rows AS (
+			SELECT c.id, c.org_id, c.connector, c.action, c.target_kind, c.environment, c.read_only, c.level,
+				c.created_at, c.reset_at, c.tightened_at, c.tightened_because,
+				count(d.id) AS decisions, max(d.created_at) AS last_at,
+				(SELECT count(*) FROM judgement.action_type_approvals a WHERE a.action_type_id = c.id AND a.counted) AS streak
+			FROM judgement.action_types c
+			LEFT JOIN judgement.decisions d ON d.org_id = c.org_id AND d.action_type_id = c.id AND NOT d.dry
+			WHERE c.org_id = $1
+			GROUP BY c.id
+		)
+		SELECT id, org_id, connector, action, target_kind, environment, read_only, level,
+			created_at, reset_at, tightened_at, tightened_because, decisions, last_at, streak
+		FROM rows` + where + `
+		ORDER BY coalesce(last_at, created_at) DESC, id`
+	var out []ActionTypeSummary
+	if err := s.db.SelectContext(ctx, &out, query, args...); err != nil {
 		return nil, fmt.Errorf("list action types: %w", err)
 	}
 	return out, nil

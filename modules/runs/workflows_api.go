@@ -214,7 +214,7 @@ func (a *workflowAPI) fail(ctx context.Context, what string, err error) error {
 }
 
 type listWorkflowsInput struct {
-	SysQuery string `query:"sys_query" doc:"Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"`
+	SysQuery string `query:"sys_query" doc:"Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"`
 	Limit    int    `query:"limit" default:"100" minimum:"1" maximum:"200" doc:"How many workflows to return"`
 	Offset   int    `query:"offset" default:"0" minimum:"0" doc:"How many workflows to skip"`
 }
@@ -236,6 +236,10 @@ var workflowFilterFields = httpapi.Fields[WorkflowView]{
 }
 
 func (a *workflowAPI) list(ctx context.Context, in *listWorkflowsInput) (*httpapi.Reply[workflowsBody], error) {
+	conds, err := httpapi.ParseQuery(in.SysQuery, httpapi.FieldNames(workflowFilterFields))
+	if err != nil {
+		return nil, huma.Error400BadRequest(err.Error())
+	}
 	stored, err := a.e.wf.Workflows(ctx, a.orgID)
 	if err != nil {
 		return nil, a.fail(ctx, "list the workflows", err)
@@ -246,10 +250,7 @@ func (a *workflowAPI) list(ctx context.Context, in *listWorkflowsInput) (*httpap
 		view.Body = ""
 		out = append(out, view)
 	}
-	filtered, err := httpapi.Filter(in.SysQuery, workflowFilterFields, out)
-	if err != nil {
-		return nil, huma.Error400BadRequest(err.Error())
-	}
+	filtered := httpapi.Match(conds, workflowFilterFields, out)
 	if in.Offset >= len(filtered) {
 		return httpapi.OK(workflowsBody{Workflows: []WorkflowView{}, More: false}), nil
 	}

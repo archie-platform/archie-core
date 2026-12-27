@@ -9,6 +9,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 )
 
 // TestRecentRunsInputFilter guards that every filter a run list accepts reaches
@@ -37,6 +39,17 @@ func TestRecentRunsInputFilter(t *testing.T) {
 			recentRunsInput{Limit: 20, WorkflowID: workflow.String()},
 			RunFilter{Limit: 20, Workflow: uuid.NullUUID{UUID: workflow, Valid: true}},
 		},
+		{
+			"sys_query predicates reach the store filter",
+			recentRunsInput{Limit: 50, SysQuery: "state=running^workflowLIKEtriage"},
+			RunFilter{
+				Limit: 50,
+				Conditions: []httpapi.Condition{
+					{Field: "state", Op: httpapi.OpEqual, Value: "running"},
+					{Field: "workflow", Op: httpapi.OpLike, Value: "triage"},
+				},
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -63,6 +76,8 @@ func TestRecentRunsInputFilterRefuses(t *testing.T) {
 		{"a since that is not RFC 3339", recentRunsInput{Since: "yesterday"}},
 		{"an until before its since", recentRunsInput{Since: "2026-12-02T00:00:00Z", Until: "2026-12-01T00:00:00Z"}},
 		{"a workflow id that is not a UUID", recentRunsInput{WorkflowID: "workflow"}},
+		{"an unknown sys_query field", recentRunsInput{SysQuery: "unknown=1"}},
+		{"a malformed sys_query condition", recentRunsInput{SysQuery: "running"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
