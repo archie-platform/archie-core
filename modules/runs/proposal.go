@@ -130,9 +130,15 @@ func takeProposed(rc *Context, judge Judge, a ApprovedAction) (approvalOutcome, 
 	case refuseAction, reaskPerson:
 		out.State, out.Error = ActionRefused, why
 	case runFresh:
-		out.Result, out.Error, out.Unknown = runJudged(rc, judge, fresh, nil)
+		out.Result, out.Error, out.Unknown, err = runJudged(rc, judge, fresh, nil)
+		if err != nil {
+			return out, err
+		}
 	default:
-		out.Result, out.Error, out.Unknown = runJudged(rc, judge, d, &a.Approval)
+		out.Result, out.Error, out.Unknown, err = runJudged(rc, judge, d, &a.Approval)
+		if err != nil {
+			return out, err
+		}
 	}
 	return out, nil
 }

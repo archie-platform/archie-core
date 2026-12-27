@@ -145,7 +145,7 @@ func (c *scriptedClient) invoke(ctx context.Context, req invokeRequest) (invokeR
 	}
 	// Run refused any call whose digest differed from the judged one, so what
 	// ran is what was judged.
-	return invokeResponse{Output: out.Value, OutcomeUnknown: out.OutcomeUnknown}, nil
+	return invokeResponse{Output: out.Value, OutcomeUnknown: out.OutcomeUnknown, Pending: out.Pending}, nil
 }
 
 func (c *scriptedClient) lookup(ctx context.Context, name string, input jsontext.Value) (lookupResponse, error) {

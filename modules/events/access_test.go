@@ -3,6 +3,7 @@ package events
 import (
 	"context"
 	"database/sql"
+	"encoding/json/jsontext"
 	"errors"
 	"io"
 	"log/slog"
@@ -192,11 +193,19 @@ func TestIntakeAppliesTheDeliveryPolicyBeforeStoring(t *testing.T) {
 	}
 }
 
+type taskSignalCall struct {
+	orgID     string
+	connector string
+	key       string
+	payload   jsontext.Value
+}
+
 // startRecorder is the run starter a trigger calls: it records the principal
 // each start carried and answers with a fixed error.
 type startRecorder struct {
-	err        error
-	principals []governance.IdentityID
+	err         error
+	principals  []governance.IdentityID
+	taskSignals []taskSignalCall
 }
 
 func (s *startRecorder) Start(ctx context.Context, _ runs.StartRequest) (uuid.UUID, error) {
@@ -206,6 +215,11 @@ func (s *startRecorder) Start(ctx context.Context, _ runs.StartRequest) (uuid.UU
 }
 
 func (*startRecorder) Cancel(context.Context, string, uuid.UUID) error { return nil }
+
+func (s *startRecorder) SignalTask(_ context.Context, orgID, connector, key string, payload jsontext.Value) error {
+	s.taskSignals = append(s.taskSignals, taskSignalCall{orgID: orgID, connector: connector, key: key, payload: payload})
+	return s.err
+}
 
 func (*startRecorder) CheckTrigger(context.Context, string, uuid.UUID) error { return nil }
 
@@ -260,6 +274,74 @@ func TestTriggersStartRunsAsTheWorkload(t *testing.T) {
 			}
 			if !slices.Equal(starts.principals, []governance.IdentityID{governance.WorkloadID}) {
 				t.Fatalf("start acted as %v, want the workload principal", starts.principals)
+			}
+		})
+	}
+}
+
+// TestTaskFinishedSignalsWaitingRun guards #173: a task.finished event routes
+// its idempotency key and connector to SignalTask so the waiting run resumes,
+// falls back to fields.key when link_key is absent, and ignores events without
+// a key.
+func TestTaskFinishedSignalsWaitingRun(t *testing.T) {
+	srcID := uuid.New()
+	tests := []struct {
+		name      string
+		linkKey   string
+		fields    string
+		wantCount int
+		wantKey   string
+	}{
+		{
+			name:      "link_key signals waiting run",
+			linkKey:   "run-1:5",
+			fields:    `{"task_id":10,"template_id":4,"status":"success","key":"run-1:5","output":"ok"}`,
+			wantCount: 1,
+			wantKey:   "run-1:5",
+		},
+		{
+			name:      "falls back to fields.key when link_key is empty",
+			fields:    `{"task_id":10,"template_id":4,"status":"error","key":"run-2:7","output":"fail"}`,
+			wantCount: 1,
+			wantKey:   "run-2:7",
+		},
+		{
+			name:      "missing key is ignored cleanly",
+			fields:    `{"task_id":10,"status":"success"}`,
+			wantCount: 0,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			starts := &startRecorder{}
+			m := &Module{
+				reader: connectorSource{src: store.Source{ID: srcID, Connector: "semaphore"}},
+				runs:   starts,
+				log:    slog.New(slog.DiscardHandler),
+			}
+			ev := store.Event{
+				ID:                uuid.New(),
+				OrgID:             "default",
+				SourceID:          uuid.NullUUID{UUID: srcID, Valid: true},
+				DeclaredEventType: taskFinishedType,
+				LinkKey:           sql.NullString{String: tc.linkKey, Valid: tc.linkKey != ""},
+				Fields:            jsontext.Value(tc.fields),
+			}
+			handled, err := m.dispatchBuiltin(t.Context(), nil, ev)
+			if err != nil {
+				t.Fatalf("dispatchBuiltin: %v", err)
+			}
+			if !handled {
+				t.Fatal("dispatchBuiltin handled = false, want true")
+			}
+			if len(starts.taskSignals) != tc.wantCount {
+				t.Fatalf("SignalTask calls = %d, want %d", len(starts.taskSignals), tc.wantCount)
+			}
+			if tc.wantCount == 1 {
+				got := starts.taskSignals[0]
+				if got.orgID != "default" || got.connector != "semaphore" || got.key != tc.wantKey || string(got.payload) != tc.fields {
+					t.Fatalf("SignalTask call = %+v, want org=default connector=semaphore key=%q payload=%s", got, tc.wantKey, tc.fields)
+				}
 			}
 		})
 	}

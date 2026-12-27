@@ -45,8 +45,13 @@ type Context struct {
 	next  int
 	// started holds the keys of effects an earlier attempt began; new markers
 	// are numbered from nextMarker.
-	started    map[string]bool
+	started map[string]bool
+	// pending holds the wait deadlines of actions an earlier attempt started
+	// that returned connectors.ErrPending.
+	pending    map[string]time.Time
 	nextMarker int
+	// suspended is set once this attempt has parked the run.
+	suspended bool
 	// entered holds the top-level steps an earlier attempt reached.
 	entered map[string]bool
 	// done holds the top-level steps whose outcome is recorded.
@@ -68,6 +73,9 @@ const markerBase = store.MarkerBase
 
 const (
 	startedPrefix = "started:"
+	// pendingPrefix names the marker that records the wait deadline of a
+	// connector action that returned connectors.ErrPending.
+	pendingPrefix = "pending:"
 	// enteredPrefix names the marker that records the position a top-level
 	// step began at, so a parked run can retry from it.
 	enteredPrefix = "at:"
@@ -81,11 +89,19 @@ const (
 func newContext(ctx context.Context, work runWork, run store.Run, token uuid.UUID, steps []store.Step) *Context {
 	saved := make(map[int]store.Step, len(steps))
 	started, entered, done := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	pending := map[string]time.Time{}
 	nextMarker := markerBase
 	for _, s := range steps {
 		saved[s.Seq] = s
 		if key, ok := strings.CutPrefix(s.Name, startedPrefix); ok {
 			started[key] = true
+			nextMarker = max(nextMarker, s.Seq+1)
+		}
+		if key, ok := strings.CutPrefix(s.Name, pendingPrefix); ok {
+			var deadline time.Time
+			if err := json.Unmarshal(s.Output, &deadline); err == nil {
+				pending[key] = deadline
+			}
 			nextMarker = max(nextMarker, s.Seq+1)
 		}
 		if name, ok := strings.CutPrefix(s.Name, enteredPrefix); ok {
@@ -100,7 +116,7 @@ func newContext(ctx context.Context, work runWork, run store.Run, token uuid.UUI
 			nextMarker = max(nextMarker, s.Seq+1)
 		}
 	}
-	rc := &Context{ctx: ctx, work: work, run: run, token: token, saved: saved, started: started, entered: entered, done: done, nextMarker: nextMarker}
+	rc := &Context{ctx: ctx, work: work, run: run, token: token, saved: saved, started: started, pending: pending, entered: entered, done: done, nextMarker: nextMarker}
 	rc.resolve = func(ctx context.Context, req StartRequest) (store.NewRun, error) { return newRun(ctx, work, req) }
 	if run.Dry {
 		rc.overlay, _ = readOverlay(run.Overlay)
@@ -125,6 +141,43 @@ func (rc *Context) Begin(ctx context.Context, key string) (bool, error) {
 	rc.started[key] = true
 	rc.nextMarker = seq + 1
 	return false, nil
+}
+
+// markPending durably records that the action behind key is still running and
+// waiting on a completion signal until its deadline. A subsequent replay sees
+// the marker and waits for the signal instead of launching the action again.
+func (rc *Context) markPending(ctx context.Context, key string, timeout time.Duration) (time.Time, error) {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	if deadline, ok := rc.pending[key]; ok {
+		return deadline, nil
+	}
+	deadline := time.Now().Add(timeout).UTC()
+	if rc.run.DeadlineAt.Valid && rc.run.DeadlineAt.Time.Before(deadline) {
+		deadline = rc.run.DeadlineAt.Time.UTC()
+	}
+	seq := rc.nextMarker
+	if _, err := rc.recordLocked(ctx, seq, pendingPrefix+key, deadline, nil); err != nil && !errors.Is(err, store.ErrStepExists) {
+		return time.Time{}, err
+	}
+	rc.pending[key] = deadline
+	rc.nextMarker = seq + 1
+	return deadline, nil
+}
+
+// pendingDeadline reports the recorded wait deadline for a pending action key.
+func (rc *Context) pendingDeadline(key string) (time.Time, bool) {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	deadline, ok := rc.pending[key]
+	return deadline, ok
+}
+
+// isSuspended reports whether this attempt has parked the run.
+func (rc *Context) isSuspended() bool {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	return rc.suspended
 }
 
 // Enter records that the top-level step name begins at the run's next position,
@@ -389,6 +442,9 @@ func (rc *Context) suspend(wakeAt *time.Time, waitingFor string) error {
 	if err := rc.work.Suspend(rc.ctx, rc.run.ID, rc.token, wakeAt, waitingFor); err != nil {
 		return err
 	}
+	rc.mu.Lock()
+	rc.suspended = true
+	rc.mu.Unlock()
 	return errSuspended
 }
 

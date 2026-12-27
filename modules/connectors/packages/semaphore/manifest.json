@@ -43,7 +43,8 @@
           "task_id": {"type": "integer"},
           "template_id": {"type": "integer"},
           "status": {"enum": ["success", "error", "stopped", "rejected"]},
-          "key": {"type": "string"}
+          "key": {"type": "string"},
+          "output": {"type": "string"}
         }
       }
     }
@@ -51,7 +52,7 @@
   "operations": [
     {
       "name": "run_template",
-      "description": "Launch a declared job template against one inventory host and report how its task ended, with the tail of its log. A launch that cannot be confirmed, or a task still running when the call returns, is reported as an unknown outcome and never launched twice.",
+      "description": "Launch a declared job template against one inventory host and report how its task ended, with the tail of its log. A launch that cannot be confirmed is reported as an unknown outcome and never launched twice; a task still running when the call returns parks the step until task.finished arrives.",
       "class": "action",
       "input": {
         "type": "object",

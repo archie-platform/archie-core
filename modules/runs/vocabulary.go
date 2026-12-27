@@ -271,7 +271,10 @@ func runAction(d Deps, rc *Context, p *progress, name string, s actionSettings) 
 		Target: decision.Action.Target.Kind + ":" + decision.Action.Target.ID,
 		State:  "ran", digest: decision.Action.Digest,
 	}
-	out.Result, out.Error, out.Unknown = runJudged(rc, d.Judge, decision, nil)
+	out.Result, out.Error, out.Unknown, err = runJudged(rc, d.Judge, decision, nil)
+	if err != nil {
+		return StepResult{}, err
+	}
 	p.outcomes = append(p.outcomes, out)
 	p.stopped = p.stopped || out.Unknown
 	return ranStep(level, out), nil

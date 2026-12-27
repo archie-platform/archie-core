@@ -470,6 +470,37 @@ func (e *Engine) Signal(ctx context.Context, id uuid.UUID, key string, payload j
 	return e.db.Signal(ctx, id, key, payload)
 }
 
+// SignalTask delivers a connector's task.finished payload to the run whose
+// action idempotency key launched the task. Keys that do not belong to a run
+// in orgID are ignored.
+func (e *Engine) SignalTask(ctx context.Context, orgID, connector, key string, payload jsontext.Value) error {
+	runID, ok := taskRunID(key)
+	if !ok || connector == "" {
+		return nil
+	}
+	return e.db.SignalForOrg(ctx, orgID, runID, taskWaitKey(connector, key), payload)
+}
+
+// taskRunID extracts the run UUID prefix from a run-issued idempotency key
+// ("<run-uuid>:<rest>").
+func taskRunID(key string) (uuid.UUID, bool) {
+	head, rest, ok := strings.Cut(key, ":")
+	if !ok || rest == "" {
+		return uuid.Nil, false
+	}
+	id, err := uuid.Parse(head)
+	if err != nil {
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// taskWaitKey is the signal key a pending connector action waits on. Naming
+// the connector ensures only events from that connector can resume the step.
+func taskWaitKey(connector, key string) string {
+	return "task:" + connector + ":" + key
+}
+
 // ErrEnded is returned by Cancel for a run that has already ended.
 var ErrEnded = errors.New("run has already ended")
 

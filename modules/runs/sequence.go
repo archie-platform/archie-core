@@ -162,10 +162,16 @@ func (d Deps) runCoveredStep(rc *Context, _ *progress, seq *sequence, i int) (ap
 		}
 		seq.counted = true
 		out.State = EffectRan
-		out.Result, out.Error, out.Unknown = runJudged(rc, d.Judge, cs.decision, &cs.approval)
+		out.Result, out.Error, out.Unknown, err = runJudged(rc, d.Judge, cs.decision, &cs.approval)
+		if err != nil {
+			return approvalOutcome{}, err
+		}
 	case runFresh:
 		out.State = EffectRan
-		out.Result, out.Error, out.Unknown = runJudged(rc, d.Judge, fresh, nil)
+		out.Result, out.Error, out.Unknown, err = runJudged(rc, d.Judge, fresh, nil)
+		if err != nil {
+			return approvalOutcome{}, err
+		}
 	default:
 		out.State, out.Error = approvals.StateDiscarded, why
 		if seq.counted {

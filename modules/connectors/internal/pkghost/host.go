@@ -239,11 +239,14 @@ type Call struct {
 
 // Output is what run returned. Secret says the value is a secret and must
 // never be logged, recorded or displayed. OutcomeUnknown says the package
-// can't confirm what its effect did.
+// can't confirm what its effect did. Pending says the package started the
+// action and it is still running; a later task.finished event for its
+// idempotency key reports the result.
 type Output struct {
 	Value          string
 	Secret         bool
 	OutcomeUnknown bool
+	Pending        bool
 }
 
 // Run calls the script's run with exactly the judged operation and input. A
@@ -274,11 +277,12 @@ func (p *Package) Run(ctx context.Context, c Call) (Output, error) {
 	var res struct {
 		Output         string `json:"output"`
 		OutcomeUnknown bool   `json:"outcome_unknown"`
+		Pending        bool   `json:"pending"`
 	}
 	if err := json.Unmarshal(out, &res, json.RejectUnknownMembers(true)); err != nil {
 		return Output{}, fmt.Errorf("run %q: %w: %w", c.Operation, ErrBadOutput, err)
 	}
-	return Output{Value: res.Output, Secret: op.Class == ClassSecret, OutcomeUnknown: res.OutcomeUnknown}, nil
+	return Output{Value: res.Output, Secret: op.Class == ClassSecret, OutcomeUnknown: res.OutcomeUnknown, Pending: res.Pending}, nil
 }
 
 func (p *Package) operation(name string, input jsontext.Value) (operation, error) {

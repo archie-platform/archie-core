@@ -631,6 +631,44 @@ func (s *Store) Signal(ctx context.Context, id uuid.UUID, key string, payload js
 	return nil
 }
 
+// SignalForOrg stores a signal for a run in orgID and queues the run if it is
+// waiting for it. A run that does not exist in orgID is ignored.
+func (s *Store) SignalForOrg(ctx context.Context, orgID string, id uuid.UUID, key string, payload jsontext.Value) error {
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("signal run: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO runs.signals (run_id, key, payload)
+		SELECT id, $3, $4 FROM runs.runs WHERE id = $1 AND org_id = $2
+		ON CONFLICT (run_id, key) DO NOTHING`, id, orgID, key, payload)
+	if err != nil {
+		return fmt.Errorf("store signal: %w", err)
+	}
+	woke, err := tx.ExecContext(ctx, `
+		UPDATE runs.runs SET state = 'queued', wake_at = NULL, updated_at = now()
+		WHERE id = $1 AND org_id = $2 AND state = 'waiting' AND waiting_for = $3`, id, orgID, key)
+	if err != nil {
+		return fmt.Errorf("wake run: %w", err)
+	}
+	if affected(woke) > 0 {
+		if err := notify.Notify(ctx, tx, notify.Runs); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("signal run: %w", err)
+	}
+	if affected(res) > 0 || affected(woke) > 0 {
+		s.change()
+	}
+	if affected(woke) > 0 {
+		s.wake()
+	}
+	return nil
+}
+
 // Signalled returns the payload of a run's signal, if one arrived.
 func (s *Store) Signalled(ctx context.Context, id uuid.UUID, key string) (jsontext.Value, bool, error) {
 	var payload jsontext.Value

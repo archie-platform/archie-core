@@ -350,6 +350,9 @@ func (m *Module) act(ctx context.Context, d Deps, t store.Turn, decl connectors.
 	case errors.Is(err, connectors.ErrOutcomeUnknown):
 		m.noteTool(ctx, t, name, auditRefused)
 		return "", fmt.Errorf("the action was started and its outcome is unknown; it may have taken effect, so don't run it again: %w", err)
+	case errors.Is(err, connectors.ErrPending):
+		m.noteTool(ctx, t, name, auditAllowed)
+		return "", fmt.Errorf("the action was started and is still running; check its status instead of running it again: %w", err)
 	case err != nil:
 		m.noteTool(ctx, t, name, auditRefused)
 		return "", err

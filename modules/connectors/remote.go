@@ -62,6 +62,8 @@ const (
 	// FailureOutcomeUnknown is an action the connector could not confirm, or one
 	// whose runner stopped answering before it reported.
 	FailureOutcomeUnknown Failure = "outcome_unknown"
+	// FailurePending is an action the connector started that is still running.
+	FailurePending Failure = "pending"
 	// FailureRejected is an action the connector refused for good.
 	FailureRejected Failure = "rejected"
 	// FailureOther is any other failure.
@@ -92,6 +94,8 @@ func (r RemoteResult) err(connector, action string) error {
 		return fmt.Errorf("connector %q: action %q: %w", connector, action, ErrDigestMismatch)
 	case FailureOutcomeUnknown:
 		return fmt.Errorf("connector %q: action %q: %w: %s", connector, action, ErrOutcomeUnknown, r.Error)
+	case FailurePending:
+		return fmt.Errorf("connector %q: action %q: %w: %s", connector, action, ErrPending, r.Error)
 	case FailureRejected:
 		return fmt.Errorf("connector %q: action %q: %w: %s", connector, action, ErrRejected, r.Error)
 	}
@@ -151,7 +155,14 @@ func (c *Connector) invokeRemote(ctx context.Context, inv Invocation, digest str
 		return "", fmt.Errorf("connector %q: invoke %q on runner %q: %w", c.name, inv.Action, c.runner, err)
 	}
 	if res.Failure != "" {
-		recordCall(ctx, c.name, "invoke", req, invokeResponse{Output: res.Output, OutcomeUnknown: res.Failure == FailureOutcomeUnknown}, nil)
+		recordCall(ctx, c.name, "invoke", req, invokeResponse{
+			Output:         res.Output,
+			OutcomeUnknown: res.Failure == FailureOutcomeUnknown,
+			Pending:        res.Failure == FailurePending,
+		}, nil)
+		if res.Failure == FailurePending {
+			return res.Output, res.err(c.name, inv.Action)
+		}
 		return "", res.err(c.name, inv.Action)
 	}
 	recordCall(ctx, c.name, "invoke", req, invokeResponse{Output: res.Output}, nil)
@@ -228,6 +239,8 @@ func resultOf(out string, err error) RemoteResult {
 		return RemoteResult{Failure: FailureDigest, Error: err.Error()}
 	case errors.Is(err, ErrOutcomeUnknown):
 		return RemoteResult{Failure: FailureOutcomeUnknown, Error: err.Error()}
+	case errors.Is(err, ErrPending):
+		return RemoteResult{Output: out, Failure: FailurePending, Error: err.Error()}
 	case rejectedForGood(err), errors.Is(err, ErrNotIdempotent), errors.Is(err, ErrUnknownName):
 		return RemoteResult{Failure: FailureRejected, Error: err.Error()}
 	}

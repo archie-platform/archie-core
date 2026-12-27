@@ -220,11 +220,15 @@ function run_template(i: Input, key: string) {
     }
   }
   if (FINAL.indexOf(status) < 0) {
-    return unknown(`task ${id} launched, last seen ${status || last || "unknown"}`, { task_id: id, status });
+    return pending(`task ${id} launched, last seen ${status || last || "unknown"}`, { task_id: id, status });
   }
   const tail = outputTail(id);
   if (status !== "success") throw new Error(`task ${id} ended ${status}: ${tail}`);
   return { output: JSON.stringify({ task_id: id, status, output: tail }) };
+}
+
+function pending(why: string, fields: Row = {}) {
+  return { output: JSON.stringify({ ...fields, note: why }), pending: true };
 }
 
 function unknown(why: string, fields: Row = {}) {
@@ -261,11 +265,18 @@ function tick(state: { floor?: number } | null) {
       continue;
     }
     if (tk.id < floor) continue;
+    let output = "";
+    try {
+      output = outputTail(tk.id);
+    } catch {
+      // A log read failure must not drop the completion event.
+    }
+    const key = String(tk.message).slice(MESSAGE_PREFIX.length);
     events.push({
       type: "task.finished",
       source_event_id: `${tk.id}:${tk.status}`,
-      link_key: String(tk.message).slice(MESSAGE_PREFIX.length),
-      fields: { task_id: tk.id, template_id: tk.template_id, status: tk.status, key: String(tk.message).slice(MESSAGE_PREFIX.length) },
+      link_key: key,
+      fields: { task_id: tk.id, template_id: tk.template_id, status: tk.status, key, output },
     });
   }
   return { events, state: { floor: Math.min(open, top + 1) } };
