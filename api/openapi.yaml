@@ -3518,23 +3518,6 @@ components:
         - created_at
         - updated_at
       type: object
-    GovernanceInstructionsBody:
-      additionalProperties: false
-      properties:
-        text:
-          description: Standing instructions given to every agent in the organisation
-          maxLength: 8192
-          type: string
-        updated_at:
-          description: When the instructions were last changed
-          format: date-time
-          type: string
-        updated_by:
-          description: The identity that last changed the instructions. Empty until someone does
-          type: string
-      required:
-        - text
-      type: object
     GovernanceLinkStart:
       additionalProperties: false
       properties:
@@ -12769,49 +12752,6 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Set the decision model the guards ask
-      tags:
-        - Governance
-  /api/settings/instructions:
-    get:
-      operationId: get-instructions
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GovernanceInstructionsBody"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Get the organisation's standing instructions
-      tags:
-        - Governance
-    put:
-      operationId: put-instructions
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/GovernanceInstructionsBody"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GovernanceInstructionsBody"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Change the organisation's standing instructions
       tags:
         - Governance
   /api/settings/model-classes:
