@@ -29,13 +29,14 @@ import (
 	"github.com/archie-platform/archie-core/modules/runs"
 )
 
-// Settings provides the agent model and the escalation path approvals follow.
+// Settings provides the agent model, chat limits and the escalation path approvals follow.
 type Settings interface {
 	ChatModelForAlias(ctx context.Context, alias string) (governance.Model, error)
 	// Instructions are the organisation's standing instructions for agents.
 	Instructions(ctx context.Context) (string, error)
 	AgentProvider(ctx context.Context, model governance.Model) (chat.Provider, chat.ModelInfo, error)
 	EscalationPath(ctx context.Context, owner string, needAuthority bool) ([]governance.PathStep, error)
+	ChatLimits(ctx context.Context) (governance.ChatLimits, error)
 }
 
 // Toolbox is where the agent finds the connector lookups and actions and the
@@ -120,6 +121,14 @@ type conversations interface {
 	eventStore
 	actionStore
 	toolStore
+	usageStore
+}
+
+// usageStore records and checks durable per-person and per-org chat usage.
+type usageStore interface {
+	ReserveUsage(ctx context.Context, orgID, personID, metric string, window time.Time, delta, personLimit, orgLimit int64) error
+	UsageOverLimit(ctx context.Context, orgID, personID, metric string, window time.Time, personLimit, orgLimit int64) error
+	AddUsage(ctx context.Context, orgID, personID, metric string, window time.Time, delta int64) error
 }
 
 // toolStore holds the tools an administrator switched off for chat.
@@ -145,7 +154,7 @@ type turnStore interface {
 	Turn(ctx context.Context, orgID, owner string, id uuid.UUID) (store.Turn, error)
 	TurnOwner(ctx context.Context, id uuid.UUID) (string, bool, error)
 	Claim(ctx context.Context) (store.Turn, bool, error)
-	Finish(ctx context.Context, id uuid.UUID, state, reply, reasoning, failure string) error
+	Finish(ctx context.Context, id uuid.UUID, state, reply, reasoning, failure string, inputTokens, outputTokens int64) error
 	RequestCancel(ctx context.Context, orgID, owner string, id uuid.UUID) (bool, error)
 	Interrupted(ctx context.Context, reason string) ([]uuid.UUID, error)
 }
@@ -183,6 +192,8 @@ type Module struct {
 	// depth reads the turn queue's depth for the metrics; it is the store
 	// except in tests that replace the store.
 	depth func(ctx context.Context) (int, time.Duration, error)
+	// clock supplies the current time for usage windows; nil uses time.Now.
+	clock func() time.Time
 
 	mu      sync.Mutex
 	deps    *Deps

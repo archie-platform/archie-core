@@ -159,13 +159,13 @@ func (m *Module) answer(parent context.Context, t store.Turn) {
 		m.mu.Unlock()
 	}()
 
-	reply, reasoning, err := m.generate(ctx, t)
+	reply, reasoning, inTok, outTok, err := m.generateTurn(ctx, t)
 	done := context.WithoutCancel(ctx)
 	cur, rerr := m.store.Turn(done, m.orgID, t.Owner, t.ID)
 	stopped := rerr == nil && cur.Cancel
 	switch {
 	case stopped:
-		m.finish(done, t.ID, stateCancelled, reply, reasoning, "")
+		m.finish(done, t.ID, stateCancelled, reply, reasoning, "", inTok, outTok)
 		m.record(done, t.ID, kindCancelled, map[string]any{"text": reply})
 	case err != nil:
 		msg := failure(ctx, err)
@@ -173,17 +173,17 @@ func (m *Module) answer(parent context.Context, t store.Turn) {
 			msg = "Archie stopped before this turn finished. Send it again."
 		}
 		m.log.ErrorContext(done, "chat turn failed", "turn", t.ID, "error", err)
-		m.finish(done, t.ID, stateFailed, reply, reasoning, msg)
+		m.finish(done, t.ID, stateFailed, reply, reasoning, msg, inTok, outTok)
 		m.record(done, t.ID, kindError, map[string]any{"text": msg})
 	default:
-		m.finish(done, t.ID, stateSucceeded, reply, reasoning, "")
+		m.finish(done, t.ID, stateSucceeded, reply, reasoning, "", inTok, outTok)
 		m.record(done, t.ID, kindDone, map[string]any{"text": reply})
 		m.title(done, t, reply)
 	}
 }
 
-func (m *Module) finish(ctx context.Context, id uuid.UUID, state, reply, reasoning, failure string) {
-	if err := m.store.Finish(ctx, id, state, reply, reasoning, failure); err != nil {
+func (m *Module) finish(ctx context.Context, id uuid.UUID, state, reply, reasoning, failure string, inputTokens, outputTokens int64) {
+	if err := m.store.Finish(ctx, id, state, reply, reasoning, failure, inputTokens, outputTokens); err != nil {
 		m.log.ErrorContext(ctx, "finish chat turn", "turn", id, "error", err)
 	}
 }
@@ -199,51 +199,85 @@ func failure(ctx context.Context, err error) string {
 // generate streams the model's answer to t, recording every part as it comes,
 // and returns the reply and the thinking behind it.
 func (m *Module) generate(ctx context.Context, t store.Turn) (string, string, error) {
+	reply, reasoning, _, _, err := m.generateTurn(ctx, t)
+	return reply, reasoning, err
+}
+
+func (m *Module) generateTurn(ctx context.Context, t store.Turn) (string, string, int64, int64, error) {
 	d, ok := m.uses()
 	if !ok {
-		return "", "", errors.New("chat isn't ready yet")
+		return "", "", 0, 0, errors.New("chat isn't ready yet")
 	}
-	ctx, err := m.actingAs(ctx, d, t.Owner)
+	ctx, limits, err := m.prepareTurn(ctx, d, t)
 	if err != nil {
-		return "", "", err
+		return "", "", 0, 0, err
 	}
 	model, err := d.Settings.ChatModelForAlias(ctx, "")
 	if err != nil {
-		return "", "", fmt.Errorf("no agent model is configured: %w", err)
+		return "", "", 0, 0, fmt.Errorf("no agent model is configured: %w", err)
 	}
 	provider, info, err := d.Settings.AgentProvider(ctx, model)
 	if err != nil {
-		return "", "", fmt.Errorf("agent model %s: %w", model.Model, err)
+		return "", "", 0, 0, fmt.Errorf("agent model %s: %w", model.Model, err)
 	}
 	history, err := m.store.History(ctx, t.SessionID, t.Seq, historyWindow)
 	if err != nil {
-		return "", "", err
+		return "", "", 0, 0, err
 	}
-	tools := m.tools(ctx, d, t)
+	guard := newTurnGuard(limits)
+	tools := m.toolsWith(ctx, d, t, guard)
 	memory := ""
 	if err := m.allowed(ctx, d, governance.ActionRead, governance.KindMemory, ""); err == nil {
 		memory = m.memoryBlock(ctx, d, t.Owner)
 	}
 	instructions, err := d.Settings.Instructions(ctx)
 	if err != nil {
-		return "", "", fmt.Errorf("read the organisation's instructions: %w", err)
+		return "", "", 0, 0, fmt.Errorf("read the organisation's instructions: %w", err)
 	}
 	system := prompts.ChatSystem(prompts.ChatContext{
 		Tools: toolSummaries(tools), Channel: "dashboard", Page: page(t), Model: model.Model,
 		SessionID: t.SessionID.String(), Memory: memory, Instructions: instructions, Now: time.Now(),
 	})
-	stream, err := core.StreamText(ctx, guardedProvider{Provider: provider, m: m, d: d, t: t, offered: tools}, core.GenerateOptions{
+	stream, err := core.StreamText(ctx, guardedProvider{Provider: provider, m: m, d: d, t: t, offered: tools, guard: guard}, core.GenerateOptions{
 		Model: model.Model, ModelInfo: info, System: system, Messages: summariseHistory(conversation(history, t), historyBudgetFor(model.ContextWindow, model.MaxOutputTokens)),
-		Tools: tools, MaxSteps: maxSteps,
+		Tools: tools, MaxSteps: maxSteps, MaxTokens: guard.maxTokensFor(model.MaxOutputTokens),
 	})
 	if err != nil {
-		return "", "", fmt.Errorf("start the reply: %w", err)
+		return "", "", 0, 0, fmt.Errorf("start the reply: %w", err)
 	}
 	reply, reasoning, streamErr := m.drain(ctx, t.ID, stream.FullStream)
-	if _, err := stream.FinishReason(); err != nil && streamErr == nil {
-		streamErr = err
+	reason, reasonErr := stream.FinishReason()
+	if reasonErr != nil && streamErr == nil {
+		streamErr = reasonErr
 	}
-	return reply, reasoning, streamErr
+	if streamErr == nil && reason == core.FinishReasonLength {
+		streamErr = errTurnTokenBudget
+	}
+	inTok, outTok := guard.tokenTotals()
+	return reply, reasoning, inTok, outTok, streamErr
+}
+
+func (m *Module) prepareTurn(ctx context.Context, d Deps, t store.Turn) (context.Context, governance.ChatLimits, error) {
+	if err := m.turnCancelled(ctx, t); err != nil {
+		return nil, governance.ChatLimits{}, err
+	}
+	ctx, err := m.actingAs(ctx, d, t.Owner)
+	if err != nil {
+		return nil, governance.ChatLimits{}, err
+	}
+	limits, err := m.chatLimits(ctx, d)
+	if err != nil {
+		m.log.ErrorContext(ctx, "read chat limits", "error", err)
+		return nil, governance.ChatLimits{}, errRateLimitStoreUnavailable
+	}
+	if err := m.checkDailyTokens(ctx, t.Owner, limits); err != nil {
+		if _, ok := errors.AsType[*store.RateLimitError](err); ok {
+			return nil, governance.ChatLimits{}, err
+		}
+		m.log.ErrorContext(ctx, "check daily chat token limit", "error", err)
+		return nil, governance.ChatLimits{}, errRateLimitStoreUnavailable
+	}
+	return ctx, limits, nil
 }
 
 func page(t store.Turn) string {

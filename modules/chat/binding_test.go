@@ -177,6 +177,10 @@ func (s runSettings) EscalationPath(context.Context, string, bool) ([]governance
 	return s.path, s.err
 }
 
+func (runSettings) ChatLimits(context.Context) (governance.ChatLimits, error) {
+	return governance.DefaultChatLimits(), nil
+}
+
 type runNotifier struct{}
 
 func (runNotifier) Notify(context.Context, deliveries.Notification) error { return nil }

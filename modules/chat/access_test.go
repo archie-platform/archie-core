@@ -11,7 +11,9 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/samcharles93/ai-sdk/chat"
@@ -450,12 +452,98 @@ func (fakeMemory) Propose(context.Context, string, string) (memory.Note, error) 
 // a read or change for an owner finds only that owner's conversations.
 type fakeStore struct {
 	conversations
+	mu       sync.Mutex
 	sessions map[uuid.UUID]store.Session
 	turns    map[uuid.UUID]store.Turn
 	events   map[uuid.UUID][]store.Event
 	tainted  map[uuid.UUID]bool
 	actions  map[string]store.Action
 	disabled map[string]string
+	usage    map[usageKey]int64
+	usageErr error
+}
+
+type usageKey struct {
+	org, scope, subject, metric string
+	window                      int64
+}
+
+func (f *fakeStore) Finish(_ context.Context, id uuid.UUID, state, reply, reasoning, failure string, inputTokens, outputTokens int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.turns == nil {
+		f.turns = map[uuid.UUID]store.Turn{}
+	}
+	t := f.turns[id]
+	t.ID, t.State, t.Reply, t.Reasoning, t.Error = id, state, reply, reasoning, failure
+	t.InputTokens, t.OutputTokens = inputTokens, outputTokens
+	f.turns[id] = t
+	return nil
+}
+
+func (f *fakeStore) ReserveUsage(_ context.Context, orgID, personID, metric string, window time.Time, delta, personLimit, orgLimit int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.usageErr != nil {
+		return f.usageErr
+	}
+	if delta <= 0 {
+		return nil
+	}
+	if f.usage == nil {
+		f.usage = map[usageKey]int64{}
+	}
+	pk := usageKey{org: orgID, scope: string(store.ScopePerson), subject: personID, metric: metric, window: window.UTC().Unix()}
+	ok := usageKey{org: orgID, scope: string(store.ScopeOrg), subject: orgID, metric: metric, window: window.UTC().Unix()}
+	if f.usage[pk]+delta > personLimit {
+		return &store.RateLimitError{Scope: store.ScopePerson, Metric: metric, Limit: personLimit}
+	}
+	if f.usage[ok]+delta > orgLimit {
+		return &store.RateLimitError{Scope: store.ScopeOrg, Metric: metric, Limit: orgLimit}
+	}
+	f.usage[pk] += delta
+	f.usage[ok] += delta
+	return nil
+}
+
+func (f *fakeStore) UsageOverLimit(_ context.Context, orgID, personID, metric string, window time.Time, personLimit, orgLimit int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.usageErr != nil {
+		return f.usageErr
+	}
+	pk := usageKey{org: orgID, scope: string(store.ScopePerson), subject: personID, metric: metric, window: window.UTC().Unix()}
+	ok := usageKey{org: orgID, scope: string(store.ScopeOrg), subject: orgID, metric: metric, window: window.UTC().Unix()}
+	if f.usage[pk] >= personLimit {
+		return &store.RateLimitError{Scope: store.ScopePerson, Metric: metric, Limit: personLimit}
+	}
+	if f.usage[ok] >= orgLimit {
+		return &store.RateLimitError{Scope: store.ScopeOrg, Metric: metric, Limit: orgLimit}
+	}
+	return nil
+}
+
+func (f *fakeStore) AddUsage(_ context.Context, orgID, personID, metric string, window time.Time, delta int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.usageErr != nil {
+		return f.usageErr
+	}
+	if delta <= 0 {
+		return nil
+	}
+	if f.usage == nil {
+		f.usage = map[usageKey]int64{}
+	}
+	pk := usageKey{org: orgID, scope: string(store.ScopePerson), subject: personID, metric: metric, window: window.UTC().Unix()}
+	ok := usageKey{org: orgID, scope: string(store.ScopeOrg), subject: orgID, metric: metric, window: window.UTC().Unix()}
+	f.usage[pk] += delta
+	f.usage[ok] += delta
+	return nil
+}
+
+func (f *fakeStore) History(context.Context, uuid.UUID, int64, int) ([]store.Turn, error) {
+	return nil, nil
 }
 
 func (f *fakeStore) DisabledTools(_ context.Context, _ string) ([]store.DisabledTool, error) {

@@ -93,9 +93,10 @@ func (m *Module) allowed(ctx context.Context, d Deps, action governance.Action, 
 }
 
 // guarded is tool with its run refused unless the principal may take action
-// on a resource of kind.
-func (m *Module) guarded(d Deps, t store.Turn, action governance.Action, kind governance.ResourceKind, tool *core.Tool) *core.Tool {
+// on a resource of kind and the turn's budgets and rate limits allow it.
+func (m *Module) guarded(d Deps, t store.Turn, guard *turnGuard, action governance.Action, kind governance.ResourceKind, tool *core.Tool) *core.Tool {
 	run := tool.Execute
+	mutating := action != governance.ActionRead
 	tool.Execute = func(ctx context.Context, input string) (string, error) {
 		if m.disabledChatTools(ctx)[tool.Name] {
 			m.noteTool(ctx, t, tool.Name, auditRefused)
@@ -106,6 +107,10 @@ func (m *Module) guarded(d Deps, t store.Turn, action governance.Action, kind go
 			return "", err
 		}
 		if err := m.allowed(ctx, d, action, kind, ""); err != nil {
+			m.noteTool(ctx, t, tool.Name, auditRefused)
+			return "", err
+		}
+		if err := m.beforeTool(ctx, d, t, guard, tool.Name, input, mutating); err != nil {
 			m.noteTool(ctx, t, tool.Name, auditRefused)
 			return "", err
 		}
@@ -132,6 +137,14 @@ func toolName(connector, name string) string {
 // Discovery makes the same per-tool decision call makes, so a tool the person
 // may not use is never described to the model.
 func (m *Module) tools(ctx context.Context, d Deps, t store.Turn) core.ToolSet {
+	limits, err := m.chatLimits(ctx, d)
+	if err != nil {
+		limits = governance.DefaultChatLimits()
+	}
+	return m.toolsWith(ctx, d, t, newTurnGuard(limits))
+}
+
+func (m *Module) toolsWith(ctx context.Context, d Deps, t store.Turn, guard *turnGuard) core.ToolSet {
 	set := core.ToolSet{}
 	disabled := m.disabledChatTools(ctx)
 	// A connector and an MCP server can declare names that collapse to the same
@@ -161,11 +174,11 @@ func (m *Module) tools(ctx context.Context, d Deps, t store.Turn) core.ToolSet {
 		set[name] = &core.Tool{
 			Name: name, Description: decl.Description, Parameters: []byte(decl.Schema),
 			Execute: func(ctx context.Context, input string) (string, error) {
-				return m.call(ctx, d, t, decl, jsontext.Value(input))
+				return m.callWith(ctx, d, t, decl, jsontext.Value(input), guard)
 			},
 		}
 	}
-	for _, b := range m.builtins(d, t) {
+	for _, b := range m.builtinsWith(d, t, guard) {
 		if b.kind != "" {
 			if err := m.allowed(ctx, d, b.action, b.kind, ""); err != nil {
 				continue
@@ -242,6 +255,10 @@ func declared(ctx context.Context, d Deps, decl connectors.Declaration) (connect
 // action judgement holds is put to people and comes back to the agent as
 // waiting for approval rather than as a failure.
 func (m *Module) call(ctx context.Context, d Deps, t store.Turn, decl connectors.Declaration, input jsontext.Value) (string, error) {
+	return m.callWith(ctx, d, t, decl, input, nil)
+}
+
+func (m *Module) callWith(ctx context.Context, d Deps, t store.Turn, decl connectors.Declaration, input jsontext.Value, guard *turnGuard) (string, error) {
 	need := governance.ActionRun
 	if decl.Kind == connectors.KindLookup {
 		need = governance.ActionRead
@@ -267,6 +284,11 @@ func (m *Module) call(ctx context.Context, d Deps, t store.Turn, decl connectors
 	if current.Privileged.ProhibitedInChat() {
 		m.noteTool(ctx, t, name, auditRefused)
 		return "", errToolProhibited
+	}
+	mutating := decl.Kind == connectors.KindAction && !current.ReadOnly
+	if err := m.beforeTool(ctx, d, t, guard, name, string(input), mutating); err != nil {
+		m.noteTool(ctx, t, name, auditRefused)
+		return "", err
 	}
 	tool, ok := d.Toolbox.Tool(ctx, decl.Ref())
 	if !ok {
@@ -474,20 +496,20 @@ type dashboardTool struct {
 	kind   governance.ResourceKind
 }
 
-func (m *Module) builtinTool(d Deps, t store.Turn, action governance.Action, kind governance.ResourceKind, tool *core.Tool) dashboardTool {
-	return dashboardTool{tool: m.guarded(d, t, action, kind, tool), action: action, kind: kind}
+func (m *Module) builtinTool(d Deps, t store.Turn, guard *turnGuard, action governance.Action, kind governance.ResourceKind, tool *core.Tool) dashboardTool {
+	return dashboardTool{tool: m.guarded(d, t, guard, action, kind, tool), action: action, kind: kind}
 }
 
 // memoryTools are the tools that read and write what Archie remembers. A write
 // goes to the acting person's scope, and is refused while the conversation is
 // tainted.
-func (m *Module) memoryTools(d Deps, t store.Turn) []dashboardTool {
+func (m *Module) memoryTools(d Deps, t store.Turn, guard *turnGuard) []dashboardTool {
 	return []dashboardTool{
-		m.builtinTool(d, t, governance.ActionRead, governance.KindMemory, typedTool("memory_list", "List the facts the person you are talking to remembers across conversations, with their ids.", `{"type":"object","properties":{}}`,
+		m.builtinTool(d, t, guard, governance.ActionRead, governance.KindMemory, typedTool("memory_list", "List the facts the person you are talking to remembers across conversations, with their ids.", `{"type":"object","properties":{}}`,
 			func(ctx context.Context, _ struct{}) (any, error) {
 				return d.Memory.Notes(ctx, t.Owner, memory.ClassDurableFact)
 			})),
-		m.builtinTool(d, t, governance.ActionUpdate, governance.KindMemory, typedTool("memory_save", "Remember a durable fact for the person you are talking to, to use in their later conversations. One fact per call, in a sentence.",
+		m.builtinTool(d, t, guard, governance.ActionUpdate, governance.KindMemory, typedTool("memory_save", "Remember a durable fact for the person you are talking to, to use in their later conversations. One fact per call, in a sentence.",
 			`{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}`,
 			func(ctx context.Context, in struct {
 				Text string `json:"text"`
@@ -499,7 +521,7 @@ func (m *Module) memoryTools(d Deps, t store.Turn) []dashboardTool {
 				n, err := d.Memory.Remember(audit.WithAgent(ctx, t.ID.String()), t.Owner, in.Text)
 				return "remembered as " + n.ID.String(), err
 			})),
-		m.builtinTool(d, t, governance.ActionUpdate, governance.KindMemory, typedTool("memory_propose_shared", "Propose a fact for everyone in the organisation. An administrator reviews the proposal before anyone else can read it.",
+		m.builtinTool(d, t, guard, governance.ActionUpdate, governance.KindMemory, typedTool("memory_propose_shared", "Propose a fact for everyone in the organisation. An administrator reviews the proposal before anyone else can read it.",
 			`{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}`,
 			func(ctx context.Context, in struct {
 				Text string `json:"text"`
@@ -511,7 +533,7 @@ func (m *Module) memoryTools(d Deps, t store.Turn) []dashboardTool {
 				n, err := d.Memory.Propose(audit.WithAgent(ctx, t.ID.String()), t.Owner, in.Text)
 				return "proposed for review as " + n.ID.String(), err
 			})),
-		m.builtinTool(d, t, governance.ActionUpdate, governance.KindMemory, typedTool("memory_forget", "Forget one of the facts the person you are talking to remembers, by its id.",
+		m.builtinTool(d, t, guard, governance.ActionUpdate, governance.KindMemory, typedTool("memory_forget", "Forget one of the facts the person you are talking to remembers, by its id.",
 			`{"type":"object","properties":{"id":{"type":"string","format":"uuid"}},"required":["id"]}`,
 			func(ctx context.Context, in struct {
 				ID uuid.UUID `json:"id"`
@@ -538,8 +560,40 @@ func (m *Module) memoryTools(d Deps, t store.Turn) []dashboardTool {
 // builtins are the dashboard reads the agent may make: runs, pending
 // approvals, what it remembers, and opening a page for the operator.
 func (m *Module) builtins(d Deps, t store.Turn) []dashboardTool {
+	return m.builtinsWith(d, t, nil)
+}
+
+func (m *Module) navigateTool(d Deps, t store.Turn, guard *turnGuard) *core.Tool {
+	nav := typedTool("dashboard_navigate", "Offer the operator a link to a dashboard page, such as /runs/ID or /controls.",
+		`{"type":"object","properties":{"path":{"type":"string"},"label":{"type":"string"}},"required":["path"]}`,
+		func(ctx context.Context, in Navigation) (any, error) {
+			if !dashboardPath(in.Path) {
+				return nil, fmt.Errorf("%q isn't a dashboard page", in.Path)
+			}
+			if in.Label == "" {
+				in.Label = in.Path
+			}
+			m.record(ctx, t.ID, kindNavigate, in)
+			return "offered the operator a link to " + in.Path, nil
+		})
+	runNav := nav.Execute
+	nav.Execute = func(ctx context.Context, input string) (string, error) {
+		if m.disabledChatTools(ctx)[nav.Name] {
+			m.noteTool(ctx, t, nav.Name, auditRefused)
+			return "", errToolDisabled
+		}
+		if err := m.beforeTool(ctx, d, t, guard, nav.Name, input, false); err != nil {
+			m.noteTool(ctx, t, nav.Name, auditRefused)
+			return "", err
+		}
+		return runNav(ctx, input)
+	}
+	return nav
+}
+
+func (m *Module) builtinsWith(d Deps, t store.Turn, guard *turnGuard) []dashboardTool {
 	tools := []dashboardTool{
-		m.builtinTool(d, t, governance.ActionRead, governance.KindRun, typedTool("run_list", "List the most recent workflow runs, newest first, with their state, whether each was a dry run, and its error. Dry runs are listed with live ones.",
+		m.builtinTool(d, t, guard, governance.ActionRead, governance.KindRun, typedTool("run_list", "List the most recent workflow runs, newest first, with their state, whether each was a dry run, and its error. Dry runs are listed with live ones.",
 			`{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":100},"dry":{"type":"boolean","description":"List only dry runs, or only live ones; by default both"},"since":{"type":"string","format":"date-time","description":"Only runs created at or after this time, as RFC 3339"},"until":{"type":"string","format":"date-time","description":"Only runs created at or before this time, as RFC 3339"}}}`,
 			func(ctx context.Context, in struct {
 				Limit int        `json:"limit"`
@@ -553,7 +607,7 @@ func (m *Module) builtins(d Deps, t store.Turn) []dashboardTool {
 				}
 				return d.Runs.Recent(ctx, m.orgID, runs.RunFilter{Limit: in.Limit, Dry: in.Dry, Since: in.Since, Until: in.Until})
 			})),
-		m.builtinTool(d, t, governance.ActionRead, governance.KindRun, typedTool("run_get", "Read one workflow run with its result.",
+		m.builtinTool(d, t, guard, governance.ActionRead, governance.KindRun, typedTool("run_get", "Read one workflow run with its result.",
 			`{"type":"object","properties":{"id":{"type":"string","format":"uuid"}},"required":["id"]}`,
 			func(ctx context.Context, in struct {
 				ID uuid.UUID `json:"id"`
@@ -565,7 +619,7 @@ func (m *Module) builtins(d Deps, t store.Turn) []dashboardTool {
 				}
 				return run, nil
 			})),
-		m.builtinTool(d, t, governance.ActionRead, governance.KindEventIngest, typedTool("event_list",
+		m.builtinTool(d, t, guard, governance.ActionRead, governance.KindEventIngest, typedTool("event_list",
 			"List the events that arrived, newest first, with whether a trigger matched and what each matching trigger did: the run it started, or why none started (denied by a hard rule or access, the workflow disabled, or the start failed). An event no trigger matched starts nothing and waits in a group. Use this before saying nothing happened.",
 			`{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":100},"matched":{"type":"boolean","description":"Only events a trigger matched, or only those it did not"}}}`,
 			func(ctx context.Context, in struct {
@@ -575,7 +629,7 @@ func (m *Module) builtins(d Deps, t store.Turn) []dashboardTool {
 			) (any, error) {
 				return d.Events.RecentEvents(ctx, in.Limit, in.Matched)
 			})),
-		m.builtinTool(d, t, governance.ActionRead, governance.KindEventIngest, typedTool("group_list",
+		m.builtinTool(d, t, guard, governance.ActionRead, governance.KindEventIngest, typedTool("group_list",
 			"List the groups of events no trigger matched, with how many arrived and when the first and last did. A group is a trigger waiting to be written.",
 			`{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":100}}}`,
 			func(ctx context.Context, in struct {
@@ -584,7 +638,7 @@ func (m *Module) builtins(d Deps, t store.Turn) []dashboardTool {
 			) (any, error) {
 				return d.Events.UnmatchedGroups(ctx, in.Limit)
 			})),
-		m.builtinTool(d, t, governance.ActionRead, governance.KindApproval, typedTool("approval_list", "List the approval requests waiting for an answer.", `{"type":"object","properties":{}}`,
+		m.builtinTool(d, t, guard, governance.ActionRead, governance.KindApproval, typedTool("approval_list", "List the approval requests waiting for an answer.", `{"type":"object","properties":{}}`,
 			func(ctx context.Context, _ struct{}) (any, error) {
 				pending, err := d.Approver.Pending(ctx)
 				views := make([]any, 0, len(pending))
@@ -593,20 +647,9 @@ func (m *Module) builtins(d Deps, t store.Turn) []dashboardTool {
 				}
 				return views, err
 			})),
-		{tool: typedTool("dashboard_navigate", "Offer the operator a link to a dashboard page, such as /runs/ID or /controls.",
-			`{"type":"object","properties":{"path":{"type":"string"},"label":{"type":"string"}},"required":["path"]}`,
-			func(ctx context.Context, in Navigation) (any, error) {
-				if !dashboardPath(in.Path) {
-					return nil, fmt.Errorf("%q isn't a dashboard page", in.Path)
-				}
-				if in.Label == "" {
-					in.Label = in.Path
-				}
-				m.record(ctx, t.ID, kindNavigate, in)
-				return "offered the operator a link to " + in.Path, nil
-			})},
+		{tool: m.navigateTool(d, t, guard)},
 	}
-	return append(tools, m.memoryTools(d, t)...)
+	return append(tools, m.memoryTools(d, t, guard)...)
 }
 
 // typedTool is a tool whose input decodes into In and whose result is text,
