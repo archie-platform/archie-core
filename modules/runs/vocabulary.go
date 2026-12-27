@@ -35,6 +35,10 @@ const (
 	primProposalActions = "proposal_actions"
 	primFinish          = "finish"
 	primSetOutput       = "set_output"
+	primRepoPrepare     = "repo_prepare"
+	primRepoGate        = "repo_gate"
+	primRepoCommit      = "repo_commit"
+	primRepoOpenPR      = "repo_open_pr"
 )
 
 // WorkflowPrimitive describes one tools.* primitive available to workflow scripts.
@@ -114,6 +118,10 @@ var workflowPrimitives = []WorkflowPrimitive{
 	definePrimitive[proposalActions, summaryOutput](primProposalActions, "Run proposal actions", "Executes the actions of an approved proposal in order."),
 	definePrimitive[finishSettings, summaryOutput](primFinish, "Finish", "Ends the run with an explicit status and detail."),
 	definePrimitive[outputSetSettings, outputSetResult](primSetOutput, "Set output", "Writes a declared workflow output value."),
+	definePrimitive[repoPrepareSettings, repoPrepareOutput](primRepoPrepare, "Prepare repository", "Prepares a repository workspace and optional declared tooling for the run."),
+	definePrimitive[repoGateSettings, repoGateOutput](primRepoGate, "Run repository gate", "Runs the repository's quality gate commands against the run workspace."),
+	definePrimitive[repoCommitSettings, repoCommitOutput](primRepoCommit, "Commit changes", "Commits workspace changes outside the model and optionally pushes the branch."),
+	definePrimitive[repoOpenPRSettings, repoOpenPROutput](primRepoOpenPR, "Open pull request", "Opens or updates a pull request for the run's pushed branch."),
 }
 
 // Primitives returns the closed workflow primitive vocabulary in declaration order.

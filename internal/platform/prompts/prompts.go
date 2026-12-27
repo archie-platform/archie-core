@@ -40,6 +40,27 @@ var curatorPass string
 //go:embed triage.md
 var triage string
 
+//go:embed feasibility_assess.md
+var feasibilityAssess string
+
+//go:embed feasibility_prd.md
+var feasibilityPRD string
+
+//go:embed tdd_analyse.md
+var tddAnalyse string
+
+//go:embed tdd_repro.md
+var tddRepro string
+
+//go:embed tdd_fix.md
+var tddFix string
+
+//go:embed implement_plan.md
+var implementPlan string
+
+//go:embed implement_build.md
+var implementBuild string
+
 //go:embed first_run_drafting.md
 var firstRunDrafting string
 
@@ -85,6 +106,27 @@ func CuratorPass() string { return curatorPass }
 // code change, which workflow builds it, and the labels that report the verdict
 // on the issue itself.
 func Triage() string { return triage }
+
+// FeasibilityAssess is the mission of feasibility's assessment step.
+func FeasibilityAssess() string { return feasibilityAssess }
+
+// FeasibilityPRD is the mission of feasibility's PRD authoring step.
+func FeasibilityPRD() string { return feasibilityPRD }
+
+// TDDAnalyse is the mission of tdd's read-only analysis step.
+func TDDAnalyse() string { return tddAnalyse }
+
+// TDDRepro is the mission of tdd's failing-test reproduction step.
+func TDDRepro() string { return tddRepro }
+
+// TDDFix is the mission of tdd's bug-fixing step.
+func TDDFix() string { return tddFix }
+
+// ImplementPlan is the mission of implement's read-only planning step.
+func ImplementPlan() string { return implementPlan }
+
+// ImplementBuild is the mission of implement's implementation step.
+func ImplementBuild() string { return implementBuild }
 
 //go:embed chat_system.tmpl
 var chatSystem string

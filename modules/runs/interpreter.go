@@ -127,6 +127,9 @@ type Deps struct {
 	Sandboxes   Sandboxes
 	Endpoints   *ToolEndpoints
 	EndpointURL string
+	// Repos runs repository workspace, quality-gate, commit, push, and PR
+	// operations outside the agent sandbox boundary.
+	Repos Repos
 }
 
 // Workflow is a document ready to run: the code that executes its steps for
@@ -169,6 +172,8 @@ type progress struct {
 	// sandboxAgents counts the sandboxed agents the run has started or
 	// planned, against the organisation's per-run limit.
 	sandboxAgents int
+	// workspace is the repository workspace prepared for this run, if any.
+	workspace *RepoWorkspace
 	// last is the summary of the most recent step. A run that completes every
 	// step uses it as its detail.
 	last     string

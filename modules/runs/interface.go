@@ -63,6 +63,7 @@ type Uses struct {
 	Actions        []string `json:"actions,omitzero"`
 	Channels       []string `json:"channels,omitzero"`
 	Workflows      []string `json:"workflows,omitzero"`
+	Repo           []string `json:"repo,omitzero"`
 	Memory         bool     `json:"memory,omitzero"`
 	Sandbox        bool     `json:"sandbox,omitzero"`
 	Decide         bool     `json:"decide,omitzero"`
@@ -124,6 +125,15 @@ func (u Uses) problems() []Problem {
 	if err := distinct("uses.workflows", u.Workflows); err != nil {
 		out = append(out, Problem{Path: "uses.workflows", Message: err.Error()})
 	}
+	if err := distinct("uses.repo", u.Repo); err != nil {
+		out = append(out, Problem{Path: "uses.repo", Message: err.Error()})
+	} else {
+		for _, op := range u.Repo {
+			if !slices.Contains(validRepoOps, op) {
+				out = append(out, Problem{Path: "uses.repo", Message: fmt.Sprintf("unknown repository operation %q (want one of %s)", op, strings.Join(validRepoOps, ", "))})
+			}
+		}
+	}
 	return out
 }
 
@@ -184,6 +194,11 @@ func (u Uses) actionClasses() []string {
 			seen[ch+":"+connectors.DeliveryChatMessage] = struct{}{}
 		}
 	}
+	for _, op := range u.Repo {
+		if op != "" {
+			seen["repo:"+op] = struct{}{}
+		}
+	}
 	return slices.Sorted(maps.Keys(seen))
 }
 
@@ -214,6 +229,10 @@ func (u Uses) allowsChannel(channel string) bool {
 
 func (u Uses) allowsWorkflow(name string) bool {
 	return slices.Contains(u.Workflows, name)
+}
+
+func (u Uses) allowsRepo(op string) bool {
+	return slices.Contains(u.Repo, op)
 }
 
 func (u Uses) allowsSandbox(alias string) bool {

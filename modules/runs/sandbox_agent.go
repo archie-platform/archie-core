@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/google/uuid"
 	"github.com/samcharles93/ai-sdk/agentloop"
 
@@ -46,13 +47,16 @@ type Sandboxes interface {
 
 // sandboxAgentSettings are the settings of the sandbox workflow primitive.
 type sandboxAgentSettings struct {
-	ID         string   `json:"id,omitzero"`
-	Mission    string   `json:"mission" jsonschema:"the task each sandboxed agent performs"`
-	Tools      []string `json:"tools,omitzero" jsonschema:"the lookups and actions the agent may call through Archie, by tool name"`
-	Angles     []string `json:"angles,omitzero" jsonschema:"one sandboxed agent per angle, each given its angle with the mission; omit for a single agent"`
-	Model      string   `json:"model,omitzero" jsonschema:"organisation model alias; omit to use the default"`
-	ExtraRules string   `json:"extra_rules,omitzero" jsonschema:"appended to the agent's system prompt"`
-	Lifetime   string   `json:"lifetime,omitzero" jsonschema:"how long each sandbox may run, between 1m and 1h; 10m when omitted"`
+	ID           string         `json:"id,omitzero"`
+	Mission      string         `json:"mission" jsonschema:"the task each sandboxed agent performs"`
+	Tools        []string       `json:"tools,omitzero" jsonschema:"the lookups and actions the agent may call through Archie, by tool name"`
+	Angles       []string       `json:"angles,omitzero" jsonschema:"one sandboxed agent per angle, each given its angle with the mission; omit for a single agent"`
+	Model        string         `json:"model,omitzero" jsonschema:"organisation model alias; omit to use the default"`
+	ExtraRules   string         `json:"extra_rules,omitzero" jsonschema:"appended to the agent's system prompt"`
+	Lifetime     string         `json:"lifetime,omitzero" jsonschema:"how long each sandbox may run, between 1m and 1h; 10m when omitted"`
+	ReadOnly     bool           `json:"read_only,omitzero" jsonschema:"mount the workspace read-only and restrict the agent to read-only tools"`
+	ProtectTests bool           `json:"protect_tests,omitzero" jsonschema:"forbid editing test files in this step"`
+	Result       map[string]any `json:"result,omitzero" jsonschema:"JSON Schema for the structured object a single sandboxed agent must return"`
 }
 
 func (s sandboxAgentSettings) valid() error {
@@ -71,6 +75,14 @@ func (s sandboxAgentSettings) valid() error {
 	if s.Lifetime != "" {
 		if d, err := time.ParseDuration(s.Lifetime); err != nil || d < minSandboxLifetime || d > maxSandboxLifetime {
 			return errors.New("lifetime is a duration between 1m and 1h, such as 10m")
+		}
+	}
+	if s.Result != nil {
+		if len(s.Angles) > 1 {
+			return errors.New("result schema cannot be combined with multiple angles")
+		}
+		if _, _, err := compileResultSchema(s.Result); err != nil {
+			return fmt.Errorf("result: %w", err)
 		}
 	}
 	return nil
@@ -165,22 +177,46 @@ const sandboxResultSchema = `{
 // resultCollector takes the one result a sandboxed agent returns through the
 // tool endpoint.
 type resultCollector struct {
-	mu     sync.Mutex
-	output *sandboxOutput
-	done   chan struct{}
+	mu           sync.Mutex
+	output       *sandboxOutput
+	structured   jsontext.Value
+	rawSchema    jsontext.Value
+	resultSchema *jsonschema.Resolved
+	done         chan struct{}
 }
 
-func newResultCollector() *resultCollector {
-	return &resultCollector{done: make(chan struct{})}
+func newResultCollector(rawSchema []byte, resolved *jsonschema.Resolved) *resultCollector {
+	schema := jsontext.Value(sandboxResultSchema)
+	if len(rawSchema) > 0 {
+		schema = jsontext.Value(rawSchema)
+	}
+	return &resultCollector{
+		rawSchema:    schema,
+		resultSchema: resolved,
+		done:         make(chan struct{}),
+	}
 }
 
-func (c *resultCollector) returned() *sandboxOutput {
+func (c *resultCollector) returned() (*sandboxOutput, jsontext.Value) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.output
+	return c.output, c.structured
 }
 
 func (c *resultCollector) take(_ context.Context, input jsontext.Value) (string, error) {
+	if c.resultSchema != nil {
+		if _, err := decodeResult(input, c.resultSchema); err != nil {
+			return "", err
+		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if len(c.structured) > 0 {
+			return "", errors.New("a result was already returned")
+		}
+		c.structured = slices.Clone(input)
+		close(c.done)
+		return "recorded", nil
+	}
 	var out sandboxOutput
 	if err := json.Unmarshal(input, &out, json.RejectUnknownMembers(true)); err != nil {
 		return "", fmt.Errorf("the result doesn't match its schema: %w", err)
@@ -210,7 +246,7 @@ func (c *resultCollector) tools(input jsontext.Value) []LocalTool {
 		},
 		{
 			Name: "return_result", Description: "Return the result of this step. Call it once, when you have it.",
-			Schema: jsontext.Value(sandboxResultSchema), Run: c.take,
+			Schema: c.rawSchema, Run: c.take,
 		},
 	}
 }
@@ -234,6 +270,7 @@ type sandboxOutcome struct {
 	// by itself, or that it was released.
 	Exit           string           `json:"exit,omitzero"`
 	Output         *sandboxOutput   `json:"output,omitzero"`
+	Structured     jsontext.Value   `json:"structured,omitzero"`
 	Calls          []ToolCallRecord `json:"calls,omitzero"`
 	Findings       []ToolFinding    `json:"findings,omitzero"`
 	OutcomeUnknown bool             `json:"outcome_unknown,omitzero"`
@@ -303,12 +340,25 @@ func sandboxPolicy(rc *Context, p *progress, name string, index int, s sandboxAg
 		Env:      env,
 	}
 	if hasRepo {
-		pol.Workspace = repo.workspace()
+		ws := repo.workspace()
+		ws.ReadOnly = s.ReadOnly
+		if p.workspace != nil {
+			ws.Path = cmp.Or(p.workspace.Dir, ws.Path)
+			ws.Ref = cmp.Or(p.workspace.Branch, ws.Ref)
+			ws.Base = cmp.Or(p.workspace.BaseRef, ws.Base)
+		}
+		pol.Workspace = ws
 		briefJSON, err := brief(rc.RunID().String(), rc.Workflow(), repo, s.Mission)
 		if err != nil {
 			return sandbox.Policy{}, fmt.Errorf("step %q: encode task brief: %w", name, err)
 		}
 		env[sandboxagent.EnvTaskBrief] = string(briefJSON)
+	}
+	if s.ReadOnly {
+		env[sandboxagent.EnvReadOnly] = "1"
+	}
+	if s.ProtectTests {
+		env[sandboxagent.EnvProtectTests] = "1"
 	}
 	return pol, nil
 }
@@ -359,6 +409,16 @@ func runSandboxAgent(d Deps, rc *Context, p *progress, name string, s sandboxAge
 	if err != nil {
 		return StepResult{}, fmt.Errorf("step %q: %w", name, err)
 	}
+	var (
+		resultRaw      []byte
+		resultResolved *jsonschema.Resolved
+	)
+	if s.Result != nil {
+		resultRaw, resultResolved, err = compileResultSchema(s.Result)
+		if err != nil {
+			return StepResult{}, fmt.Errorf("step %q result: %w", name, err)
+		}
+	}
 	plans := make([]sandboxPlan, len(angles))
 	for i, angle := range angles {
 		policy, err := sandboxPolicy(rc, p, name, i, s, angle, attempts.MaxSteps, model, repo, hasRepo)
@@ -382,7 +442,7 @@ func runSandboxAgent(d Deps, rc *Context, p *progress, name string, s sandboxAge
 		return StepResult{}, err
 	}
 	outcomes, err := rc.Step("sandbox-output:"+name, func(ctx context.Context, _ string) ([]sandboxOutcome, error) {
-		return d.runSandboxes(ctx, rc, p, name, s, model, plans)
+		return d.runSandboxes(ctx, rc, p, name, s, model, repo, hasRepo, resultRaw, resultResolved, plans)
 	})
 	if err != nil {
 		return StepResult{}, err
@@ -392,7 +452,7 @@ func runSandboxAgent(d Deps, rc *Context, p *progress, name string, s sandboxAge
 	if _, err := skipJournal(rc.Context(), rc, name); err != nil {
 		return StepResult{}, err
 	}
-	res, err := sandboxResult(rc, p, name, outcomes)
+	res, err := sandboxResult(rc, p, name, s.Result != nil, outcomes)
 	if err == nil {
 		p.needsSettle = true
 	}
@@ -471,7 +531,7 @@ func skipJournal(ctx context.Context, rc *Context, name string) (int64, error) {
 // runSandboxes runs the planned agents together and waits for all of them.
 // When the run is cancelled or loses its lease, every sandbox is removed before
 // it returns.
-func (d Deps) runSandboxes(ctx context.Context, rc *Context, p *progress, name string, s sandboxAgentSettings, model governance.Model, plans []sandboxPlan) ([]sandboxOutcome, error) {
+func (d Deps) runSandboxes(ctx context.Context, rc *Context, p *progress, name string, s sandboxAgentSettings, model governance.Model, repo Repository, hasRepo bool, resultRaw []byte, resultResolved *jsonschema.Resolved, plans []sandboxPlan) ([]sandboxOutcome, error) {
 	// An earlier attempt may have made calls and died before recording the
 	// outcome. Lookups can be made again; an action may already have taken effect.
 	prior, err := skipJournal(ctx, rc, name)
@@ -491,7 +551,7 @@ func (d Deps) runSandboxes(ctx context.Context, rc *Context, p *progress, name s
 	var wg sync.WaitGroup
 	for i, plan := range plans {
 		wg.Go(func() {
-			outcomes[i] = d.runSandbox(ctx, rc, p, name, s, model, group, i, plan)
+			outcomes[i] = d.runSandbox(ctx, rc, p, name, s, model, repo, hasRepo, resultRaw, resultResolved, group, i, plan)
 		})
 	}
 	wg.Wait()
@@ -509,7 +569,7 @@ func (d Deps) runSandboxes(ctx context.Context, rc *Context, p *progress, name s
 // runSandbox starts one sandboxed agent and waits for its result, its exit or
 // the end of its lifetime. The sandbox and its tool endpoint credential are
 // removed on every path out.
-func (d Deps) runSandbox(ctx context.Context, rc *Context, p *progress, name string, s sandboxAgentSettings, model governance.Model, group *EndpointGroup, index int, plan sandboxPlan) (out sandboxOutcome) {
+func (d Deps) runSandbox(ctx context.Context, rc *Context, p *progress, name string, s sandboxAgentSettings, model governance.Model, repo Repository, hasRepo bool, resultRaw []byte, resultResolved *jsonschema.Resolved, group *EndpointGroup, index int, plan sandboxPlan) (out sandboxOutcome) {
 	out = sandboxOutcome{Index: index, Angle: plan.angle, Task: plan.policy.Task, ReadOnly: plan.decision.Action.Effect.ReadOnly}
 	switch {
 	case plan.refused != "":
@@ -526,7 +586,7 @@ func (d Deps) runSandbox(ctx context.Context, rc *Context, p *progress, name str
 		out.State, out.Reason = "failed", err.Error()
 		return out
 	}
-	collector := newResultCollector()
+	collector := newResultCollector(resultRaw, resultResolved)
 	binding, err := d.Endpoints.Bind(ctx, ToolEndpointRequest{
 		Context: rc, Step: name, Declarations: p.pin.decls, Toolbox: d.Toolbox, Judge: d.Judge, Memory: d.Memory,
 		AllowedTools: s.Tools, ReadOnly: out.ReadOnly, Lifetime: s.lifetime(),
@@ -537,43 +597,83 @@ func (d Deps) runSandbox(ctx context.Context, rc *Context, p *progress, name str
 	}
 	defer func() { _ = binding.Close() }()
 
-	startCtx := sandbox.WithRuntimeEndpoints(connectors.WithScope(ctx, connectors.Scope{OrgID: rc.OrgID()}), sandbox.RuntimeEndpoints{
-		ToolEndpoint:   &sandbox.ServiceEndpoint{Name: "archie-tools", URL: d.EndpointURL, Token: binding.Token()},
-		ModelProviders: []sandbox.ModelEndpoint{modelEndpoint(model)},
-	})
-	var raw string
-	if plan.approval != nil {
-		raw, err = d.Judge.ExecuteApproved(startCtx, plan.decision, *plan.approval, plan.decision.Action.Input, plan.decision.Key)
-	} else {
-		raw, err = d.Judge.Execute(startCtx, plan.decision, plan.decision.Action.Input, plan.decision.Key)
-	}
+	started, err := d.startJudgedSandbox(ctx, rc.OrgID(), binding.Token(), model, plan)
 	if err != nil {
-		return fail(fmt.Errorf("start the sandbox: %w", err))
-	}
-	var started sandbox.StartResult
-	if err := json.Unmarshal([]byte(raw), &started); err != nil {
-		return fail(fmt.Errorf("read the sandbox start: %w", err))
+		return fail(err)
 	}
 	out.Class, out.Image, out.SandboxID = started.ActionClass, started.Image, started.SandboxID
-	defer d.releaseSandbox(ctx, started.SandboxID)
+	released := false
+	defer func() {
+		if !released {
+			_, _ = d.releaseSandbox(ctx, started.SandboxID)
+		}
+	}()
 
 	inst, ok := d.Sandboxes.SandboxInstance(started.SandboxID)
 	if !ok {
 		return fail(errors.New("the sandbox is no longer running"))
 	}
 	wait(ctx, &out, inst, collector, s.lifetime())
-	out.Output = collector.returned()
+	out.Output, out.Structured = collector.returned()
 	out.Calls, out.Findings, out.OutcomeUnknown = binding.Calls(), binding.Findings(), binding.OutcomeUnknown()
 	switch {
 	case ctx.Err() != nil:
 		out.State, out.Reason = "failed", "the step was cancelled"
-	case out.Output != nil:
+	case out.Output != nil || len(out.Structured) > 0:
 		out.State = "returned"
 	default:
 		out.State = "failed"
 		out.Reason = cmp.Or(out.Reason, "the agent exited without returning a result: "+out.Exit)
 	}
+	released = true
+	wsRes, releaseErr := d.releaseSandbox(ctx, started.SandboxID)
+	if err := d.applySandboxWorkspace(ctx, rc, p, repo, hasRepo, out, plan.decision.Key, wsRes, releaseErr); err != nil {
+		return fail(err)
+	}
 	return out
+}
+
+func (d Deps) startJudgedSandbox(ctx context.Context, orgID, token string, model governance.Model, plan sandboxPlan) (sandbox.StartResult, error) {
+	startCtx := sandbox.WithRuntimeEndpoints(connectors.WithScope(ctx, connectors.Scope{OrgID: orgID}), sandbox.RuntimeEndpoints{
+		ToolEndpoint:   &sandbox.ServiceEndpoint{Name: "archie-tools", URL: d.EndpointURL, Token: token},
+		ModelProviders: []sandbox.ModelEndpoint{modelEndpoint(model)},
+	})
+	var (
+		raw string
+		err error
+	)
+	if plan.approval != nil {
+		raw, err = d.Judge.ExecuteApproved(startCtx, plan.decision, *plan.approval, plan.decision.Action.Input, plan.decision.Key)
+	} else {
+		raw, err = d.Judge.Execute(startCtx, plan.decision, plan.decision.Action.Input, plan.decision.Key)
+	}
+	if err != nil {
+		return sandbox.StartResult{}, fmt.Errorf("start the sandbox: %w", err)
+	}
+	var started sandbox.StartResult
+	if err := json.Unmarshal([]byte(raw), &started); err != nil {
+		return sandbox.StartResult{}, fmt.Errorf("read the sandbox start: %w", err)
+	}
+	return started, nil
+}
+
+func (d Deps) applySandboxWorkspace(ctx context.Context, rc *Context, p *progress, repo Repository, hasRepo bool, out sandboxOutcome, key string, wsRes sandbox.WorkspaceResult, releaseErr error) error {
+	if out.State != "returned" || out.ReadOnly || !hasRepo || d.Repos == nil || p.workspace == nil {
+		return nil
+	}
+	if releaseErr != nil {
+		return fmt.Errorf("collect sandbox workspace: %w", releaseErr)
+	}
+	if wsRes.Format == sandbox.WorkspaceFormatNone {
+		return nil
+	}
+	if err := d.Repos.ApplyWorkspace(ctx, RepoApplyWorkspaceRequest{
+		RunID: rc.RunID(), OrgID: rc.OrgID(), Repository: repo,
+		Workspace: *p.workspace, Result: wsRes, Key: key,
+	}); err != nil {
+		return fmt.Errorf("apply sandbox workspace changes: %w", err)
+	}
+	return nil
 }
 
 // wait blocks until the agent returns its result, the sandbox exits, the
@@ -603,15 +703,15 @@ func wait(ctx context.Context, out *sandboxOutcome, inst sandbox.Instance, c *re
 }
 
 // releaseSandbox removes the sandbox even when the step's context is gone.
-func (d Deps) releaseSandbox(ctx context.Context, id string) {
+func (d Deps) releaseSandbox(ctx context.Context, id string) (sandbox.WorkspaceResult, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sandboxReleaseLimit)
 	defer cancel()
-	_, _ = d.Sandboxes.ReleaseSandbox(ctx, id)
+	return d.Sandboxes.ReleaseSandbox(ctx, id)
 }
 
 // sandboxResult is the step's result: what each agent returned, marked as
 // untrusted with where it came from, beside the facts about how it ran.
-func sandboxResult(rc *Context, p *progress, name string, outcomes []sandboxOutcome) (StepResult, error) {
+func sandboxResult(rc *Context, p *progress, name string, structured bool, outcomes []sandboxOutcome) (StepResult, error) {
 	agents := make([]any, 0, len(outcomes))
 	var returned, failed int
 	for _, o := range outcomes {
@@ -636,11 +736,28 @@ func sandboxResult(rc *Context, p *progress, name string, outcomes []sandboxOutc
 				Kind: ProvenanceSandboxOutput, Source: o.Task, Trust: connectors.TrustUntrusted,
 				RunID: rc.RunID().String(), Step: name,
 			}
+		} else if len(o.Structured) > 0 {
+			agent["output"] = MarkSandboxOutput(o.Task, rc.RunID().String(), name, string(o.Structured))
+			agent["provenance"] = Provenance{
+				Kind: ProvenanceSandboxOutput, Source: o.Task, Trust: connectors.TrustUntrusted,
+				RunID: rc.RunID().String(), Step: name,
+			}
 		}
 		agents = append(agents, agent)
 	}
 	if returned == 0 && failed > 0 {
 		return StepResult{}, fmt.Errorf("step %q: no sandboxed agent returned a result: %s", name, firstFailure(outcomes))
+	}
+	if structured && len(outcomes) == 1 && len(outcomes[0].Structured) > 0 {
+		var fields map[string]any
+		if err := json.Unmarshal(outcomes[0].Structured, &fields); err != nil {
+			return StepResult{}, fmt.Errorf("step %q: decode structured result: %w", name, err)
+		}
+		summary, _ := fields["summary"].(string)
+		if strings.TrimSpace(summary) == "" {
+			summary = "sandboxed agent returned a structured result"
+		}
+		return StepResult{Summary: summary, Result: fields}, nil
 	}
 	return StepResult{
 		Summary: fmt.Sprintf("%d of %d sandboxed agents returned a result", returned, len(outcomes)),

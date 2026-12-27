@@ -192,6 +192,10 @@ func (rt *wfRuntime) toolSpecs() []codemode.ToolSpec {
 		rt.stageTool(primApprovePlan, rt.execApprovePlan),
 		rt.stageTool(primProposalActions, rt.execProposalActions),
 		rt.stageTool(primFinish, rt.execFinish),
+		rt.stageTool(primRepoPrepare, rt.execRepoPrepare),
+		rt.stageTool(primRepoGate, rt.execRepoGate),
+		rt.stageTool(primRepoCommit, rt.execRepoCommit),
+		rt.stageTool(primRepoOpenPR, rt.execRepoOpenPR),
 		{Name: primSetOutput, Execute: rt.execSetOutput},
 	}
 }
@@ -490,6 +494,66 @@ func (rt *wfRuntime) execFinish(name string, raw stdjson.RawMessage) (StepResult
 		return StepResult{}, nil, err
 	}
 	return res, summaryOutput{Summary: res.Summary}, nil
+}
+
+func (rt *wfRuntime) execRepoPrepare(name string, raw stdjson.RawMessage) (StepResult, any, error) {
+	s, err := decodeArgs[repoPrepareSettings](raw)
+	if err != nil {
+		return StepResult{}, nil, err
+	}
+	if !rt.doc.Uses.allowsRepo(repoOpPrepare) {
+		return StepResult{}, nil, errors.New("workflow does not declare \"prepare\" in uses.repo")
+	}
+	res, out, err := runRepoPrepare(rt.deps, rt.rc, rt.p, name, s)
+	if err != nil {
+		return StepResult{}, nil, err
+	}
+	return res, out, nil
+}
+
+func (rt *wfRuntime) execRepoGate(name string, raw stdjson.RawMessage) (StepResult, any, error) {
+	s, err := decodeArgs[repoGateSettings](raw)
+	if err != nil {
+		return StepResult{}, nil, err
+	}
+	if !rt.doc.Uses.allowsRepo(repoOpGate) {
+		return StepResult{}, nil, errors.New("workflow does not declare \"gate\" in uses.repo")
+	}
+	res, out, err := runRepoGate(rt.deps, rt.rc, rt.p, name, s)
+	if err != nil {
+		return StepResult{}, nil, err
+	}
+	return res, out, nil
+}
+
+func (rt *wfRuntime) execRepoCommit(name string, raw stdjson.RawMessage) (StepResult, any, error) {
+	s, err := decodeArgs[repoCommitSettings](raw)
+	if err != nil {
+		return StepResult{}, nil, err
+	}
+	if !rt.doc.Uses.allowsRepo(repoOpCommit) {
+		return StepResult{}, nil, errors.New("workflow does not declare \"commit\" in uses.repo")
+	}
+	res, out, err := runRepoCommit(rt.deps, rt.rc, rt.p, name, s)
+	if err != nil {
+		return StepResult{}, nil, err
+	}
+	return res, out, nil
+}
+
+func (rt *wfRuntime) execRepoOpenPR(name string, raw stdjson.RawMessage) (StepResult, any, error) {
+	s, err := decodeArgs[repoOpenPRSettings](raw)
+	if err != nil {
+		return StepResult{}, nil, err
+	}
+	if !rt.doc.Uses.allowsRepo(repoOpOpenPR) {
+		return StepResult{}, nil, errors.New("workflow does not declare \"open_pr\" in uses.repo")
+	}
+	res, out, err := runRepoOpenPR(rt.deps, rt.rc, rt.p, name, s)
+	if err != nil {
+		return StepResult{}, nil, err
+	}
+	return res, out, nil
 }
 
 func (rt *wfRuntime) execSetOutput(_ context.Context, raw stdjson.RawMessage) (any, error) {

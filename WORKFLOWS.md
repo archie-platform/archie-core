@@ -68,6 +68,7 @@ and parks the run before touching a dependency.
 | `actions` | `string[]` | `tools.action` and `tools.approval_wait({ actions })` entries formatted as `"connector:name"` |
 | `channels` | `string[]` | `tools.send_message` on the named channel connectors |
 | `workflows` | `string[]` | `tools.call_workflow`, `tools.handoff`, and `tools.approve_plan({ then })` targeting the named workflows |
+| `repo` | `string[]` | Repository primitives (`"prepare"`, `"gate"`, `"commit"`, `"open_pr"`); forbidden when `repository: "none"` |
 | `memory` | `boolean` | `tools.agent({ memory: true })` past-incident lookup and cause recording |
 | `sandbox` | `boolean` | `tools.sandbox` calls (uses `"default"` when `uses.agents` is omitted) |
 | `decide` | `boolean` | `tools.decide` calls against the org's decision model |
@@ -83,7 +84,7 @@ is assigned.
 | Primitive | Summary | Key options |
 | --- | --- | --- |
 | `tools.agent(opts)` | Run an in-process agent with codemode connector tools | `mission`, `input`, `memory`, `read_only`, `extra_rules`, `model`, `result` |
-| `tools.sandbox(opts)` | Run one sandboxed agent per angle with judged tool endpoints | `mission`, `tools`, `angles`, `model`, `extra_rules`, `lifetime` |
+| `tools.sandbox(opts)` | Run one sandboxed agent per angle with judged tool endpoints | `mission`, `tools`, `angles`, `model`, `extra_rules`, `lifetime`, `read_only`, `protect_tests`, `result` |
 | `tools.action(opts)` | Assess a connector action through judgement and run it if unattended | `connector`, `name`, `input` |
 | `tools.approval_wait(opts)` | Settle held actions, or judge and approve an explicit `actions` sequence together | `actions` (optional array of `{ connector, name, input }`) |
 | `tools.decide(opts)` | Ask the decision model to pick one named route | `question`, `evidence`, `routes` (`name -> description`, at least 2) |
@@ -96,6 +97,10 @@ is assigned.
 | `tools.proposal_actions(opts)` | Execute actions of an approved proposal in order | `proposal_id` |
 | `tools.finish(opts)` | End the run explicitly | `status` (`completed`, `parked`, `waiting_approval`, `declined`), `detail` |
 | `tools.set_output(opts)` | Record one declared workflow output | `name`, `value` |
+| `tools.repo_prepare(opts)` | Prepare a repository workspace and optional declared tooling | `branch` (`fresh`, `task`), `tooling` |
+| `tools.repo_gate(opts)` | Run the repository's quality gate commands | `expect` (`pass`, `test-failure`), `repair` |
+| `tools.repo_commit(opts)` | Commit workspace changes outside the model and optionally push | `message`, `reference` (`Fixes`, `Implements`, `Refs`), `push`, `if_empty` (`fail`, `skip`, `complete`) |
+| `tools.repo_open_pr(opts)` | Open or update a pull request for the pushed branch | `title`, `body`, `base`, `head` |
 
 ## Runtime semantics
 

@@ -6492,6 +6492,12 @@ components:
           type:
             - array
             - "null"
+        repo:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         sandbox:
           type: boolean
         workflows:

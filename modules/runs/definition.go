@@ -116,6 +116,9 @@ func ParseDocument(ctx context.Context, body string) (Document, error) {
 		return Document{}, err
 	}
 	problems := slices.Concat(doc.problems(), doc.Uses.problems())
+	if len(doc.Uses.Repo) > 0 && doc.mode() == RepositoryNone {
+		problems = append(problems, Problem{Path: "uses.repo", Message: "repository operations cannot be declared when repository is none"})
+	}
 	if len(problems) > 0 {
 		return Document{}, &InvalidError{Problems: problems}
 	}
@@ -176,6 +179,18 @@ func (d Document) Describe() []string {
 	}
 	if d.Uses.Proposals {
 		out = append(out, "Runs approved proposal actions")
+	}
+	for _, op := range d.Uses.Repo {
+		switch op {
+		case repoOpPrepare:
+			out = append(out, "Prepares the repository workspace")
+		case repoOpGate:
+			out = append(out, "Runs the repository quality gate")
+		case repoOpCommit:
+			out = append(out, "Commits repository changes")
+		case repoOpOpenPR:
+			out = append(out, "Opens a pull request")
+		}
 	}
 	return out
 }

@@ -9,6 +9,7 @@ workflow({
   uses: {
     read_only_agents: ["default"],
     actions: ["github:add_labels", "github:comment_issue"],
+    workflows: ["implement", "tdd", "feasibility"],
   },
 }, async (inputs) => {
   const classified = await tools.agent({
@@ -69,6 +70,11 @@ workflow({
         body: `Triaged: this needs a code change, and ${r.workflow} is the workflow for it.\n\n${r.reasons}`,
       },
     });
+    await tools.handoff({
+      id: "route",
+      workflow: r.workflow,
+      detail: `triaged to ${r.workflow}: ${r.reasons}`,
+    });
   } else {
     await tools.action({
       id: "tell-none",
@@ -81,6 +87,6 @@ workflow({
         body: `Triaged: no code change is needed for this.\n\n${r.reasons}`,
       },
     });
+    await tools.finish({ id: "done", detail: `triaged: ${r.reasons}` });
   }
-  await tools.finish({ id: "done", detail: `triaged: ${r.reasons}` });
 });
