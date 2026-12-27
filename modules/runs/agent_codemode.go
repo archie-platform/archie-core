@@ -38,15 +38,15 @@ type codemodeInput struct {
 }
 
 type codemodeExecState struct {
-	mu         sync.Mutex
-	unknownErr error
-	cancel     context.CancelFunc
+	mu      sync.Mutex
+	stopErr error
+	cancel  context.CancelFunc
 }
 
-func (s *codemodeExecState) recordUnknown(err error) {
+func (s *codemodeExecState) recordStop(err error) {
 	s.mu.Lock()
-	if s.unknownErr == nil {
-		s.unknownErr = err
+	if s.stopErr == nil {
+		s.stopErr = err
 	}
 	s.mu.Unlock()
 	if s.cancel != nil {
@@ -54,10 +54,10 @@ func (s *codemodeExecState) recordUnknown(err error) {
 	}
 }
 
-func (s *codemodeExecState) unknown() error {
+func (s *codemodeExecState) stop() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.unknownErr
+	return s.stopErr
 }
 
 func newCodemodeTool(rc *Context, box Toolbox, judge Judge, mem Memory, decls []connectors.Declaration, withMemory bool) *core.Tool {
@@ -90,8 +90,8 @@ func runCodemodeTool(outerCtx context.Context, rc *Context, box Toolbox, judge J
 	state := &codemodeExecState{cancel: execCancel}
 	specs := buildCodemodeSpecs(rc, box, judge, mem, decls, withMemory, outerKey, state)
 	res, err := codemode.New(specs, agentCodemodeConfig).Execute(execCtx, in.Code, codemode.ExecOptions{})
-	if uerr := state.unknown(); uerr != nil {
-		return "", uerr
+	if serr := state.stop(); serr != nil {
+		return "", serr
 	}
 	if outerCtx.Err() != nil {
 		return "", outerCtx.Err()
@@ -130,8 +130,8 @@ func connectorToolSpec(rc *Context, box Toolbox, judge Judge, d connectors.Decla
 			nestedKey := outerKey + ":" + strconv.Itoa(idx)
 			out, err := callWithKey(ctx, box, judge, rc, d, args, nestedKey)
 			if err != nil {
-				if errors.Is(err, core.ErrOutcomeUnknown) || errors.Is(err, ErrOutcomeUnknown) {
-					state.recordUnknown(err)
+				if errors.Is(err, core.ErrOutcomeUnknown) || errors.Is(err, ErrOutcomeUnknown) || errors.Is(err, errSuspended) {
+					state.recordStop(err)
 				}
 				return nil, err
 			}

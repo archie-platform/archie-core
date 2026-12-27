@@ -173,6 +173,8 @@ func (m *Module) runApproved(ctx context.Context, d Deps, a store.Action) error 
 	switch {
 	case errors.Is(err, connectors.ErrOutcomeUnknown):
 		return m.settled(ctx, d, a, actionRunning, actionUnknown, "It was started and its outcome is unknown; it may have taken effect: "+err.Error())
+	case errors.Is(err, connectors.ErrPending):
+		return m.settled(ctx, d, a, actionRunning, actionUnknown, "It was started and is still running: "+err.Error())
 	case err != nil:
 		return m.settled(ctx, d, a, actionRunning, actionFailed, err.Error())
 	}

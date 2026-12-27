@@ -438,14 +438,25 @@ func (m *Module) invoke(ctx context.Context, d Decision, input jsontext.Value, k
 	ctx = connectors.WithRecorder(ctx, calls)
 	out, err := tool.Invoke(ctx, connectors.Invocation{Action: d.Action.Name, Input: input, IdempotencyKey: key, Digest: d.Action.Digest})
 	m.keepCalls(ctx, d.ID, calls.take())
-	// A shutdown cancels the call without the action having gone wrong, and a
-	// dry run's failure is not evidence about the action type.
-	if err != nil && m.failed != nil && !d.Dry && !errors.Is(err, context.Canceled) {
+	// A shutdown cancels the call without the action having gone wrong, a
+	// pending action is still running, and a dry run's failure is not evidence
+	// about the action type.
+	if err != nil && m.failed != nil && !d.Dry && !errors.Is(err, context.Canceled) && !errors.Is(err, connectors.ErrPending) {
 		if ferr := m.failed.Failed(ctx, d.Action.ActionType()); ferr != nil {
 			return out, errors.Join(err, fmt.Errorf("tighten action type: %w", ferr))
 		}
 	}
 	return out, err
+}
+
+// ActionFailed records that a previously pending action ended in failure or an
+// unconfirmed outcome, tightening its action type the same way a synchronous
+// failure does.
+func (m *Module) ActionFailed(ctx context.Context, d Decision) error {
+	if m.failed == nil || d.Dry {
+		return nil
+	}
+	return m.failed.Failed(ctx, d.Action.ActionType())
 }
 
 // keepCalls adds the connector calls one invoke made to its decision body, so

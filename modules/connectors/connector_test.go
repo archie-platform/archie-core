@@ -20,6 +20,7 @@ type fakeClient struct {
 	// judged one.
 	mismatch bool
 	unknown  bool
+	pending  bool
 	invoked  int
 }
 
@@ -45,7 +46,7 @@ func (f *fakeClient) invoke(context.Context, invokeRequest) (invokeResponse, err
 	if f.mismatch {
 		return invokeResponse{}, pkghost.ErrDigestMismatch
 	}
-	return invokeResponse{Output: `{"deleted":3}`, OutcomeUnknown: f.unknown}, nil
+	return invokeResponse{Output: `{"deleted":3}`, OutcomeUnknown: f.unknown, Pending: f.pending}, nil
 }
 
 func TestScriptedEffectCarriesVerifiedTargetClassification(t *testing.T) {
@@ -76,6 +77,7 @@ func TestInvokeRunsOnlyTheJudgedAction(t *testing.T) {
 		{name: "external effects without idempotency are refused before running", client: &fakeClient{}, input: good, wantErr: ErrNotIdempotent},
 		{name: "read-only actions still need idempotency", client: &fakeClient{readOnly: true}, input: good, wantErr: ErrNotIdempotent},
 		{name: "an unconfirmed outcome is unknown", client: &fakeClient{idempotent: true, unknown: true}, input: good, wantErr: ErrOutcomeUnknown, wantInvoked: 1},
+		{name: "a still-running action is pending", client: &fakeClient{idempotent: true, pending: true}, input: good, wantErr: ErrPending, wantInvoked: 1},
 		{name: "input breaking the schema never reaches the connector", client: &fakeClient{idempotent: true}, input: jsontext.Value(`{"path":7}`), wantAnyErr: true, wantInvoked: 0},
 	}
 	for _, tt := range tests {

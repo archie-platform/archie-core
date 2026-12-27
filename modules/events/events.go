@@ -70,6 +70,7 @@ type Runs interface {
 	WorkflowActionClasses(ctx context.Context, orgID string, workflow uuid.UUID) ([]string, error)
 	WorkflowName(ctx context.Context, orgID string, workflow uuid.UUID) (string, error)
 	Cancel(ctx context.Context, orgID string, id uuid.UUID) error
+	SignalTask(ctx context.Context, orgID, connector, key string, payload jsontext.Value) error
 }
 
 // Deliveries recognises the echo of a message Archie sent. It returns the run
@@ -113,6 +114,10 @@ const (
 // no longer qualifies: an issue that was closed, lost its label or lost its
 // assignee. It stops the runs that subject started.
 const withdrawType = "issue.withdrawn"
+
+// taskFinishedType is the event a connector emits when a previously pending
+// action finishes. It resumes the run waiting on that action's idempotency key.
+const taskFinishedType = "task.finished"
 
 // intakePerPass caps how many runs one dispatch pass starts, so a burst of
 // events queues its work over several passes instead of starting every matching
@@ -1084,6 +1089,39 @@ func (m *Module) withdraw(ctx context.Context, tx *sqlx.Tx, e store.Event) error
 	return nil
 }
 
+// finishTask delivers a connector's task.finished event to the waiting run
+// whose action idempotency key launched the task.
+func (m *Module) finishTask(ctx context.Context, e store.Event) error {
+	if !e.SourceID.Valid || m.reader == nil || m.runs == nil {
+		return nil
+	}
+	src, err := m.reader.Source(ctx, e.OrgID, e.SourceID.UUID)
+	if err != nil {
+		m.log.WarnContext(ctx, "task.finished from an unknown source", "event", e.ID, "source", e.SourceID.UUID, "error", err)
+		return nil
+	}
+	key := ""
+	if e.LinkKey.Valid {
+		key = strings.TrimSpace(e.LinkKey.String)
+	}
+	if key == "" {
+		var f struct {
+			Key string `json:"key"`
+		}
+		if err := json.Unmarshal(e.Fields, &f); err == nil {
+			key = strings.TrimSpace(f.Key)
+		}
+	}
+	if key == "" {
+		m.log.WarnContext(ctx, "task.finished event missing link key", "event", e.ID)
+		return nil
+	}
+	if err := m.runs.SignalTask(ctx, e.OrgID, src.Connector, key, e.Fields); err != nil {
+		return fmt.Errorf("signal task %s: %w", key, err)
+	}
+	return nil
+}
+
 func (m *Module) dispatchBuiltin(ctx context.Context, tx *sqlx.Tx, e store.Event) (bool, error) {
 	switch e.DeclaredEventType {
 	case changeApprovedType:
@@ -1092,6 +1130,8 @@ func (m *Module) dispatchBuiltin(ctx context.Context, tx *sqlx.Tx, e store.Event
 		return true, m.settleChange(ctx, e, false)
 	case withdrawType:
 		return true, m.withdraw(ctx, tx, e)
+	case taskFinishedType:
+		return true, m.finishTask(ctx, e)
 	}
 	if e.Own {
 		// Archie's own message coming back starts nothing and proposes nothing.

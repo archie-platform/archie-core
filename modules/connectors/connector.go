@@ -24,6 +24,10 @@ var (
 	ErrDigestMismatch = errors.New("connector executed a different action than the one judged")
 	// ErrOutcomeUnknown means the connector can't confirm what its effect did.
 	ErrOutcomeUnknown = errors.New("connector can't confirm the outcome")
+	// ErrPending means the connector started the action and it is still
+	// running; a task.finished event for its idempotency key will report the
+	// final result.
+	ErrPending = errors.New("action is still running")
 	// ErrNotIdempotent refuses an action whose accepted declaration does not
 	// promise to honour idempotency keys.
 	ErrNotIdempotent = errors.New("action doesn't declare idempotency")
@@ -486,6 +490,9 @@ func (c *Connector) Invoke(ctx context.Context, inv Invocation) (string, error) 
 	}
 	if resp.OutcomeUnknown {
 		return "", fmt.Errorf("connector %q: action %q: %w: %s", c.name, inv.Action, ErrOutcomeUnknown, resp.Output)
+	}
+	if resp.Pending {
+		return resp.Output, fmt.Errorf("connector %q: action %q: %w: %s", c.name, inv.Action, ErrPending, resp.Output)
 	}
 	return resp.Output, nil
 }

@@ -147,5 +147,8 @@ type loopJournal struct {
 }
 
 func (j loopJournal) Record(ctx context.Context, e agentloop.Entry) error {
+	if j.rc.isSuspended() {
+		return errSuspended
+	}
 	return j.Journal.Record(ctx, e.Position, e)
 }

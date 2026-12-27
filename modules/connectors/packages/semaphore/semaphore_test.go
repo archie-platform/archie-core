@@ -145,7 +145,8 @@ const clean = `{"template":"clean_dir","host":"web-1","vars":{"path":"/var/lib/r
 
 // TestLaunchHappensOncePerKey guards idempotent dispatch: however often a call
 // repeats, across a restart included, the key starts one task. A task still
-// running is an unknown outcome that a repeat reads again, never relaunches.
+// running is reported as pending so the run can park until task.finished
+// arrives, while an unconfirmed launch stays an unknown outcome.
 func TestLaunchHappensOncePerKey(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -153,12 +154,13 @@ func TestLaunchHappensOncePerKey(t *testing.T) {
 		endStatus   string
 		failLaunch  bool
 		wantUnknown bool
+		wantPending bool
 		wantErr     string
 		wantLaunch  int
 	}{
 		{name: "success", wantLaunch: 1},
 		{name: "ends in error", endStatus: "error", wantErr: "ended error", wantLaunch: 1},
-		{name: "still running", finishAfter: -1, wantUnknown: true, wantLaunch: 1},
+		{name: "still running", finishAfter: -1, wantPending: true, wantLaunch: 1},
 		{name: "launch not confirmed", failLaunch: true, wantUnknown: true, wantLaunch: 0},
 	}
 	for _, tc := range tests {
@@ -183,6 +185,9 @@ func TestLaunchHappensOncePerKey(t *testing.T) {
 			}
 			if out.OutcomeUnknown != tc.wantUnknown {
 				t.Errorf("outcome unknown = %v, want %v (%s)", out.OutcomeUnknown, tc.wantUnknown, out.Value)
+			}
+			if out.Pending != tc.wantPending {
+				t.Errorf("pending = %v, want %v (%s)", out.Pending, tc.wantPending, out.Value)
 			}
 			if len(s.launches) != tc.wantLaunch {
 				t.Errorf("%d launches, want %d", len(s.launches), tc.wantLaunch)
@@ -292,6 +297,9 @@ func TestTickReportsFinishedTasks(t *testing.T) {
 	events, _, err = p.Tick(t.Context(), state)
 	if err != nil || len(events) != 1 || events[0].Type != "task.finished" || events[0].LinkKey != "req9:run" {
 		t.Fatalf("events = %+v, %v", events, err)
+	}
+	if !strings.Contains(string(events[0].Fields), `"output":"line one\nline two"`) {
+		t.Errorf("task.finished fields = %s, want log tail in output", events[0].Fields)
 	}
 }
 

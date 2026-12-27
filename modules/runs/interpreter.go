@@ -593,7 +593,10 @@ func settleOne(rc *Context, judge Judge, ask Approver, settings Settings, d judg
 			continue
 		case runFresh:
 			// The approval isn't needed and isn't counted.
-			out.Result, out.Error, out.Unknown = runJudged(rc, judge, fresh, nil)
+			out.Result, out.Error, out.Unknown, err = runJudged(rc, judge, fresh, nil)
+			if err != nil {
+				return out, err
+			}
 		default:
 			if _, err := rc.Step("count:"+d.Key, func(ctx context.Context, _ string) (bool, error) {
 				return true, ask.Accept(ctx, request.ID)
@@ -601,7 +604,10 @@ func settleOne(rc *Context, judge Judge, ask Approver, settings Settings, d judg
 				return out, err
 			}
 			approval := answer.Approval(d)
-			out.Result, out.Error, out.Unknown = runJudged(rc, judge, d, &approval)
+			out.Result, out.Error, out.Unknown, err = runJudged(rc, judge, d, &approval)
+			if err != nil {
+				return out, err
+			}
 		}
 		out.State = approvals.StateApproved
 		return out, nil
@@ -674,17 +680,89 @@ func capPathToDeadline(path []governance.PathStep, remaining time.Duration) []go
 	return out
 }
 
+// maxTaskWait bounds how long a run waits for a pending connector action's
+// task.finished event before recording the step as an unknown outcome.
+const maxTaskWait = 24 * time.Hour
+
+type taskFinishedPayload struct {
+	TaskID int    `json:"task_id"`
+	Status string `json:"status"`
+	Output string `json:"output,omitzero"`
+}
+
+func decodeTaskFinished(payload jsontext.Value) (string, error) {
+	var res taskFinishedPayload
+	if err := json.Unmarshal(payload, &res); err != nil {
+		return "", fmt.Errorf("%w: unreadable task.finished payload: %w", ErrOutcomeUnknown, err)
+	}
+	if res.Status != "success" {
+		if res.Output != "" {
+			return "", fmt.Errorf("task %d ended %s: %s", res.TaskID, res.Status, res.Output)
+		}
+		return "", fmt.Errorf("task %d ended %s", res.TaskID, res.Status)
+	}
+	out, err := json.Marshal(struct {
+		TaskID int    `json:"task_id"`
+		Status string `json:"status"`
+		Output string `json:"output"`
+	}{res.TaskID, res.Status, res.Output})
+	if err != nil {
+		return "", fmt.Errorf("encode task result: %w", err)
+	}
+	return string(out), nil
+}
+
+type actionFailureRecorder interface {
+	ActionFailed(ctx context.Context, d judgement.Decision) error
+}
+
+func noteAsyncFailure(ctx context.Context, judge Judge, d *judgement.Decision) {
+	if d == nil {
+		return
+	}
+	if r, ok := judge.(actionFailureRecorder); ok {
+		_ = r.ActionFailed(ctx, *d)
+	}
+}
+
+// waitPendingTask returns the result carried by a task.finished signal for a
+// parked action, fails as unknown once deadline passes, or suspends the run
+// until either happens.
+func waitPendingTask(ctx context.Context, rc *Context, judge Judge, d *judgement.Decision, connector, key string, deadline time.Time) (string, error) {
+	waitKey := taskWaitKey(connector, key)
+	payload, ok, err := rc.work.Signalled(ctx, rc.run.ID, waitKey)
+	if err != nil {
+		return "", err
+	}
+	if ok {
+		out, err := decodeTaskFinished(payload)
+		if err != nil {
+			noteAsyncFailure(ctx, judge, d)
+		}
+		return out, err
+	}
+	if !time.Now().Before(deadline) {
+		noteAsyncFailure(ctx, judge, d)
+		return "", fmt.Errorf("%w: task did not finish before the wait timed out", ErrOutcomeUnknown)
+	}
+	return "", rc.suspend(&deadline, waitKey)
+}
+
 // runJudged runs the action judged as d, on approval when there is one, and
-// returns what came of it. The action's own failure is part of what the answer
-// led to, and its step has recorded it, so the investigation still reports.
-func runJudged(rc *Context, judge Judge, d judgement.Decision, approval *judgement.Approval) (result, failure string, unknown bool) {
+// returns what came of it. Engine control errors (suspension, cancellation,
+// lease loss) are returned in err; the action's own failure is recorded on the
+// step and returned in failure so the workflow still reports.
+func runJudged(rc *Context, judge Judge, d judgement.Decision, approval *judgement.Approval) (result, failure string, unknown bool, err error) {
 	var runErr error
 	if approval == nil {
 		result, runErr = runUnattended(rc, judge, d)
 	} else {
 		result, runErr = runApproved(rc, judge, d, *approval)
 	}
-	return result, errText(runErr), errors.Is(runErr, ErrOutcomeUnknown)
+	if runErr != nil && !stepFailed(runErr) {
+		return "", "", false, runErr
+	}
+	return result, errText(runErr), errors.Is(runErr, ErrOutcomeUnknown), nil
 }
 
 // unknownOutcome records a connector's unconfirmed action as a step whose
@@ -808,27 +886,42 @@ func afterApproval(approved, fresh judgement.Decision) (afterwards, string) {
 	return runApproval, ""
 }
 
-// runUnattended runs an action its fresh judgement lets run without approval,
-// once.
-func runUnattended(rc *Context, judge Judge, d judgement.Decision) (string, error) {
+// runActionStep executes one judged action step, suspending the run when the
+// connector reports the task is still running and resuming with the task's
+// result when task.finished arrives.
+func runActionStep(rc *Context, judge Judge, d judgement.Decision, exec func(ctx context.Context, key string) (string, error)) (string, error) {
 	return rc.Step("run:"+d.Key, func(ctx context.Context, key string) (string, error) {
+		if deadline, pending := rc.pendingDeadline(key); pending {
+			return waitPendingTask(ctx, rc, judge, &d, d.Action.Connector, key, deadline)
+		}
 		if err := begun(ctx, rc, key); err != nil {
 			return "", err
 		}
-		out, err := judge.Execute(ctx, d, d.Action.Input, key)
+		out, err := exec(ctx, key)
+		if errors.Is(err, connectors.ErrPending) {
+			deadline, perr := rc.markPending(ctx, key, maxTaskWait)
+			if perr != nil {
+				return "", perr
+			}
+			return waitPendingTask(ctx, rc, judge, &d, d.Action.Connector, key, deadline)
+		}
 		return out, unknownOutcome(err)
+	})
+}
+
+// runUnattended runs an action its fresh judgement lets run without approval,
+// once.
+func runUnattended(rc *Context, judge Judge, d judgement.Decision) (string, error) {
+	return runActionStep(rc, judge, d, func(ctx context.Context, key string) (string, error) {
+		return judge.Execute(ctx, d, d.Action.Input, key)
 	})
 }
 
 // runApproved runs the action a person approved, once. judgement runs only the
 // action that was judged, whatever input comes with it.
 func runApproved(rc *Context, judge Judge, d judgement.Decision, approval judgement.Approval) (string, error) {
-	return rc.Step("run:"+d.Key, func(ctx context.Context, key string) (string, error) {
-		if err := begun(ctx, rc, key); err != nil {
-			return "", err
-		}
-		out, err := judge.ExecuteApproved(ctx, d, approval, d.Action.Input, key)
-		return out, unknownOutcome(err)
+	return runActionStep(rc, judge, d, func(ctx context.Context, key string) (string, error) {
+		return judge.ExecuteApproved(ctx, d, approval, d.Action.Input, key)
 	})
 }
 
@@ -928,7 +1021,8 @@ func callWithKey(ctx context.Context, box Toolbox, judge Judge, rc *Context, d c
 }
 
 // callConnector runs one declaration and reports how it went, for the span:
-// lookups answer ok or not-found, actions run, are held, end unknown or fail.
+// lookups answer ok or not-found, actions run, are held, suspend, end unknown
+// or fail.
 func callConnector(ctx context.Context, box Toolbox, judge Judge, rc *Context, d connectors.Declaration, input jsontext.Value, key string) (string, string, error) {
 	ctx = withRunMeta(ctx, rc.RunID(), rc.Dry())
 	tool, ok := box.Tool(ctx, d.Ref())
@@ -944,6 +1038,17 @@ func callConnector(ctx context.Context, box Toolbox, judge Judge, rc *Context, d
 			return "not found", "not-found", nil
 		}
 		return out, "ok", nil
+	}
+	return callAction(ctx, judge, rc, d, input, key)
+}
+
+func callAction(ctx context.Context, judge Judge, rc *Context, d connectors.Declaration, input jsontext.Value, key string) (string, string, error) {
+	// If an earlier attempt already started this action and parked for its
+	// completion event, resume the wait directly without re-assessing or
+	// relaunching it.
+	if deadline, pending := rc.pendingDeadline(key); pending {
+		out, err := waitPendingTask(ctx, rc, judge, nil, d.Connector, key, deadline)
+		return pendingCallResult(out, err)
 	}
 	// An action is judged first and runs only as decided. One judgement holds
 	// is proposed to a person when the investigation ends, so it comes back to
@@ -961,16 +1066,39 @@ func callConnector(ctx context.Context, box Toolbox, judge Judge, rc *Context, d
 		}
 	}
 	out, err := judge.Execute(ctx, decision, input, key)
-	if errors.Is(err, judgement.ErrHeld) {
+	switch {
+	case errors.Is(err, judgement.ErrHeld):
 		return fmt.Sprintf("held at %s for approval: %s. It is asked when your investigation ends, so don't propose it again.", decision.Level, findingsOf(decision)), "held", nil
-	}
-	if errors.Is(err, connectors.ErrOutcomeUnknown) {
+	case errors.Is(err, connectors.ErrPending):
+		return parkConnectorAction(ctx, rc, judge, decision, d.Connector, key)
+	case errors.Is(err, connectors.ErrOutcomeUnknown):
 		return "", "unknown", fmt.Errorf("%w: %w", core.ErrOutcomeUnknown, err)
-	}
-	if err != nil {
+	case err != nil:
 		return "", "failed", err
 	}
 	return out, "ok", nil
+}
+
+func parkConnectorAction(ctx context.Context, rc *Context, judge Judge, decision judgement.Decision, connector, key string) (string, string, error) {
+	deadline, perr := rc.markPending(ctx, key, maxTaskWait)
+	if perr != nil {
+		return "", "failed", perr
+	}
+	out, err := waitPendingTask(ctx, rc, judge, &decision, connector, key, deadline)
+	return pendingCallResult(out, err)
+}
+
+func pendingCallResult(out string, err error) (string, string, error) {
+	switch {
+	case errors.Is(err, errSuspended):
+		return "", "suspended", err
+	case errors.Is(err, ErrOutcomeUnknown):
+		return "", "unknown", fmt.Errorf("%w: %w", core.ErrOutcomeUnknown, err)
+	case err != nil:
+		return "", "failed", err
+	default:
+		return out, "ok", nil
+	}
 }
 
 // findingsOf lists what held a decision back, for the agent.

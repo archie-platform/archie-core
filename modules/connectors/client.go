@@ -69,6 +69,7 @@ type invokeRequest struct {
 type invokeResponse struct {
 	Output         string `json:"output,omitzero"`
 	OutcomeUnknown bool   `json:"outcome_unknown,omitzero"`
+	Pending        bool   `json:"pending,omitzero"`
 }
 
 type lookupRequest struct {
