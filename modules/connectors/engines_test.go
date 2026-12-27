@@ -3,6 +3,12 @@ package connectors
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/hkdf"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	json "encoding/json/v2"
 	"errors"
 	"io"
@@ -20,6 +26,7 @@ import (
 	"github.com/archie-platform/archie-core/internal/platform/seal"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/script"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
+	"github.com/archie-platform/archie-core/modules/connectors/packages/bws"
 	"github.com/archie-platform/archie-core/modules/connectors/packages/vault"
 )
 
@@ -240,5 +247,126 @@ func TestSecretEnginePackageAnswersReferences(t *testing.T) {
 	}
 	if _, err := resolve("bws", "any"); err == nil || !strings.Contains(err.Error(), "age") || !strings.Contains(err.Error(), "vault") {
 		t.Fatalf("a reference naming no installed engine gave %v, want the schemes that exist", err)
+	}
+}
+
+func encryptBWSEncString(t *testing.T, key, plain []byte) string {
+	t.Helper()
+	iv := bytes.Repeat([]byte{0x33}, aes.BlockSize)
+	block, err := aes.NewCipher(key[:32])
+	if err != nil {
+		t.Fatal(err)
+	}
+	padLen := aes.BlockSize - (len(plain) % aes.BlockSize)
+	padded := append(append([]byte(nil), plain...), bytes.Repeat([]byte{byte(padLen)}, padLen)...)
+	ct := make([]byte, len(padded))
+	cipher.NewCBCEncrypter(block, iv).CryptBlocks(ct, padded)
+	m := hmac.New(sha256.New, key[32:64])
+	m.Write(iv)
+	m.Write(ct)
+	return "2." + base64.StdEncoding.EncodeToString(iv) + "|" +
+		base64.StdEncoding.EncodeToString(ct) + "|" +
+		base64.StdEncoding.EncodeToString(m.Sum(nil))
+}
+
+// TestBitwardenSecretEngineResolvesReferences guards #200 end to end through
+// connectors.Module: accepting and launching the bws package resolves
+// bws:<key> references from a fake Bitwarden Secrets Manager API.
+func TestBitwardenSecretEngineResolvesReferences(t *testing.T) {
+	const (
+		orgID = "11111111-2222-3333-4444-555555555555"
+		//nolint:gosec // plainly fake Bitwarden access token for unit testing
+		accessToken = "0.ec2c1d46-6a4b-4751-a310-af9601317f2d.fake-bws-secret:X8vbvA0bduihIDe/qrzIQQ=="
+		//nolint:gosec // plainly fake Bitwarden session token for unit testing
+		sessionToken = "fake-session-jwt"
+	)
+	seed, err := base64.StdEncoding.DecodeString("X8vbvA0bduihIDe/qrzIQQ==")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokenKey, err := hkdf.Key(sha256.New, seed, []byte("bitwarden-accesstoken"), "sm-access-token", 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orgKey := bytes.Repeat([]byte{0x5a}, 64)
+	envJSON, _ := json.Marshal(map[string]string{"encryptionKey": base64.StdEncoding.EncodeToString(orgKey)})
+	envEnc := encryptBWSEncString(t, tokenKey, envJSON)
+	keyEnc := encryptBWSEncString(t, orgKey, []byte("API_SECRET"))
+	valEnc := encryptBWSEncString(t, orgKey, []byte("decrypted-bws-value"))
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/identity/connect/token":
+			_, _ = io.WriteString(w, `{"access_token":"`+sessionToken+`","expires_in":3600,"token_type":"Bearer","scope":"api.secrets","encrypted_payload":"`+envEnc+`"}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/api/organizations/"+orgID+"/secrets":
+			if r.Header.Get("Authorization") != "Bearer "+sessionToken {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = io.WriteString(w, `{"secrets":[{"id":"sec-1","organizationId":"`+orgID+`","key":"`+keyEnc+`"}]}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/api/secrets/sec-1":
+			if r.Header.Get("Authorization") != "Bearer "+sessionToken {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = io.WriteString(w, `{"id":"sec-1","organizationId":"`+orgID+`","key":"`+keyEnc+`","value":"`+valEnc+`"}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	identity, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealer, err := seal.New(identity.String(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &Module{
+		scripts: script.New(script.DefaultLimits), log: slog.New(slog.DiscardHandler), sealer: sealer,
+		failed: map[string]string{}, running: map[string]*Connector{}, guards: map[string]*Guard{},
+		servers: map[string]*Server{}, stops: map[string]context.CancelFunc{},
+	}
+	reg := &fakeRegistry{}
+	m.store = reg
+	pkg, ver, err := m.AcceptPackage(t.Context(), bws.Manifest(), bws.Script(), "tester")
+	if err != nil {
+		t.Fatalf("accept bws package: %v", err)
+	}
+	if pkg.Contract != store.ContractSecretEngine {
+		t.Fatalf("contract = %q, want secret_engine", pkg.Contract)
+	}
+	settings, _ := json.Marshal(map[string]string{"base_url": srv.URL, "organization_id": orgID})
+	slots, _ := json.Marshal(map[string]string{"bws": "bws-cred"})
+	plain, _ := json.Marshal(map[string]Field{"access_token": {Value: accessToken}})
+	owner := store.Owner{Scope: store.ScopeInstance}
+	sealed, err := sealer.Seal(credentialLabel(owner, "bws-cred", "bearer"), plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg.creds = []store.Credential{{Scope: store.ScopeInstance, Name: "bws-cred", Kind: "bearer", Sealed: sealed}}
+
+	a := withVersion(store.Installed{
+		ID: uuid.New(), PackageID: pkg.ID, Scope: store.ScopeInstance, Name: "bws", PackageName: pkg.Name,
+		Contract: pkg.Contract, Enabled: true, Egress: []string{"127.0.0.1"}, Settings: settings, Credentials: slots,
+	}, ver, false)
+	reg.installed = map[string]store.Installed{"bws": a}
+	m.packages = scriptedVersion(ver.Script)
+	if err := m.launch(t.Context(), a); err != nil {
+		t.Fatalf("launch bws: %v", err)
+	}
+	if _, err := m.refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := m.resolveField(t.Context(), store.ContractConnector, owner, Field{Engine: "bws", Key: "API_SECRET"})
+	if err != nil || got != "decrypted-bws-value" {
+		t.Fatalf("bws:API_SECRET = (%q, %v), want decrypted-bws-value", got, err)
+	}
+	if got, err := m.resolveField(t.Context(), store.ContractConnector, owner, Field{Engine: "bws", Key: "MISSING"}); err == nil || !strings.Contains(err.Error(), "MISSING") || got != "" {
+		t.Fatalf("bws:MISSING = (%q, %v), want error naming MISSING", got, err)
 	}
 }
