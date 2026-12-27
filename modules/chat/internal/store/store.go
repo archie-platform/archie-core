@@ -33,21 +33,23 @@ type Session struct {
 
 // Turn is one operator message and the reply to it.
 type Turn struct {
-	Seq        int64        `db:"seq"`
-	ID         uuid.UUID    `db:"id"`
-	SessionID  uuid.UUID    `db:"session_id"`
-	Owner      string       `db:"owner_id"`
-	State      string       `db:"state"`
-	Text       string       `db:"text"`
-	Page       string       `db:"page"`
-	PageLabel  string       `db:"page_label"`
-	Reply      string       `db:"reply"`
-	Reasoning  string       `db:"reasoning"`
-	Error      string       `db:"error"`
-	Cancel     bool         `db:"cancel"`
-	CreatedAt  time.Time    `db:"created_at"`
-	StartedAt  sql.NullTime `db:"started_at"`
-	FinishedAt sql.NullTime `db:"finished_at"`
+	Seq          int64        `db:"seq"`
+	ID           uuid.UUID    `db:"id"`
+	SessionID    uuid.UUID    `db:"session_id"`
+	Owner        string       `db:"owner_id"`
+	State        string       `db:"state"`
+	Text         string       `db:"text"`
+	Page         string       `db:"page"`
+	PageLabel    string       `db:"page_label"`
+	Reply        string       `db:"reply"`
+	Reasoning    string       `db:"reasoning"`
+	Error        string       `db:"error"`
+	Cancel       bool         `db:"cancel"`
+	CreatedAt    time.Time    `db:"created_at"`
+	StartedAt    sql.NullTime `db:"started_at"`
+	FinishedAt   sql.NullTime `db:"finished_at"`
+	InputTokens  int64        `db:"input_tokens"`
+	OutputTokens int64        `db:"output_tokens"`
 }
 
 // Event is one thing a turn streamed.
@@ -149,7 +151,7 @@ func lockSession(ctx context.Context, tx *sqlx.Tx, orgID, owner string, id uuid.
 	return out, nil
 }
 
-const turnColumns = `seq, id, session_id, state, text, page, page_label, reply, reasoning, error, cancel, created_at, started_at, finished_at,
+const turnColumns = `seq, id, session_id, state, text, page, page_label, reply, reasoning, error, cancel, created_at, started_at, finished_at, input_tokens, output_tokens,
 	(SELECT s.owner_id FROM chat.sessions s WHERE s.id = chat.turns.session_id) AS owner_id`
 
 const sessionColumns = `id, owner_id, title, tainted, created_at, updated_at`
@@ -379,8 +381,8 @@ func (s *Store) QueueDepth(ctx context.Context) (int, time.Duration, error) {
 	return d.Claimable, time.Duration(d.Oldest * float64(time.Second)), nil
 }
 
-// Finish ends a running turn with its outcome.
-func (s *Store) Finish(ctx context.Context, id uuid.UUID, state, reply, reasoning, failure string) error {
+// Finish ends a running turn with its outcome and token totals.
+func (s *Store) Finish(ctx context.Context, id uuid.UUID, state, reply, reasoning, failure string, inputTokens, outputTokens int64) error {
 	return audit.InTx(ctx, s.db, s.rec, func(tx *sqlx.Tx, b *audit.Batch) error {
 		var before Turn
 		err := tx.GetContext(ctx, &before, `
@@ -394,8 +396,9 @@ func (s *Store) Finish(ctx context.Context, id uuid.UUID, state, reply, reasonin
 		after := before
 		after.State, after.Reply, after.Reasoning, after.Error = state, reply, reasoning, failure
 		if _, err := tx.ExecContext(ctx, `
-			UPDATE chat.turns SET state = $2, reply = $3, reasoning = $4, error = $5, finished_at = now()
-			WHERE id = $1`, id, state, reply, reasoning, failure); err != nil {
+			UPDATE chat.turns SET state = $2, reply = $3, reasoning = $4, error = $5,
+				input_tokens = $6, output_tokens = $7, finished_at = now()
+			WHERE id = $1`, id, state, reply, reasoning, failure, inputTokens, outputTokens); err != nil {
 			return fmt.Errorf("finish turn: %w", err)
 		}
 		return b.Record(ctx, tx, audit.ChangeEvent(ctx, auditCategory, "finish", "turn", id.String(),
@@ -649,6 +652,143 @@ func toolAuditEvent(ctx context.Context, action, orgID string, tool DisabledTool
 		ResourceKind: "chat_tool", ResourceID: tool.Tool, Outcome: "success",
 		Detail: map[string]any{"tool": tool.Tool, "disabled": action == "disable", "disabled_by": tool.DisabledBy},
 	}
+}
+
+// Usage metrics counted in chat.usage.
+const (
+	MetricTurns     = "turns"
+	MetricToolCalls = "tool_calls"
+	MetricTokens    = "tokens"
+)
+
+// LimitScope names whether a person or organisation limit was reached.
+type LimitScope string
+
+const (
+	ScopePerson LimitScope = "person"
+	ScopeOrg    LimitScope = "org"
+)
+
+// RateLimitError reports that a durable chat usage limit was reached.
+type RateLimitError struct {
+	Scope  LimitScope
+	Metric string
+	Limit  int64
+}
+
+func (e *RateLimitError) Error() string {
+	who := "you have"
+	if e.Scope == ScopeOrg {
+		who = "the organisation has"
+	}
+	switch e.Metric {
+	case MetricTurns:
+		return fmt.Sprintf("%s reached the hourly chat turn limit (%d); try again later", who, e.Limit)
+	case MetricToolCalls:
+		return fmt.Sprintf("%s reached the hourly chat tool-call limit (%d); try again later", who, e.Limit)
+	case MetricTokens:
+		return fmt.Sprintf("%s reached the daily chat token limit (%d); try again tomorrow", who, e.Limit)
+	default:
+		return fmt.Sprintf("%s reached the chat %s limit (%d); try again later", who, e.Metric, e.Limit)
+	}
+}
+
+// ReserveUsage atomically increments person and organisation usage for metric
+// in window only when both stay within their limits. If either limit would be
+// exceeded, the transaction rolls back so neither counter advances.
+func (s *Store) ReserveUsage(ctx context.Context, orgID, personID, metric string, window time.Time, delta, personLimit, orgLimit int64) error {
+	if delta <= 0 {
+		return nil
+	}
+	if delta > personLimit {
+		return &RateLimitError{Scope: ScopePerson, Metric: metric, Limit: personLimit}
+	}
+	if delta > orgLimit {
+		return &RateLimitError{Scope: ScopeOrg, Metric: metric, Limit: orgLimit}
+	}
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin usage reservation: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := reserveSubject(ctx, tx, orgID, ScopePerson, personID, metric, window, delta, personLimit); err != nil {
+		return err
+	}
+	if err := reserveSubject(ctx, tx, orgID, ScopeOrg, orgID, metric, window, delta, orgLimit); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit usage reservation: %w", err)
+	}
+	return nil
+}
+
+func reserveSubject(ctx context.Context, tx *sqlx.Tx, orgID string, scope LimitScope, subjectID, metric string, window time.Time, delta, limit int64) error {
+	var count int64
+	err := tx.GetContext(ctx, &count, `
+		INSERT INTO chat.usage (org_id, subject_kind, subject_id, metric, window_start, count)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (org_id, subject_kind, subject_id, metric, window_start)
+		DO UPDATE SET count = chat.usage.count + EXCLUDED.count
+		WHERE chat.usage.count + EXCLUDED.count <= $7
+		RETURNING count`, orgID, string(scope), subjectID, metric, window.UTC(), delta, limit)
+	if errors.Is(err, sql.ErrNoRows) {
+		return &RateLimitError{Scope: scope, Metric: metric, Limit: limit}
+	}
+	if err != nil {
+		return fmt.Errorf("reserve %s %s usage: %w", scope, metric, err)
+	}
+	return nil
+}
+
+// UsageOverLimit reports a RateLimitError when either the person or the
+// organisation has already reached its limit for metric in window.
+func (s *Store) UsageOverLimit(ctx context.Context, orgID, personID, metric string, window time.Time, personLimit, orgLimit int64) error {
+	var rows []struct {
+		Kind  string `db:"subject_kind"`
+		Count int64  `db:"count"`
+	}
+	if err := s.db.SelectContext(ctx, &rows, `
+		SELECT subject_kind, count FROM chat.usage
+		WHERE org_id = $1 AND metric = $2 AND window_start = $3
+		  AND ((subject_kind = 'person' AND subject_id = $4)
+		    OR (subject_kind = 'org' AND subject_id = $1))`, orgID, metric, window.UTC(), personID); err != nil {
+		return fmt.Errorf("read %s usage: %w", metric, err)
+	}
+	var personCount, orgCount int64
+	for _, r := range rows {
+		switch LimitScope(r.Kind) {
+		case ScopePerson:
+			personCount = r.Count
+		case ScopeOrg:
+			orgCount = r.Count
+		}
+	}
+	if personCount >= personLimit {
+		return &RateLimitError{Scope: ScopePerson, Metric: metric, Limit: personLimit}
+	}
+	if orgCount >= orgLimit {
+		return &RateLimitError{Scope: ScopeOrg, Metric: metric, Limit: orgLimit}
+	}
+	return nil
+}
+
+// AddUsage adds delta to both the person's and the organisation's counter for
+// metric in window in one transaction.
+func (s *Store) AddUsage(ctx context.Context, orgID, personID, metric string, window time.Time, delta int64) error {
+	if delta <= 0 {
+		return nil
+	}
+	if _, err := s.db.ExecContext(ctx, `
+		INSERT INTO chat.usage (org_id, subject_kind, subject_id, metric, window_start, count)
+		VALUES ($1, 'person', $2, $3, $4, $5), ($1, 'org', $1, $3, $4, $5)
+		ON CONFLICT (org_id, subject_kind, subject_id, metric, window_start)
+		DO UPDATE SET count = chat.usage.count + EXCLUDED.count`,
+		orgID, personID, metric, window.UTC(), delta); err != nil {
+		return fmt.Errorf("record %s usage: %w", metric, err)
+	}
+	return nil
 }
 
 func affected(res sql.Result, err error, what string) error {

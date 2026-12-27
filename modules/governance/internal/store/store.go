@@ -296,6 +296,17 @@ type Settings struct {
 	SandboxAgentsPerRun int `db:"sandbox_agents_per_run"`
 	// RunConcurrency is how many runs the engine executes at once.
 	RunConcurrency int `db:"run_concurrency"`
+	// ChatTurnTokens bounds the tokens one chat turn may spend.
+	ChatTurnTokens int `db:"chat_turn_tokens"`
+	// ChatPersonTurnsPerHour and ChatOrgTurnsPerHour bound chat turns per hour.
+	ChatPersonTurnsPerHour int `db:"chat_person_turns_per_hour"`
+	ChatOrgTurnsPerHour    int `db:"chat_org_turns_per_hour"`
+	// ChatPersonToolCallsPerHour and ChatOrgToolCallsPerHour bound chat tool calls per hour.
+	ChatPersonToolCallsPerHour int `db:"chat_person_tool_calls_per_hour"`
+	ChatOrgToolCallsPerHour    int `db:"chat_org_tool_calls_per_hour"`
+	// ChatPersonTokensPerDay and ChatOrgTokensPerDay bound chat tokens per day.
+	ChatPersonTokensPerDay int64 `db:"chat_person_tokens_per_day"`
+	ChatOrgTokensPerDay    int64 `db:"chat_org_tokens_per_day"`
 	// UpdatedBy is the identity that last saved the settings, empty until
 	// someone did.
 	UpdatedBy string `db:"updated_by"`
@@ -311,7 +322,9 @@ func (s *Store) Settings(ctx context.Context, orgID string) (Settings, bool, err
 		SELECT org_id, approval_deadline_ms, propose_autonomy_after, frozen, recurrence_threshold,
 			default_owner, escalation::text AS escalation, attempts_per_run,
 			timing::text AS timing, actions_per_run, actions_per_day, sandbox_agents_per_run,
-			run_concurrency, updated_by, updated_at
+			run_concurrency, chat_turn_tokens, chat_person_turns_per_hour, chat_org_turns_per_hour,
+			chat_person_tool_calls_per_hour, chat_org_tool_calls_per_hour,
+			chat_person_tokens_per_day, chat_org_tokens_per_day, updated_by, updated_at
 		FROM governance.settings WHERE org_id = $1`, orgID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Settings{}, false, nil
@@ -327,11 +340,15 @@ func (s *Store) PutSettings(ctx context.Context, set Settings) error {
 	if _, err := s.db.NamedExecContext(ctx, `
 		INSERT INTO governance.settings (org_id, approval_deadline_ms, propose_autonomy_after, frozen, recurrence_threshold,
 			default_owner, escalation, attempts_per_run, timing, actions_per_run, actions_per_day, sandbox_agents_per_run,
-			run_concurrency, updated_by, updated_at)
+			run_concurrency, chat_turn_tokens, chat_person_turns_per_hour, chat_org_turns_per_hour,
+			chat_person_tool_calls_per_hour, chat_org_tool_calls_per_hour,
+			chat_person_tokens_per_day, chat_org_tokens_per_day, updated_by, updated_at)
 		VALUES (:org_id, :approval_deadline_ms, :propose_autonomy_after, :frozen, :recurrence_threshold,
 			:default_owner, CAST(:escalation AS jsonb), :attempts_per_run,
 			CAST(:timing AS jsonb), :actions_per_run, :actions_per_day, :sandbox_agents_per_run,
-			:run_concurrency, :updated_by, now())
+			:run_concurrency, :chat_turn_tokens, :chat_person_turns_per_hour, :chat_org_turns_per_hour,
+			:chat_person_tool_calls_per_hour, :chat_org_tool_calls_per_hour,
+			:chat_person_tokens_per_day, :chat_org_tokens_per_day, :updated_by, now())
 		ON CONFLICT (org_id) DO UPDATE
 		SET approval_deadline_ms = EXCLUDED.approval_deadline_ms, propose_autonomy_after = EXCLUDED.propose_autonomy_after,
 			frozen = EXCLUDED.frozen, recurrence_threshold = EXCLUDED.recurrence_threshold,
@@ -339,7 +356,15 @@ func (s *Store) PutSettings(ctx context.Context, set Settings) error {
 			attempts_per_run = EXCLUDED.attempts_per_run, timing = EXCLUDED.timing,
 			actions_per_run = EXCLUDED.actions_per_run, actions_per_day = EXCLUDED.actions_per_day,
 			sandbox_agents_per_run = EXCLUDED.sandbox_agents_per_run,
-			run_concurrency = EXCLUDED.run_concurrency, updated_by = EXCLUDED.updated_by, updated_at = now()`, set); err != nil {
+			run_concurrency = EXCLUDED.run_concurrency,
+			chat_turn_tokens = EXCLUDED.chat_turn_tokens,
+			chat_person_turns_per_hour = EXCLUDED.chat_person_turns_per_hour,
+			chat_org_turns_per_hour = EXCLUDED.chat_org_turns_per_hour,
+			chat_person_tool_calls_per_hour = EXCLUDED.chat_person_tool_calls_per_hour,
+			chat_org_tool_calls_per_hour = EXCLUDED.chat_org_tool_calls_per_hour,
+			chat_person_tokens_per_day = EXCLUDED.chat_person_tokens_per_day,
+			chat_org_tokens_per_day = EXCLUDED.chat_org_tokens_per_day,
+			updated_by = EXCLUDED.updated_by, updated_at = now()`, set); err != nil {
 		return fmt.Errorf("put settings: %w", err)
 	}
 	return nil

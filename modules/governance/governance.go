@@ -108,7 +108,45 @@ const (
 	// organisation hasn't set a limit.
 	DefaultRunConcurrency = 4
 	maxRunConcurrency     = 64
+
+	// Default chat budgets and rate limits, matching governance.settings defaults.
+	DefaultChatTurnTokens             = 100_000
+	DefaultChatPersonTurnsPerHour     = 60
+	DefaultChatOrgTurnsPerHour        = 600
+	DefaultChatPersonToolCallsPerHour = 300
+	DefaultChatOrgToolCallsPerHour    = 3_000
+	DefaultChatPersonTokensPerDay     = int64(2_000_000)
+	DefaultChatOrgTokensPerDay        = int64(20_000_000)
 )
+
+// ChatLimits bounds what one person and the whole organisation can spend in
+// chat: tokens per turn, turns and tool calls per hour, tokens per day, and
+// changing tool calls per turn.
+type ChatLimits struct {
+	TurnTokens             int
+	PersonTurnsPerHour     int
+	OrgTurnsPerHour        int
+	PersonToolCallsPerHour int
+	OrgToolCallsPerHour    int
+	PersonTokensPerDay     int64
+	OrgTokensPerDay        int64
+	EffectsPerTurn         int
+}
+
+// DefaultChatLimits returns the chat limits used when no organisation row has
+// been saved yet.
+func DefaultChatLimits() ChatLimits {
+	return ChatLimits{
+		TurnTokens:             DefaultChatTurnTokens,
+		PersonTurnsPerHour:     DefaultChatPersonTurnsPerHour,
+		OrgTurnsPerHour:        DefaultChatOrgTurnsPerHour,
+		PersonToolCallsPerHour: DefaultChatPersonToolCallsPerHour,
+		OrgToolCallsPerHour:    DefaultChatOrgToolCallsPerHour,
+		PersonTokensPerDay:     DefaultChatPersonTokensPerDay,
+		OrgTokensPerDay:        DefaultChatOrgTokensPerDay,
+		EffectsPerTurn:         DefaultActionsPerRun,
+	}
+}
 
 // The bounds on an approval deadline. Below a minute nobody could answer; past
 // a month the request outlives the incident it was raised for.
@@ -150,10 +188,35 @@ type Settings struct {
 	SandboxAgentsPerRun int
 	// RunConcurrency is how many runs the engine executes at once.
 	RunConcurrency int
+	// ChatTurnTokens bounds the tokens one chat turn may spend.
+	ChatTurnTokens int
+	// ChatPersonTurnsPerHour and ChatOrgTurnsPerHour bound chat turns per hour.
+	ChatPersonTurnsPerHour int
+	ChatOrgTurnsPerHour    int
+	// ChatPersonToolCallsPerHour and ChatOrgToolCallsPerHour bound chat tool calls per hour.
+	ChatPersonToolCallsPerHour int
+	ChatOrgToolCallsPerHour    int
+	// ChatPersonTokensPerDay and ChatOrgTokensPerDay bound chat tokens per day.
+	ChatPersonTokensPerDay int64
+	ChatOrgTokensPerDay    int64
 	// UpdatedBy is the identity that last saved the settings, empty until
 	// someone did. UpdatedAt is when they saved them.
 	UpdatedBy string
 	UpdatedAt time.Time
+}
+
+// ChatLimits returns the chat budgets and rate limits carried by s.
+func (s Settings) ChatLimits() ChatLimits {
+	return ChatLimits{
+		TurnTokens:             s.ChatTurnTokens,
+		PersonTurnsPerHour:     s.ChatPersonTurnsPerHour,
+		OrgTurnsPerHour:        s.ChatOrgTurnsPerHour,
+		PersonToolCallsPerHour: s.ChatPersonToolCallsPerHour,
+		OrgToolCallsPerHour:    s.ChatOrgToolCallsPerHour,
+		PersonTokensPerDay:     s.ChatPersonTokensPerDay,
+		OrgTokensPerDay:        s.ChatOrgTokensPerDay,
+		EffectsPerTurn:         s.ActionsPerRun,
+	}
 }
 
 // Step is one stop on the escalation path: a member and how long an unanswered
@@ -181,18 +244,25 @@ type stepRequest struct {
 // travels as a Go duration string ("24h"), the same form every other duration
 // in the config takes.
 type settingsRequest struct {
-	ApprovalDeadline     string        `json:"approval_deadline"`
-	ProposeAutonomyAfter int           `json:"propose_autonomy_after"`
-	Frozen               bool          `json:"frozen"`
-	RecurrenceThreshold  int           `json:"recurrence_threshold"`
-	AttemptsPerRun       int           `json:"attempts_per_run"`
-	DefaultOwner         string        `json:"default_owner"`
-	Escalation           []stepRequest `json:"escalation"`
-	Timing               Timing        `json:"timing"`
-	ActionsPerRun        int           `json:"actions_per_run"`
-	ActionsPerDay        int           `json:"actions_per_day"`
-	SandboxAgentsPerRun  int           `json:"sandbox_agents_per_run"`
-	RunConcurrency       int           `json:"run_concurrency"`
+	ApprovalDeadline           string        `json:"approval_deadline"`
+	ProposeAutonomyAfter       int           `json:"propose_autonomy_after"`
+	Frozen                     bool          `json:"frozen"`
+	RecurrenceThreshold        int           `json:"recurrence_threshold"`
+	AttemptsPerRun             int           `json:"attempts_per_run"`
+	DefaultOwner               string        `json:"default_owner"`
+	Escalation                 []stepRequest `json:"escalation"`
+	Timing                     Timing        `json:"timing"`
+	ActionsPerRun              int           `json:"actions_per_run"`
+	ActionsPerDay              int           `json:"actions_per_day"`
+	SandboxAgentsPerRun        int           `json:"sandbox_agents_per_run"`
+	RunConcurrency             int           `json:"run_concurrency"`
+	ChatTurnTokens             int           `json:"chat_turn_tokens,omitempty"`
+	ChatPersonTurnsPerHour     int           `json:"chat_person_turns_per_hour,omitempty"`
+	ChatOrgTurnsPerHour        int           `json:"chat_org_turns_per_hour,omitempty"`
+	ChatPersonToolCallsPerHour int           `json:"chat_person_tool_calls_per_hour,omitempty"`
+	ChatOrgToolCallsPerHour    int           `json:"chat_org_tool_calls_per_hour,omitempty"`
+	ChatPersonTokensPerDay     int64         `json:"chat_person_tokens_per_day,omitempty"`
+	ChatOrgTokensPerDay        int64         `json:"chat_org_tokens_per_day,omitempty"`
 	// UpdatedBy is the identity that last saved the settings, and UpdatedAt
 	// when. Both are read-only: a change records the caller that made it.
 	UpdatedBy string    `json:"updated_by,omitzero" doc:"The identity that last changed the settings. Empty until someone does"`
@@ -206,7 +276,11 @@ func (s Settings) request() settingsRequest {
 		DefaultOwner: s.DefaultOwner, Escalation: stepRequests(s.Escalation),
 		Timing: s.Timing, ActionsPerRun: s.ActionsPerRun, ActionsPerDay: s.ActionsPerDay,
 		SandboxAgentsPerRun: s.SandboxAgentsPerRun, RunConcurrency: s.RunConcurrency,
-		UpdatedBy: s.UpdatedBy, UpdatedAt: s.UpdatedAt,
+		ChatTurnTokens: s.ChatTurnTokens, ChatPersonTurnsPerHour: s.ChatPersonTurnsPerHour,
+		ChatOrgTurnsPerHour: s.ChatOrgTurnsPerHour, ChatPersonToolCallsPerHour: s.ChatPersonToolCallsPerHour,
+		ChatOrgToolCallsPerHour: s.ChatOrgToolCallsPerHour, ChatPersonTokensPerDay: s.ChatPersonTokensPerDay,
+		ChatOrgTokensPerDay: s.ChatOrgTokensPerDay,
+		UpdatedBy:           s.UpdatedBy, UpdatedAt: s.UpdatedAt,
 	}
 }
 
@@ -459,6 +533,10 @@ func (m *Module) Settings(ctx context.Context) (Settings, error) {
 			Escalation: []Step{}, Timing: Timing{}.normalised(),
 			ActionsPerRun: DefaultActionsPerRun, ActionsPerDay: DefaultActionsPerDay,
 			SandboxAgentsPerRun: DefaultSandboxAgentsPerRun, RunConcurrency: DefaultRunConcurrency,
+			ChatTurnTokens: DefaultChatTurnTokens, ChatPersonTurnsPerHour: DefaultChatPersonTurnsPerHour,
+			ChatOrgTurnsPerHour: DefaultChatOrgTurnsPerHour, ChatPersonToolCallsPerHour: DefaultChatPersonToolCallsPerHour,
+			ChatOrgToolCallsPerHour: DefaultChatOrgToolCallsPerHour, ChatPersonTokensPerDay: DefaultChatPersonTokensPerDay,
+			ChatOrgTokensPerDay: DefaultChatOrgTokensPerDay,
 		}, nil
 	}
 	var rows []stepRow
@@ -475,17 +553,24 @@ func (m *Module) Settings(ctx context.Context) (Settings, error) {
 	}
 	return Settings{
 		Timing: timing.normalised(), ActionsPerRun: row.ActionsPerRun, ActionsPerDay: row.ActionsPerDay,
-		SandboxAgentsPerRun:  row.SandboxAgentsPerRun,
-		RunConcurrency:       row.RunConcurrency,
-		ApprovalDeadline:     time.Duration(row.ApprovalDeadlineMS) * time.Millisecond,
-		ProposeAutonomyAfter: row.ProposeAutonomyAfter,
-		Frozen:               row.Frozen,
-		RecurrenceThreshold:  row.RecurrenceThreshold,
-		AttemptsPerRun:       row.AttemptsPerRun,
-		DefaultOwner:         row.DefaultOwner,
-		Escalation:           escalation,
-		UpdatedBy:            row.UpdatedBy,
-		UpdatedAt:            row.UpdatedAt,
+		SandboxAgentsPerRun:        row.SandboxAgentsPerRun,
+		RunConcurrency:             row.RunConcurrency,
+		ChatTurnTokens:             row.ChatTurnTokens,
+		ChatPersonTurnsPerHour:     row.ChatPersonTurnsPerHour,
+		ChatOrgTurnsPerHour:        row.ChatOrgTurnsPerHour,
+		ChatPersonToolCallsPerHour: row.ChatPersonToolCallsPerHour,
+		ChatOrgToolCallsPerHour:    row.ChatOrgToolCallsPerHour,
+		ChatPersonTokensPerDay:     row.ChatPersonTokensPerDay,
+		ChatOrgTokensPerDay:        row.ChatOrgTokensPerDay,
+		ApprovalDeadline:           time.Duration(row.ApprovalDeadlineMS) * time.Millisecond,
+		ProposeAutonomyAfter:       row.ProposeAutonomyAfter,
+		Frozen:                     row.Frozen,
+		RecurrenceThreshold:        row.RecurrenceThreshold,
+		AttemptsPerRun:             row.AttemptsPerRun,
+		DefaultOwner:               row.DefaultOwner,
+		Escalation:                 escalation,
+		UpdatedBy:                  row.UpdatedBy,
+		UpdatedAt:                  row.UpdatedAt,
 	}, nil
 }
 
@@ -554,6 +639,15 @@ func (m *Module) ApprovalDeadline(ctx context.Context) (time.Duration, error) {
 	return set.ApprovalDeadline, nil
 }
 
+// ChatLimits returns the organisation's chat token budgets and rate limits.
+func (m *Module) ChatLimits(ctx context.Context) (ChatLimits, error) {
+	set, err := m.Settings(ctx)
+	if err != nil {
+		return ChatLimits{}, err
+	}
+	return set.ChatLimits(), nil
+}
+
 // Register adds the settings API: organisation settings and the agent model.
 func (m *Module) Register(api huma.API) {
 	tags := []string{"Governance"}
@@ -609,12 +703,24 @@ func (m *Module) putSettings(ctx context.Context, in *struct{ Body settingsReque
 	if err != nil {
 		return nil, huma.NewError(http.StatusBadRequest, err.Error())
 	}
+	current, err := m.Settings(ctx)
+	if err != nil {
+		m.log.ErrorContext(ctx, "read settings", "error", err)
+		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the settings")
+	}
 	set := Settings{
 		ApprovalDeadline: deadline, ProposeAutonomyAfter: req.ProposeAutonomyAfter, Frozen: req.Frozen,
 		RecurrenceThreshold: req.RecurrenceThreshold, AttemptsPerRun: req.AttemptsPerRun,
 		DefaultOwner: req.DefaultOwner, Escalation: steps,
 		Timing: req.Timing.normalised(), ActionsPerRun: req.ActionsPerRun, ActionsPerDay: req.ActionsPerDay,
 		SandboxAgentsPerRun: req.SandboxAgentsPerRun, RunConcurrency: req.RunConcurrency,
+		ChatTurnTokens:             orInt(req.ChatTurnTokens, current.ChatTurnTokens),
+		ChatPersonTurnsPerHour:     orInt(req.ChatPersonTurnsPerHour, current.ChatPersonTurnsPerHour),
+		ChatOrgTurnsPerHour:        orInt(req.ChatOrgTurnsPerHour, current.ChatOrgTurnsPerHour),
+		ChatPersonToolCallsPerHour: orInt(req.ChatPersonToolCallsPerHour, current.ChatPersonToolCallsPerHour),
+		ChatOrgToolCallsPerHour:    orInt(req.ChatOrgToolCallsPerHour, current.ChatOrgToolCallsPerHour),
+		ChatPersonTokensPerDay:     orInt64(req.ChatPersonTokensPerDay, current.ChatPersonTokensPerDay),
+		ChatOrgTokensPerDay:        orInt64(req.ChatOrgTokensPerDay, current.ChatOrgTokensPerDay),
 	}
 	if err := set.validate(); err != nil {
 		return nil, huma.NewError(http.StatusBadRequest, err.Error())
@@ -645,7 +751,11 @@ func (m *Module) putSettings(ctx context.Context, in *struct{ Body settingsReque
 		AttemptsPerRun: set.AttemptsPerRun, DefaultOwner: set.DefaultOwner, Escalation: string(escalation),
 		Timing: string(timing), ActionsPerRun: set.ActionsPerRun, ActionsPerDay: set.ActionsPerDay,
 		SandboxAgentsPerRun: set.SandboxAgentsPerRun, RunConcurrency: set.RunConcurrency,
-		UpdatedBy: CallerID(ctx),
+		ChatTurnTokens: set.ChatTurnTokens, ChatPersonTurnsPerHour: set.ChatPersonTurnsPerHour,
+		ChatOrgTurnsPerHour: set.ChatOrgTurnsPerHour, ChatPersonToolCallsPerHour: set.ChatPersonToolCallsPerHour,
+		ChatOrgToolCallsPerHour: set.ChatOrgToolCallsPerHour, ChatPersonTokensPerDay: set.ChatPersonTokensPerDay,
+		ChatOrgTokensPerDay: set.ChatOrgTokensPerDay,
+		UpdatedBy:           CallerID(ctx),
 	}); err != nil {
 		m.log.ErrorContext(ctx, "put settings", "error", err)
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't save the settings")
@@ -697,7 +807,37 @@ func (s Settings) validBudgets() error {
 	if s.RunConcurrency < 1 || s.RunConcurrency > maxRunConcurrency {
 		return fmt.Errorf("run concurrency must be between 1 and %d", maxRunConcurrency)
 	}
+	return s.validChatLimits()
+}
+
+func (s Settings) validChatLimits() error {
+	if s.ChatTurnTokens < 1 {
+		return errors.New("chat turn tokens must be at least 1")
+	}
+	if s.ChatPersonTurnsPerHour < 1 || s.ChatOrgTurnsPerHour < s.ChatPersonTurnsPerHour {
+		return errors.New("chat turns per hour must be at least 1, and the org limit at least the per-person limit")
+	}
+	if s.ChatPersonToolCallsPerHour < 1 || s.ChatOrgToolCallsPerHour < s.ChatPersonToolCallsPerHour {
+		return errors.New("chat tool calls per hour must be at least 1, and the org limit at least the per-person limit")
+	}
+	if s.ChatPersonTokensPerDay < 1 || s.ChatOrgTokensPerDay < s.ChatPersonTokensPerDay {
+		return errors.New("chat tokens per day must be at least 1, and the org limit at least the per-person limit")
+	}
 	return nil
+}
+
+func orInt(v, fallback int) int {
+	if v == 0 {
+		return fallback
+	}
+	return v
+}
+
+func orInt64(v, fallback int64) int64 {
+	if v == 0 {
+		return fallback
+	}
+	return v
 }
 
 // validDeadlines keeps each escalation step's deadline inside the range the

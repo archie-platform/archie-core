@@ -4147,6 +4147,27 @@ components:
         attempts_per_run:
           format: int64
           type: integer
+        chat_org_tokens_per_day:
+          format: int64
+          type: integer
+        chat_org_tool_calls_per_hour:
+          format: int64
+          type: integer
+        chat_org_turns_per_hour:
+          format: int64
+          type: integer
+        chat_person_tokens_per_day:
+          format: int64
+          type: integer
+        chat_person_tool_calls_per_hour:
+          format: int64
+          type: integer
+        chat_person_turns_per_hour:
+          format: int64
+          type: integer
+        chat_turn_tokens:
+          format: int64
+          type: integer
         default_owner:
           type: string
         escalation:

@@ -69,6 +69,10 @@ func (fakeSettings) EscalationPath(context.Context, string, bool) ([]governance.
 	return []governance.PathStep{{Account: alice}}, nil
 }
 
+func (fakeSettings) ChatLimits(context.Context) (governance.ChatLimits, error) {
+	return governance.DefaultChatLimits(), nil
+}
+
 // taintDeps builds the module dependencies around a store holding one
 // conversation alice owns.
 func taintDeps(t *testing.T, fs *fakeStore, box Toolbox, judge *taintJudge) (*Module, Deps, uuid.UUID) {

@@ -305,6 +305,16 @@ func (m *Module) sendTurn(ctx context.Context, in *sendInput) (*httpapi.Reply[Tu
 	case utf8.RuneCountInString(text) > maxTextRunes:
 		return nil, huma.NewError(http.StatusBadRequest, fmt.Sprintf("a message is at most %d characters", maxTextRunes))
 	}
+	if _, err := m.store.Session(ctx, m.orgID, owner, id); err != nil {
+		return nil, m.failed(ctx, err, "read the conversation")
+	}
+	if err := m.checkTurnAdmission(ctx, owner); err != nil {
+		if _, ok := errors.AsType[*store.RateLimitError](err); ok {
+			return nil, huma.NewError(http.StatusTooManyRequests, err.Error())
+		}
+		m.log.ErrorContext(ctx, "check chat turn limits", "error", err)
+		return nil, huma.NewError(http.StatusServiceUnavailable, errRateLimitStoreUnavailable.Error())
+	}
 	t, err := m.store.AddTurn(ctx, m.orgID, owner, store.Turn{
 		ID: uuid.New(), SessionID: id, Text: text, Page: in.Body.Page, PageLabel: in.Body.PageLabel,
 	})
