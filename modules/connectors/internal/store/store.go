@@ -713,6 +713,9 @@ func (s *Store) DeletePackage(ctx context.Context, name string) (bool, error) {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM connectors.installations WHERE package_id = $1`, id); err != nil {
 		return false, fmt.Errorf("remove package %q: %w", name, err)
 	}
+	if _, err := tx.ExecContext(ctx, `UPDATE connectors.packages SET default_version_id = NULL WHERE id = $1`, id); err != nil {
+		return false, fmt.Errorf("remove package %q: %w", name, err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM connectors.packages WHERE id = $1`, id); err != nil {
 		return false, fmt.Errorf("remove package %q: %w", name, err)
 	}

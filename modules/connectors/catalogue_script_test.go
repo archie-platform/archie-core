@@ -1,15 +1,23 @@
 package connectors
 
 import (
+	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
 	"github.com/archie-platform/archie-core/modules/connectors/internal/catalogue"
@@ -17,6 +25,7 @@ import (
 	"github.com/archie-platform/archie-core/modules/connectors/internal/script"
 	"github.com/archie-platform/archie-core/modules/connectors/internal/store"
 	"github.com/archie-platform/archie-core/modules/connectors/packages/vault"
+	"github.com/archie-platform/archie-core/modules/governance"
 )
 
 // TestCatalogueRegistersScript guards the catalogue trust boundary: the
@@ -293,5 +302,180 @@ func TestDefaultCatalogueSourceKeepsItsGeneration(t *testing.T) {
 	}
 	if got.Location == "" || got.PublicKey == "" {
 		t.Fatalf("default source = %+v, want the built-in location and key", got)
+	}
+}
+
+type persistingRegistry struct {
+	fakeRegistry
+}
+
+func (r *persistingRegistry) RegisterVersion(_ context.Context, p store.Package, v store.Version, by string, _ int64, _ time.Time) (store.Package, store.Version, error) {
+	var pkg store.Package
+	idx := slices.IndexFunc(r.pkgs, func(x store.Package) bool { return x.Name == p.Name })
+	if idx >= 0 {
+		pkg = r.pkgs[idx]
+	} else {
+		p.ID = uuid.New()
+		p.AcceptedByID = by
+		r.pkgs = append(r.pkgs, p)
+		idx = len(r.pkgs) - 1
+		pkg = p
+	}
+	for _, existing := range r.versions {
+		if existing.PackageID == pkg.ID && existing.Version == v.Version {
+			return pkg, existing, nil
+		}
+	}
+	v.ID = uuid.New()
+	v.PackageID = pkg.ID
+	r.versions = append(r.versions, v)
+	if !pkg.DefaultVersion.Valid {
+		pkg.DefaultVersion = uuid.NullUUID{UUID: v.ID, Valid: true}
+		r.pkgs[idx] = pkg
+	}
+	return pkg, v, nil
+}
+
+func (r *persistingRegistry) AcceptVersion(_ context.Context, versionID uuid.UUID, accepted []byte, by string) error {
+	for i := range r.versions {
+		if r.versions[i].ID == versionID {
+			r.versions[i].Accepted = append([]byte(nil), accepted...)
+			r.versions[i].AcceptedByID = by
+		}
+	}
+	return nil
+}
+
+func (r *persistingRegistry) DeleteVersion(_ context.Context, versionID uuid.UUID) error {
+	r.versions = slices.DeleteFunc(r.versions, func(v store.Version) bool { return v.ID == versionID })
+	return nil
+}
+
+func (r *persistingRegistry) DeletePackage(_ context.Context, name string) (bool, error) {
+	idx := slices.IndexFunc(r.pkgs, func(p store.Package) bool { return p.Name == name })
+	if idx < 0 {
+		return false, nil
+	}
+	pkgID := r.pkgs[idx].ID
+	r.pkgs = slices.Delete(r.pkgs, idx, idx+1)
+	r.versions = slices.DeleteFunc(r.versions, func(v store.Version) bool { return v.PackageID == pkgID })
+	return true, nil
+}
+
+// TestFailedCatalogueInstallRollsBackPackage guards #292: a failed catalogue
+// install (such as a wildcard-host package installed without explicit egress,
+// or an install rejected during validation) rolls back the package row it
+// registered so GET /api/packages never shows an accepted package that was
+// never installed, while leaving a pre-existing accepted package intact.
+func TestFailedCatalogueInstallRollsBackPackage(t *testing.T) {
+	wildcardManifest := strings.Replace(scriptedManifest, `"hosts": []`, `"hosts": ["*"]`, 1)
+	if !strings.Contains(wildcardManifest, `"*"`) {
+		wildcardManifest = strings.Replace(scriptedManifest, `"grants": {`, `"grants": {"hosts": ["*"], `, 1)
+	}
+	bundle, err := json.Marshal(struct {
+		Manifest json.RawMessage `json:"manifest"`
+		Script   string          `json:"script"`
+	}{json.RawMessage(wildcardManifest), scriptedSource})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "bundle"), bundle, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(bundle)
+	doc := catalogue.Document{
+		IssuedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		Extensions: []catalogue.Entry{{
+			Name: "demo", Contract: store.ContractConnector,
+			Versions: []catalogue.Version{{
+				Version: "1.0.0", Artifact: "bundle", Digest: hex.EncodeToString(sum[:]),
+				Manifest: json.RawMessage(wildcardManifest),
+			}},
+		}},
+	}
+	body, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	location := filepath.Join(dir, "catalogue.json")
+	sig := base64.StdEncoding.EncodeToString(ed25519.Sign(priv, body))
+	for path, content := range map[string][]byte{location: body, location + ".sig": []byte(sig)} {
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src := store.Source{Location: location, PublicKey: base64.StdEncoding.EncodeToString(pub), Generation: 1}
+	adminCtx := governance.WithPrincipal(t.Context(), governance.Principal{
+		IdentityID:  "admin-1",
+		Kind:        governance.KindUser,
+		Org:         governance.DefaultOrgID,
+		Memberships: []governance.Membership{{OrgID: governance.DefaultOrgID, Role: governance.RoleOwner}},
+	})
+
+	tests := []struct {
+		name        string
+		preExisting bool
+		egress      []string
+		wantStatus  int
+		wantPkgs    int
+		wantVers    int
+	}{
+		{
+			name:       "wildcard host without explicit egress rolls back new package",
+			wantStatus: http.StatusUnprocessableEntity,
+			wantPkgs:   0,
+			wantVers:   0,
+		},
+		{
+			name:       "explicit wildcard egress rejected by saveInstallation rolls back new package",
+			egress:     []string{"*"},
+			wantStatus: http.StatusUnprocessableEntity,
+			wantPkgs:   0,
+			wantVers:   0,
+		},
+		{
+			name:        "failed install of pre-existing accepted package keeps it",
+			preExisting: true,
+			wantStatus:  http.StatusUnprocessableEntity,
+			wantPkgs:    1,
+			wantVers:    1,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			reg := &persistingRegistry{installed: map[string]store.Installed{}}
+			if tc.preExisting {
+				pkgID, verID := uuid.New(), uuid.New()
+				reg.pkgs = []store.Package{{ID: pkgID, Name: "demo", Contract: store.ContractConnector, Managed: true, DefaultVersion: uuid.NullUUID{UUID: verID, Valid: true}}}
+				reg.versions = []store.Version{{ID: verID, PackageID: pkgID, Version: "1.0.0", SHA256: "", Manifest: []byte(wildcardManifest), Declared: []byte(`{"egress":["*"]}`), Accepted: []byte(`{"egress":["*"]}`)}}
+			}
+			m := &Module{
+				store:   reg,
+				sources: fakeSources{src: src},
+				log:     slog.New(slog.DiscardHandler),
+				scripts: script.New(script.DefaultLimits),
+				fetcher: catalogue.NewFetcher(t.TempDir()),
+			}
+			in := &installInput{Name: "demo"}
+			in.Body.Egress = tc.egress
+			_, err := m.install(adminCtx, in)
+			if err == nil {
+				t.Fatal("install succeeded, want error")
+			}
+			var statusErr huma.StatusError
+			if !errors.As(err, &statusErr) || statusErr.GetStatus() != tc.wantStatus {
+				t.Fatalf("err = %v, want HTTP %d", err, tc.wantStatus)
+			}
+			if len(reg.pkgs) != tc.wantPkgs || len(reg.versions) != tc.wantVers {
+				t.Fatalf("after failed install: %d packages, %d versions; want %d packages, %d versions",
+					len(reg.pkgs), len(reg.versions), tc.wantPkgs, tc.wantVers)
+			}
+		})
 	}
 }

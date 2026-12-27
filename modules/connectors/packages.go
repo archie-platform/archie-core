@@ -429,8 +429,15 @@ func (m *Module) install(ctx context.Context, in *installInput) (*httpapi.Reply[
 	if slices.ContainsFunc(installed, func(a store.Installed) bool { return a.Owner() == owner && a.Name == name }) {
 		return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("%s already has an installation named %s", owner.Scope, name))
 	}
+	rollback, err := m.catalogueRollback(ctx, in.Name)
+	if err != nil {
+		return nil, m.packageError(ctx, err)
+	}
 	pkg, ver, accepted, err := m.fetchAccepted(ctx, in.Name, req.Version, &grantsRequest{Egress: req.Egress, Env: req.Env})
 	if err != nil {
+		if ver.ID != uuid.Nil {
+			rollback(ver.ID)
+		}
 		return nil, m.packageError(ctx, err)
 	}
 	a := withVersion(store.Installed{
@@ -440,12 +447,54 @@ func (m *Module) install(ctx context.Context, in *installInput) (*httpapi.Reply[
 	egress := req.Egress
 	if len(egress) == 0 {
 		if egress, err = defaultEgress(accepted); err != nil {
+			rollback(ver.ID)
 			return nil, err
 		}
 	}
-	return m.saveInstallation(ctx, auth, a, InstallationRequest{
+	reply, err := m.saveInstallation(ctx, auth, a, InstallationRequest{
 		Settings: req.Settings, Egress: egress, Dial: req.Dial, Credentials: req.Credentials, Enabled: req.Enabled,
 	}, false, store.Installed{})
+	if err != nil {
+		rollback(ver.ID)
+		return nil, err
+	}
+	return reply, nil
+}
+
+// catalogueRollback captures whether name and its versions existed before an
+// install attempt so a later validation or start failure removes only the
+// package or version row this attempt created.
+func (m *Module) catalogueRollback(ctx context.Context, name string) (func(uuid.UUID), error) {
+	pkgs, err := m.store.Packages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	existed := slices.ContainsFunc(pkgs, func(p store.Package) bool { return p.Name == name })
+	var existingVersions map[uuid.UUID]bool
+	if existed {
+		vers, err := m.store.Versions(ctx)
+		if err != nil {
+			return nil, err
+		}
+		existingVersions = make(map[uuid.UUID]bool, len(vers))
+		for _, v := range vers {
+			existingVersions[v.ID] = true
+		}
+	}
+	return func(verID uuid.UUID) {
+		cleanCtx := context.WithoutCancel(ctx)
+		if !existed {
+			if _, derr := m.store.DeletePackage(cleanCtx, name); derr != nil {
+				m.log.WarnContext(ctx, "roll back package after failed catalogue install", "package", name, "error", derr)
+			}
+			return
+		}
+		if verID != uuid.Nil && !existingVersions[verID] {
+			if derr := m.store.DeleteVersion(cleanCtx, verID); derr != nil {
+				m.log.WarnContext(ctx, "roll back package version after failed catalogue install", "package", name, "version_id", verID, "error", derr)
+			}
+		}
+	}, nil
 }
 
 // defaultEgress is the egress an installation gets when the operator names no
@@ -493,7 +542,7 @@ func (m *Module) fetchAccepted(ctx context.Context, name, version string, want *
 		return pkg, ver, accepted, err
 	}
 	if accepted, err = m.acceptGrants(ctx, ver, want); err != nil {
-		return store.Package{}, store.Version{}, catalogue.Grants{}, err
+		return pkg, ver, catalogue.Grants{}, err
 	}
 	ver.Accepted, err = json.Marshal(accepted)
 	return pkg, ver, accepted, err
