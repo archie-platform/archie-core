@@ -82,6 +82,9 @@ type Manifest struct {
 	LinkURL string `json:"link_url,omitzero"`
 	// Webhook says how core verifies a payload before intake sees it.
 	Webhook *Webhook `json:"webhook,omitzero"`
+	// KeyFields name the event field paths that identify what a source's events
+	// are about, so grouping and withdrawal key on them without manual setup.
+	KeyFields []string `json:"key_fields,omitzero"`
 
 	events map[string]*jsonschema.Resolved
 	ops    map[string]operation
@@ -225,7 +228,7 @@ func (m *Manifest) validate() error {
 		return errors.New("version is required")
 	}
 	steps := []func() error{
-		m.checkSettings, m.checkGrants, m.checkEvents, m.checkOperations, m.checkSecretOperations, m.checkCapabilities, m.checkLinkURL,
+		m.checkSettings, m.checkGrants, m.checkEvents, m.checkOperations, m.checkSecretOperations, m.checkCapabilities, m.checkLinkURL, m.checkKeyFields,
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {
@@ -236,6 +239,25 @@ func (m *Manifest) validate() error {
 		if err := m.Webhook.validate(m.Settings, m.Grants.Secrets); err != nil {
 			return fmt.Errorf("webhook: %w", err)
 		}
+	}
+	return nil
+}
+
+func (m *Manifest) checkKeyFields() error {
+	seen := map[string]bool{}
+	for _, path := range m.KeyFields {
+		if path == "" || strings.HasPrefix(path, ".") || strings.HasSuffix(path, ".") || strings.Contains(path, "..") {
+			return fmt.Errorf("key_fields entry %q is not a field path", path)
+		}
+		for seg := range strings.SplitSeq(path, ".") {
+			if !identRE.MatchString(seg) {
+				return fmt.Errorf("key_fields entry %q has invalid segment %q", path, seg)
+			}
+		}
+		if seen[path] {
+			return fmt.Errorf("key_fields entry %q is declared twice", path)
+		}
+		seen[path] = true
 	}
 	return nil
 }

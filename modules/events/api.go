@@ -192,6 +192,23 @@ func (m *Module) fillDeclared(ctx context.Context, set *SourceSettings, stored *
 	}
 }
 
+// declaredKeyFields returns the key fields the connector's package declared,
+// or nil when it declared none or its capabilities aren't known.
+func (m *Module) declaredKeyFields(ctx context.Context, connector string) []string {
+	if m.connectors == nil {
+		return nil
+	}
+	caps, ok, err := m.connectors.Capabilities(ctx, connector)
+	if err != nil {
+		m.log.WarnContext(ctx, "read the connector's declared key fields", "connector", connector, "error", err)
+		return nil
+	}
+	if !ok || len(caps.KeyFields) == 0 {
+		return nil
+	}
+	return caps.KeyFields
+}
+
 // declaredWebhook is the webhook the connector's package declares, or nil when
 // it declares none or its capabilities aren't known.
 func (m *Module) declaredWebhook(ctx context.Context, connector string) *connectors.Webhook {
@@ -220,6 +237,21 @@ func verificationOf(scheme string) string {
 	return ""
 }
 
+// seedKeyFields copies a connector's declared key fields onto a new source
+// when it has none of its own.
+func (m *Module) seedKeyFields(ctx context.Context, src, stored *store.Source) {
+	if stored != nil || len(src.KeyFields) > 0 {
+		return
+	}
+	fields := m.declaredKeyFields(ctx, src.Connector)
+	if len(fields) == 0 {
+		return
+	}
+	if raw, err := json.Marshal(fields); err == nil {
+		src.KeyFields = raw
+	}
+}
+
 // sourceToSave builds the row to store from the request settings, the source's
 // fixed attributes in base, and the stored source if there is one. It returns
 // the token or secret it generated, if any.
@@ -235,6 +267,7 @@ func (m *Module) sourceToSave(ctx context.Context, set SourceSettings, base stor
 	// empty value: the driver writes a nil slice as NULL.
 	src := base
 	src.Connector, src.Verification, src.HMACSecretSealed = set.Connector, set.Verification, []byte{}
+	m.seedKeyFields(ctx, &src, stored)
 	switch {
 	case !explicit && stored != nil:
 		// Omitting the scheme keeps the stored one with its token or secret, so

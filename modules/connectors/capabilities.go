@@ -97,6 +97,10 @@ type Capabilities struct {
 	// connector parses it, so a source created for it starts with the settings
 	// its deliveries already carry.
 	Webhook *Webhook `json:"webhook,omitzero"`
+	// KeyFields are the field paths identifying what a source's events are
+	// about, used as the default grouping and subject key fields for sources of
+	// this connector.
+	KeyFields []string `json:"key_fields,omitzero"`
 }
 
 // Webhook is how a connector's packages verify a delivery.

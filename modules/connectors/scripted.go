@@ -63,6 +63,7 @@ func (c *scriptedClient) describe() description {
 	m := c.man
 	d := description{
 		version: m.Version, listens: m.Capabilities.Tick, targetFacts: m.Capabilities.TargetFacts, linkURL: m.LinkURL,
+		keyFields: append([]string(nil), m.KeyFields...),
 	}
 	if m.Webhook != nil {
 		d.webhook = &Webhook{

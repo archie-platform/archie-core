@@ -230,13 +230,16 @@ func (s *Store) SetCursor(ctx context.Context, orgID string, id uuid.UUID, curso
 
 // InsertSource stores a new source. It returns ErrLabelTaken when the label is in use.
 func (s *Store) InsertSource(ctx context.Context, src Source) error {
+	if len(src.KeyFields) == 0 {
+		src.KeyFields = jsontext.Value(`[]`)
+	}
 	t := target{orgID: src.OrgID, kind: kindSource, id: src.ID, action: actionCreate, read: readSource(src.OrgID, src.ID)}
 	return s.audited(ctx, t, func(tx *sqlx.Tx) error {
 		if _, err := tx.NamedExecContext(ctx, `
 			INSERT INTO events.sources (id, scope, org_id, person_id, label, connector, token_sha256,
-			                            verification, hmac_header, hmac_prefix, hmac_secret_sealed)
+			                            verification, hmac_header, hmac_prefix, hmac_secret_sealed, key_fields)
 			VALUES (:id, :scope, :org_id, :person_id, :label, :connector, :token_sha256,
-			        :verification, :hmac_header, :hmac_prefix, :hmac_secret_sealed)`, src); err != nil {
+			        :verification, :hmac_header, :hmac_prefix, :hmac_secret_sealed, :key_fields)`, src); err != nil {
 			return fmt.Errorf("save source: %w", classifySource(err))
 		}
 		return notify.Notify(ctx, tx, notify.Events)

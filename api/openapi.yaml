@@ -931,6 +931,12 @@ components:
           type:
             - array
             - "null"
+        key_fields:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         links_accounts:
           type: boolean
         listens:
