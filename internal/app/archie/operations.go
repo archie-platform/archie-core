@@ -238,10 +238,16 @@ type starterWorkflow struct {
 }
 
 // starters are the workflows that ship with the binary. They belong to the
-// organisation, so they wait until setup has created one.
+// organisation, so they wait until setup has created one. Call targets appear
+// before their callers (implement before feasibility, and all three coding
+// workflows before triage) so each installs in a single pass once its
+// connectors are available.
 func starters() []starterWorkflow {
 	return []starterWorkflow{
 		{name: "investigate", document: runs.InvestigateDocument},
+		{name: runs.ImplementWorkflow, document: runs.ImplementDocument},
+		{name: runs.TDDWorkflow, document: runs.TDDDocument},
+		{name: runs.FeasibilityWorkflow, document: runs.FeasibilityDocument},
 		{name: runs.TriageWorkflow, document: runs.TriageDocument},
 		{name: runs.ProposalWorkflow, document: runs.ProposalDocument},
 		{name: runs.CuratorWorkflow, document: runs.CuratorDocument},

@@ -48,7 +48,12 @@ const (
 	EnvWallClock     = "ARCHIE_AGENT_WALL_CLOCK"
 	// EnvTaskBrief carries the task brief as JSON; the agent writes it to
 	// <workdir>/.git/task.json at boot, where it is never committed.
-	EnvTaskBrief      = "ARCHIE_TASK_BRIEF"
+	EnvTaskBrief = "ARCHIE_TASK_BRIEF"
+	// EnvReadOnly restricts the sandbox agent to read-only built-in tools
+	// (read, grep and find), with no file writes or shell access.
+	EnvReadOnly = "ARCHIE_READ_ONLY"
+	// EnvProtectTests forbids write and edit calls targeting test files.
+	EnvProtectTests   = "ARCHIE_PROTECT_TESTS"
 	defaultMaxSteps   = 30
 	defaultWallClock  = 10 * time.Minute
 	resultToolName    = "return_result"
@@ -84,7 +89,7 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	if err != nil {
 		return err
 	}
-	set, err := localTools(cfg.workdir)
+	set, err := localTools(cfg.workdir, cfg.readOnly, cfg.protectTests)
 	if err != nil {
 		return err
 	}
@@ -145,6 +150,8 @@ type config struct {
 	workdir       string
 	maxSteps      int
 	wallClock     time.Duration
+	readOnly      bool
+	protectTests  bool
 }
 
 func configFromEnv(getenv func(string) string) (config, error) {
@@ -158,6 +165,8 @@ func configFromEnv(getenv func(string) string) (config, error) {
 		workdir:       getenv(EnvWorkdir),
 		maxSteps:      defaultMaxSteps,
 		wallClock:     defaultWallClock,
+		readOnly:      envBool(getenv(EnvReadOnly)),
+		protectTests:  envBool(getenv(EnvProtectTests)),
 	}
 	if cfg.endpointURL == "" || cfg.endpointToken == "" {
 		return config{}, errors.New("tool endpoint URL and token are required")
@@ -287,18 +296,31 @@ func cmpText(s, fallback string) string {
 // localTools are the tools that work on the sandbox itself. The sandbox's own
 // filesystem and network policy confine them; the jail keeps file paths inside
 // the workspace as well.
-func localTools(workdir string) (core.ToolSet, error) {
+func localTools(workdir string, readOnly, protectTests bool) (core.ToolSet, error) {
 	reg := tools.NewRegistry()
-	if err := tools.RegisterBuiltins(reg, tools.Jail{Root: workdir}); err != nil {
-		return nil, fmt.Errorf("register tools: %w", err)
+	jail := tools.Jail{Root: workdir}
+	if readOnly {
+		if err := tools.RegisterReadOnlyBuiltins(reg, jail); err != nil {
+			return nil, fmt.Errorf("register read-only tools: %w", err)
+		}
+	} else {
+		if err := tools.RegisterBuiltins(reg, jail); err != nil {
+			return nil, fmt.Errorf("register tools: %w", err)
+		}
 	}
 	set := core.ToolSet{}
 	for _, t := range reg.All() {
-		set[t.Schema.Name] = &core.Tool{
-			Name:        t.Schema.Name,
+		name := t.Schema.Name
+		set[name] = &core.Tool{
+			Name:        name,
 			Description: t.Schema.Description,
 			Parameters:  t.Schema.Parameters,
 			Execute: func(ctx context.Context, input string) (string, error) {
+				if protectTests && (name == "write" || name == "edit") {
+					if path := toolPath(input); isTestFile(path) {
+						return "", fmt.Errorf("test file %q is write-protected in this step", path)
+					}
+				}
 				res, err := t.Execute(ctx, json.RawMessage(input), tools.NonInteractiveBridge{})
 				if err != nil {
 					return "", err
@@ -315,6 +337,38 @@ func localTools(workdir string) (core.ToolSet, error) {
 		}
 	}
 	return set, nil
+}
+
+func envBool(raw string) bool {
+	b, err := strconv.ParseBool(strings.TrimSpace(raw))
+	return err == nil && b
+}
+
+func toolPath(input string) string {
+	var p struct {
+		Path string `json:"path"`
+	}
+	_ = json.Unmarshal([]byte(input), &p)
+	return p.Path
+}
+
+// isTestFile reports whether path looks like a test file under common Go, JS/TS,
+// Python, Rust and directory conventions.
+func isTestFile(path string) bool {
+	if path == "" {
+		return false
+	}
+	norm := filepath.ToSlash(strings.ToLower(path))
+	base := filepath.Base(norm)
+	if strings.Contains(base, "_test.") || strings.Contains(base, ".test.") || strings.Contains(base, ".spec.") || strings.HasPrefix(base, "test_") {
+		return true
+	}
+	for seg := range strings.SplitSeq(norm, "/") {
+		if seg == "tests" || seg == "__tests__" {
+			return true
+		}
+	}
+	return false
 }
 
 // keyEnv is the environment variable a model class's API key lives in. The

@@ -22,8 +22,12 @@ const resultRule = "Return your result by calling " + resultTool + " exactly onc
 // resultSchema compiles the step's result schema. Tool parameters must be
 // a JSON object.
 func (s agentSettings) resultSchema() ([]byte, *jsonschema.Resolved, error) {
+	return compileResultSchema(s.Result)
+}
+
+func compileResultSchema(spec map[string]any) ([]byte, *jsonschema.Resolved, error) {
 	// Tool schemas are part of the journaled model request digest.
-	raw, err := json.Marshal(s.Result, json.Deterministic(true))
+	raw, err := json.Marshal(spec, json.Deterministic(true))
 	if err != nil {
 		return nil, nil, fmt.Errorf("schema: %w", err)
 	}

@@ -35,3 +35,37 @@ func TestWriteTaskBriefLandsInGitDir(t *testing.T) {
 		t.Error("invalid JSON accepted")
 	}
 }
+
+// TestLocalToolsEnforceReadOnlyAndTestProtection guards the sandbox agent's
+// local tool boundaries: read-only steps expose neither write/edit nor shell,
+// and test-protected steps refuse writes to test files while allowing source
+// file writes.
+func TestLocalToolsEnforceReadOnlyAndTestProtection(t *testing.T) {
+	dir := t.TempDir()
+
+	ro, err := localTools(dir, true, false)
+	if err != nil {
+		t.Fatalf("localTools readOnly: %v", err)
+	}
+	for _, forbidden := range []string{"write", "edit", "shell"} {
+		if _, ok := ro[forbidden]; ok {
+			t.Errorf("read-only tool set unexpectedly exposes %q", forbidden)
+		}
+	}
+	for _, allowed := range []string{"read", "grep", "find"} {
+		if _, ok := ro[allowed]; !ok {
+			t.Errorf("read-only tool set missing %q", allowed)
+		}
+	}
+
+	prot, err := localTools(dir, false, true)
+	if err != nil {
+		t.Fatalf("localTools protectTests: %v", err)
+	}
+	if _, err := prot["write"].Execute(t.Context(), `{"path":"cart_test.go","content":"package x\n"}`); err == nil {
+		t.Fatal("write to test file succeeded under protectTests")
+	}
+	if _, err := prot["write"].Execute(t.Context(), `{"path":"cart.go","content":"package x\n"}`); err != nil {
+		t.Fatalf("write to non-test file failed under protectTests: %v", err)
+	}
+}
