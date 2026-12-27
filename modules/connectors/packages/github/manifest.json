@@ -25,6 +25,7 @@
     "encoding": "hex",
     "secret": "webhook.secret"
   },
+  "key_fields": ["owner", "repo", "number"],
   "events": [
     {
       "name": "issue.opened",
@@ -74,6 +75,24 @@
           "author": {"type": "string"},
           "labels": {"type": "array", "items": {"type": "string"}},
           "url": {"type": "string"}
+        }
+      }
+    },
+    {
+      "name": "issue.withdrawn",
+      "schema": {
+        "type": "object",
+        "required": ["owner", "repo", "number", "title"],
+        "properties": {
+          "owner": {"type": "string"},
+          "repo": {"type": "string"},
+          "number": {"type": "integer"},
+          "title": {"type": "string"},
+          "body": {"type": "string"},
+          "author": {"type": "string"},
+          "labels": {"type": "array", "items": {"type": "string"}},
+          "url": {"type": "string"},
+          "reason": {"type": "string", "enum": ["closed", "unassigned"]}
         }
       }
     }

@@ -39,6 +39,7 @@ type description struct {
 	linkURL string
 	// webhook is how the package verifies a delivery before intake sees it.
 	webhook    *Webhook
+	keyFields  []string
 	settings   []Setting
 	events     []Capability
 	actions    []actionDecl
@@ -124,6 +125,7 @@ func capabilitiesOf(desc description) Capabilities {
 		TargetFacts:   desc.targetFacts,
 		LinksAccounts: desc.linkURL != "",
 		Webhook:       desc.webhook,
+		KeyFields:     slices.Clone(desc.keyFields),
 	}
 	caps.Events = append(caps.Events, desc.events...)
 	caps.Deliveries = append(caps.Deliveries, desc.deliveries...)

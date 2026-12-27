@@ -502,6 +502,13 @@ func (m *Module) save(ctx context.Context, adm admission, parsed []connectors.Ev
 		}
 	}()
 	src := adm.src
+	if len(keyPaths(src)) == 0 {
+		if fields := m.declaredKeyFields(ctx, src.Connector); len(fields) > 0 {
+			if raw, err := json.Marshal(fields); err == nil {
+				src.KeyFields = raw
+			}
+		}
+	}
 	for i, e := range parsed {
 		run, own, err := m.deliveries.SentBy(ctx, src.Connector, e.SourceEventID, e.LinkKey)
 		if err != nil {

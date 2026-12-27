@@ -61,4 +61,16 @@ func TestSubjectKeyFollowsTheEventType(t *testing.T) {
 	if unkeyed.SubjectKey != "" {
 		t.Fatalf("a source with no matching key fields gave the subject key %q", unkeyed.SubjectKey)
 	}
+
+	// GitHub's declared key_fields isolate issues by repository as well as number.
+	gh := store.Source{ID: hookID, KeyFields: []byte(`["owner","repo","number"]`)}
+	ghOpened := newRow("o", gh, connectors.Event{Type: "issue.opened", SourceEventID: "o1", Fields: []byte(`{"owner":"acme","repo":"app","number":7}`)}, nil, false, uuid.Nil)
+	ghWithdrawn := newRow("o", gh, connectors.Event{Type: "issue.withdrawn", SourceEventID: "w1", Fields: []byte(`{"owner":"acme","repo":"app","number":7,"reason":"closed"}`)}, nil, false, uuid.Nil)
+	ghOtherRepo := newRow("o", gh, connectors.Event{Type: "issue.opened", SourceEventID: "o2", Fields: []byte(`{"owner":"acme","repo":"other","number":7}`)}, nil, false, uuid.Nil)
+	if ghOpened.SubjectKey == "" || ghOpened.SubjectKey != ghWithdrawn.SubjectKey {
+		t.Fatalf("github issue opened and withdrawn gave different subject keys: %q vs %q", ghOpened.SubjectKey, ghWithdrawn.SubjectKey)
+	}
+	if ghOpened.SubjectKey == ghOtherRepo.SubjectKey {
+		t.Fatal("same issue number in different repos shared a subject key")
+	}
 }
