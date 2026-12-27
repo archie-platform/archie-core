@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -183,9 +182,9 @@ type ActionTypeDetail struct {
 	AutonomyProposals []AutonomyProposalView `json:"autonomy_proposals"`
 }
 
-// List returns every action type, most recently decided first.
-func (c *ActionTypes) List(ctx context.Context) ([]ActionTypeView, error) {
-	rows, err := c.store.ActionTypes(ctx, c.orgID)
+// List returns every matching action type, most recently decided first.
+func (c *ActionTypes) List(ctx context.Context, conds ...httpapi.Condition) ([]ActionTypeView, error) {
+	rows, err := c.store.ActionTypes(ctx, c.orgID, conds...)
 	if err != nil {
 		return nil, err
 	}
@@ -419,32 +418,23 @@ func (c *ActionTypes) setLevel(ctx context.Context, in *setLevelInput) (*httpapi
 }
 
 type listActionTypesInput struct {
-	SysQuery string `query:"sys_query" doc:"Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"`
+	SysQuery string `query:"sys_query" doc:"Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"`
 }
 
-// actionTypeFilterFields are what an action type list's filter may compare.
-var actionTypeFilterFields = httpapi.Fields[ActionTypeView]{
-	"connector":   func(v ActionTypeView) string { return v.Connector },
-	"action":      func(v ActionTypeView) string { return v.Action },
-	"target_kind": func(v ActionTypeView) string { return v.TargetKind },
-	"environment": func(v ActionTypeView) string { return v.Environment },
-	"level":       func(v ActionTypeView) string { return v.Level.String() },
-	"default":     func(v ActionTypeView) string { return v.Default.String() },
-	"decisions":   func(v ActionTypeView) string { return strconv.Itoa(v.Decisions) },
-	"count":       func(v ActionTypeView) string { return strconv.Itoa(v.Count) },
-}
+// actionTypeFilterFieldNames are the fields an action type list's sys_query may compare.
+var actionTypeFilterFieldNames = []string{"action", "connector", "count", "decisions", "default", "environment", "level", "target_kind"}
 
 func (c *ActionTypes) list(ctx context.Context, in *listActionTypesInput) (*httpapi.Reply[[]ActionTypeView], error) {
-	out, err := c.List(ctx)
+	conds, err := httpapi.ParseQuery(in.SysQuery, actionTypeFilterFieldNames)
+	if err != nil {
+		return nil, huma.Error400BadRequest(err.Error())
+	}
+	out, err := c.List(ctx, conds...)
 	if err != nil {
 		c.log.ErrorContext(ctx, "list action types", "error", err)
 		return nil, huma.Error500InternalServerError("couldn't list action types")
 	}
-	filtered, err := httpapi.Filter(in.SysQuery, actionTypeFilterFields, out)
-	if err != nil {
-		return nil, huma.Error400BadRequest(err.Error())
-	}
-	return httpapi.OK(filtered), nil
+	return httpapi.OK(out), nil
 }
 
 func (c *ActionTypes) detail(outcomes Outcomes) func(context.Context, *actionTypeInput) (*httpapi.Reply[ActionTypeDetail], error) {

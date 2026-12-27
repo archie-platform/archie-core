@@ -274,16 +274,17 @@ func guardStatus(builtIn, enabled bool, state, failure string) string {
 }
 
 func (m *Module) listGuards(ctx context.Context, in *listGuardsInput) (*httpapi.Reply[httpapi.List[GuardControl]], error) {
+	names := httpapi.FieldNames(guardFilterFields)
+	conds, err := httpapi.ParseQuery(in.SysQuery, names)
+	if err != nil {
+		return nil, huma.Error400BadRequest(err.Error())
+	}
 	out, err := m.Guards(ctx)
 	if err != nil {
 		m.log.ErrorContext(ctx, "list guards", "error", err)
 		return nil, huma.Error500InternalServerError("couldn't read the guards")
 	}
-	filtered, err := httpapi.Filter(in.SysQuery, guardFilterFields, out)
-	if err != nil {
-		return nil, huma.Error400BadRequest(err.Error())
-	}
-	return httpapi.OKList(filtered, httpapi.FieldNames(guardFilterFields), guardStatuses), nil
+	return httpapi.OKList(httpapi.Match(conds, guardFilterFields, out), names, guardStatuses), nil
 }
 
 func (m *Module) getGuard(ctx context.Context, in *guardControlInput) (*httpapi.Reply[GuardControl], error) {

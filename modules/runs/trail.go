@@ -245,11 +245,12 @@ func (a *runAPI) cancel(ctx context.Context, in *cancelRunInput) (*httpapi.Reply
 // window on when the runs were created. Its fields match the store's filter,
 // which a list passes it on as.
 type RunFilter struct {
-	Workflow uuid.NullUUID
-	Dry      *bool
-	Since    *time.Time
-	Until    *time.Time
-	Limit    int
+	Workflow   uuid.NullUUID
+	Dry        *bool
+	Since      *time.Time
+	Until      *time.Time
+	Limit      int
+	Conditions []httpapi.Condition
 }
 
 type recentRunsInput struct {
@@ -258,7 +259,7 @@ type recentRunsInput struct {
 	Dry        string `query:"dry" enum:"true,false" doc:"Only dry runs, or only live ones; by default both"`
 	Since      string `query:"since" format:"date-time" doc:"Only runs created at or after this time, as RFC 3339"`
 	Until      string `query:"until" format:"date-time" doc:"Only runs created at or before this time, as RFC 3339"`
-	SysQuery   string `query:"sys_query" doc:"Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext; applied to the rows the limit returns"`
+	SysQuery   string `query:"sys_query" doc:"Conditions every row must meet, joined by ^: field=value, field!=value or fieldLIKEtext"`
 }
 
 // filter is what the query asks a run list for, or the reason it doesn't parse.
@@ -288,6 +289,9 @@ func (in recentRunsInput) filter() (RunFilter, error) {
 	if f.Since != nil && f.Until != nil && f.Until.Before(*f.Since) {
 		return RunFilter{}, huma.NewError(http.StatusBadRequest, "until is before since")
 	}
+	if f.Conditions, err = httpapi.ParseQuery(in.SysQuery, runFilterFieldNames); err != nil {
+		return RunFilter{}, huma.Error400BadRequest(err.Error())
+	}
 	return f, nil
 }
 
@@ -303,14 +307,8 @@ func rfc3339(name, raw string) (*time.Time, error) {
 	return &at, nil
 }
 
-// runFilterFields are what a run list's filter may compare. The filter applies
-// to the runs the limit returns.
-var runFilterFields = httpapi.Fields[RunView]{
-	"id":       func(v RunView) string { return v.ID.String() },
-	"workflow": func(v RunView) string { return v.Workflow },
-	"state":    func(v RunView) string { return v.State },
-	"error":    func(v RunView) string { return v.Error },
-}
+// runFilterFieldNames are the fields a run list's sys_query may compare.
+var runFilterFieldNames = []string{"error", "id", "state", "workflow"}
 
 type runInput struct {
 	ID string `path:"id" format:"uuid"`
@@ -334,11 +332,7 @@ func (a *runAPI) recent(ctx context.Context, in *recentRunsInput) (*httpapi.Repl
 	if err != nil {
 		return nil, huma.NewError(http.StatusInternalServerError, "couldn't list runs")
 	}
-	filtered, err := httpapi.Filter(in.SysQuery, runFilterFields, views)
-	if err != nil {
-		return nil, huma.Error400BadRequest(err.Error())
-	}
-	return httpapi.OK(filtered), nil
+	return httpapi.OK(views), nil
 }
 
 func (a *runAPI) trail(ctx context.Context, in *runInput) (*httpapi.Reply[Trail], error) {
@@ -583,11 +577,29 @@ func entry(s store.Recorded) TrailEntry {
 
 // Recent returns orgID's runs that match f, newest first.
 func (e *Engine) Recent(ctx context.Context, orgID string, f RunFilter) ([]RunView, error) {
-	runs, err := e.db.Recent(ctx, orgID, store.RunFilter(f))
+	sf := store.RunFilter{
+		Workflow: f.Workflow, Dry: f.Dry, Since: f.Since, Until: f.Until, Limit: f.Limit,
+	}
+	var wfConds []httpapi.Condition
+	for _, c := range f.Conditions {
+		if c.Field == "workflow" {
+			wfConds = append(wfConds, c)
+		} else {
+			sf.Conditions = append(sf.Conditions, c)
+		}
+	}
+	names, err := e.wf.WorkflowNames(ctx, orgID)
+	if err != nil && len(wfConds) > 0 {
+		return nil, err
+	}
+	if len(wfConds) > 0 {
+		sf.WorkflowIDsSet = true
+		sf.WorkflowIDs, sf.MatchNoWorkflow = matchWorkflowNames(names, wfConds)
+	}
+	runs, err := e.db.Recent(ctx, orgID, sf)
 	if err != nil {
 		return nil, err
 	}
-	names, _ := e.wf.WorkflowNames(ctx, orgID)
 	out := make([]RunView, 0, len(runs))
 	for _, s := range runs {
 		if s.Workflow == "" && s.WorkflowID != uuid.Nil {
@@ -596,6 +608,23 @@ func (e *Engine) Recent(ctx context.Context, orgID string, f RunFilter) ([]RunVi
 		out = append(out, view(s, nil))
 	}
 	return out, nil
+}
+
+func matchWorkflowNames(names map[uuid.UUID]string, conds []httpapi.Condition) (ids []uuid.UUID, matchEmpty bool) {
+	allMatch := func(name string) bool {
+		for _, c := range conds {
+			if !c.Matches(name) {
+				return false
+			}
+		}
+		return true
+	}
+	for id, name := range names {
+		if allMatch(name) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, allMatch("")
 }
 
 // Run returns one run with its result; ok is false when there is no such run.

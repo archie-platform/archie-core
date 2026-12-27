@@ -58,3 +58,69 @@ func TestFilter(t *testing.T) {
 		})
 	}
 }
+
+// TestSQLWhere guards #28's SQL translation boundary: only allowlisted column
+// expressions are emitted, values are always bound as positional parameters,
+// LIKE wildcards are escaped, and unknown fields fail closed.
+func TestSQLWhere(t *testing.T) {
+	cols := SQLColumns{
+		"state": "r.state",
+		"error": "coalesce(r.error, '')",
+	}
+	tests := []struct {
+		name        string
+		conds       []Condition
+		nextArg     int
+		wantClauses []string
+		wantArgs    []any
+		wantErr     bool
+	}{
+		{
+			name:    "empty conditions produce no clauses",
+			nextArg: 2,
+		},
+		{
+			name: "translates =, != and LIKE with escaped wildcards and sequential placeholders",
+			conds: []Condition{
+				{Field: "state", Op: OpEqual, Value: "running"},
+				{Field: "state", Op: OpNotEqual, Value: "failed"},
+				{Field: "error", Op: OpLike, Value: `100%_done\ok`},
+			},
+			nextArg: 6,
+			wantClauses: []string{
+				"lower(r.state) = lower($6)",
+				"lower(r.state) <> lower($7)",
+				`lower(coalesce(r.error, '')) LIKE lower($8) ESCAPE '\'`,
+			},
+			wantArgs: []any{"running", "failed", `%100\%\_done\\ok%`},
+		},
+		{
+			name:    "rejects field outside allowlist",
+			conds:   []Condition{{Field: "org_id", Op: OpEqual, Value: "other"}},
+			nextArg: 2,
+			wantErr: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clauses, args, err := SQLWhere(tt.conds, cols, tt.nextArg)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("SQLWhere() err = %v, wantErr = %v", err, tt.wantErr)
+			}
+			if tt.wantErr {
+				return
+			}
+			if strings.Join(clauses, " AND ") != strings.Join(tt.wantClauses, " AND ") {
+				t.Fatalf("clauses = %v, want %v", clauses, tt.wantClauses)
+			}
+			if len(args) != len(tt.wantArgs) {
+				t.Fatalf("args = %v, want %v", args, tt.wantArgs)
+			}
+			for i := range args {
+				if args[i] != tt.wantArgs[i] {
+					t.Fatalf("arg[%d] = %v, want %v", i, args[i], tt.wantArgs[i])
+				}
+			}
+		})
+	}
+}

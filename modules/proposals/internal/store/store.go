@@ -8,12 +8,14 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 	"github.com/archie-platform/archie-core/modules/audit"
 )
 
@@ -195,13 +197,31 @@ func (s *Store) one(ctx context.Context, where string, args ...any) (Proposal, e
 	return p, nil
 }
 
+var proposalSQLColumns = httpapi.SQLColumns{
+	"id":          "id::text",
+	"kind":        "kind",
+	"state":       "state",
+	"needs":       "needs",
+	"title":       "title",
+	"target_kind": "target_kind",
+	"target_id":   "target_id",
+}
+
 // List returns an organisation's proposals, newest first. An empty state lists
-// every state.
-func (s *Store) List(ctx context.Context, orgID, state string) ([]Proposal, error) {
+// every state. Parsed sys_query conditions are pushed into SQL before LIMIT.
+func (s *Store) List(ctx context.Context, orgID, state string, conds ...httpapi.Condition) ([]Proposal, error) {
+	clauses := []string{"org_id = $1", "($2 = '' OR state = $2)"}
+	args := []any{orgID, state}
+	sqlClauses, sqlArgs, err := httpapi.SQLWhere(conds, proposalSQLColumns, len(args)+1)
+	if err != nil {
+		return nil, fmt.Errorf("list proposals: %w", err)
+	}
+	clauses = append(clauses, sqlClauses...)
+	args = append(args, sqlArgs...)
+	query := `SELECT ` + proposalColumns + ` FROM proposals.proposals
+		WHERE ` + strings.Join(clauses, " AND ") + ` ORDER BY created_at DESC LIMIT 200`
 	var out []Proposal
-	if err := s.db.SelectContext(ctx, &out, `
-		SELECT `+proposalColumns+` FROM proposals.proposals
-		WHERE org_id = $1 AND ($2 = '' OR state = $2) ORDER BY created_at DESC LIMIT 200`, orgID, state); err != nil {
+	if err := s.db.SelectContext(ctx, &out, query, args...); err != nil {
 		return nil, fmt.Errorf("list proposals: %w", err)
 	}
 	return out, nil
