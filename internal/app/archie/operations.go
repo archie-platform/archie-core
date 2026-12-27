@@ -87,6 +87,7 @@ func (o *operations) Start(ctx context.Context) error {
 	// Every entry point uses the same chain, and every decision, allowed or
 	// refused, is stored.
 	checked := governance.Recording(access, o.settings, o.log.With("module", "governance"))
+	o.conns.UsePlatformTool(runs.NewPlatformTool(orgID, o.engine, o.remember, o.proposed))
 	// A workflow takes its context from the run handle, as a handler takes it
 	// from the request.
 	o.engine.Use(runs.Deps{
