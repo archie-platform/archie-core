@@ -185,26 +185,48 @@ type Member struct {
 	LastSignIn *time.Time `json:"last_sign_in,omitempty"`
 }
 
-// WorkspaceMembership is a member's role in one workspace of an organisation.
-type WorkspaceMembership struct {
+// OrgUser is one user's role in an organisation or workspace, as returned by
+// the HTTP API.
+type OrgUser struct {
+	IdentityID  IdentityID  `json:"identity_id"`
+	Kind        Kind        `json:"kind"`
+	DisplayName string      `json:"display_name"`
+	WorkspaceID WorkspaceID `json:"workspace_id,omitempty"`
+	Role        Role        `json:"role"`
+	// Status is the identity's lifecycle: a suspended user keeps the role but
+	// cannot act.
+	Status Lifecycle `json:"status"`
+	// LastSignIn is nil for a user without an account or who never signed in.
+	LastSignIn *time.Time `json:"last_sign_in,omitempty"`
+}
+
+// UserRole is one user's role assignment in an organisation or workspace.
+type UserRole struct {
+	IdentityID  IdentityID  `json:"identity_id"`
+	OrgID       OrgID       `json:"org_id"`
+	WorkspaceID WorkspaceID `json:"workspace_id,omitempty"`
+	Role        Role        `json:"role"`
+}
+
+// WorkspaceRole is a user's role in one workspace of an organisation.
+type WorkspaceRole struct {
 	WorkspaceID   WorkspaceID `json:"workspace_id"`
 	WorkspaceName string      `json:"workspace_name,omitempty"`
 	Role          Role        `json:"role"`
 	JoinedAt      time.Time   `json:"joined_at"`
 }
 
-// MemberDetail is one identity's membership record in an organisation,
-// combining its org-wide role, workspace memberships, lifecycle status and
-// account activity.
-type MemberDetail struct {
-	IdentityID    IdentityID            `json:"identity_id"`
-	Kind          Kind                  `json:"kind"`
-	DisplayName   string                `json:"display_name"`
-	Role          Role                  `json:"role,omitempty"`
-	Workspaces    []WorkspaceMembership `json:"workspaces"`
-	Status        Lifecycle             `json:"status"`
-	SecurityAdmin bool                  `json:"security_admin"`
-	// LastSignIn is nil for a member without an account or who never signed in.
+// UserDetail is one user's role record in an organisation, combining their
+// org-wide role, workspace roles, lifecycle status and account activity.
+type UserDetail struct {
+	IdentityID    IdentityID      `json:"identity_id"`
+	Kind          Kind            `json:"kind"`
+	DisplayName   string          `json:"display_name"`
+	Role          Role            `json:"role,omitempty"`
+	Workspaces    []WorkspaceRole `json:"workspaces"`
+	Status        Lifecycle       `json:"status"`
+	SecurityAdmin bool            `json:"security_admin"`
+	// LastSignIn is nil for a user without an account or who never signed in.
 	LastSignIn *time.Time `json:"last_sign_in,omitempty"`
 	JoinedAt   time.Time  `json:"joined_at"`
 }

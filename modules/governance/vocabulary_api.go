@@ -19,7 +19,7 @@ type policyTerm struct {
 // roleTerm is one organisation role, with the label and explanation a client
 // shows for it.
 type roleTerm struct {
-	ID          string `json:"id" doc:"The role identifier a membership carries"`
+	ID          string `json:"id" doc:"The role identifier a user holds"`
 	Label       string `json:"label" doc:"A short name for the role"`
 	Description string `json:"description" doc:"What the role grants"`
 }
@@ -61,7 +61,7 @@ func shippedPolicyTerms() []policyTerm {
 		},
 		{
 			ID: PolicyOrgAdmin, Label: "Administrator role",
-			Description: "Grants administrators and owners every action on the organisation's resources except deleting the organisation or changing an owner's membership.",
+			Description: "Grants administrators and owners every action on the organisation's resources except deleting the organisation or changing an owner's role.",
 			Level:       LevelOrg, Shipped: true,
 		},
 		{
@@ -76,7 +76,7 @@ func shippedPolicyTerms() []policyTerm {
 		},
 		{
 			ID: PolicyOrgSelfService, Label: "Self-service",
-			Description: "Grants every member read, create, update and delete actions on their own account, conversations and notes.",
+			Description: "Grants every user read, create, update and delete actions on their own account, conversations and notes.",
 			Level:       LevelOrg, Shipped: true,
 		},
 	}
@@ -84,11 +84,11 @@ func shippedPolicyTerms() []policyTerm {
 
 func vocabularyRoles() []roleTerm {
 	return []roleTerm{
-		{ID: string(RoleOwner), Label: "Owner", Description: "Full control of the organisation, including members, policies and secrets."},
-		{ID: string(RoleAdmin), Label: "Administrator", Description: "Manages members, secrets, policies and approvals, but cannot delete the organisation or change its owner."},
+		{ID: string(RoleOwner), Label: "Owner", Description: "Full control of the organisation, including users, policies and secrets."},
+		{ID: string(RoleAdmin), Label: "Administrator", Description: "Manages users, secrets, policies and approvals, but cannot delete the organisation or change its owner."},
 		{ID: string(RoleDeveloper), Label: "Developer", Description: "Creates, updates and runs the organisation's resources."},
 		{ID: string(RoleViewer), Label: "Viewer", Description: "Reads the organisation's resources and logs."},
-		{ID: string(RoleWorkload), Label: "Workload", Description: "The principal background work acts as. No member holds it."},
+		{ID: string(RoleWorkload), Label: "Workload", Description: "The principal background work acts as. No user holds it."},
 	}
 }
 

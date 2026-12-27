@@ -12,14 +12,14 @@ components:
         - manifest
         - script
       type: object
-    AddMemberInputBody:
+    AddUserInputBody:
       additionalProperties: false
       properties:
         display_name:
-          description: Name shown for a new person; defaults to the email or subject
+          description: Name shown for a new user; defaults to the email or subject
           type: string
         email:
-          description: The person's email; give this or a subject
+          description: The user's email; give this or a subject
           type: string
         role:
           description: The role to hold
@@ -28,7 +28,7 @@ components:
           description: The subject the identity provider asserts; give this or an email
           type: string
         workspace:
-          description: Scope the membership to this workspace; empty is organisation-wide
+          description: Scope the role to this workspace; empty is organisation-wide
           type: string
       required:
         - role
@@ -3365,7 +3365,7 @@ components:
       properties:
         identities:
           items:
-            $ref: "#/components/schemas/GovernanceMemberCandidate"
+            $ref: "#/components/schemas/GovernanceUserCandidate"
           type:
             - array
             - "null"
@@ -3529,132 +3529,6 @@ components:
       required:
         - url
         - expires_at
-      type: object
-    GovernanceMember:
-      additionalProperties: false
-      properties:
-        display_name:
-          type: string
-        identity_id:
-          type: string
-        kind:
-          type: string
-        last_sign_in:
-          format: date-time
-          type: string
-        role:
-          type: string
-        status:
-          type: string
-        workspace_id:
-          type: string
-      required:
-        - identity_id
-        - kind
-        - display_name
-        - role
-        - status
-      type: object
-    GovernanceMemberCandidate:
-      additionalProperties: false
-      properties:
-        display_name:
-          description: Name shown for the identity
-          type: string
-        id:
-          description: Identity ID
-          type: string
-        kind:
-          description: Identity kind
-          type: string
-      required:
-        - id
-        - kind
-        - display_name
-      type: object
-    GovernanceMemberDetail:
-      additionalProperties: false
-      properties:
-        display_name:
-          type: string
-        identity_id:
-          type: string
-        joined_at:
-          format: date-time
-          type: string
-        kind:
-          type: string
-        last_sign_in:
-          format: date-time
-          type: string
-        role:
-          type: string
-        security_admin:
-          type: boolean
-        status:
-          type: string
-        workspaces:
-          items:
-            $ref: "#/components/schemas/GovernanceWorkspaceMembership"
-          type:
-            - array
-            - "null"
-      required:
-        - identity_id
-        - kind
-        - display_name
-        - workspaces
-        - status
-        - security_admin
-        - joined_at
-      type: object
-    GovernanceMemberSecurityAdminBody:
-      additionalProperties: false
-      properties:
-        granted:
-          description: Whether the member now holds security administration
-          type: boolean
-        identity:
-          type: string
-      required:
-        - identity
-        - granted
-      type: object
-    GovernanceMembersBody:
-      additionalProperties: false
-      properties:
-        members:
-          items:
-            $ref: "#/components/schemas/GovernanceMember"
-          type:
-            - array
-            - "null"
-      required:
-        - members
-      type: object
-    GovernanceMembership:
-      additionalProperties: false
-      properties:
-        identity_id:
-          type: string
-        org_id:
-          type: string
-        role:
-          type: string
-        workspace_id:
-          type: string
-      required:
-        - identity_id
-        - org_id
-        - role
-      type: object
-    GovernanceMembershipBody:
-      additionalProperties: false
-      properties:
-        membership:
-          $ref: "#/components/schemas/GovernanceMembership"
-      required:
-        - membership
       type: object
     GovernanceModel:
       additionalProperties: false
@@ -3853,6 +3727,31 @@ components:
       required:
         - events
       type: object
+    GovernanceOrgUser:
+      additionalProperties: false
+      properties:
+        display_name:
+          type: string
+        identity_id:
+          type: string
+        kind:
+          type: string
+        last_sign_in:
+          format: date-time
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+        workspace_id:
+          type: string
+      required:
+        - identity_id
+        - kind
+        - display_name
+        - role
+        - status
+      type: object
     GovernanceOrgView:
       additionalProperties: false
       properties:
@@ -3878,6 +3777,8 @@ components:
         instance_admin:
           type: boolean
         member_orgs:
+          deprecated: true
+          description: Deprecated alias for user_orgs
           items:
             type: string
           type:
@@ -3889,11 +3790,17 @@ components:
           type:
             - array
             - "null"
+        user_orgs:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
       required:
         - orgs
         - current
         - instance_admin
-        - member_orgs
+        - user_orgs
       type: object
     GovernancePasskey:
       additionalProperties: false
@@ -4118,7 +4025,7 @@ components:
           description: What the role grants
           type: string
         id:
-          description: The role identifier a membership carries
+          description: The role identifier a user holds
           type: string
         label:
           description: A short name for the role
@@ -4287,6 +4194,119 @@ components:
       required:
         - user
       type: object
+    GovernanceUserCandidate:
+      additionalProperties: false
+      properties:
+        display_name:
+          description: Name shown for the identity
+          type: string
+        id:
+          description: Identity ID
+          type: string
+        kind:
+          description: Identity kind
+          type: string
+      required:
+        - id
+        - kind
+        - display_name
+      type: object
+    GovernanceUserDetail:
+      additionalProperties: false
+      properties:
+        display_name:
+          type: string
+        identity_id:
+          type: string
+        joined_at:
+          format: date-time
+          type: string
+        kind:
+          type: string
+        last_sign_in:
+          format: date-time
+          type: string
+        role:
+          type: string
+        security_admin:
+          type: boolean
+        status:
+          type: string
+        workspaces:
+          items:
+            $ref: "#/components/schemas/GovernanceWorkspaceRole"
+          type:
+            - array
+            - "null"
+      required:
+        - identity_id
+        - kind
+        - display_name
+        - workspaces
+        - status
+        - security_admin
+        - joined_at
+      type: object
+    GovernanceUserRole:
+      additionalProperties: false
+      properties:
+        identity_id:
+          type: string
+        org_id:
+          type: string
+        role:
+          type: string
+        workspace_id:
+          type: string
+      required:
+        - identity_id
+        - org_id
+        - role
+      type: object
+    GovernanceUserRoleBody:
+      additionalProperties: false
+      properties:
+        membership:
+          $ref: "#/components/schemas/GovernanceUserRole"
+          deprecated: true
+          description: Deprecated alias for user
+        user:
+          $ref: "#/components/schemas/GovernanceUserRole"
+      required:
+        - user
+      type: object
+    GovernanceUserSecurityAdminBody:
+      additionalProperties: false
+      properties:
+        granted:
+          description: Whether the user now holds security administration
+          type: boolean
+        identity:
+          type: string
+      required:
+        - identity
+        - granted
+      type: object
+    GovernanceUsersBody:
+      additionalProperties: false
+      properties:
+        members:
+          deprecated: true
+          description: Deprecated alias for users
+          items:
+            $ref: "#/components/schemas/GovernanceOrgUser"
+          type:
+            - array
+            - "null"
+        users:
+          items:
+            $ref: "#/components/schemas/GovernanceOrgUser"
+          type:
+            - array
+            - "null"
+      required:
+        - users
+      type: object
     GovernanceWorkspace:
       additionalProperties: false
       properties:
@@ -4315,7 +4335,7 @@ components:
       required:
         - workspace
       type: object
-    GovernanceWorkspaceMembership:
+    GovernanceWorkspaceRole:
       additionalProperties: false
       properties:
         joined_at:
@@ -6920,23 +6940,11 @@ components:
       required:
         - level
       type: object
-    SetMemberInputBody:
-      additionalProperties: false
-      properties:
-        role:
-          description: The role to hold
-          type: string
-        workspace:
-          description: Scope the membership to this workspace; empty is organisation-wide
-          type: string
-      required:
-        - role
-      type: object
     SetSecurityAdminInputBody:
       additionalProperties: false
       properties:
         granted:
-          description: Whether the member holds security administration
+          description: Whether the user holds security administration
           type: boolean
       required:
         - granted
@@ -6958,6 +6966,18 @@ components:
         - email
         - display_name
         - password
+      type: object
+    SetUserInputBody:
+      additionalProperties: false
+      properties:
+        role:
+          description: The role to hold
+          type: string
+        workspace:
+          description: Scope the role to this workspace; empty is organisation-wide
+          type: string
+      required:
+        - role
       type: object
     SignInInputBody:
       additionalProperties: false
@@ -10539,12 +10559,12 @@ paths:
           schema:
             description: Organisation ID
             type: string
-        - description: Identity ID of the member
+        - description: Identity ID of the agent
           in: path
           name: identity
           required: true
           schema:
-            description: Identity ID of the member
+            description: Identity ID of the agent
             type: string
       responses:
         "204":
@@ -10568,12 +10588,12 @@ paths:
           schema:
             description: Organisation ID
             type: string
-        - description: Identity ID of the member
+        - description: Identity ID of the agent
           in: path
           name: identity
           required: true
           schema:
-            description: Identity ID of the member
+            description: Identity ID of the agent
             type: string
       responses:
         "200":
@@ -10629,6 +10649,8 @@ paths:
         - Organisations
   /api/orgs/{id}/member-candidates:
     get:
+      deprecated: true
+      description: Deprecated alias for GET /api/orgs/{id}/user-candidates.
       operationId: list-org-member-candidates
       parameters:
         - description: Organisation ID
@@ -10651,11 +10673,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: List active identities that can be added as members
+      summary: List active identities that can be added as users
       tags:
         - Access
   /api/orgs/{id}/members:
     get:
+      deprecated: true
+      description: Deprecated alias for GET /api/orgs/{id}/users.
       operationId: list-org-members
       parameters:
         - description: Organisation ID
@@ -10670,7 +10694,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GovernanceMembersBody"
+                $ref: "#/components/schemas/GovernanceUsersBody"
           description: OK
         default:
           content:
@@ -10678,10 +10702,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: List an organisation's members
+      summary: List an organisation's users
       tags:
         - Access
     post:
+      deprecated: true
+      description: Deprecated alias for POST /api/orgs/{id}/users.
       operationId: add-org-member
       parameters:
         - description: Organisation ID
@@ -10695,14 +10721,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AddMemberInputBody"
+              $ref: "#/components/schemas/AddUserInputBody"
         required: true
       responses:
         "201":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GovernanceMembershipBody"
+                $ref: "#/components/schemas/GovernanceUserRoleBody"
           description: Created
         default:
           content:
@@ -10710,11 +10736,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Add a person by email or provider subject
+      summary: Add a user by email or provider subject
       tags:
         - Access
   /api/orgs/{id}/members/{identity}:
     delete:
+      deprecated: true
+      description: Deprecated alias for DELETE /api/orgs/{id}/users/{identity}.
       operationId: remove-org-member
       parameters:
         - description: Organisation ID
@@ -10724,19 +10752,19 @@ paths:
           schema:
             description: Organisation ID
             type: string
-        - description: Identity ID of the member
+        - description: Identity ID of the user
           in: path
           name: identity
           required: true
           schema:
-            description: Identity ID of the member
+            description: Identity ID of the user
             type: string
-        - description: Remove the membership scoped to this workspace; empty removes the organisation-wide one
+        - description: Remove the role scoped to this workspace; empty removes the organisation-wide one
           explode: false
           in: query
           name: workspace
           schema:
-            description: Remove the membership scoped to this workspace; empty removes the organisation-wide one
+            description: Remove the role scoped to this workspace; empty removes the organisation-wide one
             type: string
       responses:
         "204":
@@ -10747,43 +10775,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Remove a membership
-      tags:
-        - Access
-    get:
-      operationId: get-org-member
-      parameters:
-        - description: Organisation ID
-          in: path
-          name: id
-          required: true
-          schema:
-            description: Organisation ID
-            type: string
-        - description: Identity ID of the member
-          in: path
-          name: identity
-          required: true
-          schema:
-            description: Identity ID of the member
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GovernanceMemberDetail"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Get one member's detail in an organisation
+      summary: Remove a user from an organisation
       tags:
         - Access
     put:
+      deprecated: true
+      description: Deprecated alias for PUT /api/orgs/{id}/users/{identity}.
       operationId: set-org-member
       parameters:
         - description: Organisation ID
@@ -10793,25 +10790,25 @@ paths:
           schema:
             description: Organisation ID
             type: string
-        - description: Identity ID of the member
+        - description: Identity ID of the user
           in: path
           name: identity
           required: true
           schema:
-            description: Identity ID of the member
+            description: Identity ID of the user
             type: string
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SetMemberInputBody"
+              $ref: "#/components/schemas/SetUserInputBody"
         required: true
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GovernanceMembershipBody"
+                $ref: "#/components/schemas/GovernanceUserRoleBody"
           description: OK
         default:
           content:
@@ -10819,11 +10816,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Give a member a role
+      summary: Give a user a role
       tags:
         - Access
   /api/orgs/{id}/members/{identity}/reactivate:
     post:
+      deprecated: true
+      description: Deprecated alias for POST /api/orgs/{id}/users/{identity}/reactivate.
       operationId: reactivate-org-member
       parameters:
         - description: Organisation ID
@@ -10833,12 +10832,12 @@ paths:
           schema:
             description: Organisation ID
             type: string
-        - description: Identity ID of the member
+        - description: Identity ID of the user
           in: path
           name: identity
           required: true
           schema:
-            description: Identity ID of the member
+            description: Identity ID of the user
             type: string
       responses:
         "204":
@@ -10849,11 +10848,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Reactivate a member's identity
+      summary: Reactivate a user's identity
       tags:
         - Access
   /api/orgs/{id}/members/{identity}/security-admin:
     put:
+      deprecated: true
+      description: Deprecated alias for PUT /api/orgs/{id}/users/{identity}/security-admin.
       operationId: set-org-member-security-admin
       parameters:
         - description: Organisation ID
@@ -10863,12 +10864,12 @@ paths:
           schema:
             description: Organisation ID
             type: string
-        - description: Identity ID of the member
+        - description: Identity ID of the user
           in: path
           name: identity
           required: true
           schema:
-            description: Identity ID of the member
+            description: Identity ID of the user
             type: string
       requestBody:
         content:
@@ -10881,7 +10882,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GovernanceMemberSecurityAdminBody"
+                $ref: "#/components/schemas/GovernanceUserSecurityAdminBody"
           description: OK
         default:
           content:
@@ -10894,6 +10895,8 @@ paths:
         - Access
   /api/orgs/{id}/members/{identity}/suspend:
     post:
+      deprecated: true
+      description: Deprecated alias for POST /api/orgs/{id}/users/{identity}/suspend.
       operationId: suspend-org-member
       parameters:
         - description: Organisation ID
@@ -10903,12 +10906,12 @@ paths:
           schema:
             description: Organisation ID
             type: string
-        - description: Identity ID of the member
+        - description: Identity ID of the user
           in: path
           name: identity
           required: true
           schema:
-            description: Identity ID of the member
+            description: Identity ID of the user
             type: string
       responses:
         "204":
@@ -10919,7 +10922,302 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Suspend a member's identity
+      summary: Suspend a user's identity
+      tags:
+        - Access
+  /api/orgs/{id}/user-candidates:
+    get:
+      operationId: list-org-user-candidates
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceCandidatesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List active identities that can be added as users
+      tags:
+        - Access
+  /api/orgs/{id}/users:
+    get:
+      operationId: list-org-users
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceUsersBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List an organisation's users
+      tags:
+        - Access
+    post:
+      operationId: add-org-user
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddUserInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceUserRoleBody"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Add a user by email or provider subject
+      tags:
+        - Access
+  /api/orgs/{id}/users/{identity}:
+    delete:
+      operationId: remove-org-user
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+        - description: Identity ID of the user
+          in: path
+          name: identity
+          required: true
+          schema:
+            description: Identity ID of the user
+            type: string
+        - description: Remove the role scoped to this workspace; empty removes the organisation-wide one
+          explode: false
+          in: query
+          name: workspace
+          schema:
+            description: Remove the role scoped to this workspace; empty removes the organisation-wide one
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Remove a user from an organisation
+      tags:
+        - Access
+    get:
+      operationId: get-org-user
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+        - description: Identity ID of the user
+          in: path
+          name: identity
+          required: true
+          schema:
+            description: Identity ID of the user
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceUserDetail"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get one user's detail in an organisation
+      tags:
+        - Access
+    put:
+      operationId: set-org-user
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+        - description: Identity ID of the user
+          in: path
+          name: identity
+          required: true
+          schema:
+            description: Identity ID of the user
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetUserInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceUserRoleBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Give a user a role
+      tags:
+        - Access
+  /api/orgs/{id}/users/{identity}/reactivate:
+    post:
+      operationId: reactivate-org-user
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+        - description: Identity ID of the user
+          in: path
+          name: identity
+          required: true
+          schema:
+            description: Identity ID of the user
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Reactivate a user's identity
+      tags:
+        - Access
+  /api/orgs/{id}/users/{identity}/security-admin:
+    put:
+      operationId: set-org-user-security-admin
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+        - description: Identity ID of the user
+          in: path
+          name: identity
+          required: true
+          schema:
+            description: Identity ID of the user
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetSecurityAdminInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GovernanceUserSecurityAdminBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Grant or revoke security administration
+      tags:
+        - Access
+  /api/orgs/{id}/users/{identity}/suspend:
+    post:
+      operationId: suspend-org-user
+      parameters:
+        - description: Organisation ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Organisation ID
+            type: string
+        - description: Identity ID of the user
+          in: path
+          name: identity
+          required: true
+          schema:
+            description: Identity ID of the user
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Suspend a user's identity
       tags:
         - Access
   /api/orgs/{id}/workspaces:

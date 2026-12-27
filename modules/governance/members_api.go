@@ -14,10 +14,10 @@ import (
 	"github.com/archie-platform/archie-core/internal/platform/httpapi"
 )
 
-// memberDirectory is what the members routes read and change.
+// memberDirectory is what the organisation user routes read and change.
 type memberDirectory interface {
 	ListMembers(context.Context, OrgID) ([]Member, error)
-	GetMember(context.Context, OrgID, IdentityID) (MemberDetail, error)
+	GetUser(context.Context, OrgID, IdentityID) (UserDetail, error)
 	EnsureMembership(context.Context, Membership) error
 	RemoveMembership(context.Context, Membership) error
 	Get(context.Context, IdentityID) (Identity, error)
@@ -50,70 +50,74 @@ func (m *Module) members() *memberAPI {
 	return &memberAPI{dir: m, people: m, authz: m.authz, sec: m.security(), log: m.log}
 }
 
-type membersBody struct {
-	Members []Member `json:"members"`
+type usersBody struct {
+	Users []OrgUser `json:"users"`
+	// Deprecated alias for users, kept for one release.
+	Members []OrgUser `json:"members,omitempty" deprecated:"true" doc:"Deprecated alias for users"`
 }
 
-// memberCandidate is the part of an identity needed to choose it as a member.
-type memberCandidate struct {
+// userCandidate is the part of an identity needed to choose it as a user.
+type userCandidate struct {
 	ID          IdentityID `json:"id" doc:"Identity ID"`
 	Kind        Kind       `json:"kind" doc:"Identity kind"`
 	DisplayName string     `json:"display_name" doc:"Name shown for the identity"`
 }
 
 type candidatesBody struct {
-	Identities []memberCandidate `json:"identities"`
+	Identities []userCandidate `json:"identities"`
 }
 
-type membershipBody struct {
-	Membership Membership `json:"membership"`
+type userRoleBody struct {
+	User UserRole `json:"user"`
+	// Deprecated alias for user, kept for one release.
+	Membership *UserRole `json:"membership,omitempty" deprecated:"true" doc:"Deprecated alias for user"`
 }
 
-type memberPath struct {
+type userPath struct {
 	ID       string `path:"id" doc:"Organisation ID"`
-	Identity string `path:"identity" doc:"Identity ID of the member"`
+	Identity string `path:"identity" doc:"Identity ID of the user"`
 }
 
-type setMemberInput struct {
+type setUserInput struct {
 	ID       string `path:"id" doc:"Organisation ID"`
-	Identity string `path:"identity" doc:"Identity ID of the member"`
+	Identity string `path:"identity" doc:"Identity ID of the user"`
 	Body     struct {
 		Role      string `json:"role" doc:"The role to hold"`
-		Workspace string `json:"workspace,omitempty" doc:"Scope the membership to this workspace; empty is organisation-wide"`
+		Workspace string `json:"workspace,omitempty" doc:"Scope the role to this workspace; empty is organisation-wide"`
 	}
 }
 
 type setSecurityAdminInput struct {
 	ID       string `path:"id" doc:"Organisation ID"`
-	Identity string `path:"identity" doc:"Identity ID of the member"`
+	Identity string `path:"identity" doc:"Identity ID of the user"`
 	Body     struct {
-		Granted bool `json:"granted" doc:"Whether the member holds security administration"`
+		Granted bool `json:"granted" doc:"Whether the user holds security administration"`
 	}
 }
 
-type memberSecurityAdminBody struct {
+type userSecurityAdminBody struct {
 	Identity IdentityID `json:"identity"`
-	Granted  bool       `json:"granted" doc:"Whether the member now holds security administration"`
+	Granted  bool       `json:"granted" doc:"Whether the user now holds security administration"`
 }
 
-type removeMemberInput struct {
+type removeUserInput struct {
 	ID        string `path:"id" doc:"Organisation ID"`
-	Identity  string `path:"identity" doc:"Identity ID of the member"`
-	Workspace string `query:"workspace" doc:"Remove the membership scoped to this workspace; empty removes the organisation-wide one"`
+	Identity  string `path:"identity" doc:"Identity ID of the user"`
+	Workspace string `query:"workspace" doc:"Remove the role scoped to this workspace; empty removes the organisation-wide one"`
 }
 
-type addMemberInput struct {
+type addUserInput struct {
 	ID   string `path:"id" doc:"Organisation ID"`
 	Body struct {
 		Subject     string `json:"subject,omitempty" doc:"The subject the identity provider asserts; give this or an email"`
-		Email       string `json:"email,omitempty" doc:"The person's email; give this or a subject"`
-		DisplayName string `json:"display_name,omitempty" doc:"Name shown for a new person; defaults to the email or subject"`
+		Email       string `json:"email,omitempty" doc:"The user's email; give this or a subject"`
+		DisplayName string `json:"display_name,omitempty" doc:"Name shown for a new user; defaults to the email or subject"`
 		Role        string `json:"role" doc:"The role to hold"`
-		Workspace   string `json:"workspace,omitempty" doc:"Scope the membership to this workspace; empty is organisation-wide"`
+		Workspace   string `json:"workspace,omitempty" doc:"Scope the role to this workspace; empty is organisation-wide"`
 	}
 }
 
-// RegisterAccess adds the organisation's members, its access policies and the
+// RegisterAccess adds the organisation's users, agents, access policies and the
 // record of refused requests.
 func (m *Module) RegisterAccess(api huma.API) {
 	tags := []string{"Access"}
@@ -123,61 +127,94 @@ func (m *Module) RegisterAccess(api huma.API) {
 			Tags: tags, DefaultStatus: status, MaxBodyBytes: 64 << 10,
 		}
 	}
+	deprecatedOp := func(id, method, path, summary, replacement string, status int) huma.Operation {
+		o := op(id, method, path, summary, status)
+		o.Deprecated = true
+		o.Description = "Deprecated alias for " + replacement + "."
+		return o
+	}
 	a := m.members()
-	httpapi.Register(api, httpapi.Authorized(ActionRead, KindMember).Sensitive(), op("list-org-members", http.MethodGet, "/api/orgs/{id}/members", "List an organisation's members", 0), a.list)
-	httpapi.Register(api, httpapi.Authorized(ActionRead, KindMember).Sensitive(), op("get-org-member", http.MethodGet, "/api/orgs/{id}/members/{identity}", "Get one member's detail in an organisation", 0), a.get)
-	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember).Sensitive(), op("list-org-member-candidates", http.MethodGet, "/api/orgs/{id}/member-candidates", "List active identities that can be added as members", 0), a.candidates)
-	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("add-org-member", http.MethodPost, "/api/orgs/{id}/members", "Add a person by email or provider subject", http.StatusCreated), a.add)
-	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("set-org-member", http.MethodPut, "/api/orgs/{id}/members/{identity}", "Give a member a role", 0), a.set)
-	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("remove-org-member", http.MethodDelete, "/api/orgs/{id}/members/{identity}", "Remove a membership", http.StatusNoContent), a.remove)
-	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("set-org-member-security-admin", http.MethodPut, "/api/orgs/{id}/members/{identity}/security-admin", "Grant or revoke security administration", 0), a.setSecurityAdmin)
-	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("suspend-org-member", http.MethodPost, "/api/orgs/{id}/members/{identity}/suspend", "Suspend a member's identity", http.StatusNoContent), a.suspend)
-	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("reactivate-org-member", http.MethodPost, "/api/orgs/{id}/members/{identity}/reactivate", "Reactivate a member's identity", http.StatusNoContent), a.reactivate)
+	// Canonical user routes.
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindMember).Sensitive(), op("list-org-users", http.MethodGet, "/api/orgs/{id}/users", "List an organisation's users", 0), a.list)
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindMember).Sensitive(), op("get-org-user", http.MethodGet, "/api/orgs/{id}/users/{identity}", "Get one user's detail in an organisation", 0), a.get)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember).Sensitive(), op("list-org-user-candidates", http.MethodGet, "/api/orgs/{id}/user-candidates", "List active identities that can be added as users", 0), a.candidates)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("add-org-user", http.MethodPost, "/api/orgs/{id}/users", "Add a user by email or provider subject", http.StatusCreated), a.add)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("set-org-user", http.MethodPut, "/api/orgs/{id}/users/{identity}", "Give a user a role", 0), a.set)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("remove-org-user", http.MethodDelete, "/api/orgs/{id}/users/{identity}", "Remove a user from an organisation", http.StatusNoContent), a.remove)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("set-org-user-security-admin", http.MethodPut, "/api/orgs/{id}/users/{identity}/security-admin", "Grant or revoke security administration", 0), a.setSecurityAdmin)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("suspend-org-user", http.MethodPost, "/api/orgs/{id}/users/{identity}/suspend", "Suspend a user's identity", http.StatusNoContent), a.suspend)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), op("reactivate-org-user", http.MethodPost, "/api/orgs/{id}/users/{identity}/reactivate", "Reactivate a user's identity", http.StatusNoContent), a.reactivate)
+	// Deprecated member aliases, kept for one release.
+	httpapi.Register(api, httpapi.Authorized(ActionRead, KindMember).Sensitive(), deprecatedOp("list-org-members", http.MethodGet, "/api/orgs/{id}/members", "List an organisation's users", "GET /api/orgs/{id}/users", 0), a.list)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember).Sensitive(), deprecatedOp("list-org-member-candidates", http.MethodGet, "/api/orgs/{id}/member-candidates", "List active identities that can be added as users", "GET /api/orgs/{id}/user-candidates", 0), a.candidates)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), deprecatedOp("add-org-member", http.MethodPost, "/api/orgs/{id}/members", "Add a user by email or provider subject", "POST /api/orgs/{id}/users", http.StatusCreated), a.add)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), deprecatedOp("set-org-member", http.MethodPut, "/api/orgs/{id}/members/{identity}", "Give a user a role", "PUT /api/orgs/{id}/users/{identity}", 0), a.set)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), deprecatedOp("remove-org-member", http.MethodDelete, "/api/orgs/{id}/members/{identity}", "Remove a user from an organisation", "DELETE /api/orgs/{id}/users/{identity}", http.StatusNoContent), a.remove)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), deprecatedOp("set-org-member-security-admin", http.MethodPut, "/api/orgs/{id}/members/{identity}/security-admin", "Grant or revoke security administration", "PUT /api/orgs/{id}/users/{identity}/security-admin", 0), a.setSecurityAdmin)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), deprecatedOp("suspend-org-member", http.MethodPost, "/api/orgs/{id}/members/{identity}/suspend", "Suspend a user's identity", "POST /api/orgs/{id}/users/{identity}/suspend", http.StatusNoContent), a.suspend)
+	httpapi.Register(api, httpapi.Authorized(ActionManageMembers, KindMember), deprecatedOp("reactivate-org-member", http.MethodPost, "/api/orgs/{id}/members/{identity}/reactivate", "Reactivate a user's identity", "POST /api/orgs/{id}/users/{identity}/reactivate", http.StatusNoContent), a.reactivate)
 	m.registerOrgAgents(api, a, op)
 	m.registerPolicies(api, op)
 	m.registerDecisions(api, op)
 }
 
-func (a *memberAPI) list(ctx context.Context, in *orgPath) (*httpapi.Reply[membersBody], error) {
+func orgUsersOf(members []Member) []OrgUser {
+	out := make([]OrgUser, 0, len(members))
+	for _, m := range members {
+		out = append(out, OrgUser(m))
+	}
+	return out
+}
+
+func userRoleOf(m Membership) UserRole {
+	return UserRole(m)
+}
+
+func userRoleReply(m Membership) userRoleBody {
+	r := userRoleOf(m)
+	return userRoleBody{User: r, Membership: &r}
+}
+
+func (a *memberAPI) list(ctx context.Context, in *orgPath) (*httpapi.Reply[usersBody], error) {
 	if _, err := actingOrg(ctx, OrgID(in.ID)); err != nil {
 		return nil, err
 	}
 	values, err := a.dir.ListMembers(ctx, OrgID(in.ID))
 	if err != nil {
-		return nil, a.failed(ctx, "read the members", err)
+		return nil, a.failed(ctx, "read the users", err)
 	}
-	return httpapi.OK(membersBody{Members: values}), nil
+	users := orgUsersOf(values)
+	return httpapi.OK(usersBody{Users: users, Members: users}), nil
 }
 
-func (a *memberAPI) get(ctx context.Context, in *memberPath) (*httpapi.Reply[MemberDetail], error) {
+func (a *memberAPI) get(ctx context.Context, in *userPath) (*httpapi.Reply[UserDetail], error) {
 	org, target := OrgID(in.ID), IdentityID(in.Identity)
 	if _, err := actingOrg(ctx, org); err != nil {
 		return nil, err
 	}
-	detail, err := a.dir.GetMember(ctx, org, target)
+	detail, err := a.dir.GetUser(ctx, org, target)
 	if err != nil {
-		return nil, a.failed(ctx, "read the member", err)
+		return nil, a.failed(ctx, "read the user", err)
 	}
 	return httpapi.OK(detail), nil
 }
 
 // candidates lists the instance's active identities that have no
-// organisation-wide membership. These are the identities offered when adding a
-// member.
-// The system identity is excluded because it cannot be a member.
+// organisation-wide role. These are the identities offered when adding a user.
+// The system identity is excluded because it cannot be added as a user.
 func (a *memberAPI) candidates(ctx context.Context, in *orgPath) (*httpapi.Reply[candidatesBody], error) {
 	if _, err := actingOrg(ctx, OrgID(in.ID)); err != nil {
 		return nil, err
 	}
 	members, err := a.dir.ListMembers(ctx, OrgID(in.ID))
 	if err != nil {
-		return nil, a.failed(ctx, "read the members", err)
+		return nil, a.failed(ctx, "read the users", err)
 	}
 	all, err := a.dir.ListInstanceIdentities(ctx)
 	if err != nil {
 		return nil, a.failed(ctx, "read the identities", err)
 	}
-	out := make([]memberCandidate, 0, len(all))
+	out := make([]userCandidate, 0, len(all))
 	for _, value := range all {
 		if value.Kind == KindSystem || value.Lifecycle != LifecycleActive {
 			continue
@@ -185,12 +222,12 @@ func (a *memberAPI) candidates(ctx context.Context, in *orgPath) (*httpapi.Reply
 		if _, held := roleHeld(members, value.ID, ""); held {
 			continue
 		}
-		out = append(out, memberCandidate{ID: value.ID, Kind: value.Kind, DisplayName: value.DisplayName})
+		out = append(out, userCandidate{ID: value.ID, Kind: value.Kind, DisplayName: value.DisplayName})
 	}
 	return httpapi.OK(candidatesBody{Identities: out}), nil
 }
 
-func (a *memberAPI) set(ctx context.Context, in *setMemberInput) (*httpapi.Reply[membershipBody], error) {
+func (a *memberAPI) set(ctx context.Context, in *setUserInput) (*httpapi.Reply[userRoleBody], error) {
 	org, target := OrgID(in.ID), IdentityID(in.Identity)
 	p, err := actingOrg(ctx, org)
 	if err != nil {
@@ -205,7 +242,7 @@ func (a *memberAPI) set(ctx context.Context, in *setMemberInput) (*httpapi.Reply
 	}
 	members, err := a.dir.ListMembers(ctx, org)
 	if err != nil {
-		return nil, a.failed(ctx, "read the members", err)
+		return nil, a.failed(ctx, "read the users", err)
 	}
 	current, held := roleHeld(members, target, want.WorkspaceID)
 	if held && current != want.Role && strandsOwner(members, target, want.WorkspaceID, want.Role) {
@@ -220,15 +257,15 @@ func (a *memberAPI) set(ctx context.Context, in *setMemberInput) (*httpapi.Reply
 		}
 	}
 	if _, err := a.dir.Get(ctx, target); err != nil {
-		return nil, a.failed(ctx, "read the member", err)
+		return nil, a.failed(ctx, "read the user", err)
 	}
 	if err := a.dir.EnsureMembership(ctx, want); err != nil {
 		return nil, a.failed(ctx, "change the role", err)
 	}
-	return httpapi.OK(membershipBody{Membership: want}), nil
+	return httpapi.OK(userRoleReply(want)), nil
 }
 
-func (a *memberAPI) remove(ctx context.Context, in *removeMemberInput) (*struct{}, error) {
+func (a *memberAPI) remove(ctx context.Context, in *removeUserInput) (*struct{}, error) {
 	org, target := OrgID(in.ID), IdentityID(in.Identity)
 	p, err := actingOrg(ctx, org)
 	if err != nil {
@@ -238,33 +275,33 @@ func (a *memberAPI) remove(ctx context.Context, in *removeMemberInput) (*struct{
 		return nil, err
 	}
 	if target == SystemID {
-		return nil, a.failed(ctx, "remove the member", ErrSystemImmutable)
+		return nil, a.failed(ctx, "remove the user", ErrSystemImmutable)
 	}
 	scope := WorkspaceID(in.Workspace)
 	members, err := a.dir.ListMembers(ctx, org)
 	if err != nil {
-		return nil, a.failed(ctx, "read the members", err)
+		return nil, a.failed(ctx, "read the users", err)
 	}
 	current, held := roleHeld(members, target, scope)
 	if !held {
-		return nil, huma.Error404NotFound("That person is not a member.")
+		return nil, huma.Error404NotFound("That user does not belong to this organisation.")
 	}
 	if strandsOwner(members, target, scope, "") {
-		return nil, a.failed(ctx, "remove the member", ErrLastOwner)
+		return nil, a.failed(ctx, "remove the user", ErrLastOwner)
 	}
 	if err := a.mayManage(ctx, p, org, current); err != nil {
 		return nil, err
 	}
 	if err := a.dir.RemoveMembership(ctx, Membership{IdentityID: target, OrgID: org, WorkspaceID: scope}); err != nil {
-		return nil, a.failed(ctx, "remove the member", err)
+		return nil, a.failed(ctx, "remove the user", err)
 	}
 	return nil, nil
 }
 
-// setSecurityAdmin grants or revokes security administration for a member. Only
+// setSecurityAdmin grants or revokes security administration for a user. Only
 // an identity that already holds it, activated for this session, may assign it,
 // so nobody can widen their own access to the policies that constrain them.
-func (a *memberAPI) setSecurityAdmin(ctx context.Context, in *setSecurityAdminInput) (*httpapi.Reply[memberSecurityAdminBody], error) {
+func (a *memberAPI) setSecurityAdmin(ctx context.Context, in *setSecurityAdminInput) (*httpapi.Reply[userSecurityAdminBody], error) {
 	org, target := OrgID(in.ID), IdentityID(in.Identity)
 	p, err := actingOrg(ctx, org)
 	if err != nil {
@@ -278,61 +315,61 @@ func (a *memberAPI) setSecurityAdmin(ctx context.Context, in *setSecurityAdminIn
 	}
 	members, err := a.dir.ListMembers(ctx, org)
 	if err != nil {
-		return nil, a.failed(ctx, "read the members", err)
+		return nil, a.failed(ctx, "read the users", err)
 	}
 	if _, held := roleHeld(members, target, ""); !held {
-		return nil, huma.Error404NotFound("That person is not a member.")
+		return nil, huma.Error404NotFound("That user does not belong to this organisation.")
 	}
 	if err := a.sec.assign(ctx, org, target, p, in.Body.Granted); err != nil {
 		return nil, err
 	}
-	return httpapi.OK(memberSecurityAdminBody{Identity: target, Granted: in.Body.Granted}), nil
+	return httpapi.OK(userSecurityAdminBody{Identity: target, Granted: in.Body.Granted}), nil
 }
 
-func (a *memberAPI) suspend(ctx context.Context, in *memberPath) (*struct{}, error) {
+func (a *memberAPI) suspend(ctx context.Context, in *userPath) (*struct{}, error) {
 	return a.transition(ctx, in, CommandSuspend)
 }
 
-func (a *memberAPI) reactivate(ctx context.Context, in *memberPath) (*struct{}, error) {
+func (a *memberAPI) reactivate(ctx context.Context, in *userPath) (*struct{}, error) {
 	return a.transition(ctx, in, CommandReactivate)
 }
 
-// transition suspends or reactivates a member's identity. A suspended identity
-// stops acting at once and keeps its memberships.
-func (a *memberAPI) transition(ctx context.Context, in *memberPath, command CommandType) (*struct{}, error) {
+// transition suspends or reactivates a user's identity. A suspended identity
+// stops acting at once and keeps its roles.
+func (a *memberAPI) transition(ctx context.Context, in *userPath, command CommandType) (*struct{}, error) {
 	org, target := OrgID(in.ID), IdentityID(in.Identity)
 	p, err := actingOrg(ctx, org)
 	if err != nil {
 		return nil, err
 	}
 	if target == SystemID {
-		return nil, a.failed(ctx, "change the member", ErrSystemImmutable)
+		return nil, a.failed(ctx, "change the user", ErrSystemImmutable)
 	}
 	members, err := a.dir.ListMembers(ctx, org)
 	if err != nil {
-		return nil, a.failed(ctx, "read the members", err)
+		return nil, a.failed(ctx, "read the users", err)
 	}
 	current, held := roleHeld(members, target, "")
 	if !held {
-		return nil, huma.Error404NotFound("That person is not a member.")
+		return nil, huma.Error404NotFound("That user does not belong to this organisation.")
 	}
 	if command == CommandSuspend && strandsOwner(members, target, "", "") {
-		return nil, a.failed(ctx, "suspend the member", ErrLastOwner)
+		return nil, a.failed(ctx, "suspend the user", ErrLastOwner)
 	}
 	if err := a.mayManage(ctx, p, org, current); err != nil {
 		return nil, err
 	}
 	value, err := a.dir.Get(ctx, target)
 	if err != nil {
-		return nil, a.failed(ctx, "read the member", err)
+		return nil, a.failed(ctx, "read the user", err)
 	}
 	if _, err := a.dir.Apply(ctx, target, value.Version, IdentityCommand{Type: command}, memberAudit(p)); err != nil {
-		return nil, a.failed(ctx, "change the member", err)
+		return nil, a.failed(ctx, "change the user", err)
 	}
 	return nil, nil
 }
 
-func (a *memberAPI) add(ctx context.Context, in *addMemberInput) (*httpapi.Reply[membershipBody], error) {
+func (a *memberAPI) add(ctx context.Context, in *addUserInput) (*httpapi.Reply[userRoleBody], error) {
 	org := OrgID(in.ID)
 	p, err := actingOrg(ctx, org)
 	if err != nil {
@@ -360,7 +397,7 @@ func (a *memberAPI) add(ctx context.Context, in *addMemberInput) (*httpapi.Reply
 	// An address does: the invitation holds it, and a local account made with
 	// that address claims it.
 	if subject != "" && settings.OIDCIssuer == "" {
-		return nil, huma.Error409Conflict("Adding a person by subject needs an identity provider. Set one in the authentication settings, or add them by email.")
+		return nil, huma.Error409Conflict("Adding a user by subject needs an identity provider. Set one in the authentication settings, or add them by email.")
 	}
 	bound, name := InvitationSubject(settings.OIDCIssuer, email), subject
 	if email != "" {
@@ -374,9 +411,9 @@ func (a *memberAPI) add(ctx context.Context, in *addMemberInput) (*httpapi.Reply
 		return nil, err
 	}
 	if err := a.dir.EnsureMembership(ctx, want); err != nil {
-		return nil, a.failed(ctx, "add the member", err)
+		return nil, a.failed(ctx, "add the user", err)
 	}
-	return httpapi.OK(membershipBody{Membership: want}), nil
+	return httpapi.OK(userRoleReply(want)), nil
 }
 
 // person returns the identity bound to subject, creating and binding a user
@@ -387,34 +424,34 @@ func (a *memberAPI) person(ctx context.Context, p Principal, subject Subject, na
 	case err == nil:
 		return existing.ID, nil
 	case !errors.Is(err, ErrIdentityNotFound):
-		return "", a.failed(ctx, "look up the person", err)
+		return "", a.failed(ctx, "look up the user", err)
 	}
 	value, err := NewIdentity(IdentityID(rand.Text()), KindUser, name)
 	if err != nil {
-		return "", huma.Error400BadRequest("Give the person a name.")
+		return "", huma.Error400BadRequest("Give the user a name.")
 	}
 	audit := memberAudit(p)
 	if _, err := a.people.Create(ctx, value, audit); err != nil {
-		return "", a.failed(ctx, "create the person", err)
+		return "", a.failed(ctx, "create the user", err)
 	}
 	if err := a.people.BindSubject(ctx, value.ID, subject, audit); err != nil {
-		return "", a.failed(ctx, "create the person", err)
+		return "", a.failed(ctx, "create the user", err)
 	}
 	return value.ID, nil
 }
 
 func memberAudit(p Principal) IdentityAudit {
-	return IdentityAudit{ActorID: p.IdentityID, Source: "members api", RequestID: newRequestID("member")}
+	return IdentityAudit{ActorID: p.IdentityID, Source: "users api", RequestID: newRequestID("user")}
 }
 
-// checkGrantable refuses a membership no member can hold: the system
+// checkGrantable refuses a role assignment no user can hold: the system
 // identity's, the workload role, and an invalid role.
 func checkGrantable(m Membership) error {
 	switch {
 	case m.IdentityID == SystemID:
 		return huma.Error400BadRequest("The system identity can't be changed.")
 	case m.Role == RoleWorkload:
-		return huma.Error400BadRequest("The workload role belongs to background work and can't be given to a member.")
+		return huma.Error400BadRequest("The workload role belongs to background work and can't be given to a user.")
 	}
 	if err := m.Validate(); err != nil {
 		return huma.Error400BadRequest("Choose a role: lowercase letters, digits, dots, dashes or underscores.")
@@ -474,21 +511,21 @@ func strandsOwner(members []Member, identity IdentityID, scope WorkspaceID, next
 	return true
 }
 
-// failed answers a failure with the status a person can act on, logging the
-// ones it cannot explain.
+// failed answers a failure with the status a user can act on, logging the ones
+// it cannot explain.
 func (a *memberAPI) failed(ctx context.Context, what string, err error) error {
 	switch {
 	case errors.Is(err, ErrLastOwner):
-		return huma.Error409Conflict("This is the organisation's last active owner. Make another member an owner first.")
+		return huma.Error409Conflict("This is the organisation's last active owner. Make another user an owner first.")
 	case errors.Is(err, ErrIdentityNotFound), errors.Is(err, ErrOrgNotFound), errors.Is(err, ErrMemberNotFound), errors.Is(err, ErrAgentNotAssigned):
-		return huma.Error404NotFound("That person, agent or organisation was not found.")
+		return huma.Error404NotFound("That user, agent or organisation was not found.")
 	case errors.Is(err, ErrSystemImmutable):
 		return huma.Error400BadRequest("The system identity can't be changed.")
 	case errors.Is(err, ErrIllegalTransition):
-		return huma.Error409Conflict("The member is already in that state.")
+		return huma.Error409Conflict("The user is already in that state.")
 	case errors.Is(err, ErrIdentityConflict):
-		return huma.Error409Conflict("The member changed after you opened the page. Reload and try again.")
+		return huma.Error409Conflict("The user changed after you opened the page. Reload and try again.")
 	}
-	a.log.ErrorContext(ctx, "member operation failed", "operation", what, "err", err)
+	a.log.ErrorContext(ctx, "user operation failed", "operation", what, "err", err)
 	return huma.Error503ServiceUnavailable("Couldn't " + what + ". Try again shortly.")
 }

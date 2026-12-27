@@ -28,7 +28,9 @@ type orgsBody struct {
 	Orgs          []orgView `json:"orgs"`
 	Current       OrgID     `json:"current"`
 	InstanceAdmin bool      `json:"instance_admin"`
-	MemberOrgs    []OrgID   `json:"member_orgs"`
+	UserOrgs      []OrgID   `json:"user_orgs"`
+	// Deprecated alias for user_orgs, kept for one release.
+	MemberOrgs []OrgID `json:"member_orgs,omitempty" deprecated:"true" doc:"Deprecated alias for user_orgs"`
 }
 
 type orgBody struct {
@@ -168,7 +170,7 @@ func (m *Module) listOrgs(ctx context.Context, _ *struct{}) (*httpapi.Reply[orgs
 	if err != nil {
 		return nil, err
 	}
-	body := orgsBody{Orgs: []orgView{}, Current: p.Org, InstanceAdmin: p.InstanceAdmin(), MemberOrgs: []OrgID{}}
+	body := orgsBody{Orgs: []orgView{}, Current: p.Org, InstanceAdmin: p.InstanceAdmin(), UserOrgs: []OrgID{}, MemberOrgs: []OrgID{}}
 	value, err := m.GetOrg(ctx, p.Org)
 	switch {
 	case errors.Is(err, ErrOrgNotFound):
@@ -178,6 +180,7 @@ func (m *Module) listOrgs(ctx context.Context, _ *struct{}) (*httpapi.Reply[orgs
 	}
 	if p.Member(p.Org) {
 		body.Orgs = append(body.Orgs, viewOf(value, p.RoleIn(p.Org)))
+		body.UserOrgs = append(body.UserOrgs, p.Org)
 		body.MemberOrgs = append(body.MemberOrgs, p.Org)
 	}
 	return httpapi.OK(body), nil

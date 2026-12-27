@@ -20,18 +20,18 @@ import (
 // fakeDirectory records the changes a member route lets through.
 type fakeDirectory struct {
 	members    []Member
-	details    map[IdentityID]MemberDetail
+	details    map[IdentityID]UserDetail
 	identities []Identity
 	changes    []string
 }
 
 func (f *fakeDirectory) ListMembers(context.Context, OrgID) ([]Member, error) { return f.members, nil }
 
-func (f *fakeDirectory) GetMember(_ context.Context, _ OrgID, id IdentityID) (MemberDetail, error) {
+func (f *fakeDirectory) GetUser(_ context.Context, _ OrgID, id IdentityID) (UserDetail, error) {
 	if d, ok := f.details[id]; ok {
 		return d, nil
 	}
-	return MemberDetail{}, ErrMemberNotFound
+	return UserDetail{}, ErrMemberNotFound
 }
 
 func (f *fakeDirectory) EnsureMembership(_ context.Context, m Membership) error {
@@ -100,9 +100,16 @@ func TestAccessWritesNeedTheirGrant(t *testing.T) {
 
 	engine := NewEngine(ShippedOrgPolicies(DefaultOrgID))
 	writes := 0
+	var gotUserDetail, gotLegacyMemberDetail bool
 	for _, route := range httpapi.Routes(api) {
+		if route.Method == http.MethodGet && route.Path == "/api/orgs/{id}/users/{identity}" {
+			gotUserDetail = true
+		}
+		if route.Method == http.MethodGet && route.Path == "/api/orgs/{id}/members/{identity}" {
+			gotLegacyMemberDetail = true
+		}
 		mutates := route.Method != http.MethodGet
-		candidates := route.ID == "list-org-member-candidates"
+		candidates := route.ID == "list-org-user-candidates" || route.ID == "list-org-member-candidates"
 		action, kind, ok := route.Access.Declared()
 		if !ok {
 			t.Errorf("%s declares no access", route.ID)
@@ -133,8 +140,14 @@ func TestAccessWritesNeedTheirGrant(t *testing.T) {
 			}
 		}
 	}
-	if writes != 10 {
-		t.Errorf("%d write routes registered, want 10", writes)
+	if !gotUserDetail {
+		t.Error("missing GET /api/orgs/{id}/users/{identity}")
+	}
+	if gotLegacyMemberDetail {
+		t.Error("unexpected deprecated alias GET /api/orgs/{id}/members/{identity}; #279 detail route must be renamed")
+	}
+	if writes != 16 {
+		t.Errorf("%d write routes registered, want 16", writes)
 	}
 }
 
@@ -270,7 +283,7 @@ func TestOwnerRoleNeedsAnOwner(t *testing.T) {
 
 func setRole(identity, role string) func(*memberAPI, context.Context) error {
 	return func(a *memberAPI, ctx context.Context) error {
-		in := &setMemberInput{ID: string(DefaultOrgID), Identity: identity}
+		in := &setUserInput{ID: string(DefaultOrgID), Identity: identity}
 		in.Body.Role = role
 		_, err := a.set(ctx, in)
 		return err
@@ -279,14 +292,14 @@ func setRole(identity, role string) func(*memberAPI, context.Context) error {
 
 func removeMember(identity, workspace string) func(*memberAPI, context.Context) error {
 	return func(a *memberAPI, ctx context.Context) error {
-		_, err := a.remove(ctx, &removeMemberInput{ID: string(DefaultOrgID), Identity: identity, Workspace: workspace})
+		_, err := a.remove(ctx, &removeUserInput{ID: string(DefaultOrgID), Identity: identity, Workspace: workspace})
 		return err
 	}
 }
 
 func suspendMember(identity string) func(*memberAPI, context.Context) error {
 	return func(a *memberAPI, ctx context.Context) error {
-		_, err := a.suspend(ctx, &memberPath{ID: string(DefaultOrgID), Identity: identity})
+		_, err := a.suspend(ctx, &userPath{ID: string(DefaultOrgID), Identity: identity})
 		return err
 	}
 }
@@ -340,7 +353,7 @@ func TestInviteByEmailNeedsNoProvider(t *testing.T) {
 			people := &fakePeople{}
 			api := memberRoutes(dir)
 			api.people = people
-			in := &addMemberInput{ID: string(DefaultOrgID)}
+			in := &addUserInput{ID: string(DefaultOrgID)}
 			in.Body.Email, in.Body.Subject, in.Body.Role = tt.email, tt.subject, string(RoleViewer)
 			ctx := signedIn(t.Context(), actor("root", RoleOwner))
 			_, err := api.add(ctx, in)
@@ -366,7 +379,7 @@ func TestGetMemberDetail(t *testing.T) {
 	wsJoined := time.Date(2026, 2, 15, 14, 30, 0, 0, time.UTC)
 	lastSignIn := time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)
 
-	alice, err := memberDetailFromRows([]store.MemberDetailRow{
+	alice, err := userDetailFromRows([]store.MemberDetailRow{
 		{
 			IdentityID: "alice", Kind: string(KindUser), DisplayName: "Alice",
 			WorkspaceID:   sql.NullString{String: "prod", Valid: true},
@@ -381,7 +394,7 @@ func TestGetMemberDetail(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("memberDetailFromRows: %v", err)
+		t.Fatalf("userDetailFromRows: %v", err)
 	}
 	if alice.Role != RoleAdmin || !alice.JoinedAt.Equal(joined) || alice.LastSignIn == nil || !alice.LastSignIn.Equal(lastSignIn) || !alice.SecurityAdmin {
 		t.Fatalf("folded detail = %+v, want admin joined %v signed in %v security_admin=true", alice, joined, lastSignIn)
@@ -389,7 +402,7 @@ func TestGetMemberDetail(t *testing.T) {
 	if len(alice.Workspaces) != 1 || alice.Workspaces[0].WorkspaceID != "prod" || alice.Workspaces[0].WorkspaceName != "Production" || alice.Workspaces[0].Role != RoleDeveloper {
 		t.Fatalf("workspaces = %+v, want single prod developer membership", alice.Workspaces)
 	}
-	if _, err := memberDetailFromRows(nil); !errors.Is(err, ErrMemberNotFound) {
+	if _, err := userDetailFromRows(nil); !errors.Is(err, ErrMemberNotFound) {
 		t.Fatalf("empty rows err = %v, want ErrMemberNotFound", err)
 	}
 
@@ -404,19 +417,19 @@ func TestGetMemberDetail(t *testing.T) {
 		identity IdentityID
 		want     int
 	}{
-		{name: "member returns detail", by: new(actor("viewer", RoleViewer)), org: DefaultOrgID, identity: "alice", want: http.StatusOK},
-		{name: "non-member returns 404", by: new(actor("viewer", RoleViewer)), org: DefaultOrgID, identity: "stranger", want: http.StatusNotFound},
+		{name: "user returns detail", by: new(actor("viewer", RoleViewer)), org: DefaultOrgID, identity: "alice", want: http.StatusOK},
+		{name: "unknown user returns 404", by: new(actor("viewer", RoleViewer)), org: DefaultOrgID, identity: "stranger", want: http.StatusNotFound},
 		{name: "caller from another org gets 404", by: &foreign, org: DefaultOrgID, identity: "alice", want: http.StatusNotFound},
 		{name: "unauthenticated caller gets 401", by: nil, org: DefaultOrgID, identity: "alice", want: http.StatusUnauthorized},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			dir := &fakeDirectory{details: map[IdentityID]MemberDetail{"alice": alice}}
+			dir := &fakeDirectory{details: map[IdentityID]UserDetail{"alice": alice}}
 			ctx := t.Context()
 			if tt.by != nil {
 				ctx = signedIn(ctx, *tt.by)
 			}
-			reply, err := memberRoutes(dir).get(ctx, &memberPath{ID: string(tt.org), Identity: string(tt.identity)})
+			reply, err := memberRoutes(dir).get(ctx, &userPath{ID: string(tt.org), Identity: string(tt.identity)})
 			if got := status(t, err); got != tt.want {
 				t.Fatalf("status = %d (%v), want %d", got, err, tt.want)
 			}
